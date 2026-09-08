@@ -10,6 +10,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -38,6 +39,13 @@ class QuartalDateResource extends Resource
     {
         return $schema
             ->components([
+                Select::make('id_tahun_pelajaran')
+                    ->relationship('tahunPelajaran', 'tahun_pelajaran')
+                    ->label('Tahun Pelajaran')
+                    ->default(fn() => \App\Models\TahunPelajaran::currentId())
+                    ->searchable()
+                    ->preload()
+                    ->required(),
                 TextInput::make('nama_quartal'),
                 DatePicker::make('tanggal_mulai'),
                 DatePicker::make('tanggal_selesai'),
@@ -51,6 +59,9 @@ class QuartalDateResource extends Resource
         return $table
             ->recordTitleAttribute('nama_quartal')
             ->columns([
+                TextColumn::make('tahunPelajaran.tahun_pelajaran')
+                    ->label('Tahun Pelajaran')
+                    ->sortable(),
                 TextColumn::make('nama_quartal')
                     ->searchable(),
                 TextColumn::make('tanggal_mulai')

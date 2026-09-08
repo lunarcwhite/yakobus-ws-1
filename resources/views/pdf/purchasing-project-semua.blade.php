@@ -13,7 +13,7 @@
 
         body {
             font-size: 9pt;
-            color: #333;
+            color: #000;
             line-height: 1.5;
             padding: 30px;
         }
@@ -46,7 +46,7 @@
 
         .header-text h4 {
             font-size: 11pt;
-            color: #555;
+            color: #000;
             margin-top: 2px;
         }
 
@@ -57,7 +57,7 @@
         }
 
         table.main-table th {
-            background-color: #fff;
+            background-color: #f2f2f2;
             color: #000;
             font-weight: 600;
             text-transform: uppercase;
@@ -71,6 +71,7 @@
             border: 1px solid #000;
             font-size: 8.5pt;
             word-wrap: break-word;
+            color: #000;
         }
 
         .text-left {
@@ -124,7 +125,7 @@
 
 <body>
     <div class="header">
-        <img src="{{ public_path('ico/logoyakobus.png') }}" alt="Logo">
+        <img src="{{ public_path('ico/logoyakobus-bw.png') }}" alt="Logo">
         <div class="header-text">
             <h3>YAYASAN SANTO YAKOBUS</h3>
             <h4>REKAP PURCHASING PROJECT</h4>

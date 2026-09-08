@@ -72,7 +72,7 @@ class EventBudgetDetailsHelper
 
                 foreach ($budgetItems as $item) {
                     $currentTotal = $item->total_budget_line;
-                    
+
                     $original = null;
                     if ($hasOriginals) {
                         $original = $backupItems->first(function ($bk) use ($item) {
@@ -415,6 +415,58 @@ class EventBudgetDetailsHelper
     }
 
     /**
+     * Return TextColumn Filament untuk LPJ / Realisasi Anggaran.
+     */
+    public static function getLpjTableColumn(string $name = 'total_lpj'): \Filament\Tables\Columns\TextColumn
+    {
+        return \Filament\Tables\Columns\TextColumn::make($name)
+            ->getStateUsing(function (Model $record) {
+                if ($record instanceof \App\Models\ApprovalLpj) {
+                    return (float) ($record->tanggalFrekuensi?->realisasiAnggaran()->sum('total') ?? 0);
+                }
+                if ($record instanceof \App\Models\TanggalFrekuensiPelaksanaanProject) {
+                    return (float) ($record->realisasiAnggaran()->sum('total') ?? 0);
+                }
+                if ($record instanceof \App\Models\TanggalPelaksanaanKegiatan) {
+                    $frekuensiIds = $record->tanggalFrekuensiPelaksanaanProject()->pluck('id')->toArray();
+                    return (float) (\App\Models\RealisasiAnggaran::whereIn('id_tgl_frekuensi', $frekuensiIds)->sum('total') ?? 0);
+                }
+                return 0.0;
+            })
+            ->tooltip('Klik untuk melihat rincian realisasi & pelaporan')
+            ->money('IDR', locale: 'id')
+            ->label('Total LPJ')
+            ->action(self::getReportingBudgetDetailsAction());
+    }
+
+    /**
+     * Return TextColumn Filament untuk Budget Persiapan / Pencairan Dana.
+     */
+    public static function getPreparationBudgetTableColumn(string $name = 'budget_cair'): \Filament\Tables\Columns\TextColumn
+    {
+        return \Filament\Tables\Columns\TextColumn::make($name)
+            ->getStateUsing(function (Model $record) {
+                if ($record instanceof \App\Models\ApprovalLpj) {
+                    if (!$record->tanggalFrekuensi) {
+                        return 0.0;
+                    }
+                    return (float) \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record->tanggalFrekuensi);
+                }
+                if ($record instanceof \App\Models\TanggalFrekuensiPelaksanaanProject) {
+                    return (float) \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record);
+                }
+                if ($record instanceof \App\Models\TanggalPelaksanaanKegiatan) {
+                    return (float) \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudget($record);
+                }
+                return 0.0;
+            })
+            ->tooltip('Klik untuk melihat rincian pencairan dana')
+            ->money('IDR', locale: 'id')
+            ->label('Budget')
+            ->action(self::getPreparationBudgetDetailsAction());
+    }
+
+    /**
      * Get the Filament action configuration to view detailed design event budgets in a modal.
      */
     public static function getDesignBudgetDetailsAction(): Action
@@ -574,7 +626,20 @@ class EventBudgetDetailsHelper
     public static function getPreparationBudgetDetailsAction(): Action
     {
         return Action::make('view_preparation_budget_details')
-            ->modalHeading('Detail Anggaran Persiapan Event')
+            ->modalHeading(function (?Model $record = null) {
+                if ($record instanceof \App\Models\ApprovalLpj) {
+                    $namaKegiatan = $record->tanggalFrekuensi?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Event';
+                    return "Detail Anggaran Persiapan (Pencairan) - {$namaKegiatan}";
+                }
+                if ($record instanceof \App\Models\TanggalFrekuensiPelaksanaanProject) {
+                    $namaKegiatan = $record->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Event';
+                    return "Detail Anggaran Persiapan (Pencairan) - {$namaKegiatan}";
+                }
+                if ($record instanceof \App\Models\TanggalPelaksanaanKegiatan) {
+                    return "Detail Anggaran Persiapan Event - {$record->nama_kegiatan}";
+                }
+                return 'Detail Anggaran Persiapan Event';
+            })
             ->modalWidth('7xl')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
@@ -589,21 +654,51 @@ class EventBudgetDetailsHelper
         if (!$record) {
             return [];
         }
-        $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
-            ? $record
-            : $record->tanggalPelaksanaanKegiatan;
 
-        $frekuensiIds = $event->tanggalFrekuensiPelaksanaanProject()->pluck('id')->toArray();
+        $frekuensi = null;
+        $event = null;
+
+        if ($record instanceof \App\Models\ApprovalLpj) {
+            $frekuensi = $record->tanggalFrekuensi;
+            $event = $frekuensi?->tanggalPelaksanaanKegiatan;
+        } elseif ($record instanceof \App\Models\TanggalFrekuensiPelaksanaanProject) {
+            $frekuensi = $record;
+            $event = $frekuensi->tanggalPelaksanaanKegiatan;
+        } elseif ($record instanceof \App\Models\TanggalPelaksanaanKegiatan) {
+            $event = $record;
+        } elseif (isset($record->tanggalPelaksanaanKegiatan)) {
+            $event = $record->tanggalPelaksanaanKegiatan;
+        }
+
+        if (!$event) {
+            return [
+                \Filament\Forms\Components\Placeholder::make('no_event')
+                    ->hiddenLabel()
+                    ->content('Data kegiatan / event tidak ditemukan.'),
+            ];
+        }
+
+        $isMultiTanggal = $event->frekuensi?->isMultiTanggal() ?? false;
+
+        if ($frekuensi && $isMultiTanggal) {
+            $frekuensiIds = [$frekuensi->id];
+        } else {
+            $frekuensiIds = $event->tanggalFrekuensiPelaksanaanProject()->pluck('id')->toArray();
+        }
 
         $pencairanItems = RincianItemPencairanAnggaran::query()
-            ->whereHas('pengajuanPencairanAnggaran', function ($q) use ($event, $frekuensiIds) {
+            ->whereHas('pengajuanPencairanAnggaran', function ($q) use ($event, $frekuensiIds, $frekuensi, $isMultiTanggal) {
                 $q->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
-                  ->where(function ($w) use ($event, $frekuensiIds) {
-                      $w->where('id_tanggal_pelaksanaan_kegiatan', $event->id);
-                      if (!empty($frekuensiIds)) {
-                          $w->orWhereIn('id_tgl_frekuensi', $frekuensiIds);
-                      }
-                  });
+                    ->where(function ($w) use ($event, $frekuensiIds, $frekuensi, $isMultiTanggal) {
+                        if ($frekuensi && $isMultiTanggal) {
+                            $w->where('id_tgl_frekuensi', $frekuensi->id);
+                        } else {
+                            $w->where('id_tanggal_pelaksanaan_kegiatan', $event->id);
+                            if (!empty($frekuensiIds)) {
+                                $w->orWhereIn('id_tgl_frekuensi', $frekuensiIds);
+                            }
+                        }
+                    });
             })
             ->with([
                 'pengajuanPencairanAnggaran.pengajuanAnggaranDiambil',
@@ -612,18 +707,28 @@ class EventBudgetDetailsHelper
             ])
             ->get();
 
-        $honorItems = HonorNonEkskur::query()
+        $honorQuery = HonorNonEkskur::query()
             ->where('id_tanggal_pelaksanaan_kegiatan', $event->id)
             ->whereHas('pengajuanHonor', function ($q) {
                 $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
-            })
-            ->with([
-                'pengajuanHonor',
-                'employee',
-                'anggaranProgramKerja.sumberDana',
-                'itemAnggaran.kategoriItemAnggaran',
-            ])
-            ->get();
+            });
+
+        if ($frekuensi && $isMultiTanggal && $frekuensi->tanggal_mulai) {
+            $monthNum = (int) \Carbon\Carbon::parse($frekuensi->tanggal_mulai)->format('n');
+            $monthName = \Carbon\Carbon::parse($frekuensi->tanggal_mulai)->translatedFormat('F');
+            $honorQuery->where(function ($hq) use ($monthNum, $monthName) {
+                $hq->whereMonth('tanggal', $monthNum)
+                    ->orWhere('bulan', (string) $monthNum)
+                    ->orWhere('bulan', $monthName);
+            });
+        }
+
+        $honorItems = $honorQuery->with([
+            'pengajuanHonor',
+            'employee',
+            'anggaranProgramKerja.sumberDana',
+            'itemAnggaran.kategoriItemAnggaran',
+        ])->get();
 
         $cashInItems = collect();
         if (!empty($frekuensiIds)) {
@@ -646,8 +751,8 @@ class EventBudgetDetailsHelper
                 $jenis = $item->pengajuanPencairanAnggaran?->jenis_pencairan_anggaran ?? '-';
                 $jumlahPengajuan = (float) $item->jumlah_pengajuan;
                 $effectiveJumlah = $jumlahPengajuan;
+                $badgeTitle = '';
                 $cashBadgeNote = '';
-
                 if ($jenis === 'Cash') {
                     $totalDiambil = (float) ($item->pengajuanPencairanAnggaran?->pengajuanAnggaranDiambil?->sum('jumlah_anggaran_yang_diambil') ?? 0);
                     $totalPencairan = (float) ($item->pengajuanPencairanAnggaran?->total_pencairan ?? 0);
@@ -668,9 +773,15 @@ class EventBudgetDetailsHelper
                         continue;
                     }
 
-                    $diambilFormatted = 'Rp ' . number_format($totalDiambil, 0, ',', '.');
-                    $totalPencairanFormatted = 'Rp ' . number_format($totalPencairan, 0, ',', '.');
-                    $cashBadgeNote = "<div style='font-size: 0.75rem; color: #059669; margin-top: 2px;'>Diambil: {$diambilFormatted} / {$totalPencairanFormatted}</div>";
+                    // Tampilkan catatan rincian hanya jika diambil bertahap/parsial (< 100%)
+                    if ($totalDiambil < $totalPencairan) {
+                        $diambilFormatted = 'Rp ' . number_format($totalDiambil, 0, ',', '.');
+                        $totalPencairanFormatted = 'Rp ' . number_format($totalPencairan, 0, ',', '.');
+                        $cashBadgeNote = "<div style='font-size: 0.75rem; color: #d97706; margin-top: 2px;'>Diambil Sebagian: {$diambilFormatted} / {$totalPencairanFormatted}</div>";
+                        $badgeTitle = "title='Dana cash baru diambil sebagian di kasir ({$diambilFormatted} / {$totalPencairanFormatted})'";
+                    } else {
+                        $badgeTitle = "title='Dana cash telah diambil penuh di kasir (100%)'";
+                    }
                 }
 
                 $grandTotalPencairan += $effectiveJumlah;
@@ -691,7 +802,7 @@ class EventBudgetDetailsHelper
                         <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>{$namaItem}</td>
                         <td style='padding: 12px; font-size: 0.875rem; color: #4b5563;'>{$keterangan}</td>
                         <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
-                            <span style='{$badgeStyle} padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$jenis}</span>
+                            <span style='{$badgeStyle} padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;' {$badgeTitle}>{$jenis}</span>
                             {$cashBadgeNote}
                         </td>
                         <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
@@ -1025,7 +1136,20 @@ class EventBudgetDetailsHelper
     public static function getReportingBudgetDetailsAction(): Action
     {
         return Action::make('view_reporting_budget_details')
-            ->modalHeading('Detail Anggaran Pelaporan Event')
+            ->modalHeading(function (?Model $record = null) {
+                if ($record instanceof \App\Models\ApprovalLpj) {
+                    $namaKegiatan = $record->tanggalFrekuensi?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Event';
+                    return "Detail Realisasi Anggaran LPJ - {$namaKegiatan}";
+                }
+                if ($record instanceof \App\Models\TanggalFrekuensiPelaksanaanProject) {
+                    $namaKegiatan = $record->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Event';
+                    return "Detail Realisasi Anggaran LPJ - {$namaKegiatan}";
+                }
+                if ($record instanceof \App\Models\TanggalPelaksanaanKegiatan) {
+                    return "Detail Anggaran Pelaporan Event - {$record->nama_kegiatan}";
+                }
+                return 'Detail Anggaran Pelaporan Event';
+            })
             ->modalWidth('7xl')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
@@ -1040,11 +1164,35 @@ class EventBudgetDetailsHelper
         if (!$record) {
             return [];
         }
-        $event = $record instanceof \App\Models\TanggalPelaksanaanKegiatan
-            ? $record
-            : $record->tanggalPelaksanaanKegiatan;
 
-        $frekuensiIds = $event->tanggalFrekuensiPelaksanaanProject()->pluck('id')->toArray();
+        $frekuensi = null;
+        $event = null;
+
+        if ($record instanceof \App\Models\ApprovalLpj) {
+            $frekuensi = $record->tanggalFrekuensi;
+            $event = $frekuensi?->tanggalPelaksanaanKegiatan;
+        } elseif ($record instanceof \App\Models\TanggalFrekuensiPelaksanaanProject) {
+            $frekuensi = $record;
+            $event = $frekuensi->tanggalPelaksanaanKegiatan;
+        } elseif ($record instanceof \App\Models\TanggalPelaksanaanKegiatan) {
+            $event = $record;
+        } elseif (isset($record->tanggalPelaksanaanKegiatan)) {
+            $event = $record->tanggalPelaksanaanKegiatan;
+        }
+
+        if (!$event) {
+            return [
+                \Filament\Forms\Components\Placeholder::make('no_event')
+                    ->hiddenLabel()
+                    ->content('Data kegiatan / event tidak ditemukan.'),
+            ];
+        }
+
+        if ($frekuensi) {
+            $frekuensiIds = [$frekuensi->id];
+        } else {
+            $frekuensiIds = $event->tanggalFrekuensiPelaksanaanProject()->pluck('id')->toArray();
+        }
 
         $realisasiItems = collect();
         if (!empty($frekuensiIds)) {
@@ -1061,7 +1209,7 @@ class EventBudgetDetailsHelper
                 ->get();
         }
 
-        $honorItems = HonorNonEkskur::query()
+        $honorQuery = HonorNonEkskur::query()
             ->where('id_tanggal_pelaksanaan_kegiatan', $event->id)
             ->whereHas('pengajuanHonor', function ($q) {
                 $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
@@ -1071,8 +1219,19 @@ class EventBudgetDetailsHelper
                 'employee',
                 'anggaranProgramKerja.sumberDana',
                 'itemAnggaran.kategoriItemAnggaran',
-            ])
-            ->get();
+            ]);
+
+        if ($frekuensi && $event->frekuensi?->isMultiTanggal()) {
+            $bulanFrekuensi = $frekuensi->tanggal_mulai ? (int) \Carbon\Carbon::parse($frekuensi->tanggal_mulai)->format('n') : null;
+            if ($bulanFrekuensi) {
+                $honorQuery->where(function ($hq) use ($bulanFrekuensi) {
+                    $hq->where('bulan', $bulanFrekuensi)
+                       ->orWhereMonth('tanggal', $bulanFrekuensi);
+                });
+            }
+        }
+
+        $honorItems = $honorQuery->get();
 
         $cashInItems = collect();
         $defisitItems = collect();
@@ -1396,7 +1555,11 @@ class EventBudgetDetailsHelper
             ";
         }
 
-        $pencairanCair = BudgetPhaseCalculator::getPersiapanBudget($event);
+        if ($frekuensi) {
+            $pencairanCair = \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($frekuensi);
+        } else {
+            $pencairanCair = BudgetPhaseCalculator::getPersiapanBudget($event);
+        }
 
         $totalPreparationGross = $pencairanCair + $grandTotalHonor;
         $totalPreparationNet = max(0.0, $totalPreparationGross - $grandTotalCashIn + $grandTotalDefisit);

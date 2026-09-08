@@ -16,6 +16,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use App\Filament\Filters\BulanSelectFilter;
+use App\Filament\Filters\OrganizationSelectFilter;
+use App\Filament\Filters\QuartalSelectFilter;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Support\HtmlString;
@@ -98,6 +101,9 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 'Submitted to Finance' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-list')
                     ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)->count()),
+                'Eskalasi ED' => Tab::make()
+                    ->icon('heroicon-m-clipboard-document-list')
+                    ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR)->count()),
                 'Approved' => Tab::make()
                     ->icon('heroicon-m-clipboard-document-check')
                     ->badge(ApprovalLpjModel::query()->where('status_approved', StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR)->count()),
@@ -122,22 +128,36 @@ class ApprovalLpj extends Page implements HasActions, HasTable
         }
 
         // Default: Kepala Unit
-        $orgId = $user?->id_organization;
+        $orgIds = $user?->organizationIds() ?? ($user?->id_organization ? [$user->id_organization] : []);
+        $applyOrgFilter = function ($q) use ($user, $orgIds) {
+            if ($user && !$user->hasAnyRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+                $q->whereIn('id_organization', $orgIds);
+            }
+        };
+
         return [
             'Submitted' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(
                     ApprovalLpjModel::query()
                         ->where('status_approved', StatusApprovalProposal::DIAJUKAN)
-                        ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
+                        ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', $applyOrgFilter)
+                        ->count()
+                ),
+            'Eskalasi ED' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-list')
+                ->badge(
+                    ApprovalLpjModel::query()
+                        ->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR)
+                        ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', $applyOrgFilter)
                         ->count()
                 ),
             'Approved' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR, StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR])
-                        ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
+                        ->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR])
+                        ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', $applyOrgFilter)
                         ->count()
                 ),
             'Rejected' => Tab::make()
@@ -145,7 +165,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->badge(
                     ApprovalLpjModel::query()
                         ->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT)
-                        ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId))
+                        ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', $applyOrgFilter)
                         ->count()
                 ),
         ];
@@ -163,6 +183,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
         if ($user?->hasRole('KEUANGAN')) {
             match ($this->activeTab) {
                 'Submitted to Finance' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                'Eskalasi ED' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR),
                 'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR),
                 'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_FINANCE),
                 default => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
@@ -176,12 +197,15 @@ class ApprovalLpj extends Page implements HasActions, HasTable
             };
         } else {
             // Kepala Unit
-            $orgId = $user?->id_organization;
-            $query->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
+            $orgIds = $user?->organizationIds() ?? ($user?->id_organization ? [$user->id_organization] : []);
+            if ($user && !$user->hasAnyRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+                $query->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->whereIn('id_organization', $orgIds));
+            }
 
             match ($this->activeTab) {
                 'Submitted' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
-                'Approved' => $query->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR, StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR]),
+                'Eskalasi ED' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR),
+                'Approved' => $query->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR]),
                 'Rejected' => $query->where('status_approved', StatusApprovalProposal::DIREJECT_KEPALA_UNIT),
                 default => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
             };
@@ -213,23 +237,8 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->alignCenter()
                     ->label('Tanggal pelaksanaan')
                     ->sortable(),
-                TextColumn::make('budget_cair')
-                    ->label('Budget')
-                    ->getStateUsing(function (Model $record) {
-                        if (!$record->tanggalFrekuensi) {
-                            return 0;
-                        }
-                        return \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record->tanggalFrekuensi);
-                    })
-                    ->money('IDR', locale: 'id'),
-                TextColumn::make('total_lpj')
-                    ->getStateUsing(function (Model $record) {
-                        return $record->tanggalFrekuensi->realisasiAnggaran()->sum('total');
-                    })
-                    ->tooltip('Klik untuk melihat rincian realisasi')
-                    ->money('IDR', locale: 'id')
-                    ->label('Total LPJ')
-                    ->action(self::getLpjDetailsAction()),
+                \App\Utils\Event\EventBudgetDetailsHelper::getPreparationBudgetTableColumn(),
+                \App\Utils\Event\EventBudgetDetailsHelper::getLpjTableColumn(),
                 TextColumn::make('status_approved')
                     ->label('Status approval')
                     ->description(fn(Model $record) => $record->catatan ? "Catatan: {$record->catatan}" : null)
@@ -321,6 +330,15 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         }
                         return 'gray';
                     })
+            ])
+            ->filters([
+                OrganizationSelectFilter::make()
+                    ->forRelationship('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', 'id_organization'),
+                QuartalSelectFilter::make()
+                    ->forRelationship('tanggalFrekuensi', 'tanggal_mulai')
+                    ->withoutDefault(),
+                BulanSelectFilter::make()
+                    ->forEventSchedule('tanggalFrekuensi', 'tanggal_mulai'),
             ])
             ->recordActions([
                 Action::make('approve_lpj')
@@ -454,112 +472,5 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             ->send();
                     }),
             ]);
-    }
-
-    public static function getLpjDetailsAction(): Action
-    {
-        return Action::make('view_lpj_details')
-            ->modalHeading('Detail Realisasi Anggaran LPJ')
-            ->modalWidth('7xl')
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel('Tutup')
-            ->schema(function (Model $record) {
-                $frekuensi = $record->tanggalFrekuensi;
-                $realisasiItems = $frekuensi->realisasiAnggaran()
-                    ->with([
-                        'itemAnggaran.kategoriItemAnggaran',
-                        'notaRealisasiAnggaran',
-                        'satuanKuantitas',
-                        'satuanFrekuensi',
-                        'satuanVolume',
-                    ])
-                    ->get();
-
-                if ($realisasiItems->isEmpty()) {
-                    return [
-                        \Filament\Forms\Components\Placeholder::make('no_realisasi')
-                            ->hiddenLabel()
-                            ->content('LPJ ini tidak memiliki detail realisasi anggaran.'),
-                    ];
-                }
-
-                $rows = '';
-                $grandTotalRealisasi = 0;
-
-                foreach ($realisasiItems as $item) {
-                    $total = $item->total;
-                    $grandTotalRealisasi += $total;
-
-                    $kategori = $item->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? '-';
-                    $namaItem = $item->itemAnggaran?->nama_item_anggaran ?? '-';
-                    $syncBadge = $item->id_pencairan_anggaran ? "<span style='background-color: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; margin-left: 6px;'>Auto-Sync Transfer</span>" : "";
-                    $keterangan = $item->keterangan ? "<div style='font-size: 0.75rem; color: #6b7280; margin-top: 2px;'>{$item->keterangan}</div>" : "";
-
-                    $q1 = "{$item->q1_kuantitas} " . ($item->satuanKuantitas?->satuan_kuantitas ?? '');
-                    $q2 = "{$item->q2_frekuensi} " . ($item->satuanFrekuensi?->satuan_frekuensi ?? '');
-                    $q3 = "{$item->q3_volume} " . ($item->satuanVolume?->satuan_volume ?? '');
-
-                    $harga = 'Rp ' . number_format($item->harga_satuan, 0, ',', '.');
-                    $nota = $item->notaRealisasiAnggaran?->nama_nota ?? '-';
-
-                    $totalFormatted = 'Rp ' . number_format($total, 0, ',', '.');
-
-                    $rows .= "
-                        <tr style='border-bottom: 1px solid #e5e7eb;'>
-                            <td style='padding: 12px; font-size: 0.875rem; color: #374151;'>{$kategori}</td>
-                            <td style='padding: 12px; font-size: 0.875rem; color: #1f2937; font-weight: 500;'>
-                                <div>{$namaItem} {$syncBadge}</div>
-                                {$keterangan}
-                            </td>
-                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q1}</td>
-                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q2}</td>
-                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>{$q3}</td>
-                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: right;'>{$harga}</td>
-                            <td style='padding: 12px; font-size: 0.875rem; color: #4b5563; text-align: center;'>
-                                <span style='background-color: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 500;'>{$nota}</span>
-                            </td>
-                            <td style='padding: 12px; font-size: 0.875rem; color: #111827; text-align: right; font-weight: bold;'>
-                                {$totalFormatted}
-                            </td>
-                        </tr>
-                    ";
-                }
-
-                $grandTotalFormatted = 'Rp ' . number_format($grandTotalRealisasi, 0, ',', '.');
-
-                $tableHtml = "
-                    <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
-                        <table style='width: 100%; border-collapse: collapse; text-align: left;'>
-                            <thead>
-                                <tr style='background-color: #f9fafb; border-bottom: 2px solid #e5e7eb;'>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Kategori</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase;'>Item Anggaran</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q1</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q2</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Q3</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Harga</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: center;'>Nota</th>
-                                    <th style='padding: 12px; font-size: 0.75rem; font-weight: bold; color: #4b5563; text-transform: uppercase; text-align: right;'>Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {$rows}
-                                <tr style='background-color: #f9fafb; border-top: 2px solid #e5e7eb;'>
-                                    <td colspan='7' style='padding: 16px 12px; font-size: 1rem; font-weight: bold; color: #374151; text-align: right;'>Total Realisasi:</td>
-                                    <td style='padding: 16px 12px; font-size: 1.125rem; font-weight: 800; color: #111827; text-align: right;'>
-                                        <div>{$grandTotalFormatted}</div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                ";
-
-                return [
-                    \Filament\Forms\Components\Placeholder::make('realisasi_table')
-                        ->hiddenLabel()
-                        ->content(new HtmlString($tableHtml)),
-                ];
-            });
     }
 }

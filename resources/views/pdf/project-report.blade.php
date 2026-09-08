@@ -494,7 +494,7 @@
                 <td colspan="11" class="text-right">TOTAL REALISASI PROJECT:</td>
                 <td class="text-right">Rp {{ number_format($grandTotalRealisasi, 0, ',', '.') }}</td>
             </tr>
-            <tr style="font-weight: bold; background-color: #f2f2f2; color: {{ $diffProject >= 0 ? '#16a34a' : '#dc2626' }};">
+            <tr style="font-weight: bold; background-color: #f2f2f2; color: #000;">
                 <td colspan="11" class="text-right">SURPLUS / DEFISIT:</td>
                 <td class="text-right">Rp {{ number_format($diffProject, 0, ',', '.') }}</td>
             </tr>

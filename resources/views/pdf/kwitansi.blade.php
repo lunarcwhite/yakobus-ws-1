@@ -144,7 +144,7 @@
                     </div>
                 </td>
                 <td style="vertical-align: top; text-align: right; padding-right: 5px;">
-                    <img width="95px" src="{{ public_path('images/santoyakobuskwitansilogo.png') }}" alt="Logo">
+                    <img width="95px" src="{{ public_path('images/santoyakobuskwitansilogo-bw.png') }}" alt="Logo">
                 </td>
             </tr>
         </table>

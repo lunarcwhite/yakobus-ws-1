@@ -13,7 +13,7 @@
         body {
             font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
             font-size: 11px;
-            color: #1e293b;
+            color: #000;
             margin: 0;
             padding: 0;
             background-color: #fff;
@@ -30,30 +30,31 @@
         }
 
         .card-cell {
-            background-color: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
-            padding: 12px 15px;
+            background-color: #fff;
+            border: 1px solid #000;
+            border-radius: 4px;
+            padding: 10px 12px;
             vertical-align: top;
         }
 
         .card-label {
             font-size: 9px;
             font-weight: bold;
-            color: #64748b;
+            color: #000;
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            margin-bottom: 5px;
+            margin-bottom: 4px;
         }
 
         .card-value {
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
-            color: #0f172a;
+            color: #000;
         }
 
         .card-value.highlight {
-            color: #0284c7;
+            color: #000;
+            font-weight: bold;
         }
 
         .font-mono {
@@ -64,39 +65,43 @@
         .main-table {
             width: 100%;
             border-collapse: collapse;
-            border: 1px solid #cbd5e1;
+            border: 1px solid #000;
         }
 
         .main-table th {
-            background-color: #1e293b;
-            color: #ffffff;
+            background-color: #f2f2f2;
+            color: #000;
             font-weight: bold;
             text-transform: uppercase;
-            font-size: 10px;
+            font-size: 9px;
             letter-spacing: 0.5px;
-            border: 1px solid #334155;
-            padding: 8px 6px;
+            border: 1px solid #000;
+            padding: 6px 4px;
         }
 
         .main-table td {
-            border: 1px solid #e2e8f0;
-            padding: 8px 6px;
+            border: 1px solid #000;
+            padding: 6px 4px;
             vertical-align: middle;
-            font-size: 11px;
+            font-size: 10px;
+            color: #000;
         }
 
         /* Zebra Stripe Rows */
         .main-table tbody tr:nth-child(even) {
-            background-color: #f8fafc;
+            background-color: #fafafa;
         }
 
         /* Title / Main Table Header */
         .header-title-row th {
-            background-color: #0f172a;
-            font-size: 12px;
+            background-color: #e5e5e5;
+            color: #000;
+            font-size: 11px;
+            font-weight: bold;
             letter-spacing: 1px;
-            padding: 12px;
-            border-bottom: 2px solid #1e293b;
+            padding: 8px;
+            border: 1px solid #000;
+            border-bottom: 2px solid #000;
         }
 
         .text-center {
@@ -117,10 +122,12 @@
 
         /* Footer styling */
         .main-table tfoot tr td {
-            background-color: #f1f5f9;
-            border-top: 2px solid #cbd5e1;
-            padding: 10px 6px;
+            background-color: #f2f2f2;
+            border-top: 2px solid #000;
+            border: 1px solid #000;
+            padding: 8px 6px;
             font-size: 11px;
+            color: #000;
         }
     </style>
 </head>
@@ -148,7 +155,7 @@
     <table class="main-table">
         <thead>
             <tr class="header-title-row">
-                <th colspan="11" class="text-center" style="padding: 10px;">ANGGARAN DETAIL</th>
+                <th colspan="11" class="text-center" style="padding: 8px;">ANGGARAN DETAIL</th>
             </tr>
 
             <tr class="header-blue">
@@ -181,10 +188,10 @@
             @endphp
             <tr>
                 <td>
-                    <div style="font-weight: bold; color: #0f172a;">{{ $item->itemAnggaran->nama_item_anggaran ?? 'Item' }}</div>
+                    <div style="font-weight: bold; color: #000;">{{ $item->itemAnggaran->nama_item_anggaran ?? 'Item' }}</div>
                 </td>
                 <td>
-                    <div style="color: #475569;">{{ $item->keterangan }}</div>
+                    <div style="color: #000;">{{ $item->keterangan }}</div>
                 </td>
                 
                 <!-- Kuantitas -->
@@ -205,7 +212,7 @@
                 </td>
 
                 <!-- Jumlah Total Item -->
-                <td class="text-right currency text-bold" style="color: #0f172a;">
+                <td class="text-right currency text-bold" style="color: #000;">
                     Rp{{ number_format($item->total, 0, ',', '.') }}
                 </td>
 
@@ -223,7 +230,7 @@
         <tfoot>
             <tr>
                 <td colspan="9" class="text-bold">Total</td>
-                <td class="text-right text-bold currency" style="color: #0284c7; font-size: 12px;">
+                <td class="text-right text-bold currency" style="color: #000; font-size: 11px;">
                     Rp{{ number_format($totalAnggaran, 0, ',', '.') }}
                 </td>
                 <td></td>
