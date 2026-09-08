@@ -40,10 +40,14 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
     protected static ?string $label = 'Linimasa event';
 
+    protected $listeners = [
+        'linimasaUpdated' => '$refresh',
+    ];
+
     public function isReadOnly(): bool
     {
         $employeeId = auth()->user()?->employee?->id;
-        if ($employeeId && $employeeId == $this->ownerRecord->id_employee) {
+        if (($employeeId && $employeeId == $this->ownerRecord->id_employee) || auth()->user()?->hasRole('SUPER_ADMIN')) {
             return false;
         }
         return true;
@@ -184,20 +188,15 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 TextColumn::make('rencana_selesai')
                     ->date('d M Y')
                     ->color(function ($record) {
-                        // Jika sudah selesai, beri warna hijau (opsional) atau kembalikan null
                         if ($record->status) {
                             return 'success';
                         }
 
-                        if (!$record->rencana_selesai) {
+                        $daysLeft = $this->getDaysLeftForRecord($record);
+
+                        if ($daysLeft === null) {
                             return null;
                         }
-
-                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
-                        $now = \Carbon\Carbon::now();
-
-                        // Menghitung sisa hari (negatif jika sudah lewat)
-                        $daysLeft = $now->diffInDays($deadline, false);
 
                         if ($daysLeft < 0) {
                             return 'danger'; // Terlewat (Overdue) -> Merah
@@ -208,12 +207,11 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         return null; // Masih lama -> Warna standar
                     })
                     ->icon(function ($record) {
-                        if ($record->status || !$record->rencana_selesai) {
+                        $daysLeft = $this->getDaysLeftForRecord($record);
+
+                        if ($daysLeft === null) {
                             return null;
                         }
-
-                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
-                        $daysLeft = \Carbon\Carbon::now()->diffInDays($deadline, false);
 
                         if ($daysLeft < 0) {
                             return 'heroicon-m-x-circle'; // Ikon silang merah
@@ -224,12 +222,11 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         return null;
                     })
                     ->tooltip(function ($record) {
-                        if ($record->status || !$record->rencana_selesai) {
+                        $daysLeft = $this->getDaysLeftForRecord($record);
+
+                        if ($daysLeft === null) {
                             return null;
                         }
-
-                        $deadline = \Carbon\Carbon::parse($record->rencana_selesai)->endOfDay();
-                        $daysLeft = (int) \Carbon\Carbon::now()->diffInDays($deadline, false);
 
                         if ($daysLeft < 0) {
                             return "Terlambat " . abs($daysLeft) . " hari!";
@@ -311,9 +308,9 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                             ->icon('heroicon-o-arrow-down-tray')
                             ->color('primary')
                             ->action(function ($record) {
-                                $path = storage_path('app/public/' . $record->url_file);
+                                $disk = Storage::disk('public');
 
-                                if (! file_exists($path)) {
+                                if (! $disk->exists($record->url_file)) {
                                     Notification::make()
                                         ->title('File tidak ditemukan')
                                         ->danger()
@@ -323,7 +320,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                                 }
 
                                 return response()
-                                    ->download($path);
+                                    ->download($disk->path($record->url_file));
                             }),
                     ]),
                 EditAction::make()
@@ -385,45 +382,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
         $minTanggal = Carbon::parse($tanggalMulai)->subMonth();
         $maxTanggal = Carbon::parse($tanggalSelesai)->subWeek();
 
-        // Menambahkan slug berdasarkan mapping route dengan mengganti {record} menjadi $tanggalId
-        $additionalTasks = [
-            [
-                'kegiatan' => 'Membuat rincian daftar peserta',
-                'output' => 'Daftar peserta event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=peserta"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar panitia',
-                'output' => 'Daftar panitia event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=panitia"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar materi event',
-                'output' => 'Materi event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=materi"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar SDM non panitia',
-                'output' => 'Daftar SDM non panitia event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=sdm"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar kebutuhan',
-                'output' => 'Daftar kebutuhan event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar rundown',
-                'output' => 'Daftar rundown event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=rundown"
-            ],
-        ];
+        $additionalTasks = $this->getDefaultAdditionalTasks($tanggalId);
 
 
         foreach ($additionalTasks as $task) {
@@ -483,44 +442,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
         app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
 
-        $additionalTasks = [
-            [
-                'kegiatan' => 'Membuat rincian daftar peserta',
-                'output' => 'Daftar peserta event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=peserta"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar panitia',
-                'output' => 'Daftar panitia event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=panitia"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar materi event',
-                'output' => 'Materi event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=materi"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar SDM non panitia',
-                'output' => 'Daftar SDM non panitia event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=sdm"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar kebutuhan',
-                'output' => 'Daftar kebutuhan event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
-            ],
-            [
-                'kegiatan' => 'Validasi daftar rundown',
-                'output' => 'Daftar rundown event',
-                'input_phase' => 'Preparation',
-                'slug' => "{$tanggalId}/persiapan?relation=rundown"
-            ],
-        ];
+        $additionalTasks = $this->getDefaultAdditionalTasks($tanggalId);
 
         // Ambil semua kegiatan yang SUDAH ADA untuk event ini DALAM 1 QUERY
         $existingTaskNames = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
@@ -540,10 +462,8 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
         // 4. Proses Pengecekan & Pemulihan
         foreach ($additionalTasks as $task) {
-
             // Cek menggunakan PHP In-Array (Mencegah query database berulang)
             if (! in_array($task['kegiatan'], $existingTaskNames)) {
-
                 LinimasaEventFrekuensi::create([
                     'kegiatan' => $task['kegiatan'],
                     'id_tgl_frekuensi' => $tanggalId,
@@ -567,17 +487,21 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             ->where('input_phase', 'Preparation')
             ->get();
 
-        foreach ($linimasaParentList as $linimasa) {
-            $exists = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
-                ->where(function ($q) use ($linimasa) {
-                    if ($linimasa->id_aktivitas_kunci) {
-                        $q->where('id_aktivitas_kunci', $linimasa->id_aktivitas_kunci);
-                    } else {
-                        $q->where('kegiatan', $linimasa->kegiatan);
-                    }
-                })->exists();
+        $existingAktivitasIds = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+            ->whereNotNull('id_aktivitas_kunci')
+            ->pluck('id_aktivitas_kunci')
+            ->toArray();
 
-            if (! $exists) {
+        $existingKegiatanAll = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+            ->pluck('kegiatan')
+            ->toArray();
+
+        foreach ($linimasaParentList as $linimasa) {
+            $isAlreadyExists = $linimasa->id_aktivitas_kunci
+                ? in_array($linimasa->id_aktivitas_kunci, $existingAktivitasIds)
+                : in_array($linimasa->kegiatan, $existingKegiatanAll);
+
+            if (! $isAlreadyExists) {
                 $data = $linimasa->toArray();
                 unset($data['id'], $data['id_tanggal_pelaksanaan_kegiatan'], $data['created_at'], $data['updated_at']);
                 $data['id_tgl_frekuensi'] = $tanggalId;
@@ -586,6 +510,10 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 $data['id_employee'] = $employeeId;
 
                 LinimasaEventFrekuensi::create($data);
+                if ($linimasa->id_aktivitas_kunci) {
+                    $existingAktivitasIds[] = $linimasa->id_aktivitas_kunci;
+                }
+                $existingKegiatanAll[] = $linimasa->kegiatan;
                 $restoredCount++;
             }
         }
@@ -602,11 +530,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 ->get();
 
             foreach ($aktivitasKunciList as $aktivitas) {
-                $exists = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
-                    ->where('id_aktivitas_kunci', $aktivitas->id)
-                    ->exists();
-
-                if (! $exists) {
+                if (! in_array($aktivitas->id, $existingAktivitasIds)) {
                     LinimasaEventFrekuensi::create([
                         'id_tgl_frekuensi' => $tanggalId,
                         'id_aktivitas_kunci' => $aktivitas->id,
@@ -618,6 +542,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         'status' => 0,
                         'input_phase' => 'Preparation'
                     ]);
+                    $existingAktivitasIds[] = $aktivitas->id;
                     $restoredCount++;
                 }
             }
@@ -635,5 +560,62 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 ->info()
                 ->send();
         }
+    }
+
+    protected function getDefaultAdditionalTasks(int $tanggalId): array
+    {
+        return [
+            [
+                'kegiatan' => 'Membuat rincian daftar peserta',
+                'output' => 'Daftar peserta event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=peserta",
+            ],
+            [
+                'kegiatan' => 'Validasi daftar panitia',
+                'output' => 'Daftar panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=panitia",
+            ],
+            [
+                'kegiatan' => 'Validasi daftar materi event',
+                'output' => 'Materi event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=materi",
+            ],
+            [
+                'kegiatan' => 'Validasi daftar SDM non panitia',
+                'output' => 'Daftar SDM non panitia event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=sdm",
+            ],
+            [
+                'kegiatan' => 'Validasi daftar kebutuhan',
+                'output' => 'Daftar kebutuhan event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=kebutuhan",
+            ],
+            [
+                'kegiatan' => 'Validasi daftar rundown',
+                'output' => 'Daftar rundown event',
+                'input_phase' => 'Preparation',
+                'slug' => "{$tanggalId}/persiapan?relation=rundown",
+            ],
+        ];
+    }
+
+    private function getDaysLeftForRecord($record): ?int
+    {
+        if ($record->status || !$record->rencana_selesai) {
+            return null;
+        }
+
+        if (isset($record->_daysLeft)) {
+            return $record->_daysLeft;
+        }
+
+        $deadline = Carbon::parse($record->rencana_selesai)->endOfDay();
+
+        return $record->_daysLeft = (int) Carbon::now()->diffInDays($deadline, false);
     }
 }

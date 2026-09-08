@@ -22,7 +22,7 @@ use Illuminate\Support\HtmlString;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Actions\Action;
 use Filament\Actions\ReplicateAction;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 
 class PenggunaanAnggaranRelationManager extends RelationManager
 {
@@ -32,9 +32,15 @@ class PenggunaanAnggaranRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->employee && (auth()->user()->employee->id == $this->ownerRecord->id_employee || auth()->user()->hasRole('SUPER_ADMIN'))) {
+        $user = auth()->user();
+        if ($user->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
+        if ($user->employee && $user->employee->id == $this->ownerRecord->id_employee) {
+            return false;
+        }
+
         return true;
     }
 
@@ -190,6 +196,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn(Builder $query) => $query->with('notaPenggunaanAnggaran'))
             ->recordTitleAttribute('jenis_pembayaran')
             ->columns([
                 TextColumn::make('tanggal_event')

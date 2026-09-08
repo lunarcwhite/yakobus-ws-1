@@ -55,19 +55,11 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee) {
+        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
         return true;
-        if ($this->getOwnerRecord()->submitted_at !== null) {
-            return true;
-        }
-
-        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
-            ->where('kegiatan', 'Validasi daftar materi event')
-            ->first();
-
-        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema
@@ -190,9 +182,9 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
                             ->icon('heroicon-o-arrow-down-tray') // Swapped to the standard heroicon v2 download icon
                             ->color('primary')
                             ->action(function ($record) {
-                                $path = storage_path('app/public/' . $record->attachment);
+                                $disk = Storage::disk('public');
 
-                                if (! file_exists($path)) {
+                                if (! $disk->exists($record->attachment)) {
                                     Notification::make()
                                         ->title('File tidak ditemukan')
                                         ->danger()
@@ -202,7 +194,7 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
                                 }
 
                                 return response()
-                                    ->download($path);
+                                    ->download($disk->path($record->attachment));
                             }),
                     ]),
                 EditAction::make()

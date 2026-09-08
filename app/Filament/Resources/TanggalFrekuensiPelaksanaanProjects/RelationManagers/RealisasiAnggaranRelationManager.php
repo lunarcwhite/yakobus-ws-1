@@ -25,7 +25,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Tables\Columns\Summarizers\Summarizer;
 use Illuminate\Support\HtmlString;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use App\Utils\Budget\LpjBudgetHelper;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Notifications\Notification;
@@ -37,14 +37,9 @@ class RealisasiAnggaranRelationManager extends RelationManager
     protected static ?string $title = 'Realisasi Budget';
 
     protected $listeners = [
-        'lpjSubmitted' => 'refreshRelation',
-        'refreshRelation' => 'refreshRelation',
+        'lpjSubmitted' => '$refresh',
+        'refreshRelation' => '$refresh',
     ];
-
-    public function refreshRelation()
-    {
-        $this->getOwnerRecord()->refresh();
-    }
 
     public function isReadOnly(): bool
     {
@@ -82,16 +77,15 @@ class RealisasiAnggaranRelationManager extends RelationManager
             ->badge(
                 function () use ($ownerRecord) {
                     if (auth()->user()?->employee?->id == $ownerRecord->id_employee) {
-                        return $ownerRecord->realisasiAnggaran->sum(function ($realisasi) {
-                            return $realisasi?->catatanRealisasi()->where('status', \App\Enums\StatusCatatan::AKTIF)->count() ?? 0;
-                        });
+                        $count = \App\Models\CatatanRealisasi::whereHas('realisasiAnggaran', function ($q) use ($ownerRecord) {
+                            $q->where('id_tanggal_frekuensi_pelaksanaan_project', $ownerRecord->id);
+                        })->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
                     } else {
-                        return $ownerRecord->realisasiAnggaran->sum(function ($realisasi) {
-                            return $realisasi->catatanRealisasi->sum(function ($catatan) {
-                                return $catatan?->balasanCatatanRealisasi()->where('status', 1)->count() ?? 0;
-                            });
-                        });
+                        $count = \App\Models\BalasanCatatanRealisasi::whereHas('catatanRealisasi.realisasiAnggaran', function ($q) use ($ownerRecord) {
+                            $q->where('id_tanggal_frekuensi_pelaksanaan_project', $ownerRecord->id);
+                        })->where('status', 1)->count();
                     }
+                    return $count > 0 ? $count : null;
                 }
             )
             ->badgeColor('info')
@@ -165,6 +159,15 @@ class RealisasiAnggaranRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn(Builder $query) => $query->with([
+                'itemAnggaran.kategoriItemAnggaran',
+                'satuanKuantitas',
+                'satuanFrekuensi',
+                'satuanVolume',
+                'notaRealisasiAnggaran',
+                'catatanRealisasi.balasanCatatanRealisasi.user',
+                'catatanRealisasi.user',
+            ]))
             ->recordTitleAttribute('keterangan')
             ->columns([
                 SelectColumn::make('id_nota_realisasi_anggaran')
@@ -306,9 +309,14 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->icon('heroicon-m-pencil-square')
                     ->iconButton()
                     ->badge(function (Model $record) {
-                        $countCatatan = $record->catatanRealisasi()->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
-                        $countBalasan = $record->catatanRealisasi->sum(function ($catatan) {
-                            return $catatan->balasanCatatanRealisasi()->where('status', 1)->count();
+                        $catatans = $record->relationLoaded('catatanRealisasi')
+                            ? $record->catatanRealisasi
+                            : $record->catatanRealisasi()->with('balasanCatatanRealisasi')->get();
+                        $countCatatan = $catatans->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
+                        $countBalasan = $catatans->sum(function ($catatan) {
+                            return $catatan->relationLoaded('balasanCatatanRealisasi')
+                                ? $catatan->balasanCatatanRealisasi->where('status', 1)->count()
+                                : $catatan->balasanCatatanRealisasi()->where('status', 1)->count();
                         });
                         $total = $countCatatan + $countBalasan;
                         return $total > 0 ? $total : null;
@@ -438,16 +446,25 @@ class RealisasiAnggaranRelationManager extends RelationManager
 
                 Action::make('answer_notes')
                     ->visible(function ($record) {
-                        return auth()->user()?->employee?->id == $this->getOwnerRecord()->id_employee
-                            && $record->catatanRealisasi()->exists();
+                        if (auth()->user()?->employee?->id != $this->getOwnerRecord()->id_employee) {
+                            return false;
+                        }
+                        return $record->relationLoaded('catatanRealisasi')
+                            ? $record->catatanRealisasi->isNotEmpty()
+                            : $record->catatanRealisasi()->exists();
                     })
                     ->hiddenLabel()
                     ->icon('heroicon-m-pencil-square')
                     ->iconButton()
                     ->badge(function (Model $record) {
-                        $countCatatan = $record->catatanRealisasi()->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
-                        $countBalasan = $record->catatanRealisasi->sum(function ($catatan) {
-                            return $catatan->balasanCatatanRealisasi()->where('status', 1)->count();
+                        $catatans = $record->relationLoaded('catatanRealisasi')
+                            ? $record->catatanRealisasi
+                            : $record->catatanRealisasi()->with('balasanCatatanRealisasi')->get();
+                        $countCatatan = $catatans->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
+                        $countBalasan = $catatans->sum(function ($catatan) {
+                            return $catatan->relationLoaded('balasanCatatanRealisasi')
+                                ? $catatan->balasanCatatanRealisasi->where('status', 1)->count()
+                                : $catatan->balasanCatatanRealisasi()->where('status', 1)->count();
                         });
                         $total = $countCatatan + $countBalasan;
                         return $total > 0 ? $total : null;

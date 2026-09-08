@@ -31,9 +31,15 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
+        $user = auth()->user();
+        if ($user->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
+        if ($user->employee && $user->employee->id == $this->ownerRecord->id_employee) {
+            return false;
+        }
+
         return true;
     }
 
@@ -78,6 +84,7 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                     ->label('Sinkronisasi data tujuan event')
                     ->icon('heroicon-m-arrow-path')
                     ->button()
+                    ->hidden(fn() => $this->isReadOnly())
                     ->action(function () {
                         $record = $this->getOwnerRecord();
 
@@ -142,6 +149,7 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->visible(fn() => !$this->isReadOnly())
                     ->after(fn() => $this->updateLinimasa()),
             ])
             ->recordActions([
@@ -151,7 +159,7 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                     ->icon('heroicon-o-document-magnifying-glass')
                     ->modalHeading('Preview Lampiran')
                     ->modalContent(fn($record): View => view('filament.components.attachment-preview', [
-                        'url' => Storage::url($record->attachment),
+                        'url' => Storage::disk('public')->url($record->attachment),
                         'title' => $record->tujuan_event ?? 'Tujuan Event',
                     ]))
                     ->modalSubmitAction(false)
@@ -162,9 +170,8 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                             ->icon('heroicon-o-arrow-down-tray')
                             ->color('primary')
                             ->action(function ($record) {
-                                $path = storage_path('app/public/' . $record->attachment);
-
-                                if (! file_exists($path)) {
+                                $disk = Storage::disk('public');
+                                if (! $disk->exists($record->attachment)) {
                                     Notification::make()
                                         ->title('File tidak ditemukan')
                                         ->danger()
@@ -173,13 +180,14 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                                     return;
                                 }
 
-                                return response()
-                                    ->download($path);
+                                return response()->download($disk->path($record->attachment));
                             }),
                     ]),
                 EditAction::make()
+                    ->visible(fn() => !$this->isReadOnly())
                     ->after(fn() => $this->updateLinimasa()),
                 DeleteAction::make()
+                    ->visible(fn() => !$this->isReadOnly())
                     ->after(fn() => $this->updateLinimasa()),
             ]);
     }

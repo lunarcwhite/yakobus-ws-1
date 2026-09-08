@@ -19,6 +19,7 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\DeleteAction;
 use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class NotaRealisasiAnggaranRelationManager extends RelationManager
@@ -28,13 +29,8 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
     protected static ?string $title = 'Nota Realisasi Budget';
 
     protected $listeners = [
-        'refreshRelation' => 'refreshRelation',
+        'refreshRelation' => '$refresh',
     ];
-
-    public function refreshRelation()
-    {
-        $this->getOwnerRecord()->refresh();
-    }
 
     public function isReadOnly(): bool
     {
@@ -81,6 +77,10 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('nama_nota')
+            ->modifyQueryUsing(fn(Builder $query) => $query->with([
+                'kategoriItemAnggaran',
+                'realisasiAnggaran.itemAnggaran',
+            ]))
             ->columns([
                 TextColumn::make('nama_nota')
                     ->label('Nama Nota/Kwitansi')

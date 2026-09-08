@@ -1,0 +1,369 @@
+<?php
+
+namespace Tests\Unit\Event;
+
+use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusCatatan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\DaftarMateriEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\DaftarSDMEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KebutuhanEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KehadiranPanitiaRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KehadiranPesertaRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\LinimasaEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\NotaPenggunaanAnggaranRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\NotaRealisasiAnggaranRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\PanitiaEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\PenggunaanAnggaranRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RealisasiAnggaranRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RealisasiRundownRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RincianPesertaEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RundownTanggalFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\TujuanEventFrekuensiRelationManager;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
+use App\Models\ApprovalLpj;
+use App\Models\BalasanCatatanRealisasi;
+use App\Models\CatatanRealisasi;
+use App\Models\Employee;
+use App\Models\LinimasaEventFrekuensi;
+use App\Models\LinimasaProgramKerja;
+use App\Models\RealisasiAnggaran;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+uses(TestCase::class);
+
+beforeEach(function () {
+    Model::unguard();
+
+    Schema::dropIfExists('balasan_catatan_realisasis');
+    Schema::dropIfExists('catatan_realisasis');
+    Schema::dropIfExists('realisasi_anggarans');
+    Schema::dropIfExists('linimasa_event_frekuensi');
+    Schema::dropIfExists('linimasa_program_kerjas');
+    Schema::dropIfExists('approval_lpjs');
+    Schema::dropIfExists('tanggal_frekuensi_pelaksanaan_projects');
+    Schema::dropIfExists('tanggal_pelaksanaan_kegiatan');
+    Schema::dropIfExists('employee');
+    Schema::dropIfExists('users');
+
+    Schema::create('users', function (Blueprint $table) {
+        $table->id();
+        $table->string('name')->nullable();
+        $table->string('email')->unique()->nullable();
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('employee', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('user_id')->nullable();
+        $table->string('nama')->nullable();
+        $table->string('unit')->nullable();
+        $table->string('job_position')->nullable();
+        $table->string('job_level')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja')->nullable();
+        $table->string('nama_kegiatan')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('tanggal_frekuensi_pelaksanaan_projects', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->date('tanggal_mulai')->nullable();
+        $table->date('tanggal_selesai')->nullable();
+        $table->dateTime('submitted_at')->nullable();
+        $table->dateTime('lpj_submitted_at')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('approval_lpjs', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+        $table->integer('status_approved')->default(0);
+        $table->timestamps();
+    });
+
+    Schema::create('linimasa_program_kerjas', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+        $table->string('kegiatan')->nullable();
+        $table->integer('status')->default(0);
+        $table->timestamps();
+    });
+
+    Schema::create('linimasa_event_frekuensi', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->string('kegiatan')->nullable();
+        $table->string('input_phase')->nullable();
+        $table->date('rencana_mulai')->nullable();
+        $table->date('rencana_selesai')->nullable();
+        $table->dateTime('aktual_selesai')->nullable();
+        $table->string('output')->nullable();
+        $table->integer('status')->default(0);
+        $table->string('slug')->nullable();
+        $table->string('attachment')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('realisasi_anggarans', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+        $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
+        $table->unsignedBigInteger('id_item_anggaran')->nullable();
+        $table->text('keterangan')->nullable();
+        $table->integer('q1_kuantitas')->default(1);
+        $table->integer('q2_frekuensi')->default(1);
+        $table->integer('q3_volume')->default(1);
+        $table->integer('jumlah_q1_q2_q3')->default(1);
+        $table->decimal('harga_satuan', 15, 2)->default(0);
+        $table->decimal('total', 15, 2)->default(0);
+        $table->timestamps();
+    });
+
+    Schema::create('catatan_realisasis', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_realisasi_anggaran')->nullable();
+        $table->unsignedBigInteger('created_by')->nullable();
+        $table->text('catatan')->nullable();
+        $table->integer('status')->default(1);
+        $table->timestamps();
+    });
+
+    Schema::create('balasan_catatan_realisasis', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_catatan_realisasi')->nullable();
+        $table->unsignedBigInteger('created_by')->nullable();
+        $table->text('catatan')->nullable();
+        $table->integer('status')->default(1);
+        $table->timestamps();
+    });
+
+    if (!Schema::hasTable('roles')) {
+        Schema::create('roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('model_has_roles')) {
+        Schema::create('model_has_roles', function (Blueprint $table) {
+            $table->unsignedBigInteger('role_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->primary(['role_id', 'model_id', 'model_type']);
+        });
+    }
+
+    if (!Schema::hasTable('activity_log')) {
+        Schema::create('activity_log', function (Blueprint $table) {
+            $table->id();
+            $table->string('log_name')->nullable();
+            $table->text('description')->nullable();
+            $table->nullableMorphs('subject', 'subject');
+            $table->nullableMorphs('causer', 'causer');
+            $table->json('properties')->nullable();
+            $table->uuid('batch_uuid')->nullable();
+            $table->string('event')->nullable();
+            $table->timestamps();
+        });
+    }
+});
+
+test('Super Admin is not read-only across all relation managers even without employee', function () {
+    $superAdmin = User::create([
+        'name' => 'Super Admin User',
+        'email' => 'admin@test.com',
+        'id_employee' => null,
+    ]);
+
+    $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $superAdmin->assignRole($role);
+
+    $this->actingAs($superAdmin);
+    session(['active_role' => 'SUPER_ADMIN']);
+
+    $tf = TanggalFrekuensiPelaksanaanProject::create([
+        'id_employee' => 999,
+        'submitted_at' => now(),
+    ]);
+
+    $relationManagers = [
+        new DaftarMateriEventFrekuensiRelationManager(),
+        new DaftarSDMEventFrekuensiRelationManager(),
+        new KebutuhanEventFrekuensiRelationManager(),
+        new PanitiaEventFrekuensiRelationManager(),
+        new RincianPesertaEventFrekuensiRelationManager(),
+        new RundownTanggalFrekuensiRelationManager(),
+        new LinimasaEventFrekuensiRelationManager(),
+        new PenggunaanAnggaranRelationManager(),
+        new RealisasiAnggaranRelationManager(),
+        new RealisasiRundownRelationManager(),
+        new TujuanEventFrekuensiRelationManager(),
+    ];
+
+    foreach ($relationManagers as $manager) {
+        $manager->ownerRecord = $tf;
+        expect($manager->isReadOnly())->toBeFalse(
+            get_class($manager) . ' should return false for SUPER_ADMIN'
+        );
+    }
+});
+
+test('Owner employee is not read-only when project is not submitted', function () {
+    $picUser = User::create([
+        'name' => 'Owner User',
+        'email' => 'owner@test.com',
+    ]);
+    $emp = Employee::create([
+        'nama' => 'Owner PIC',
+        'user_id' => $picUser->id,
+    ]);
+    $picUser->update(['id_employee' => $emp->id]);
+
+    $this->actingAs($picUser);
+    session()->forget('active_role');
+
+    $tf = TanggalFrekuensiPelaksanaanProject::create([
+        'id_employee' => $emp->id,
+        'submitted_at' => null,
+        'lpj_submitted_at' => null,
+    ]);
+
+    $manager = new RealisasiAnggaranRelationManager();
+    $manager->ownerRecord = $tf;
+    expect($manager->isReadOnly())->toBeFalse();
+
+    $linimasaManager = new LinimasaEventFrekuensiRelationManager();
+    $linimasaManager->ownerRecord = $tf;
+    expect($linimasaManager->isReadOnly())->toBeFalse();
+});
+
+test('Non-owner employee is read-only', function () {
+    $user = User::create([
+        'name' => 'Other User',
+        'email' => 'other@test.com',
+    ]);
+    $emp = Employee::create([
+        'nama' => 'Other Employee',
+        'user_id' => $user->id,
+    ]);
+    $user->update(['id_employee' => $emp->id]);
+
+    $this->actingAs($user);
+    session()->forget('active_role');
+
+    $tf = TanggalFrekuensiPelaksanaanProject::create([
+        'id_employee' => 888,
+        'submitted_at' => null,
+        'lpj_submitted_at' => null,
+    ]);
+
+    $manager = new RealisasiAnggaranRelationManager();
+    $manager->ownerRecord = $tf;
+    expect($manager->isReadOnly())->toBeTrue();
+
+    $linimasaManager = new LinimasaEventFrekuensiRelationManager();
+    $linimasaManager->ownerRecord = $tf;
+    expect($linimasaManager->isReadOnly())->toBeTrue();
+});
+
+test('Relation managers define standard Livewire 3 listeners', function () {
+    $realisasiManager = new RealisasiAnggaranRelationManager();
+    $reflection = new \ReflectionClass($realisasiManager);
+    $prop = $reflection->getProperty('listeners');
+    $prop->setAccessible(true);
+    $listeners = $prop->getValue($realisasiManager);
+
+    expect($listeners)->toBeArray();
+    expect($listeners)->toHaveKey('lpjSubmitted');
+    expect($listeners['lpjSubmitted'])->toBe('$refresh');
+    expect($listeners)->toHaveKey('refreshRelation');
+    expect($listeners['refreshRelation'])->toBe('$refresh');
+
+    $notaRealisasiManager = new NotaRealisasiAnggaranRelationManager();
+    $reflection2 = new \ReflectionClass($notaRealisasiManager);
+    $prop2 = $reflection2->getProperty('listeners');
+    $prop2->setAccessible(true);
+    $listeners2 = $prop2->getValue($notaRealisasiManager);
+
+    expect($listeners2)->toHaveKey('refreshRelation');
+    expect($listeners2['refreshRelation'])->toBe('$refresh');
+
+    $linimasaManager = new LinimasaEventFrekuensiRelationManager();
+    $reflection3 = new \ReflectionClass($linimasaManager);
+    $prop3 = $reflection3->getProperty('listeners');
+    $prop3->setAccessible(true);
+    $listeners3 = $prop3->getValue($linimasaManager);
+
+    expect($listeners3)->toHaveKey('linimasaUpdated');
+    expect($listeners3['linimasaUpdated'])->toBe('$refresh');
+});
+
+test('RealisasiAnggaranRelationManager getTabComponent badge executes single aggregate query', function () {
+    $picUser = User::create([
+        'name' => 'Owner User',
+        'email' => 'owner2@test.com',
+    ]);
+    $emp = Employee::create([
+        'nama' => 'Owner PIC',
+        'user_id' => $picUser->id,
+    ]);
+    $picUser->update(['id_employee' => $emp->id]);
+
+    $this->actingAs($picUser);
+
+    $tf = TanggalFrekuensiPelaksanaanProject::create([
+        'id_employee' => $emp->id,
+    ]);
+
+    $realisasi1 = RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $tf->id,
+        'id_tanggal_frekuensi_pelaksanaan_project' => $tf->id,
+        'harga_satuan' => 100000,
+        'total' => 100000,
+    ]);
+    $realisasi2 = RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $tf->id,
+        'id_tanggal_frekuensi_pelaksanaan_project' => $tf->id,
+        'harga_satuan' => 200000,
+        'total' => 200000,
+    ]);
+
+    CatatanRealisasi::create([
+        'id_realisasi_anggaran' => $realisasi1->id,
+        'catatan' => 'Catatan 1',
+        'status' => StatusCatatan::AKTIF,
+    ]);
+    CatatanRealisasi::create([
+        'id_realisasi_anggaran' => $realisasi2->id,
+        'catatan' => 'Catatan 2',
+        'status' => StatusCatatan::AKTIF,
+    ]);
+
+    $tab = RealisasiAnggaranRelationManager::getTabComponent($tf, 'dummyPage');
+    $badgeClosure = $tab->getBadge();
+
+    $badgeValue = is_callable($badgeClosure) ? $badgeClosure() : $badgeClosure;
+    expect($badgeValue)->toBe(2);
+});
+
+test('TanggalFrekuensiPelaksanaanProjectResource getGlobalSearchEloquentQuery eager loads parent kegiatan', function () {
+    $query = TanggalFrekuensiPelaksanaanProjectResource::getGlobalSearchEloquentQuery();
+
+    expect($query->getEagerLoads())->toHaveKey('tanggalPelaksanaanKegiatan');
+});

@@ -200,9 +200,9 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                             ->icon('heroicon-o-arrow-down-tray')
                             ->color('primary')
                             ->action(function ($record) {
-                                $path = storage_path('app/public/' . $record->attachment);
+                                $disk = Storage::disk('public');
 
-                                if (! file_exists($path)) {
+                                if (! $disk->exists($record->attachment)) {
                                     Notification::make()
                                         ->title('File tidak ditemukan')
                                         ->danger()
@@ -212,7 +212,7 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                                 }
 
                                 return response()
-                                    ->download($path);
+                                    ->download($disk->path($record->attachment));
                             }),
                     ]),
                 EditAction::make()

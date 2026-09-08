@@ -10,6 +10,7 @@ use Filament\Tables\Columns\CheckboxColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\RincianPesertaEventFrekuensi;
 use Filament\Actions\Action;
@@ -51,6 +52,7 @@ class KehadiranPesertaRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('nama_peserta')
+            ->modifyQueryUsing(fn(Builder $query) => $query->with('kategoriAktor'))
             ->description(fn() => view('filament.components.kehadiran-rekap', [
                 'rekap' => $this->getOwnerRecord()->rincianPeserta()
                     ->select('id_kategori_aktor', 'jenjang')
