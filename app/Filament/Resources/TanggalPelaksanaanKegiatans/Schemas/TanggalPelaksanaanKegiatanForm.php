@@ -84,7 +84,7 @@ class TanggalPelaksanaanKegiatanForm
                                                 }
                                                 return static::$outputOutcomeOptionsCache[$idProgramKerja] ??= OutputOutcome::whereHas('outcome', function ($query) use ($idProgramKerja) {
                                                     $query->where('id_program_kerja', $idProgramKerja);
-                                                })->pluck('outputKunci', 'id')->toArray();
+                                                })->get()->pluck('outputKunci', 'id')->toArray();
                                             })
                                             ->label('Output kunci')
                                             ->live(true),

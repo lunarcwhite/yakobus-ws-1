@@ -24,6 +24,7 @@ beforeEach(function () {
     Model::unguard();
 
     Schema::dropIfExists('sasaran_peserta_program_kerja');
+    Schema::dropIfExists('output_outcome');
     Schema::dropIfExists('outcome');
     Schema::dropIfExists('bidang');
     Schema::dropIfExists('employee');
@@ -65,6 +66,16 @@ beforeEach(function () {
         $table->id();
         $table->unsignedBigInteger('id_program_kerja');
         $table->string('outcome')->nullable();
+        $table->string('kode_outcome')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('output_outcome', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_outcome');
+        $table->string('output_outcome')->nullable();
+        $table->string('target')->nullable();
+        $table->string('keterangan')->nullable();
         $table->timestamps();
     });
 
@@ -566,4 +577,32 @@ test('ViewHonor getHonorSummary handles empty records and memoizes result', func
     // Second call retrieves from cache
     $summary2 = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewHonor::getHonorSummary($event);
     expect($summary2)->toBe($summary1);
+});
+
+test('OutputOutcome outputKunci options query evaluates accessor on collection without unknown column error', function () {
+    $pk = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_tahun_pelajaran' => 1,
+        'id_organization' => 1,
+        'nama_program_kerja' => 'Proker Output Test',
+    ]));
+
+    $outcome = \App\Models\Outcome::create([
+        'id_program_kerja' => $pk->id,
+        'outcome' => 'Hasil Kegiatan',
+    ]);
+
+    $output = \App\Models\OutputOutcome::create([
+        'id_outcome' => $outcome->id,
+        'output_outcome' => 'Peserta Mengikuti',
+        'target' => '100 Siswa',
+    ]);
+
+    $idProgramKerja = $pk->id;
+    $options = \App\Models\OutputOutcome::whereHas('outcome', function ($query) use ($idProgramKerja) {
+        $query->where('id_program_kerja', $idProgramKerja);
+    })->get()->pluck('outputKunci', 'id')->toArray();
+
+    expect($options)->toBeArray();
+    expect($options)->toHaveKey($output->id);
+    expect($options[$output->id])->toBe('100 Siswa - Peserta Mengikuti');
 });
