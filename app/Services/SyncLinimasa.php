@@ -8,6 +8,7 @@ use App\Models\QuartalDate;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class SyncLinimasa
 {
@@ -231,13 +232,48 @@ class SyncLinimasa
         //         ]);
         // }
 
-        if ($record->updateAnggaranProgramKerja()->exists()) {
+        // Otomatis sinkronisasi budget desain ke update_anggaran_program_kerja jika event memiliki budget
+        $anggarans = $record->anggaranProgramKerja;
+
+        if ($anggarans->isNotEmpty()) {
+            // Guard idempoten: Hanya buat snapshot jika belum pernah ada snapshot sebelumnya
+            // agar tidak menimpa data yang mungkin sudah diedit di perencanaan
+            if (!$record->updateAnggaranProgramKerja()->exists()) {
+                DB::transaction(function () use ($record, $anggarans) {
+                    foreach ($anggarans as $anggaran) {
+                        $dataToInsert = $anggaran->toArray();
+                        $dataToInsert['id_anggaran_program_kerja'] = $anggaran->id;
+                        $dataToInsert['id_tgl_event'] = $record->id;
+
+                        unset($dataToInsert['total_budget_line']);
+                        unset($dataToInsert['id']);
+                        unset($dataToInsert['id_tanggal_pelaksanaan_kegiatan']);
+                        unset($dataToInsert['input_phase']);
+
+                        $record->updateAnggaranProgramKerja()
+                            ->where('id_anggaran_program_kerja', $anggaran->id)
+                            ->delete();
+
+                        $record->updateAnggaranProgramKerja()->create($dataToInsert);
+                    }
+                });
+            }
+
             $record->linimasaProgramKerja()
-                ->where('kegiatan', "Sinkronisasi budget event")
+                ->where('kegiatan', 'Sinkronisasi budget event')
                 ->whereNull('aktual_selesai')
                 ->update([
                     'aktual_selesai' => now(),
-                    'status' => 1
+                    'status' => 1,
+                ]);
+        } else {
+            // Jika event tidak memiliki budget di fase desain, tetap selesaikan task linimasa (sinkronisasi 0 budget)
+            $record->linimasaProgramKerja()
+                ->where('kegiatan', 'Sinkronisasi budget event')
+                ->whereNull('aktual_selesai')
+                ->update([
+                    'aktual_selesai' => now(),
+                    'status' => 1,
                 ]);
         }
 
