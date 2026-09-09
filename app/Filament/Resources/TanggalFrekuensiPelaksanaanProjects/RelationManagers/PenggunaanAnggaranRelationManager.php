@@ -253,7 +253,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ->summarize(
                         Summarizer::make()
                             ->html()
-                            ->using(function (Builder $query) {
+                            ->using(function (\Illuminate\Database\Query\Builder $query) {
                                 $totalPenggunaan = (float) $query->sum('jumlah');
                                 $owner = $this->getOwnerRecord();
                                 $totalPengajuan = $owner->pengajuanPencairanAnggaran()

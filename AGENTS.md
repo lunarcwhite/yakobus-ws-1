@@ -35,6 +35,12 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - Jika membuat atau memodifikasi closure reaktif pada Form atau Tabel Filament (`options()`, `itemLabel()`, `disabled()`, `visible()`, `tooltip()`, `formatStateUsing()`):
    - **DILARANG** hanya menguji Model Eloquent atau Helper secara terisolasi.
    - **WAJIB** menyertakan test case yang mengeksekusi closure tersebut secara nyata (baik via invokasi closure langsung maupun `Livewire::test(...)`) guna memastikan tidak terjadi error SQL runtime tersembunyi (seperti kolom tidak ditemukan) saat closure dievaluasi Filament di antarmuka pengguna.
+4. **Verifikasi Wajib Foreign Key & Kolom Fisik Database**:
+   - Setiap kali menulis atau mengubah query (`where`, `whereHas`, `orWhere`, `join`, dll.), **WAJIB** memverifikasi nama kolom dan foreign key langsung dari file migration atau `$fillable` model terkait.
+   - **DILARANG KERAS** menebak atau mengasumsikan nama foreign key tanpa pengecekan fisik.
+5. **Verifikasi Null Safety pada Rantai Relasi & Autentikasi**:
+   - Selalu asumsikan relasi berpotensi bernilai `null` (data belum diisi, nullable foreign key, atau soft-deleted).
+   - Seluruh pemanggilan `auth()->user()`, `employee`, dan nested Eloquent relation (`$record->relation?->nested`) **WAJIB** dikawal oleh operator nullsafe (`?->`) dan null coalescing (`??`) untuk mencegah fatal error *Attempt to read property on null*.
 
 ### C. Post-Check (Verifikasi Pasca Modifikasi)
 1. **Targeted Test Execution**: Jalankan test file yang terdampak langsung:
@@ -227,6 +233,10 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
   - Gunakan `Model::unguard();` pada `beforeEach()` saat setup test database.
   - Untuk Unit Test yang membutuhkan model query mandiri, inisialisasi schema yang dibutuhkan via `Schema::create` di `beforeEach()`.
   - Jika menguji model kegiatan/event dengan relasi jadwal, sertakan inisialisasi tabel `tanggal_frekuensi_pelaksanaan_projects` dan `bi_weekly_dates`.
+  - **Integritas Skema Test vs Skema Fisik Produksi (Anti-Kolom Fiktif)**:
+    - **DILARANG KERAS** menambahkan kolom fiktif atau menebak atribut tambahan pada `Schema::create` di file test yang sebenarnya tidak ada di file migration MySQL produksi (contoh keliru: mendefinisikan `id_tanggal_frekuensi_pelaksanaan_project` pada mock `realisasi_anggarans`).
+    - Penambahan kolom buatan pada SQLite in-memory akan menyebabkan test lolos secara semu (*false positive*) dan menyamarkan bug fatal *SQL 1054 Unknown column* saat dijalankan di server produksi.
+    - Seluruh definisi kolom skema test **WAJIB 100% identik** dengan skema tabel database produksi.
 - **Model Events & Activity Log**:
   - Gunakan `Model::withoutEvents(...)` jika model memicu observer audit log (`activity_log`) yang tidak relevan dengan unit test yang sedang diuji.
 - **Waktu & Carbon**:
@@ -264,9 +274,123 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
    - Tes database unit menggunakan SQLite In-Memory (`:memory:`), yang dalam beberapa kasus memiliki perilaku parsial yang berbeda dari MySQL produksi.
    - AI harus selalu memastikan bahwa konstruksi query SQL, fungsi string, dan nama kolom yang ditulis sepenuhnya valid dan kompatibel dengan dialek MySQL yang digunakan pada server produksi.
 
+4. **Standar Validasi Nama Foreign Key & Kolom Database (Cross-Check Wajib Migrasi)**:
+   - **DILARANG MENGASUMSIKAN NAMA KOLOM / FOREIGN KEY**:
+     Di dalam codebase ini terdapat perbedaan penamaan foreign key antar tabel meskipun merujuk ke entitas yang sama. Contoh krusial yang **WAJIB DIPERHATIKAN**:
+     - Relasi ke `tanggal_frekuensi_pelaksanaan_projects`:
+       - Pada tabel `realisasi_anggarans`: kolom fisiknya adalah **`id_tgl_frekuensi`** (BUKAN `id_tanggal_frekuensi_pelaksanaan_project`).
+       - Pada tabel `pengajuan_pencairan_anggarans`: kolom fisiknya adalah **`id_tgl_frekuensi`**.
+       - Pada tabel `nota_realisasi_anggarans`, `penggunaan_anggarans`, `cash_ins`, `defisits`: kolom fisiknya adalah **`id_tanggal_frekuensi_pelaksanaan_project`**.
+     - Kesalahan penulisan nama FK di query (`whereHas('realisasiAnggaran', fn($q) => $q->where('id_tanggal_frekuensi_pelaksanaan_project', ...))`) akan langsung melempar fatal exception `1054 Unknown column in 'where clause'`.
+   - **Prosedur Tetap (SOP) Sebelum Menulis Query Baru atau Memodifikasi Kode**:
+     1. **Cek `$fillable` dan Relasi Model**: Buka model target (misal: [`RealisasiAnggaran.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/RealisasiAnggaran.php)) untuk melihat nama kolom foreign key yang didefinisikan pada relasi `belongsTo()` atau array `$fillable`.
+     2. **Cek File Migration Fisik Database**: Selalu cari migrasi tabel terkait di `database/migrations/` guna memvalidasi nama kolom riil yang dieksekusi di database MySQL.
+     3. **Review Query pada Closure Reaktif**: Seluruh query di dalam badge tab, dropdown options, conditional visibility, dan action form/table wajib menggunakan nama kolom fisik yang telah terverifikasi.
+
+5. **Standar Typehint Closure Filament Table Summarizer (`Summarizer::using`)**:
+   - Pada closure `Summarizer::make()->using(...)` di tabel Filament, parameter `$query` yang di-*inject* oleh engine Filament adalah instans dari **`\Illuminate\Database\Query\Builder`** (base query builder), **BUKAN** `\Illuminate\Database\Eloquent\Builder`.
+   - Jika closure ditulis dengan `using(function (Builder $query) { ... })` sementara file tersebut meng-import `use Illuminate\Database\Eloquent\Builder;`, PHP runtime akan melempar fatal error saat view render baris ringkasan tabel (`summary/row.blade.php`):
+     ```
+     TypeError: Argument #1 ($query) must be of type Illuminate\Database\Eloquent\Builder, Illuminate\Database\Query\Builder given
+     ```
+   - **ATURAN**: Selalu gunakan typehint eksplisit **`\Illuminate\Database\Query\Builder $query`** pada method `using()` milik `Summarizer`.
+
 ---
 
-## 11. Perintah Cepat (Cheatsheet)
+## 11. Standar Penerapan Null Safety & Defensive Programming
+
+Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a member function on null*, atau *TypeError*), seluruh kode di repository ini **WAJIB** menerapkan prinsip pertahanan berlapis (*defensive programming*):
+
+### A. Rantai Autentikasi & Pegawai (`auth()->user()` & `employee`)
+1. **Wajib Menggunakan Nullsafe Operator (`?->`)**:
+   - Akun Super Admin, seeder, akun sistem/audit, atau sesi pengujian sering kali tidak memiliki relasi record di tabel `employee` (`auth()->user()?->employee === null`).
+   - **DILARANG KERAS**: `auth()->user()->employee->id`.
+   - **WAJIB**: `auth()->user()?->employee?->id`.
+2. **Pola Pengecekan Otorisasi / Kepemilikan Record (PIC)**:
+   - Saat memeriksa apakah user yang login adalah pemilik record:
+     ```php
+     // SALAH (Fatal Error jika user tidak punya employee):
+     if (auth()->user()->employee->id == $record->id_employee)
+
+     // BENAR (Aman):
+     if (auth()->user()?->employee?->id == $record->id_employee)
+     ```
+   - Dalam method `isReadOnly()`, selalu periksa wewenang Super Admin terlebih dahulu dan tangani kondisi record null:
+     ```php
+     public function isReadOnly(): bool
+     {
+         if (auth()->user()?->hasRole('SUPER_ADMIN')) {
+             return false;
+         }
+
+         $owner = $this->getOwnerRecord();
+         if (! $owner) {
+             return true;
+         }
+
+         return auth()->user()?->employee?->id !== $owner->id_employee;
+     }
+     ```
+
+### B. Rantai Relasi Eloquent (`BelongsTo`, `HasMany`, Nested Relations)
+1. **Chaining Relasi Wajib Nullsafe**:
+   - Jangan pernah mengasumsikan record relasi selalu ada. Relasi bisa bernilai `null` akibat data historis, form baru, atau soft delete.
+   - **DILARANG**: `$record->itemAnggaran->kategoriItemAnggaran->nama_kategori`.
+   - **WAJIB**: `$record->itemAnggaran?->kategoriItemAnggaran?->nama_kategori ?? '-'`.
+2. **Null Safety pada Kolom Tabel & View Blade**:
+   - Seluruh penampil data di Blade view atau closure kolom tabel Filament (`formatStateUsing`, `description`, `placeholder`):
+     ```php
+     // BENAR:
+     TextColumn::make('itemAnggaran.nama_item_anggaran')
+         ->placeholder('-')
+
+     // Atau jika dievaluasi via closure:
+     ->content(fn ($record) => $record?->itemAnggaran?->nama_item_anggaran ?? '-')
+     ```
+
+### C. Operasi Matematika, Keuangan & Agregasi Query
+1. **Null Coalescing Defaulting**:
+   - Hindari kalkulasi langsung pada properti model yang dapat bernilai `null` dari database.
+   - **DILARANG**:
+     ```php
+     $total = $model->q1_kuantitas * $model->q2_frekuensi * $model->harga_satuan;
+     ```
+   - **WAJIB**:
+     ```php
+     $q1 = (float) ($model->q1_kuantitas ?? 1);
+     $q2 = (float) ($model->q2_frekuensi ?? 1);
+     $q3 = (float) ($model->q3_volume ?? 1);
+     $harga = (float) ($model->harga_satuan ?? 0);
+     $total = ($q1 * $q2 * $q3) * $harga;
+     ```
+2. **Agregasi Database Query**:
+   - Method agregasi Eloquent/Query Builder (`sum`, `avg`, `value`) dapat mengembalikan `null` jika baris data kosong.
+   - **WAJIB**: `(float) ($query->sum('total') ?? 0)` atau `(float) $query->sum('total')` (casting ke float/int secara otomatis mengubah `null` menjadi `0`).
+
+### D. Penanganan Backed Enum (`tryFrom` vs `from`)
+1. **Dilarang Menggunakan `from()` pada Input yang Berpotensi Null**:
+   - `Enum::from($val)` akan melempar unhandled `ValueError` jika `$val` bernilai `null` atau integer/string yang tidak ada di daftar case Enum.
+   - **WAJIB**: Gunakan `Enum::tryFrom($val)` atau cek tipe terlebih dahulu:
+     ```php
+     $status = $record->status_approval instanceof StatusApprovalProposal
+         ? $record->status_approval
+         : StatusApprovalProposal::tryFrom((int) $record->status_approval);
+
+     if ($status?->isApproved()) { ... }
+     ```
+
+### E. Form & Table Context pada Filament (CreateAction vs EditAction)
+1. **Guard pada Komponen yang Menggunakan `$record`**:
+   - Pada form `CreateAction`, `$record` bernilai `null`.
+   - Closure pada field (`disabled()`, `visible()`, `afterStateUpdated()`):
+     ```php
+     ->disabled(fn ($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
+     ```
+   - Gunakan `$record?->...` agar form pembuatan record baru tidak crash saat dievaluasi Filament.
+
+---
+
+## 12. Perintah Cepat (Cheatsheet)
 
 | Kebutuhan | Perintah |
 |---|---|

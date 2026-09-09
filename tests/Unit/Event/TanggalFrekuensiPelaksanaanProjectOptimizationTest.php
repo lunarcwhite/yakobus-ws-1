@@ -33,6 +33,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
+use Closure;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -40,6 +43,9 @@ uses(TestCase::class);
 beforeEach(function () {
     Model::unguard();
 
+    Schema::dropIfExists('pengajuan_anggaran_diambil');
+    Schema::dropIfExists('pengajuan_pencairan_anggarans');
+    Schema::dropIfExists('penggunaan_anggarans');
     Schema::dropIfExists('balasan_catatan_realisasis');
     Schema::dropIfExists('catatan_realisasis');
     Schema::dropIfExists('realisasi_anggarans');
@@ -121,7 +127,6 @@ beforeEach(function () {
     Schema::create('realisasi_anggarans', function (Blueprint $table) {
         $table->id();
         $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
-        $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
         $table->unsignedBigInteger('id_item_anggaran')->nullable();
         $table->text('keterangan')->nullable();
         $table->integer('q1_kuantitas')->default(1);
@@ -148,6 +153,31 @@ beforeEach(function () {
         $table->unsignedBigInteger('created_by')->nullable();
         $table->text('catatan')->nullable();
         $table->integer('status')->default(1);
+        $table->timestamps();
+    });
+
+    Schema::create('pengajuan_pencairan_anggarans', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->integer('status_approval')->default(0);
+        $table->string('jenis_pencairan_anggaran')->nullable();
+        $table->decimal('total_pencairan', 15, 2)->default(0);
+        $table->timestamps();
+    });
+
+    Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
+        $table->decimal('jumlah_anggaran_yang_diambil', 15, 2)->default(0);
+        $table->timestamps();
+    });
+
+    Schema::create('penggunaan_anggarans', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
+        $table->unsignedBigInteger('id_item_anggaran')->nullable();
+        $table->decimal('jumlah', 15, 2)->default(0);
         $table->timestamps();
     });
 
@@ -333,23 +363,21 @@ test('RealisasiAnggaranRelationManager getTabComponent badge executes single agg
 
     $realisasi1 = RealisasiAnggaran::create([
         'id_tgl_frekuensi' => $tf->id,
-        'id_tanggal_frekuensi_pelaksanaan_project' => $tf->id,
         'harga_satuan' => 100000,
         'total' => 100000,
     ]);
     $realisasi2 = RealisasiAnggaran::create([
         'id_tgl_frekuensi' => $tf->id,
-        'id_tanggal_frekuensi_pelaksanaan_project' => $tf->id,
         'harga_satuan' => 200000,
         'total' => 200000,
     ]);
 
-    CatatanRealisasi::create([
+    $c1 = CatatanRealisasi::create([
         'id_realisasi_anggaran' => $realisasi1->id,
         'catatan' => 'Catatan 1',
         'status' => StatusCatatan::AKTIF,
     ]);
-    CatatanRealisasi::create([
+    $c2 = CatatanRealisasi::create([
         'id_realisasi_anggaran' => $realisasi2->id,
         'catatan' => 'Catatan 2',
         'status' => StatusCatatan::AKTIF,
@@ -360,6 +388,23 @@ test('RealisasiAnggaranRelationManager getTabComponent badge executes single agg
 
     $badgeValue = is_callable($badgeClosure) ? $badgeClosure() : $badgeClosure;
     expect($badgeValue)->toBe(2);
+
+    // Test non-owner branch (evaluates BalasanCatatanRealisasi query without column error)
+    $otherUser = User::create(['name' => 'Reviewer', 'email' => 'reviewer@test.com']);
+    $otherEmp = Employee::create(['nama' => 'Reviewer Emp', 'user_id' => $otherUser->id]);
+    $otherUser->update(['id_employee' => $otherEmp->id]);
+    $this->actingAs($otherUser);
+
+    BalasanCatatanRealisasi::create([
+        'id_catatan_realisasi' => $c1->id,
+        'catatan' => 'Balasan 1',
+        'status' => 1,
+        'created_by' => $picUser->id,
+    ]);
+
+    $badgeClosureNonOwner = $tab->getBadge();
+    $badgeValueNonOwner = is_callable($badgeClosureNonOwner) ? $badgeClosureNonOwner() : $badgeClosureNonOwner;
+    expect($badgeValueNonOwner)->toBe(1);
 });
 
 test('TanggalFrekuensiPelaksanaanProjectResource getGlobalSearchEloquentQuery eager loads parent kegiatan', function () {
@@ -367,3 +412,58 @@ test('TanggalFrekuensiPelaksanaanProjectResource getGlobalSearchEloquentQuery ea
 
     expect($query->getEagerLoads())->toHaveKey('tanggalPelaksanaanKegiatan');
 });
+
+test('RealisasiAnggaranRelationManager table total summarizer accepts Query Builder without TypeError', function () {
+    $tf = TanggalFrekuensiPelaksanaanProject::create([
+        'id_employee' => 1,
+    ]);
+
+    $manager = new RealisasiAnggaranRelationManager();
+    $manager->ownerRecord = $tf;
+
+    $table = $manager->table(Table::make($manager));
+    $column = $table->getColumn('total');
+    expect($column)->not->toBeNull();
+
+    $summarizers = $column->getSummarizers();
+    expect($summarizers)->not->toBeEmpty();
+
+    $summarizer = $summarizers[0];
+    $usingClosure = (fn() => $this->using)->call($summarizer);
+    expect($usingClosure)->not->toBeNull();
+
+    // Filament table summary row evaluates with \Illuminate\Database\Query\Builder
+    $query = DB::table('realisasi_anggarans');
+    $result = Closure::bind($usingClosure, $manager, RealisasiAnggaranRelationManager::class)($query);
+
+    expect($result)->toBeInstanceOf(\Illuminate\Support\HtmlString::class);
+    expect($result->toHtml())->toContain('SURPLUS / DEFISIT');
+});
+
+test('PenggunaanAnggaranRelationManager table jumlah summarizer accepts Query Builder without TypeError', function () {
+    $tf = TanggalFrekuensiPelaksanaanProject::create([
+        'id_employee' => 1,
+    ]);
+
+    $manager = new PenggunaanAnggaranRelationManager();
+    $manager->ownerRecord = $tf;
+
+    $table = $manager->table(Table::make($manager));
+    $column = $table->getColumn('jumlah');
+    expect($column)->not->toBeNull();
+
+    $summarizers = $column->getSummarizers();
+    expect($summarizers)->not->toBeEmpty();
+
+    $summarizer = $summarizers[0];
+    $usingClosure = (fn() => $this->using)->call($summarizer);
+    expect($usingClosure)->not->toBeNull();
+
+    // Filament table summary row evaluates with \Illuminate\Database\Query\Builder
+    $query = DB::table('penggunaan_anggarans');
+    $result = Closure::bind($usingClosure, $manager, PenggunaanAnggaranRelationManager::class)($query);
+
+    expect($result)->toBeInstanceOf(\Illuminate\Support\HtmlString::class);
+    expect($result->toHtml())->toContain('Sisa');
+});
+

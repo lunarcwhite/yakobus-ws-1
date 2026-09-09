@@ -78,11 +78,11 @@ class RealisasiAnggaranRelationManager extends RelationManager
                 function () use ($ownerRecord) {
                     if (auth()->user()?->employee?->id == $ownerRecord->id_employee) {
                         $count = \App\Models\CatatanRealisasi::whereHas('realisasiAnggaran', function ($q) use ($ownerRecord) {
-                            $q->where('id_tanggal_frekuensi_pelaksanaan_project', $ownerRecord->id);
+                            $q->where('id_tgl_frekuensi', $ownerRecord->id);
                         })->where('status', \App\Enums\StatusCatatan::AKTIF)->count();
                     } else {
                         $count = \App\Models\BalasanCatatanRealisasi::whereHas('catatanRealisasi.realisasiAnggaran', function ($q) use ($ownerRecord) {
-                            $q->where('id_tanggal_frekuensi_pelaksanaan_project', $ownerRecord->id);
+                            $q->where('id_tgl_frekuensi', $ownerRecord->id);
                         })->where('status', 1)->count();
                     }
                     return $count > 0 ? $count : null;
@@ -246,7 +246,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->summarize(
                         Summarizer::make()
                             ->html()
-                            ->using(function (Builder $query) {
+                            ->using(function (\Illuminate\Database\Query\Builder $query) {
                                 // 1. Hitung total realisasi dari query
                                 $totalRealisasi = (float) $query->sum('total');
 
