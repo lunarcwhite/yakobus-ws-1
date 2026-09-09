@@ -34,6 +34,8 @@ class TanggalPelaksanaanKegiatanResource extends Resource
     use HasRecordAccessControl;
 
     protected static ?string $accessControlRelation = 'programKerja';
+    protected static bool $accessControlWithCollaboration = true;
+    protected static bool $accessControlWithInvolvement = true;
 
     protected static ?string $model = TanggalPelaksanaanKegiatan::class;
 

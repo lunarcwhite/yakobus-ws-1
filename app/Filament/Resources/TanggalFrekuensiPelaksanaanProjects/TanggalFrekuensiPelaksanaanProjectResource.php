@@ -35,6 +35,8 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
     use HasRecordAccessControl;
 
     protected static ?string $accessControlRelation = 'tanggalPelaksanaanKegiatan.programKerja';
+    protected static bool $accessControlWithCollaboration = true;
+    protected static bool $accessControlWithInvolvement = true;
 
     protected static ?string $model = TanggalFrekuensiPelaksanaanProject::class;
 

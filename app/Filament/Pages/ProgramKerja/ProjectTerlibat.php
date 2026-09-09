@@ -4,6 +4,7 @@ namespace App\Filament\Pages\ProgramKerja;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\Aktor;
+use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Utils\Formater\ProgramKerjaPicPicker;
 use App\Utils\Database\QueryUtils;
@@ -39,13 +40,34 @@ class ProjectTerlibat extends Page implements HasActions, HasTable
     {
         $user = Auth::user();
         $query = Aktor::query();
-        if ($user?->hasRole('PIC')) {
-            $employeeId = $user?->employee?->id;
-            $query = $employeeId ? $query->where('id_employee', $employeeId) : $query->whereRaw('1 = 0');
-        } else {
-            $orgName = $user?->organization?->nama_organization;
-            $query = $orgName ? $query->where('unit_bagian_terkait', $orgName) : $query->whereRaw('1 = 0');
+        $employeeId = $user?->employee?->id;
+        $orgNames = Organization::whereIn('id', $user?->organizationIds() ?? [])
+            ->pluck('nama_organization')
+            ->filter()
+            ->map(fn($n) => trim($n))
+            ->all();
+        $unitName = $user?->unitName();
+        if ($unitName && !in_array(trim($unitName), $orgNames)) {
+            $orgNames[] = trim($unitName);
         }
+
+        $query->where(function ($q) use ($user, $employeeId, $orgNames) {
+            $hasCondition = false;
+            if ($user?->hasRole('PIC') && $employeeId) {
+                $q->orWhere('id_employee', $employeeId);
+                $hasCondition = true;
+            }
+            if ($user?->hasAnyRole(['KEPALA_UNIT', 'UNIT']) || !$user?->hasRole('PIC')) {
+                if (!empty($orgNames)) {
+                    $q->orWhereIn('unit_bagian_terkait', $orgNames);
+                    $hasCondition = true;
+                }
+            }
+            if (!$hasCondition) {
+                $q->whereRaw('1 = 0');
+            }
+        });
+
         return $table
             ->query(
                 $query

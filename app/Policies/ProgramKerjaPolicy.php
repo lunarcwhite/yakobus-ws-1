@@ -29,12 +29,43 @@ class ProgramKerjaPolicy
 
     public function update(AuthUser $authUser, ProgramKerja $programKerja): bool
     {
-        return $authUser->can('Update:ProgramKerja');
+        if (! $authUser->can('Update:ProgramKerja')) {
+            return false;
+        }
+
+        if ($authUser->hasActiveRole(['SUPER_ADMIN', 'PLH'])) {
+            return true;
+        }
+
+        if (in_array($programKerja->id_organization, $authUser->organizationIds())) {
+            return true;
+        }
+
+        $employeeId = $authUser->employee?->id;
+        if ($employeeId && $programKerja->aktor()->where('id_employee', $employeeId)->where(function ($q) {
+            $picId = \App\Slug\PicProject::getId();
+            if ($picId) {
+                $q->where('id_peran', $picId);
+            }
+            $q->orWhereHas('peran', fn($pq) => $pq->where('peran', 'PIC Project'));
+        })->exists()) {
+            return true;
+        }
+
+        return false;
     }
 
     public function delete(AuthUser $authUser, ProgramKerja $programKerja): bool
     {
-        return $authUser->can('Delete:ProgramKerja');
+        if (! $authUser->can('Delete:ProgramKerja')) {
+            return false;
+        }
+
+        if ($authUser->hasActiveRole(['SUPER_ADMIN', 'PLH'])) {
+            return true;
+        }
+
+        return in_array($programKerja->id_organization, $authUser->organizationIds());
     }
 
     public function restore(AuthUser $authUser, ProgramKerja $programKerja): bool

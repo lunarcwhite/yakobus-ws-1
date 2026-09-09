@@ -15,7 +15,7 @@ class QueryUtils
      * ACCESS CONTROL LOGIC (ACL)
      * Ubah Builder menjadi mixed atau gunakan interface yang lebih luas
      */
-    public static function applyAccessControl($query, ?string $relationToProgram = null, bool $withColaboration = false, bool $includeNonActiveEvent = false)
+    public static function applyAccessControl($query, ?string $relationToProgram = null, bool $withColaboration = false, bool $includeNonActiveEvent = false, bool $withInvolvement = false)
     {
         // Pastikan kita bekerja dengan query builder dari relasi jika yang diberikan adalah relasi
         // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
@@ -28,7 +28,7 @@ class QueryUtils
         $userOrgIds = $simulatedOrgId ? [(int) $simulatedOrgId] : $user->organizationIds();
 
         // Tambahkan pengecekan ini untuk keamanan
-        $query->where(function ($group) use ($withColaboration, $userOrgId, $userOrgIds, $relationToProgram, $user, $query) {
+        $query->where(function ($group) use ($withColaboration, $withInvolvement, $userOrgId, $userOrgIds, $relationToProgram, $user, $query) {
             $hasSpecialRole = false;
 
             // 1. PIC Project Access
@@ -107,13 +107,47 @@ class QueryUtils
                         $group->where('id_organization', $userOrgId);
                     }
                 }
-                if ($withColaboration) {
-                    $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
-                    if (method_exists($query->getModel(), 'penjadwalanAktivitas') || $relationToProgram) {
-                        $group->orWhereHas($activityPath, function ($q) use ($userOrgIds, $userOrgId) {
-                            $q->whereHas('approvals', fn($aq) => !empty($userOrgIds) ? $aq->whereIn('unit_id', $userOrgIds)->where('status', 'approved') : $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
-                        });
+            }
+
+            // 5. Collaboration Access (Project Undangan)
+            if ($withColaboration && \Illuminate\Support\Facades\Schema::hasTable('pj_activities') && \Illuminate\Support\Facades\Schema::hasTable('pj_activity_approvals')) {
+                $activityPath = $relationToProgram ? "{$relationToProgram}.penjadwalanAktivitas" : 'penjadwalanAktivitas';
+                $canCheckActivity = method_exists($query->getModel(), 'penjadwalanAktivitas') || $relationToProgram || ($query->getModel() instanceof ProgramKerja);
+                if ($canCheckActivity) {
+                    $group->orWhereHas($activityPath, function ($q) use ($userOrgIds, $userOrgId) {
+                        $q->whereHas('approvals', fn($aq) => !empty($userOrgIds) ? $aq->whereIn('unit_id', $userOrgIds)->where('status', 'approved') : $aq->where('unit_id', $userOrgId)->where('status', 'approved'));
+                    });
+                }
+            }
+
+            // 6. Involvement Access (Project Terlibat)
+            if ($withInvolvement && \Illuminate\Support\Facades\Schema::hasTable('aktor')) {
+                $aktorPath = $relationToProgram ? "{$relationToProgram}.aktor" : 'aktor';
+                $canCheckAktor = $relationToProgram !== null || ($query->getModel() instanceof ProgramKerja) || method_exists($query->getModel(), 'aktor');
+                if ($canCheckAktor) {
+                    $employeeId = $user->employee?->id;
+                    $orgNames = Organization::whereIn('id', $userOrgIds)->pluck('nama_organization')->filter()->map(fn($n) => trim($n))->all();
+                    $unitName = $user->unitName();
+                    if ($unitName && !in_array(trim($unitName), $orgNames)) {
+                        $orgNames[] = trim($unitName);
                     }
+
+                    $group->orWhereHas($aktorPath, function ($sq) use ($employeeId, $orgNames) {
+                        $sq->where(function ($subQ) use ($employeeId, $orgNames) {
+                            $hasAny = false;
+                            if ($employeeId) {
+                                $subQ->orWhere('id_employee', $employeeId);
+                                $hasAny = true;
+                            }
+                            if (!empty($orgNames)) {
+                                $subQ->orWhereIn('unit_bagian_terkait', $orgNames);
+                                $hasAny = true;
+                            }
+                            if (!$hasAny) {
+                                $subQ->whereRaw('1 = 0');
+                            }
+                        });
+                    });
                 }
             }
         });

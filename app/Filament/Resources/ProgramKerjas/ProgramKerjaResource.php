@@ -22,6 +22,9 @@ class ProgramKerjaResource extends Resource
 {
     use HasRecordAccessControl;
 
+    protected static bool $accessControlWithCollaboration = true;
+    protected static bool $accessControlWithInvolvement = true;
+
     protected static ?string $model = ProgramKerja::class;
 
     protected static string|UnitEnum|null $navigationGroup = 'Rencana Kerja Tahunan';

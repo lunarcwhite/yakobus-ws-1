@@ -35,6 +35,14 @@ trait HasRecordAccessControl
     }
 
     /**
+     * Menentukan apakah keterlibatan (RACI / Aktor) diikutsertakan dalam scope.
+     */
+    public static function accessControlWithInvolvement(): bool
+    {
+        return static::$accessControlWithInvolvement ?? false;
+    }
+
+    /**
      * Override resolving query untuk route binding pada halaman detail (View/Edit/Actions).
      * Mencegah IDOR antar-unit pada URL detail.
      */
@@ -49,7 +57,9 @@ trait HasRecordAccessControl
         return QueryUtils::applyAccessControl(
             $query,
             static::accessControlRelation(),
-            static::accessControlWithCollaboration()
+            static::accessControlWithCollaboration(),
+            false,
+            static::accessControlWithInvolvement()
         );
     }
 }
