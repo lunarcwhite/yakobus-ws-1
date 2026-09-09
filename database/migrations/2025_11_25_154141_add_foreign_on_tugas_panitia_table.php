@@ -21,10 +21,14 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('tugas_panitia_program_kerjas', function (Blueprint $table) {
-            $table->dropForeign([
-                'id_panitia_program_kerja'
-            ]);
-        });
+        if (Schema::hasTable('tugas_panitia_program_kerjas') && Schema::hasColumn('tugas_panitia_program_kerjas', 'id_panitia_program_kerja')) {
+            Schema::table('tugas_panitia_program_kerjas', function (Blueprint $table) {
+                try {
+                    $table->dropForeign([
+                        'id_panitia_program_kerja'
+                    ]);
+                } catch (\Throwable $e) {}
+            });
+        }
     }
 };

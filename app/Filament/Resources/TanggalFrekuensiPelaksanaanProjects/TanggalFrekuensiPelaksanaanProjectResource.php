@@ -23,6 +23,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -34,6 +35,8 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
     use HasRecordAccessControl;
 
     protected static ?string $accessControlRelation = 'tanggalPelaksanaanKegiatan.programKerja';
+    protected static bool $accessControlWithCollaboration = true;
+    protected static bool $accessControlWithInvolvement = true;
 
     protected static ?string $model = TanggalFrekuensiPelaksanaanProject::class;
 
@@ -67,6 +70,11 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
             : '-';
 
         return $record->tanggalPelaksanaanKegiatan?->nama_kegiatan . ' Tanggal: ' . $tanggal;
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->with(['tanggalPelaksanaanKegiatan']);
     }
 
     public static function form(Schema $schema): Schema

@@ -25,6 +25,7 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
 
@@ -61,20 +62,11 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee) {
+        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
         return true;
-
-        if ($this->getOwnerRecord()->submitted_at !== null) {
-            return true;
-        }
-
-        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
-            ->where('kegiatan', 'Validasi daftar panitia')
-            ->first();
-
-        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema
@@ -169,6 +161,10 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
                     }),
             ])
             ->recordTitleAttribute('tugas')
+            ->modifyQueryUsing(fn(Builder $query) => $query->with([
+                'peranPanitia',
+                'aktorPanitiaPersiapan.employee',
+            ]))
             ->columns([
                 TextColumn::make('peranPanitia.peran_panitia')
                     ->label('Peran')

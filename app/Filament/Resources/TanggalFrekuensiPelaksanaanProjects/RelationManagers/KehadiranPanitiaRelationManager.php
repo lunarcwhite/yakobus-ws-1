@@ -48,6 +48,7 @@ class KehadiranPanitiaRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('employee.nama')
             ->modifyQueryUsing(fn(Builder $query) => $query
+                ->with('employee')
                 ->select('aktor_panitia_frekuensi_persiapans.*')
                 ->join('peran_panitias', 'panitia_event_frekuensi_persiapans.id_peran_panitia', '=', 'peran_panitias.id')
                 ->selectRaw('peran_panitias.peran_panitia as nama_peran')

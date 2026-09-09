@@ -28,6 +28,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
 
@@ -64,20 +65,11 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee) {
+        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
         return true;
-
-        if ($this->getOwnerRecord()->submitted_at !== null) {
-            return true;
-        }
-
-        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
-            ->where('kegiatan', 'Validasi daftar SDM non panitia')
-            ->first();
-
-        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema
@@ -139,6 +131,7 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('peran')
+            ->modifyQueryUsing(fn(Builder $query) => $query->with('aktorSdmPersiapan'))
             ->emptyStateActions([
                 Action::make('sync')
                     ->label('Sinkronisasi data SDM')

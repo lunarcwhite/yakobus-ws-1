@@ -414,7 +414,9 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ])
                     ->columns(3)
                     ->columnSpanFull()
-                    ->visible(fn($record) => $record->catatanPengajuanPencairanAnggaran()->exists()),
+                    ->visible(fn($record) => $record->relationLoaded('catatanPengajuanPencairanAnggaran')
+                        ? $record->catatanPengajuanPencairanAnggaran->isNotEmpty()
+                        : $record->catatanPengajuanPencairanAnggaran()->exists()),
             ]);
     }
 
@@ -579,11 +581,11 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->disabled(function ($record) {
                         $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record->jenis_pencairan_anggaran);
-                        return $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < $batasHari;
+                        return $this->getWorkingDaysCountForRecord($record) < $batasHari;
                     })
                     ->tooltip(function ($record) {
                         $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record->jenis_pencairan_anggaran);
-                        if ($this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan)) < $batasHari) {
+                        if ($this->getWorkingDaysCountForRecord($record) < $batasHari) {
                             return "Tanggal kebutuhan paling cepat {$batasHari} hari kerja dari hari ini";
                         }
                         return null;
@@ -645,6 +647,15 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->send();
                     }),
             ]);
+    }
+
+    private function getWorkingDaysCountForRecord($record): int
+    {
+        if (isset($record->_workingDaysCount)) {
+            return $record->_workingDaysCount;
+        }
+
+        return $record->_workingDaysCount = $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan));
     }
 
     private function getWorkingDaysCount(Carbon $from, Carbon $to): int

@@ -69,10 +69,14 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee) {
+        $user = auth()->user();
+        if ($user->hasRole('SUPER_ADMIN')) {
             return false;
         }
-        return true;
+
+        if ($user->employee && $user->employee->id == $this->ownerRecord->id_employee) {
+            return false;
+        }
 
         if ($this->getOwnerRecord()->submitted_at !== null) {
             return true;
@@ -184,11 +188,16 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                     ->label('Sinkronisasi data rundown')
                     ->icon('heroicon-m-arrow-path')
                     ->button()
+                    ->hidden(fn() => $this->isReadOnly())
                     ->action(function () {
                         $record = $this->getOwnerRecord();
 
                         DB::transaction(function () use ($record) {
                             $currentRundowns = $record->rundownTanggal()->with('rundownEvent')->get();
+                            $materiMap = DaftarMateriEventFrekuensiPersiapan::where('id_tgl_frekuensi', $record->id)
+                                ->whereNotNull('id_original')
+                                ->pluck('id', 'id_original')
+                                ->toArray();
 
                             foreach ($currentRundowns as $current) {
                                 $persiapan = RundownTanggalFrekuensiPersiapan::create([
@@ -199,12 +208,7 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                                 ]);
 
                                 foreach ($current->rundownEvent as $event) {
-                                    $idMateriPersiapan = null;
-                                    if ($event->id_daftar_materi) {
-                                        $idMateriPersiapan = DaftarMateriEventFrekuensiPersiapan::where('id_original', $event->id_daftar_materi)
-                                            ->where('id_tgl_frekuensi', $record->id)
-                                            ->first()?->id;
-                                    }
+                                    $idMateriPersiapan = $event->id_daftar_materi ? ($materiMap[$event->id_daftar_materi] ?? null) : null;
 
                                     RundownEventFrekuensiPersiapan::create([
                                         'id_tanggal_rundown_persiapan' => $persiapan->id,
@@ -265,6 +269,7 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                     ->label('Validasi Data')
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
+                    ->visible(fn() => !$this->isReadOnly())
                     ->requiresConfirmation()
                     ->modalHeading('Validasi data rundown?')
                     ->modalDescription('Validasi data ini untuk menyelesaikan kegiatan di linimasa.')
@@ -284,12 +289,15 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                     ->openUrlInNewTab(),
                 CreateAction::make()
                     ->label('Tambah rundown')
+                    ->visible(fn() => !$this->isReadOnly())
                     ->after(fn() => $this->updateLinimasa()),
             ])
             ->recordActions([
                 EditAction::make()
+                    ->visible(fn() => !$this->isReadOnly())
                     ->after(fn() => $this->updateLinimasa()),
                 DeleteAction::make()
+                    ->visible(fn() => !$this->isReadOnly())
                     ->after(fn() => $this->updateLinimasa()),
             ]);
     }

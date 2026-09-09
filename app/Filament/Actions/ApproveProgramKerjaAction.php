@@ -18,7 +18,7 @@ class ApproveProgramKerjaAction
         return Action::make('approveProgramKU')
             ->label('Approve Project')
             ->color('info')
-            ->visible(fn($record) => ($user->hasRole(['KEPALA_UNIT']) && $record->status_approval == StatusApproval::DIAJUKAN))
+            ->visible(fn($record) => ($user && $user->hasRole(['KEPALA_UNIT']) && in_array($record->id_organization, $user->organizationIds()) && $record->status_approval == StatusApproval::DIAJUKAN))
             ->requiresConfirmation()
             ->modalHeading('Approve Project?')
             ->action(function ($record) {

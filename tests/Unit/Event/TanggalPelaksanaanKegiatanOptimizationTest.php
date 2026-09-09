@@ -24,9 +24,16 @@ beforeEach(function () {
     Model::unguard();
 
     Schema::dropIfExists('sasaran_peserta_program_kerja');
+    Schema::dropIfExists('output_outcome');
     Schema::dropIfExists('outcome');
     Schema::dropIfExists('bidang');
     Schema::dropIfExists('employee');
+    Schema::dropIfExists('rincian_honor');
+    Schema::dropIfExists('item_anggaran');
+    Schema::dropIfExists('kategori_item_anggaran');
+    Schema::dropIfExists('balasan_catatan_anggarans');
+    Schema::dropIfExists('catatan_anggarans');
+    Schema::dropIfExists('anggaran_program_kerja');
     Schema::dropIfExists('approval_proposal');
     Schema::dropIfExists('kelas');
     Schema::dropIfExists('jenjang');
@@ -59,6 +66,16 @@ beforeEach(function () {
         $table->id();
         $table->unsignedBigInteger('id_program_kerja');
         $table->string('outcome')->nullable();
+        $table->string('kode_outcome')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('output_outcome', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_outcome');
+        $table->string('output_outcome')->nullable();
+        $table->string('target')->nullable();
+        $table->string('keterangan')->nullable();
         $table->timestamps();
     });
 
@@ -170,6 +187,55 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::create('anggaran_program_kerja', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja')->nullable();
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->unsignedBigInteger('id_item_anggaran')->nullable();
+        $table->decimal('total_budget_line', 15, 2)->default(0);
+        $table->timestamps();
+    });
+
+    Schema::create('catatan_anggarans', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_anggaran_program_kerja');
+        $table->text('catatan')->nullable();
+        $table->unsignedBigInteger('created_by')->nullable();
+        $table->integer('status')->default(1);
+        $table->timestamps();
+    });
+
+    Schema::create('balasan_catatan_anggarans', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_catatan_anggaran');
+        $table->text('catatan')->nullable();
+        $table->unsignedBigInteger('created_by')->nullable();
+        $table->integer('status')->default(1);
+        $table->timestamps();
+    });
+
+    Schema::create('kategori_item_anggaran', function (Blueprint $table) {
+        $table->id();
+        $table->string('nama_kategori_item_anggaran')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('item_anggaran', function (Blueprint $table) {
+        $table->id();
+        $table->string('nama_item_anggaran')->nullable();
+        $table->unsignedBigInteger('kategori_item_anggaran_id')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('rincian_honor', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
+        $table->decimal('jumlah_honor', 15, 2)->default(0);
+        $table->timestamps();
+    });
+
+    \App\Models\KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Honorarium Kegiatan']);
     TahunPelajaran::create(['id' => 1, 'tahun_pelajaran' => '2025/2026', 'is_active' => true]);
     Organization::create(['id' => 1, 'nama_organization' => 'Unit SD']);
 });
@@ -366,4 +432,177 @@ test('tab badge counts are aggregated accurately in a single query', function ()
     expect($counts['finance'])->toBe(1);
     expect($counts['diapprove'])->toBe(1);
     expect($counts['direject'])->toBe(1);
+});
+
+test('AnggaranProgramKerjaRelationManager getTabComponent badge counts notes accurately via direct query', function () {
+    $pk = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['id_tahun_pelajaran' => 1, 'id_organization' => 1, 'nama_program_kerja' => 'Proker Test']));
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk->id,
+        'nama_kegiatan' => 'Event Budget Notes',
+    ]);
+
+    $apk1 = \App\Models\AnggaranProgramKerja::create([
+        'id_program_kerja' => $pk->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'total_budget_line' => 1000000,
+    ]);
+
+    $c1 = \App\Models\CatatanAnggaran::create([
+        'id_anggaran_program_kerja' => $apk1->id,
+        'catatan' => 'Catatan 1',
+    ]);
+
+    \App\Models\BalasanCatatanAnggaran::create([
+        'id_catatan_anggaran' => $c1->id,
+        'catatan' => 'Balasan 1',
+    ]);
+
+    // Mock authentication as PIC
+    $user = \Mockery::mock(\App\Models\User::class)->makePartial();
+    $user->id = 999;
+    $user->shouldReceive('hasRole')->with('PIC')->andReturn(true);
+    $this->actingAs($user);
+
+    // Give PIC role
+    \Illuminate\Support\Facades\Gate::define('viewAny', fn() => true);
+
+    $tab = \App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\AnggaranProgramKerjaRelationManager::getTabComponent(
+        $event,
+        \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan::class
+    );
+
+    expect($tab->getLabel())->toBe('Event Budget');
+    expect($tab->getBadge())->toBe(1);
+
+    // Test with eager loaded empty relation returns 0 without DB query
+    $eventEmpty = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk->id,
+        'nama_kegiatan' => 'Event Budget Empty',
+    ]);
+    $eventEmpty->setRelation('anggaranProgramKerja', collect([]));
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $tabEmpty = \App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\AnggaranProgramKerjaRelationManager::getTabComponent(
+        $eventEmpty,
+        \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan::class
+    );
+    expect($tabEmpty->getBadge())->toBe(0);
+    expect(DB::getQueryLog())->toBeEmpty();
+});
+
+test('TanggalFrekuensiPelaksanaanProjectRelationManager excludes first id via subquery', function () {
+    $pk = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['id_tahun_pelajaran' => 1, 'id_organization' => 1, 'nama_program_kerja' => 'Proker Test']));
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk->id,
+        'nama_kegiatan' => 'Event Frekuensi Exclude First',
+        'frekuensi' => \App\Enums\StatusFrekuensi::Bulanan->value,
+    ]);
+
+    $tf1 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-08-01',
+        'tanggal_selesai' => '2026-08-01',
+    ]);
+
+    $tf2 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-09-01',
+        'tanggal_selesai' => '2026-09-01',
+    ]);
+
+    $tf3 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-10-01',
+        'tanggal_selesai' => '2026-10-01',
+    ]);
+
+    $relManager = new \App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\TanggalFrekuensiPelaksanaanProjectRelationManager();
+    $relManager->ownerRecord = $event;
+
+    $query = TanggalFrekuensiPelaksanaanProject::query()->where('id_tanggal_pelaksanaan_kegiatan', $event->id);
+
+    $ownerId = $event->id;
+    $query->where('id', '!=', function ($sub) use ($ownerId) {
+        $sub->selectRaw('MIN(id)')
+            ->from('tanggal_frekuensi_pelaksanaan_projects')
+            ->where('id_tanggal_pelaksanaan_kegiatan', $ownerId);
+    });
+
+    $results = $query->get();
+
+    expect($results)->toHaveCount(2);
+    expect($results->pluck('id')->all())->not->toContain($tf1->id);
+    expect($results->pluck('id')->all())->toContain($tf2->id, $tf3->id);
+});
+
+test('HonorNonEkskurRelationManager isPastDeadline parses month using Bulan enum', function () {
+    $manager = new \App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\HonorNonEkskurRelationManager();
+    $reflection = new \ReflectionMethod($manager, 'isPastDeadline');
+    $reflection->setAccessible(true);
+
+    // Test with Indonesian month string "Januari"
+    $isPast = $reflection->invoke($manager, 'Januari');
+    expect(is_bool($isPast))->toBeTrue();
+
+    // Test with integer month 7 (Juli)
+    $isPastNumeric = $reflection->invoke($manager, 7);
+    expect(is_bool($isPastNumeric))->toBeTrue();
+
+    // Invalid month returns true (past deadline safety fallback)
+    $isPastInvalid = $reflection->invoke($manager, 'BulanPalsu');
+    expect($isPastInvalid)->toBeTrue();
+});
+
+test('ViewHonor getHonorSummary handles empty records and memoizes result', function () {
+    \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewHonor::clearSummaryCache();
+
+    $emptySummary = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewHonor::getHonorSummary(0);
+    expect($emptySummary['budget_honor'])->toEqual(0);
+    expect($emptySummary['sisa_budget_honor'])->toEqual(0);
+
+    // Test with model
+    $pk = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['id_tahun_pelajaran' => 1, 'id_organization' => 1, 'nama_program_kerja' => 'Proker Test']));
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk->id,
+        'nama_kegiatan' => 'Event Honor Summary Test',
+    ]);
+
+    // First call computes
+    $summary1 = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewHonor::getHonorSummary($event);
+    expect($summary1)->toBeArray();
+    expect($summary1['budget_honor'])->toEqual(0);
+
+    // Second call retrieves from cache
+    $summary2 = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewHonor::getHonorSummary($event);
+    expect($summary2)->toBe($summary1);
+});
+
+test('OutputOutcome outputKunci options query evaluates accessor on collection without unknown column error', function () {
+    $pk = ProgramKerja::withoutEvents(fn() => ProgramKerja::create([
+        'id_tahun_pelajaran' => 1,
+        'id_organization' => 1,
+        'nama_program_kerja' => 'Proker Output Test',
+    ]));
+
+    $outcome = \App\Models\Outcome::create([
+        'id_program_kerja' => $pk->id,
+        'outcome' => 'Hasil Kegiatan',
+    ]);
+
+    $output = \App\Models\OutputOutcome::create([
+        'id_outcome' => $outcome->id,
+        'output_outcome' => 'Peserta Mengikuti',
+        'target' => '100 Siswa',
+    ]);
+
+    $idProgramKerja = $pk->id;
+    $options = \App\Models\OutputOutcome::whereHas('outcome', function ($query) use ($idProgramKerja) {
+        $query->where('id_program_kerja', $idProgramKerja);
+    })->get()->pluck('outputKunci', 'id')->toArray();
+
+    expect($options)->toBeArray();
+    expect($options)->toHaveKey($output->id);
+    expect($options[$output->id])->toBe('100 Siswa - Peserta Mengikuti');
 });

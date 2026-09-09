@@ -67,20 +67,11 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee) {
+        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
         return true;
-
-        if ($this->getOwnerRecord()->submitted_at !== null) {
-            return true;
-        }
-
-        $linimasa = $this->getOwnerRecord()->linimasaProgramKerja()
-            ->where('kegiatan', 'Validasi daftar kebutuhan')
-            ->first();
-
-        return $linimasa?->status === 1;
     }
 
     public function form(Schema $schema): Schema

@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('rincian_kebutuhan_anggarans', function (Blueprint $table) {
             $table->id();
-            $table->string('item_kebutuhan')->nullable();
+            $table->text('item_kebutuhan')->nullable();
             $table->date('tanggal_mulai_dibutuhkan')->nullable();
             $table->date('tanggal_selesai_dibutuhkan')->nullable();
             $table->integer('jumlah')->nullable();

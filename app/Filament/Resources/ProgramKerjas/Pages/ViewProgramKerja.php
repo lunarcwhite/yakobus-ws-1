@@ -34,6 +34,7 @@ class ViewProgramKerja extends ViewRecord
                 ->color('danger')
                 ->visible(
                     fn(ProgramKerja $record) => $user->hasRole('KEPALA_UNIT')
+                        && in_array($record->id_organization, $user->organizationIds())
                         && $record->status_approval == StatusApproval::DIAJUKAN
                 )
                 ->url(fn(ProgramKerja $record) => route('filament.admin.resources.program-kerjas.reject', [
@@ -77,7 +78,18 @@ class ViewProgramKerja extends ViewRecord
                 ->successRedirectUrl(\App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource::getUrl('index')),
             // RejectProgramKerjaByKepalaUnitAction::make($user),
             EditAction::make()
-                ->visible(fn($record) => (in_array($record->id_organization, Auth::user()->organizationIds()) && $user->hasRole('UNIT')) || $user->hasRole('PIC'))
+                ->visible(function ($record) use ($user) {
+                    if (!$user) return false;
+                    $isOwnerUnit = in_array($record->id_organization, $user->organizationIds()) && $user->hasRole('UNIT');
+                    $isAssignedPic = $user->hasRole('PIC') && $user->employee && $record->aktor()->where('id_employee', $user->employee->id)->where(function ($q) {
+                        $picId = \App\Slug\PicProject::getId();
+                        if ($picId) {
+                            $q->where('id_peran', $picId);
+                        }
+                        $q->orWhereHas('peran', fn($pq) => $pq->where('peran', 'PIC Project'));
+                    })->exists();
+                    return $isOwnerUnit || $isAssignedPic;
+                })
                 ->hidden(
                     fn($record) => in_array(
                         $record->status_approval,

@@ -22,12 +22,16 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('daftar_kebutuhans', function (Blueprint $table) {
-            $table->dropForeign([
-                'id_tanggal_pelaksanaan_kegiatan'
-            ]);
+        if (Schema::hasTable('daftar_kebutuhans') && Schema::hasColumn('daftar_kebutuhans', 'id_tanggal_pelaksanaan_kegiatan')) {
+            Schema::table('daftar_kebutuhans', function (Blueprint $table) {
+                try {
+                    $table->dropForeign([
+                        'id_tanggal_pelaksanaan_kegiatan'
+                    ]);
+                } catch (\Throwable $e) {}
 
-            $table->dropColumn('id_tanggal_pelaksanaan_kegiatan');
-        });
+                $table->dropColumn('id_tanggal_pelaksanaan_kegiatan');
+            });
+        }
     }
 };

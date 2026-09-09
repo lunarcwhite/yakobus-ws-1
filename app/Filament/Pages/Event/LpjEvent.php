@@ -49,7 +49,7 @@ class LpjEvent extends Page implements HasActions, HasTable
             'anggaranProgramKerja',
             'employee',
             'programKerja',
-            'tanggalFrekuensiPelaksanaanProject',
+            'tanggalFrekuensiPelaksanaanProject.approvalLpj',
         ])
             ->whereHas('approvalProposal', function ($q) {
                 $q->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
@@ -101,15 +101,120 @@ class LpjEvent extends Page implements HasActions, HasTable
                     })
                     ->money('IDR', locale: 'id')
                     ->label('Budget'),
+                TextColumn::make('status_lpj_summary')
+                    ->label('Status LPJ')
+                    ->badge()
+                    ->alignCenter()
+                    ->state(function (Model $record) {
+                        $frequencies = $record->tanggalFrekuensiPelaksanaanProject;
+                        if ($frequencies->isEmpty()) {
+                            return 'Belum Ada Jadwal';
+                        }
+
+                        $hasRejected = $frequencies->contains(fn($f) => $f->approvalLpj?->status_approved?->isRejected());
+                        if ($hasRejected) {
+                            $rejectedCount = $frequencies->filter(fn($f) => $f->approvalLpj?->status_approved?->isRejected())->count();
+                            return $rejectedCount > 1 ? "⚠️ {$rejectedCount} LPJ Ditolak" : '⚠️ LPJ Ditolak';
+                        }
+
+                        $allApproved = $frequencies->every(fn($f) => $f->approvalLpj?->status_approved === StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR);
+                        if ($allApproved) {
+                            return 'LPJ Selesai';
+                        }
+
+                        $hasSubmitted = $frequencies->contains(fn($f) => $f->lpj_submitted_at !== null);
+                        if ($hasSubmitted) {
+                            return 'Menunggu Approval';
+                        }
+
+                        return 'Belum Disubmit';
+                    })
+                    ->color(function (Model $record) {
+                        $frequencies = $record->tanggalFrekuensiPelaksanaanProject;
+                        if ($frequencies->isEmpty()) {
+                            return 'gray';
+                        }
+
+                        if ($frequencies->contains(fn($f) => $f->approvalLpj?->status_approved?->isRejected())) {
+                            return 'danger';
+                        }
+
+                        if ($frequencies->every(fn($f) => $f->approvalLpj?->status_approved === StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR)) {
+                            return 'success';
+                        }
+
+                        if ($frequencies->contains(fn($f) => $f->lpj_submitted_at !== null)) {
+                            return 'warning';
+                        }
+
+                        return 'gray';
+                    })
+                    ->tooltip(function (Model $record) {
+                        $rejectedFreqs = $record->tanggalFrekuensiPelaksanaanProject->filter(fn($f) => $f->approvalLpj?->status_approved?->isRejected());
+                        if ($rejectedFreqs->isNotEmpty()) {
+                            $messages = [];
+                            foreach ($rejectedFreqs as $f) {
+                                $name = $f->nama_sub_kegiatan ?: ($f->tanggal_mulai ? \Carbon\Carbon::parse($f->tanggal_mulai)->format('d M Y') : 'Event');
+                                $catatan = $f->approvalLpj?->catatan ? ": \"{$f->approvalLpj->catatan}\"" : '';
+                                $messages[] = "• {$name}{$catatan}";
+                            }
+                            return "LPJ Ditolak:\n" . implode("\n", $messages);
+                        }
+                        return null;
+                    }),
             ])
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),
+                SelectFilter::make('status_lpj')
+                    ->label('Filter Status LPJ')
+                    ->options([
+                        'rejected' => 'Ada LPJ Ditolak',
+                        'pending' => 'Menunggu Approval',
+                        'approved' => 'LPJ Selesai (Approved)',
+                        'unsubmitted' => 'Belum Disubmit',
+                    ])
+                    ->query(function ($query, array $data) {
+                        $value = $data['value'] ?? null;
+                        if (!$value) return;
+
+                        if ($value === 'rejected') {
+                            $query->whereHas('tanggalFrekuensiPelaksanaanProject.approvalLpj', function ($q) {
+                                $q->whereIn('status_approved', StatusApprovalProposal::rejected());
+                            });
+                        } elseif ($value === 'pending') {
+                            $query->whereHas('tanggalFrekuensiPelaksanaanProject.approvalLpj', function ($q) {
+                                $q->whereIn('status_approved', [
+                                    StatusApprovalProposal::DIAJUKAN,
+                                    StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                                    StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                                ]);
+                            });
+                        } elseif ($value === 'approved') {
+                            $query->whereHas('tanggalFrekuensiPelaksanaanProject.approvalLpj', function ($q) {
+                                $q->where('status_approved', StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR);
+                            });
+                        } elseif ($value === 'unsubmitted') {
+                            $query->whereHas('tanggalFrekuensiPelaksanaanProject', function ($q) {
+                                $q->whereNull('lpj_submitted_at');
+                            });
+                        }
+                    }),
             ])
             ->recordActions([
                 Action::make('lihat_persiapan')
-                    ->label('Lihat Tanggal Pelaksanaan')
-                    ->icon('heroicon-o-list-bullet')
+                    ->label(function (Model $record) {
+                        $hasRejected = $record->tanggalFrekuensiPelaksanaanProject->contains(fn($f) => $f->approvalLpj?->status_approved?->isRejected());
+                        return $hasRejected ? 'Periksa LPJ Ditolak ⚠️' : 'Lihat Tanggal Pelaksanaan';
+                    })
+                    ->color(function (Model $record) {
+                        $hasRejected = $record->tanggalFrekuensiPelaksanaanProject->contains(fn($f) => $f->approvalLpj?->status_approved?->isRejected());
+                        return $hasRejected ? 'danger' : 'primary';
+                    })
+                    ->icon(function (Model $record) {
+                        $hasRejected = $record->tanggalFrekuensiPelaksanaanProject->contains(fn($f) => $f->approvalLpj?->status_approved?->isRejected());
+                        return $hasRejected ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-list-bullet';
+                    })
                     ->url(fn(Model $record): string => ListFrekuensiLpj::getUrl(['record' => $record->id]))
                     ->button()
             ])

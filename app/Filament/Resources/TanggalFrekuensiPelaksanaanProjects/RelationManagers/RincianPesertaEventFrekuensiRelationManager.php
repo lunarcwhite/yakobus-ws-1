@@ -60,10 +60,14 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee) {
+        $user = auth()->user();
+        if ($user->hasRole('SUPER_ADMIN')) {
             return false;
         }
-        return true;
+
+        if ($user->employee && $user->employee->id == $this->ownerRecord->id_employee) {
+            return false;
+        }
 
         if ($this->getOwnerRecord()->submitted_at !== null) {
             return true;
@@ -110,6 +114,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn(\Illuminate\Database\Eloquent\Builder $query) => $query->with('kategoriAktor'))
             ->recordTitleAttribute('nama_peserta')
             ->columns([
                 TextColumn::make('kategoriAktor.kategori')
@@ -384,29 +389,30 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             $employees = $query->get();
                         }
 
+                        $existingPeserta = RincianPesertaEventFrekuensi::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
+                            ->pluck('nama_peserta')
+                            ->flip();
+
+                        $kategoriMap = [];
                         $countAdded = 0;
                         foreach ($employees as $employee) {
-                            $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => $employee->job_position ?? 'Guru']);
+                            if (!isset($existingPeserta[$employee->nama])) {
+                                $katName = $employee->job_position ?? 'Guru';
+                                if (!isset($kategoriMap[$katName])) {
+                                    $kategoriMap[$katName] = KategoriAktor::firstOrCreate(['kategori' => $katName])->id;
+                                }
 
-                            $exists = RincianPesertaEventFrekuensi::where([
-                                'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
-                                'id_kategori_aktor' => $kategoriAktor->id,
-                                'nama_peserta' => $employee->nama,
-                            ])->exists();
-
-                            if (!$exists) {
                                 RincianPesertaEventFrekuensi::create([
                                     'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
-                                    'id_kategori_aktor' => $kategoriAktor->id,
+                                    'id_kategori_aktor' => $kategoriMap[$katName],
                                     'jenjang' => $employee->job_level ?? 'Guru',
                                     'nama_peserta' => $employee->nama,
                                     'unit' => $employee->unit,
                                 ]);
+                                $existingPeserta[$employee->nama] = true;
                                 $countAdded++;
                             }
                         }
-
-
 
                         if ($countAdded > 0) {
                             $this->updateLinimasa();
@@ -445,18 +451,17 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                         $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => 'Head division']);
                         $kepalaUnits = KepalaUnit::whereIn('id', $data['id_kepala_units'])->with(['employee', 'organization'])->get();
 
+                        $existingPeserta = RincianPesertaEventFrekuensi::where([
+                            'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
+                            'id_kategori_aktor' => $kategoriAktor->id,
+                        ])->pluck('nama_peserta')->flip();
+
                         $countAdded = 0;
                         foreach ($kepalaUnits as $item) {
                             $namaPeserta = $item->employee->nama ?? 'Unknown';
                             $namaOrg = $item->organization->nama_organization ?? 'Unknown';
 
-                            $exists = RincianPesertaEventFrekuensi::where([
-                                'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
-                                'id_kategori_aktor' => $kategoriAktor->id,
-                                'nama_peserta' => $namaPeserta,
-                            ])->exists();
-
-                            if (!$exists) {
+                            if (!isset($existingPeserta[$namaPeserta])) {
                                 RincianPesertaEventFrekuensi::create([
                                     'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
                                     'id_kategori_aktor' => $kategoriAktor->id,
@@ -464,6 +469,7 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                     'nama_peserta' => $namaPeserta,
                                     'unit' => $namaOrg
                                 ]);
+                                $existingPeserta[$namaPeserta] = true;
                                 $countAdded++;
                             }
                         }

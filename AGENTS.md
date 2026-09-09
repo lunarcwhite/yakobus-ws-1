@@ -31,6 +31,10 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - Setiap kali menambahkan model, service, kalkulator, helper, policy, Filament resource, submit gate, atau endpoint baru, **WAJIB** membuatkan file test unit atau feature test baru di folder `tests/` yang sesuai.
 2. **Perubahan Logika (Bugfix / Feature Update)**:
    - Jika mengubah aturan bisnis yang sudah ada, sesuaikan assert pada test terkait atau tambahkan test case baru untuk skenario edge case yang baru.
+3. **Pengujian Nyata pada Reactive Closures Filament**:
+   - Jika membuat atau memodifikasi closure reaktif pada Form atau Tabel Filament (`options()`, `itemLabel()`, `disabled()`, `visible()`, `tooltip()`, `formatStateUsing()`):
+   - **DILARANG** hanya menguji Model Eloquent atau Helper secara terisolasi.
+   - **WAJIB** menyertakan test case yang mengeksekusi closure tersebut secara nyata (baik via invokasi closure langsung maupun `Livewire::test(...)`) guna memastikan tidak terjadi error SQL runtime tersembunyi (seperti kolom tidak ditemukan) saat closure dievaluasi Filament di antarmuka pengguna.
 
 ### C. Post-Check (Verifikasi Pasca Modifikasi)
 1. **Targeted Test Execution**: Jalankan test file yang terdampak langsung:
@@ -230,7 +234,39 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
 
 ---
 
-## 10. Perintah Cepat (Cheatsheet)
+## 10. Standar Integritas Query, Eloquent Accessor & Filament Reactive Closures
+
+Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) saat melakukan optimasi performa query:
+
+1. **Aturan Eloquent Accessor vs Kolom Database Fisik**:
+   - **DILARANG KERAS** memanggil `pluck()`, `select()`, `where()`, atau `orderBy()` pada Query Builder (`Model::query()`) menggunakan nama atribut yang merupakan **virtual attribute / Eloquent Accessor** (seperti `Attribute::get()` atau `get...Attribute()`).
+   - Query Builder mengeksekusi langsung perintah SQL ke database (`SELECT nama_kolom FROM ...`). Jika nama atribut tersebut bukan kolom fisik di tabel database, database (terutama MySQL) akan melempar fatal error *Unknown column in field list*.
+   - Evaluasi nilai *Accessor* untuk `pluck()` **WAJIB** dilakukan pada level Collection di memori:
+     ```php
+     // SALAH (memicu error SQL jika 'outputKunci' adalah accessor):
+     Model::where(...)->pluck('outputKunci', 'id')->toArray();
+
+     // BENAR (evaluasi aman via Collection setelah data model dimuat):
+     Model::where(...)->get()->pluck('outputKunci', 'id')->toArray();
+     ```
+   - Sebelum menyederhanakan suatu query dengan membuang `->get()`, AI **WAJIB** memeriksa file migration atau skema model Eloquent untuk memastikan apakah kolom tersebut benar-benar ada di tabel fisik.
+
+2. **Standar Event Listener pada Relation Manager (`$listeners`)**:
+   - Ketika Relation Manager perlu me-refresh tampilannya saat event dari luar di-*dispatch* (contoh: `'proposalCreated'`), gunakan aksi bawaan resmi Livewire:
+     ```php
+     protected $listeners = [
+         'proposalCreated' => '$refresh',
+     ];
+     ```
+   - **DILARANG** mengarahkan event listener ke getter method Filament (contoh keliru: `'proposalCreated' => 'isReadOnly'`). Method getter bertipe boolean bukanlah *action handler* Livewire dan menyalahi semantik arsitektur komponen.
+
+3. **Verifikasi Kompatibilitas Engine Database (SQLite vs MySQL)**:
+   - Tes database unit menggunakan SQLite In-Memory (`:memory:`), yang dalam beberapa kasus memiliki perilaku parsial yang berbeda dari MySQL produksi.
+   - AI harus selalu memastikan bahwa konstruksi query SQL, fungsi string, dan nama kolom yang ditulis sepenuhnya valid dan kompatibel dengan dialek MySQL yang digunakan pada server produksi.
+
+---
+
+## 11. Perintah Cepat (Cheatsheet)
 
 | Kebutuhan | Perintah |
 |---|---|

@@ -25,10 +25,15 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('program_kerja', function (Blueprint $table) {
-            $table->dropColumn('stamps_diajukan');
-            $table->dropColumn('stamps_diapprove_kepala_unit');
-            $table->dropColumn('stamps_diapprove_plh');
-            $table->dateTime('batas_waktu_diapprove')->nullable();
+            $cols = [];
+            foreach (['stamps_diajukan', 'stamps_diapprove_kepala_unit', 'stamps_diapprove_plh', 'batas_waktu_diapprove'] as $col) {
+                if (Schema::hasColumn('program_kerja', $col)) {
+                    $cols[] = $col;
+                }
+            }
+            if (!empty($cols)) {
+                $table->dropColumn($cols);
+            }
         });
     }
 };

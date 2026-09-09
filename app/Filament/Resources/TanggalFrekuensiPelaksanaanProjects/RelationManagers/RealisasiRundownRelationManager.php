@@ -40,9 +40,15 @@ class RealisasiRundownRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()?->employee?->id == $this->ownerRecord->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
+        $user = auth()->user();
+        if ($user->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
+        if ($user->employee && $user->employee->id == $this->ownerRecord->id_employee) {
+            return false;
+        }
+
         return true;
     }
 
@@ -128,7 +134,7 @@ class RealisasiRundownRelationManager extends RelationManager
             ->recordTitleAttribute('aktivitas')
             ->modifyQueryUsing(
                 fn(\Illuminate\Database\Eloquent\Builder $query) => $query
-                    ->with(['daftarMateriPersiapan'])
+                    ->with(['daftarMateriPersiapan', 'rundownTanggalPersiapan'])
                     ->select('rundown_event_frekuensi_persiapans.*')
                     ->selectRaw('rundown_tanggal_frekuensi_persiapans.tanggal as tanggal_rundown')
                     ->selectRaw('rundown_tanggal_frekuensi_persiapans.keterangan as keterangan_rundown')

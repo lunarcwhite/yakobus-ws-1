@@ -19,6 +19,8 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('list_kategori_item_pencairan');
+
         Schema::create('list_kategori_item_pencairan', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_pencairan_anggaran');
@@ -32,7 +34,7 @@ return new class extends Migration
             
             $table->foreign('id_kategori_item_anggaran', 'fk_kategori_item_anggaran_list')
                 ->references('id')
-                ->on('kategori_item_anggarans')
+                ->on('kategori_item_anggaran')
                 ->onDelete('cascade');
         });
     }

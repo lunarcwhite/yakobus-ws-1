@@ -16,7 +16,7 @@ return new class extends Migration
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->unsignedBigInteger('id_original')->nullable();
             $table->unsignedBigInteger('id_peran_panitia')->nullable();
-            $table->string('tugas')->nullable();
+            $table->text('tugas')->nullable();
             $table->timestamps();
 
             $table->foreign('id_tgl_frekuensi')->references('id')->on('tanggal_frekuensi_pelaksanaan_projects')->cascadeOnDelete()->cascadeOnUpdate();

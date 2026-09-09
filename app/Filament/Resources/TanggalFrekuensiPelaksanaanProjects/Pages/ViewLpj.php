@@ -143,16 +143,30 @@ class ViewLpj extends ViewRecord
                 ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
 
             Action::make('submit_lpj')
-                ->label(function (Model $record) {
-                    if ($record->lpj_submitted_at !== null && $record->approvalLpj?->status_approved?->isRejected()) {
+                ->label(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    if ($record?->lpj_submitted_at !== null && $record?->approvalLpj?->status_approved?->isRejected()) {
                         return 'Submit Ulang LPJ Event';
                     }
                     return 'Submit LPJ Event';
                 })
-                ->color('info')
-                ->icon('heroicon-o-check-circle')
-                ->visible(function (Model $record) {
-                    if ($record->lpj_submitted_at === null) {
+                ->color(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    if ($record?->lpj_submitted_at !== null && $record?->approvalLpj?->status_approved?->isRejected()) {
+                        return 'warning';
+                    }
+                    return 'info';
+                })
+                ->icon(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    if ($record?->lpj_submitted_at !== null && $record?->approvalLpj?->status_approved?->isRejected()) {
+                        return 'heroicon-o-arrow-path';
+                    }
+                    return 'heroicon-o-check-circle';
+                })
+                ->visible(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    if (!$record || $record->lpj_submitted_at === null) {
                         return true;
                     }
                     if ($record->approvalLpj?->status_approved?->isRejected()) {
@@ -160,8 +174,15 @@ class ViewLpj extends ViewRecord
                     }
                     return false;
                 })
-                ->disabled(fn(Model $record) => !$record->canSubmitLpj())
-                ->tooltip(function (Model $record) {
+                ->disabled(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    return !$record || !$record->canSubmitLpj();
+                })
+                ->tooltip(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    if (!$record) {
+                        return null;
+                    }
                     if (!$record->canSubmitLpj()) {
                         return $record->getLpjSubmitBlockReasonSummary();
                     }
@@ -181,7 +202,11 @@ class ViewLpj extends ViewRecord
                     return $prefix . 'Submit Laporan Pertanggungjawaban (LPJ) Event';
                 })
                 ->requiresConfirmation()
-                ->action(function (Model $record) {
+                ->action(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    if (!$record) {
+                        return;
+                    }
                     if (!$record->canSubmitLpj()) {
                         Notification::make()
                             ->title('Gagal Submit LPJ')
@@ -425,17 +450,22 @@ class ViewLpj extends ViewRecord
                 }),
 
             Action::make('status_lpj_indicator')
-                ->label(function (Model $record) {
-                    $status = $record->approvalLpj?->status_approved;
+                ->label(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    $status = $record?->approvalLpj?->status_approved;
 
                     if ($status instanceof StatusApprovalProposal) {
+                        if ($status->isRejected()) {
+                            return 'LPJ Ditolak: ' . $status->getLabel();
+                        }
                         return $status->getLabel();
                     }
 
                     return 'Belum Disubmit';
                 })
-                ->color(function (Model $record) {
-                    $status = $record->approvalLpj?->status_approved;
+                ->color(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    $status = $record?->approvalLpj?->status_approved;
 
                     if ($status instanceof StatusApprovalProposal) {
                         return $status->getColor();
@@ -443,20 +473,37 @@ class ViewLpj extends ViewRecord
 
                     return 'gray';
                 })
-                ->visible(fn(Model $record) => $record->lpj_submitted_at !== null
-                    && !$record->approvalLpj?->status_approved?->isRejected())
+                ->icon(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    if ($record?->approvalLpj?->status_approved?->isRejected()) {
+                        return 'heroicon-o-x-circle';
+                    }
+                    return 'heroicon-o-information-circle';
+                })
+                ->tooltip(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    if ($record?->approvalLpj?->status_approved?->isRejected() && !empty($record?->approvalLpj?->catatan)) {
+                        return 'Catatan Penolakan: ' . $record->approvalLpj->catatan;
+                    }
+                    return null;
+                })
+                ->visible(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    return $record?->lpj_submitted_at !== null;
+                })
                 ->disabled(),
 
             Action::make('back')
                 ->label('Kembali')
                 ->color('gray')
                 ->icon('heroicon-m-arrow-left')
-                ->url(function (Model $record): string {
+                ->url(function (?Model $record = null): string {
+                    $record = $record ?? $this->getRecord();
                     $user = auth()->user();
                     if ($user && ($user->hasRole('KEPALA_UNIT') || $user->hasRole('KEUANGAN') || $user->hasRole('PLH'))) {
                         return \App\Filament\Pages\Event\ApprovalLpj::getUrl();
                     }
-                    return ListFrekuensiLpj::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan]);
+                    return ListFrekuensiLpj::getUrl(['record' => $record?->id_tanggal_pelaksanaan_kegiatan]);
                 })
         ];
     }

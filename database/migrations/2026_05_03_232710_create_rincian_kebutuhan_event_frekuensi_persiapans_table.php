@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('rincian_kebutuhan_event_frekuensi_persiapans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_kebutuhan_event_persiapan')->nullable();
-            $table->string('item_kebutuhan')->nullable();
+            $table->text('item_kebutuhan')->nullable();
             $table->integer('jumlah')->default(0);
             $table->integer('durasi')->default(0);
             $table->boolean('status_kesiapan')->default(0);
