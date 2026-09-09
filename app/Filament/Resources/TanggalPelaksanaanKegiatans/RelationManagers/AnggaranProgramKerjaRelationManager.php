@@ -25,6 +25,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Forms\Components\Repeater\TableColumn;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Budget\CustomizedRateBadgeHelper;
+use App\Utils\Budget\SuperAdminBudgetResetHelper;
 use App\Models\KategoriItemAnggaran;
 use App\Models\ItemAnggaran;
 use Filament\Tables\Columns\Summarizers\Summarizer;
@@ -369,81 +370,11 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->icon('heroicon-m-arrow-path')
                     ->button()
                     ->action(function (): void {
-                        // 1. Ambil data mentah (menggunakan get() lebih baik daripada toArray di awal)
-                        $anggarans = $this->ownerRecord->anggaranProgramKerja;
-
-                        if (count($anggarans) > 0) {
-                            // 2. Gunakan Database Transaction untuk keamanan data
-                            DB::transaction(function () use ($anggarans) {
-                                foreach ($anggarans as $anggaran) {
-                                    // Siapkan data yang akan diinsert
-                                    $dataToInsert = $anggaran->toArray();
-                                    $dataToInsert['id_anggaran_program_kerja'] = $anggaran->id;
-                                    $dataToInsert['id_tgl_event'] = $this->ownerRecord->id;
-
-                                    // Pastikan menghapus 'id' asli agar tidak conflict saat create di tabel baru
-                                    unset($dataToInsert['total_budget_line']);
-                                    unset($dataToInsert['id']);
-
-                                    // Hapus data lama yang sama jika ada untuk mencegah data double
-                                    $this->ownerRecord->updateAnggaranProgramKerja()
-                                        ->where('id_anggaran_program_kerja', $anggaran->id)
-                                        ->delete();
-
-                                    // Panggil relasi sebagai METHOD ->updateAnggaranProgramKerja()
-                                    $this->ownerRecord->updateAnggaranProgramKerja()->create($dataToInsert);
-                                }
-                                // Pastikan baris linimasa sinkronisasi ada sebelum di-update statusnya
-                                $linimasaTask = $this->ownerRecord->linimasaProgramKerja()->firstOrCreate(
-                                    ['kegiatan' => 'Sinkronisasi budget event'],
-                                    [
-                                        'id_employee' => auth()->user()?->employee?->id ?? $this->ownerRecord->id_employee,
-                                        'rencana_mulai' => now(),
-                                        'rencana_selesai' => now(),
-                                        'output' => 'Budget event tersinkronisasi',
-                                        'status' => 0,
-                                        'input_phase' => 'Planning',
-                                        'slug' => "{$this->ownerRecord->id}?relation=budget"
-                                    ]
-                                );
-
-                                $linimasaTask->update([
-                                    'status' => 1,
-                                    'aktual_selesai' => now()
-                                ]);
-                            });
-
-                            Notification::make()
-                                ->title('Budget berhasil disinkronisasi')
-                                ->success()
-                                ->send();
-                            return;
-                        }
-
-                        // Jika tidak ada budget di fase desain, kita tetap update status linimasa agar selesai (sinkronisasi 0 budget)
-                        $linimasaTask = $this->ownerRecord->linimasaProgramKerja()->firstOrCreate(
-                            ['kegiatan' => 'Sinkronisasi budget event'],
-                            [
-                                'id_employee' => auth()->user()?->employee?->id ?? $this->ownerRecord->id_employee,
-                                'rencana_mulai' => now(),
-                                'rencana_selesai' => now(),
-                                'output' => 'Budget event tersinkronisasi',
-                                'status' => 0,
-                                'input_phase' => 'Planning',
-                                'slug' => "{$this->ownerRecord->id}?relation=budget"
-                            ]
-                        );
-
-                        $linimasaTask->update([
-                            'status' => 1,
-                            'aktual_selesai' => now()
-                        ]);
-
+                        $result = SuperAdminBudgetResetHelper::forceSyncBaseline($this->ownerRecord);
                         Notification::make()
-                            ->title('Event tidak memiliki budget desain. Sinkronisasi selesai (budget kosong).')
+                            ->title($result['message'])
                             ->success()
                             ->send();
-                        return;
                     })
                     ->after(function () {
                         $this->dispatch('linimasaUpdated');
@@ -712,6 +643,58 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->after(
                         fn() => $this->updateLinimasa()
                     ),
+                Action::make('reset_to_design_budget')
+                    ->label('Reset ke Budget Desain')
+                    ->icon('heroicon-m-arrow-uturn-left')
+                    ->color('danger')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN') && $this->ownerRecord->updateAnggaranProgramKerja()->exists())
+                    ->requiresConfirmation()
+                    ->modalHeading('Reset Budget Event ke Desain Awal')
+                    ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event saat ini akan dikembalikan ke data baseline Desain awal (dari update_anggaran_program_kerja). Perubahan atau penambahan budget di fase perencanaan akan dibatalkan/direset. Apakah Anda yakin?')
+                    ->modalSubmitActionLabel('Ya, Reset ke Desain')
+                    ->action(function (): void {
+                        $result = SuperAdminBudgetResetHelper::resetToDesign($this->ownerRecord);
+                        if ($result['success']) {
+                            Notification::make()
+                                ->title('Budget Berhasil Direset')
+                                ->body($result['message'])
+                                ->success()
+                                ->send();
+                            $this->dispatch('linimasaUpdated');
+                        } else {
+                            Notification::make()
+                                ->title('Reset Gagal')
+                                ->body($result['message'])
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('force_sync_baseline')
+                    ->label('Sinkronisasi Baseline Event')
+                    ->icon('heroicon-m-arrow-path')
+                    ->color('warning')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->requiresConfirmation()
+                    ->modalHeading('Sinkronisasi Ulang Baseline Budget Event')
+                    ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event yang ada saat ini akan disimpan sebagai baseline Desain (update_anggaran_program_kerja). Label "Budget line baru" akan hilang dan penelusuran deviasi desain/perencanaan kembali aktif. Lanjutkan?')
+                    ->modalSubmitActionLabel('Ya, Sinkronisasi Baseline')
+                    ->action(function (): void {
+                        $result = SuperAdminBudgetResetHelper::forceSyncBaseline($this->ownerRecord);
+                        if ($result['success']) {
+                            Notification::make()
+                                ->title('Baseline Berhasil Disinkronkan')
+                                ->body($result['message'])
+                                ->success()
+                                ->send();
+                            $this->dispatch('linimasaUpdated');
+                        } else {
+                            Notification::make()
+                                ->title('Sinkronisasi Gagal')
+                                ->body($result['message'])
+                                ->danger()
+                                ->send();
+                        }
+                    }),
             ])
             ->recordActions([
                 Action::make('add_notes')
