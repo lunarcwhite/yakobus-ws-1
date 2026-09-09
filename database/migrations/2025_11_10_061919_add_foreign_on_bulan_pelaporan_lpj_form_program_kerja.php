@@ -21,8 +21,13 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('bulan_pelaporan_lpj', function (Blueprint $table) {
-            $table->dropForeign(['id_program_kerja']);
-        });
+        if (Schema::hasTable('bulan_pelaporan_lpj')) {
+            $foreignKeys = collect(Schema::getForeignKeys('bulan_pelaporan_lpj'))->pluck('name')->all();
+            if (in_array('bulan_pelaporan_lpj_id_program_kerja_foreign', $foreignKeys)) {
+                Schema::table('bulan_pelaporan_lpj', function (Blueprint $table) {
+                    $table->dropForeign(['id_program_kerja']);
+                });
+            }
+        }
     }
 };

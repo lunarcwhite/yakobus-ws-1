@@ -23,8 +23,16 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('kelas', function (Blueprint $table) {
-            $table->tinyInteger('durasi_per_jp')->nullable();
-            $table->dropColumn('jumlah_jp_per_minggu');
+            $cols = [];
+            if (Schema::hasColumn('kelas', 'durasi_per_jp')) {
+                $cols[] = 'durasi_per_jp';
+            }
+            if (Schema::hasColumn('kelas', 'jumlah_jp_per_minggu')) {
+                $cols[] = 'jumlah_jp_per_minggu';
+            }
+            if (!empty($cols)) {
+                $table->dropColumn($cols);
+            }
         });
     }
 };

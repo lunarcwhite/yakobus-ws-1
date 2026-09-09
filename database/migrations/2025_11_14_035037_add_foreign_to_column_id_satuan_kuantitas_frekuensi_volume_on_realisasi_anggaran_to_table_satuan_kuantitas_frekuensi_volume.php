@@ -23,12 +23,19 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('realisasi_anggarans', function (Blueprint $table) {
-            $table->dropForeign([
-                'id_satuan_kuantitas',
-                'id_satuan_frekuensi',
-                'id_satuan_volume'
-            ]);
-        });
+        if (Schema::hasTable('realisasi_anggarans')) {
+            $foreignKeys = collect(Schema::getForeignKeys('realisasi_anggarans'))->pluck('name')->all();
+            Schema::table('realisasi_anggarans', function (Blueprint $table) use ($foreignKeys) {
+                if (in_array('realisasi_anggarans_id_satuan_kuantitas_foreign', $foreignKeys)) {
+                    $table->dropForeign(['id_satuan_kuantitas']);
+                }
+                if (in_array('realisasi_anggarans_id_satuan_frekuensi_foreign', $foreignKeys)) {
+                    $table->dropForeign(['id_satuan_frekuensi']);
+                }
+                if (in_array('realisasi_anggarans_id_satuan_volume_foreign', $foreignKeys)) {
+                    $table->dropForeign(['id_satuan_volume']);
+                }
+            });
+        }
     }
 };

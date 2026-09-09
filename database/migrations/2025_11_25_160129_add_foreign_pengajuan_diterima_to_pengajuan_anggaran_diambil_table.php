@@ -22,7 +22,13 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('pengajuan_anggaran_diambil', function (Blueprint $table) {
-            $table->dropForeign(['id_pengajuan_anggaran_diterima']);
+            try {
+                $table->dropForeign('paad_ipad_foreign');
+            } catch (\Throwable $e) {
+                try {
+                    $table->dropForeign(['id_pengajuan_anggaran_diterima']);
+                } catch (\Throwable $e2) {}
+            }
         });
     }
 };

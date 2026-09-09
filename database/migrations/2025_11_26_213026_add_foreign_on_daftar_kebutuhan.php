@@ -24,11 +24,16 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('daftar_kebutuhans', function (Blueprint $table) {
-            $table->dropForeign(['id_program_kerja']);
-            $table->dropForeign(['id_klasifikasi_kebutuhan']);
-            $table->dropForeign(['id_penyedia_kebutuhan']);
-            $table->dropForeign(['id_satuan_kuantitas']);
-        });
+        if (Schema::hasTable('daftar_kebutuhans')) {
+            Schema::table('daftar_kebutuhans', function (Blueprint $table) {
+                foreach (['id_program_kerja', 'id_klasifikasi_kebutuhan', 'id_penyedia_kebutuhan', 'id_satuan_kuantitas'] as $col) {
+                    if (Schema::hasColumn('daftar_kebutuhans', $col)) {
+                        try {
+                            $table->dropForeign([$col]);
+                        } catch (\Throwable $e) {}
+                    }
+                }
+            });
+        }
     }
 };

@@ -22,11 +22,19 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('daftar_kebutuhans', function (Blueprint $table) {
-            $table->dropColumn([
-                'id_item_anggaran',
-                'id_anggaran_program_kerja'
-            ]);
-        });
+        if (Schema::hasTable('daftar_kebutuhans')) {
+            Schema::table('daftar_kebutuhans', function (Blueprint $table) {
+                $columns = [];
+                if (Schema::hasColumn('daftar_kebutuhans', 'id_item_anggaran')) {
+                    $columns[] = 'id_item_anggaran';
+                }
+                if (Schema::hasColumn('daftar_kebutuhans', 'id_anggaran_program_kerja')) {
+                    $columns[] = 'id_anggaran_program_kerja';
+                }
+                if (!empty($columns)) {
+                    $table->dropColumn($columns);
+                }
+            });
+        }
     }
 };

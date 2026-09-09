@@ -25,7 +25,13 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('update_anggaran_program_kerja', function (Blueprint $table) {
-            $table->dropForeign(['id_anggaran_program_kerja']);
+            try {
+                $table->dropForeign('uapk_id_apk_fk');
+            } catch (\Throwable $e) {
+                try {
+                    $table->dropForeign(['id_anggaran_program_kerja']);
+                } catch (\Throwable $e2) {}
+            }
         });
     }
 };

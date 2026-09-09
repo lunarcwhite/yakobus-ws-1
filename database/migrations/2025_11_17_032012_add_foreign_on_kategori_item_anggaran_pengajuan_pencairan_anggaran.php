@@ -23,9 +23,20 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('list_kategori_item_pencairan', function (Blueprint $table) {
-            $table->dropForeign(['id_kategori_item_anggaran']);
-            $table->dropForeign(['id_pencairan_anggaran']);
-        });
+        if (Schema::hasTable('list_kategori_item_pencairan')) {
+            $foreignKeys = collect(Schema::getForeignKeys('list_kategori_item_pencairan'))->pluck('name')->all();
+            Schema::table('list_kategori_item_pencairan', function (Blueprint $table) use ($foreignKeys) {
+                if (in_array('list_kategori_item_pencairan_id_kategori_item_anggaran_foreign', $foreignKeys)) {
+                    $table->dropForeign(['id_kategori_item_anggaran']);
+                } elseif (in_array('fk_kategori_item_anggaran_list', $foreignKeys)) {
+                    $table->dropForeign('fk_kategori_item_anggaran_list');
+                }
+                if (in_array('list_kategori_item_pencairan_id_pencairan_anggaran_foreign', $foreignKeys)) {
+                    $table->dropForeign(['id_pencairan_anggaran']);
+                } elseif (in_array('fk_pencairan_anggaran_list', $foreignKeys)) {
+                    $table->dropForeign('fk_pencairan_anggaran_list');
+                }
+            });
+        }
     }
 };
