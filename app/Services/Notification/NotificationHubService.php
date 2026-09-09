@@ -22,6 +22,7 @@ use App\Models\PengajuanHonor;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\PenjadwalanAktivitasApproval;
 use App\Models\ProgramKerja;
+use App\Models\QuartalDate;
 use App\Models\RevisiProgramKerja;
 use App\Models\ReviewNote;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
@@ -971,6 +972,76 @@ class NotificationHubService
                     'url' => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $res->id]),
                     'action_label' => 'Lihat Event',
                 ]);
+            }
+        }
+
+        // 4. Pengingat Pergantian Kuartal Perencanaan Event (PIC, PIC_EVENT, KEPALA_UNIT, MANAJEMEN, SUPER_ADMIN)
+        if ($user->hasRole(['PIC', 'PIC_EVENT', 'KEPALA_UNIT', 'MANAJEMEN', 'SUPER_ADMIN'])
+            && Schema::hasTable('tanggal_pelaksanaan_kegiatan')
+            && Schema::hasTable('quartal_dates')
+        ) {
+            $activeQuartal = QuartalDate::getAutoSelectQuartal();
+
+            if ($activeQuartal) {
+                $quartalQuery = TanggalPelaksanaanKegiatan::query()
+                    ->with(['programKerja.organization', 'employee', 'linimasaProgramKerja', 'approvalProposal'])
+                    ->where(function ($q) use ($activeQuartal) {
+                        $q->where(function ($aq) use ($activeQuartal) {
+                            $aq->whereBetween('tanggal_mulai_kegiatan', [$activeQuartal->tanggal_mulai, $activeQuartal->tanggal_selesai]);
+                        })->orWhere(function ($pq) use ($activeQuartal) {
+                            $pq->where('tanggal_mulai_kegiatan', '<', $activeQuartal->tanggal_mulai);
+                        });
+                    })
+                    ->where(function ($uq) {
+                        $uq->whereDoesntHave('linimasaProgramKerja')
+                            ->orWhereHas('linimasaProgramKerja', function ($lq) {
+                                $lq->where('input_phase', 'Planning')
+                                   ->whereNull('aktual_selesai');
+                            })
+                            ->orWhereDoesntHave('approvalProposal', function ($ap) {
+                                $ap->whereIn('status_approved', StatusApprovalProposal::readyForPersiapan());
+                            });
+                    });
+
+                if (! $user->hasRole('SUPER_ADMIN')) {
+                    if ($user->hasRole(['KEPALA_UNIT', 'MANAJEMEN'])) {
+                        QueryUtils::applyAccessControl($quartalQuery, 'programKerja');
+                    } elseif ($user->employee) {
+                        $empId = $user->employee->id;
+                        $quartalQuery->where(function ($sq) use ($empId) {
+                            $sq->where('id_employee', $empId)
+                                ->orWhereHas('tanggalFrekuensiPelaksanaanProject', fn ($fq) => $fq->where('id_employee', $empId));
+                        });
+                    }
+                }
+
+                foreach ($quartalQuery->latest('updated_at')->take(10)->get() as $ev) {
+                    $evQuartal = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable::getQuartalForRecord($ev);
+                    $isCarryover = $evQuartal && ($evQuartal->tanggal_mulai < $activeQuartal->tanggal_mulai);
+
+                    $qName = $evQuartal ? $evQuartal->nama_quartal : 'Event';
+                    $typeLabel = $isCarryover ? 'Kuartal Berganti (Carryover)' : 'Pergantian Kuartal ' . $activeQuartal->nama_quartal;
+                    $statusLabel = $isCarryover ? 'Lewat Kuartal' : 'Perlu Perencanaan';
+                    $statusColor = $isCarryover ? 'danger' : 'warning';
+                    $subtitle = $isCarryover
+                        ? "Kuartal telah beralih ke {$activeQuartal->nama_quartal}. Perencanaan {$qName} belum selesai."
+                        : "Periode perencanaan {$activeQuartal->nama_quartal} aktif. Segera lengkapi linimasa & proposal.";
+
+                    $items->push([
+                        'id' => "quartal-change-{$ev->id}",
+                        'category' => 'reminder',
+                        'type_label' => $typeLabel,
+                        'title' => $ev->nama_kegiatan ?? 'Perencanaan Event',
+                        'subtitle' => $subtitle,
+                        'status_label' => $statusLabel,
+                        'status_color' => $statusColor,
+                        'icon' => 'heroicon-o-calendar-days',
+                        'timestamp' => $ev->updated_at ?? now(),
+                        'date' => $evQuartal ? 'Tenggat: ' . Carbon::parse($evQuartal->tanggal_mulai)->format('d M Y') : 'Perencanaan',
+                        'url' => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]),
+                        'action_label' => 'Buka Perencanaan',
+                    ]);
+                }
             }
         }
 

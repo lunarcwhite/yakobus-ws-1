@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Utils\Event\EventPlanningHelper;
+use App\Utils\Event\QuartalEventNotificationHelper;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\BiWeeklyDates;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -47,7 +48,10 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         // 1. Jalankan mount bawaan untuk mengisi $this->record
         parent::mount($record);
 
-        // 2. Jalankan logika penentuan tab aktif
+        // 2. Notifikasi pergantian kuartal jika perencanaan event memerlukan perhatian
+        QuartalEventNotificationHelper::sendToastNotification($this->record);
+
+        // 3. Jalankan logika penentuan tab aktif
         $this->aktifRelation();
     }
 
@@ -864,6 +868,8 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $statusRundown = $this->getStatusUrlAndIcon($countRundown);
 
         $components = [];
+        $components[] = QuartalEventNotificationHelper::makeInfolistBanner($currentRecord);
+
         if ($currentRecord->approvalProposal) {
             $components = array_merge($components, \App\Filament\Components\Schema\EventRevisionSchema::make($currentRecord->approvalProposal));
         }

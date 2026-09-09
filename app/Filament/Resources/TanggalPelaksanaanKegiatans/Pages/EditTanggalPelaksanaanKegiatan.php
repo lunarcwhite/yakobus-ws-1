@@ -27,6 +27,8 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
     public array $currentConflicts = [];
     public bool $datesChanged = false;
     public bool $timesChanged = false;
+    public ?int $originalQuartalId = null;
+    public ?string $originalQuartalName = null;
 
     public function openConflictConfirmationAction(): Action
     {
@@ -133,6 +135,11 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             ($record->jam_selesai != ($formState['jam_selesai'] ?? null));
 
         $idTglEvent = $record->id;
+
+        // Catat kuartal asal sebelum diubah
+        $origQ = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable::getQuartalForRecord($record);
+        $this->originalQuartalId = $origQ?->id;
+        $this->originalQuartalName = $origQ?->nama_quartal;
 
         // Load data relasi untuk diduplikasi
         $data = TanggalPelaksanaanKegiatan::where('id', $idTglEvent)
@@ -279,6 +286,18 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
                 ->update([
                     'lokasi_kegiatan' => $record->lokasi_kegiatan
                 ]);
+        }
+
+        // Notifikasi jika tanggal pelaksanaan berpindah kuartal
+        $newQ = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable::getQuartalForRecord($record);
+        if ($this->originalQuartalId !== ($newQ?->id)) {
+            $oldName = $this->originalQuartalName ?? 'Belum Diatur';
+            $newName = $newQ?->nama_quartal ?? 'Belum Diatur';
+            \Filament\Notifications\Notification::make()
+                ->title('Kuartal Event Berubah')
+                ->body("Periode pelaksanaan event berpindah dari {$oldName} ke {$newName}.")
+                ->info()
+                ->send();
         }
     }
 
