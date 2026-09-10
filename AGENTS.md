@@ -374,6 +374,38 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
               })
           ```
 
+   - **Checklist Kewaspadaan: Cara Mengenali & Mencegah Kasus Serupa (Early Warning System)**:
+     Setiap pengembang dan AI Agent **WAJIB** mewaspadai tanda-tanda berikut saat memodifikasi model, tabel, atau helper:
+
+     > [!CAUTION]
+     > **Tanda Bahaya Utama (The Trigger Pattern)**:
+     > Kapan pun Anda menulis kode yang menugaskan nilai sementara ke objek model Eloquent dengan format:
+     > ```php
+     > $record->cachedXxx = $val;
+     > $record->_workingDaysCount = $val;
+     > $record->isXxxDone = $val;
+     > ```
+     > **ALARM BAHAYA HARUS LANGSUNG MENYALA!** Model Eloquent Laravel **TIDAK SAMA** dengan objek PHP biasa (`stdClass`). Menugaskan properti tanpa deklarasi class akan langsung memicu magic method `__set()` yang menjadikannya *dirty column* di `$record->attributes`.
+
+     1. **Karakteristik & Gejala Error yang Wajib Diwaspadai**:
+        - Terjadi error `SQLSTATE[42S22]: Column not found: 1054 Unknown column '...' in 'field list'`.
+        - Error muncul **BUKAN saat SELECT**, melainkan saat:
+          - Menekan tombol **Simpan** pada form edit (`EditRecord::save()`).
+          - Menekan tombol aksi tabel Filament yang memanggil `$record->update([...])` (misal: Submit, Approve, Reject).
+          - Eksekusi duplikasi record via `$record->toArray()` (misal: `DesainModel::create($record->toArray())`).
+        - Nama kolom yang error di SQL persis sama dengan nama variabel/properti sementara yang dibuat di helper atau closure tabel (contoh: `cachedQuartal`, `_workingDaysCount`, `_daysLeft`, `isPlanningSelesaiCache`).
+
+     2. **Penyebab Sering Lolos di Unit Test Lokal (False Positive Trap)**:
+        - Di unit test lokal, developer sering kali hanya menguji output kalkulasi helper secara terisolasi (`expect(Helper::get($record))->toBe(...)`) **tanpa menguji pemanggilan `->update()` atau `->save()` setelahnya**.
+        - Akibatnya, query SQL `UPDATE` tidak pernah dieksekusi saat test berjalan di SQLite, sehingga bug fatal ini lolos ke produksi dan baru meledak ketika pengguna nyata menekan tombol simpan/submit di MySQL.
+
+     3. **SOP 3 Langkah Cepat Pencegahan (Quick Action Checklist)**:
+        Sebelum melakukan commit pada kode yang melibatkan memoization / properti sementara di `$record`:
+        - [ ] **Langkah 1 (Model Class)**: Buka model Eloquent target, deklarasikan properti publik nyata di class model (contoh: `public mixed $cachedQuartal = null;`, `public ?int $_workingDaysCount = null;`).
+        - [ ] **Langkah 2 (Helper / Sanitasi)**: Di method helper, tambahkan sanitasi `$record->offsetUnset('namaProperti')` jika sempat masuk ke attributes.
+        - [ ] **Langkah 3 (Action Callback)**: Di callback action Filament, tambahkan `$record->offsetUnset('namaProperti')` sebelum memanggil `$record->update([...])`.
+        - [ ] **Langkah 4 (Unit Test)**: Selalu sertakan test case yang memanggil `$record->update([...])` setelah helper dievaluasi untuk memastikan `expect($record->getAttributes())->not->toHaveKey('namaProperti')`.
+
 ---
 
 ## 11. Standar Penerapan Null Safety & Defensive Programming
