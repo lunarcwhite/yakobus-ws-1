@@ -28,7 +28,11 @@ class CashInForm
                                 'tanggalFrekuensiPelaksanaanProject',
                                 'nama_sub_kegiatan',
                                 fn($query) => $query->with('tanggalPelaksanaanKegiatan.frekuensi')->whereHas('approvalLpj', function ($q) {
-                                    $q->where('status_approved', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+                                    $q->whereIn('status_approved', [
+                                        \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+                                        \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR->value,
+                                        \App\Enums\StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR->value,
+                                    ]);
                                 })
                             )
                             ->getOptionLabelFromRecordUsing(function ($record) {

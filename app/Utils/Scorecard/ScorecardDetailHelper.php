@@ -508,7 +508,7 @@ class ScorecardDetailHelper
 
         $pencairanList = $queryPencairan->latest('updated_at')->get();
         $countPencairan = $pencairanList->count();
-        $totalNominalPencairan = (float) $pencairanList->sum('nominal');
+        $totalNominalPencairan = (float) $pencairanList->sum('total_pencairan');
 
         $itemsPencairan = $pencairanList->take(10)->map(function ($item) {
             $kegiatan = $item->tanggalPelaksanaanKegiatan;
@@ -538,14 +538,19 @@ class ScorecardDetailHelper
                 'jadwal' => $jadwalEvent,
                 'jadwal_color' => $jadwalColor,
                 'jadwal_tooltip' => $jadwalTooltip,
-                'nominal' => FormatAngkaJadiMataUang::rupiah($item->nominal),
+                'nominal' => FormatAngkaJadiMataUang::rupiah($item->total_pencairan),
                 'tanggal' => $item->updated_at ? $item->updated_at->translatedFormat('d M Y') : '-',
             ];
         })->all();
 
         // 2. Honor Kegiatan
+        $pendingHonorStatuses = [
+            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+            ...StatusApprovalProposal::pendingFinance(),
+        ];
+
         $queryHonor = PengajuanHonor::whereIn(
-            'status_approval', StatusApprovalProposal::pendingFinance()
+            'status_approval', $pendingHonorStatuses
         )->with(['employee', 'organization']);
 
         $honorList = $queryHonor->latest('updated_at')->get();
@@ -564,6 +569,7 @@ class ScorecardDetailHelper
         })->all();
 
         $totalCount = $countPencairan + $countHonor;
+        $totalNominalSemua = $totalNominalPencairan + $totalNominalHonor;
 
         return [
             'key' => 'approval_keuangan',
@@ -573,6 +579,7 @@ class ScorecardDetailHelper
             'badge_color' => $totalCount > 0 ? 'danger' : 'success',
             'summary' => [
                 ['label' => 'Total Antrean', 'value' => $totalCount, 'color' => $totalCount > 0 ? 'danger' : 'success'],
+                ['label' => 'Total Pengajuan', 'value' => FormatAngkaJadiMataUang::rupiah($totalNominalSemua), 'color' => 'primary'],
                 ['label' => 'Pengajuan Pencairan', 'value' => "{$countPencairan} (" . FormatAngkaJadiMataUang::rupiah($totalNominalPencairan) . ")", 'color' => 'info'],
                 ['label' => 'Pengajuan Honor', 'value' => "{$countHonor} (" . FormatAngkaJadiMataUang::rupiah($totalNominalHonor) . ")", 'color' => 'warning'],
             ],

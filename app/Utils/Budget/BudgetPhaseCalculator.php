@@ -344,7 +344,11 @@ class BudgetPhaseCalculator
                     $q->whereIn('id', function ($sub) {
                         $sub->select('id_tgl_frekuensi')
                             ->from('approval_lpj')
-                            ->where('status_approved', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+                            ->whereIn('status_approved', [
+                                \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                                \App\Enums\StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                            ]);
                     });
                 }
             });
@@ -375,7 +379,11 @@ class BudgetPhaseCalculator
                     $q->whereIn('id', function ($sub) {
                         $sub->select('id_tgl_frekuensi')
                             ->from('approval_lpj')
-                            ->where('status_approved', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+                            ->whereIn('status_approved', [
+                                \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                                \App\Enums\StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                            ]);
                     });
                 }
             });

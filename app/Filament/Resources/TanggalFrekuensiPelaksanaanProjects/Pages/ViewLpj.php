@@ -239,7 +239,7 @@ class ViewLpj extends ViewRecord
 
                         \App\Models\ApprovalLpj::updateOrCreate(
                             ['id_tgl_frekuensi' => $record->id],
-                            ['status_lpj' => 1, 'status_approved' => StatusApprovalProposal::DIAJUKAN]
+                            ['status_lpj' => 1, 'status_approved' => StatusApprovalProposal::DIAJUKAN, 'catatan' => null]
                         );
 
                         \App\Models\LinimasaEventFrekuensi::updateOrCreate(
@@ -345,6 +345,7 @@ class ViewLpj extends ViewRecord
                             $approval->update([
                                 'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                                 'stamp_waktu_under_review' => now(),
+                                'catatan' => null,
                             ]);
                         } else {
                             $approval->update([
@@ -352,6 +353,7 @@ class ViewLpj extends ViewRecord
                                 'stamp_waktu_under_review' => now(),
                                 'stamp_waktu_approved' => now(),
                                 'stamp_waktu_executive_director' => now(),
+                                'catatan' => null,
                             ]);
                         }
                     } elseif ($user->hasRole('KEUANGAN')) {

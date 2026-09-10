@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets\Anggaran;
 
+use App\Utils\Budget\BudgetStat;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Enums\StatusApprovalPencairanAnggaran;
@@ -98,6 +99,16 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 
         $grouped = $events->groupBy('nama_organization');
 
+        $extraHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'organization_id' => $orgId,
+            'tahun_pelajaran' => $tahunPelajaran,
+            'approved_reporting' => $approvedReporting,
+            'exclude_bos' => $excludeBos,
+            'exclude_investasi' => $excludeInvestasi,
+            'only_bos' => $onlyBos,
+            'only_investasi' => $onlyInvestasi,
+        ]);
+
         $categories = [];
         $desainData = [];
         $perencanaanData = [];
@@ -105,10 +116,11 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         $pelaporanData = [];
 
         foreach ($grouped as $orgName => $orgEvents) {
+            $extraHonor = (float) ($extraHonorsByUnit[$orgName] ?? 0);
             $desainVal = (float) $orgEvents->sum('budget_desain');
             $perencanaanVal = (float) $orgEvents->sum('budget_perencanaan');
-            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor');
-            $pelaporanVal = (float) $orgEvents->sum('budget_honor') + (float) $orgEvents->sum('budget_realisasi');
+            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor') + $extraHonor;
+            $pelaporanVal = (float) $orgEvents->sum('budget_honor') + (float) $orgEvents->sum('budget_realisasi') + $extraHonor;
 
             // Skip organizations with no budget to keep the chart clean
             if ($desainVal == 0 && $perencanaanVal == 0 && $persiapanVal == 0 && $pelaporanVal == 0) {
@@ -132,6 +144,29 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                 'x' => $orgName,
                 'y' => $pelaporanVal,
             ];
+        }
+
+        // Include organizations that only have non-event honors but no event activities
+        foreach ($extraHonorsByUnit as $extraOrgName => $extraHonorVal) {
+            if (!isset($grouped[$extraOrgName]) && (float) $extraHonorVal > 0) {
+                $categories[] = $extraOrgName;
+                $desainData[] = [
+                    'x' => $extraOrgName,
+                    'y' => 0.0,
+                ];
+                $perencanaanData[] = [
+                    'x' => $extraOrgName,
+                    'y' => 0.0,
+                ];
+                $persiapanData[] = [
+                    'x' => $extraOrgName,
+                    'y' => (float) $extraHonorVal,
+                ];
+                $pelaporanData[] = [
+                    'x' => $extraOrgName,
+                    'y' => (float) $extraHonorVal,
+                ];
+            }
         }
 
         // If all are filtered out, keep a dummy structure to prevent JS errors

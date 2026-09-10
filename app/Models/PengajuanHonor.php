@@ -154,8 +154,8 @@ class PengajuanHonor extends Model
             if ($model->source === 'Non-Ekskur') {
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
             } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true)) {
-                $model->fee = $model->honorable?->fee ?? 0;
-                $model->total_amount = $model->fee + ($model->transport ? $feeTransportVal : 0);
+                $model->fee = $model->honorable?->fee ?? ($model->fee ?: 0);
+                $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
             }
 
             if (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true) && $model->honorable?->tanggal_pertemuan) {
