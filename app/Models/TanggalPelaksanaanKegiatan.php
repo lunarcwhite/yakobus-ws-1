@@ -230,6 +230,9 @@ class TanggalPelaksanaanKegiatan extends Model
     }
 
     public ?\Illuminate\Support\Collection $unfinishedPlanningActivitiesCache = null;
+    public mixed $cachedQuartal = null;
+    public ?bool $isPlanningSelesaiCache = null;
+    public mixed $_memoizedTanggalTerdekat = null;
 
     public function getUnfinishedPlanningActivities(bool $forceRefresh = false): \Illuminate\Support\Collection
     {

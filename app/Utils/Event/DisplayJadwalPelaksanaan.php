@@ -112,6 +112,10 @@ class DisplayJadwalPelaksanaan
      */
     private static function getTanggalTerdekat(Model $record)
     {
+        if ($record->offsetExists('_memoizedTanggalTerdekat')) {
+            $record->offsetUnset('_memoizedTanggalTerdekat');
+        }
+
         if (isset($record->_memoizedTanggalTerdekat)) {
             return $record->_memoizedTanggalTerdekat === false ? null : $record->_memoizedTanggalTerdekat;
         }
@@ -121,7 +125,9 @@ class DisplayJadwalPelaksanaan
             : $record->tanggalFrekuensiPelaksanaanProject;
 
         if (! $relasiDates || $relasiDates->isEmpty()) {
-            $record->_memoizedTanggalTerdekat = false;
+            if ($record instanceof TanggalPelaksanaanKegiatan || property_exists($record, '_memoizedTanggalTerdekat')) {
+                $record->_memoizedTanggalTerdekat = false;
+            }
             return null;
         }
 
@@ -132,7 +138,9 @@ class DisplayJadwalPelaksanaan
             ->sortBy('tanggal_mulai')
             ->first();
 
-        $record->_memoizedTanggalTerdekat = $found ?? false;
+        if ($record instanceof TanggalPelaksanaanKegiatan || property_exists($record, '_memoizedTanggalTerdekat')) {
+            $record->_memoizedTanggalTerdekat = $found ?? false;
+        }
 
         return $found;
     }

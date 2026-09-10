@@ -23,6 +23,8 @@ class PengajuanPencairanAnggaran extends Model
         'status_approval',
     ];
 
+    public ?int $_workingDaysCount = null;
+
     protected $casts = [
         'submitted_at' => 'datetime',
         'approved_at' => 'datetime',

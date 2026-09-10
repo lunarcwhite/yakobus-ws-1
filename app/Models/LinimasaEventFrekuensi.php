@@ -23,6 +23,8 @@ class LinimasaEventFrekuensi extends Model
         'slug'
     ];
 
+    public ?int $_daysLeft = null;
+
     protected static function booted(): void
     {
         // 0. Auto-complete status dan aktual_selesai jika ada url_file terlampir

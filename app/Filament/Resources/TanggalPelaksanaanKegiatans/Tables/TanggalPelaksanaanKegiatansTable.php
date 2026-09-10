@@ -45,6 +45,10 @@ class TanggalPelaksanaanKegiatansTable
             return null;
         }
 
+        if ($record->offsetExists('cachedQuartal')) {
+            $record->offsetUnset('cachedQuartal');
+        }
+
         if (isset($record->cachedQuartal)) {
             return $record->cachedQuartal;
         }
@@ -65,17 +69,33 @@ class TanggalPelaksanaanKegiatansTable
             return $tanggal->between($q->start, $q->end);
         });
 
-        return $record->cachedQuartal = $match?->model;
+        $model = $match?->model;
+
+        if ($record instanceof TanggalPelaksanaanKegiatan || property_exists($record, 'cachedQuartal')) {
+            $record->cachedQuartal = $model;
+        }
+
+        return $model;
     }
 
     public static function isPlanningSelesai(Model $record): bool
     {
+        if ($record->offsetExists('isPlanningSelesaiCache')) {
+            $record->offsetUnset('isPlanningSelesaiCache');
+        }
+
         if (isset($record->isPlanningSelesaiCache)) {
             return $record->isPlanningSelesaiCache;
         }
 
-        return $record->isPlanningSelesaiCache = ($record->linimasaProgramKerja->isNotEmpty() &&
+        $result = ($record->linimasaProgramKerja->isNotEmpty() &&
             $record->getUnfinishedPlanningActivities()->isEmpty());
+
+        if ($record instanceof TanggalPelaksanaanKegiatan || property_exists($record, 'isPlanningSelesaiCache')) {
+            $record->isPlanningSelesaiCache = $result;
+        }
+
+        return $result;
     }
 
     public static function configure(Table $table): Table

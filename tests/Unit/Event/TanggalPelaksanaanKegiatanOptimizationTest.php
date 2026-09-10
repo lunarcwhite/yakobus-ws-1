@@ -180,6 +180,7 @@ beforeEach(function () {
 
     Schema::create('quartal_dates', function (Blueprint $table) {
         $table->id();
+        $table->unsignedBigInteger('id_tahun_pelajaran')->nullable();
         $table->string('nama_quartal');
         $table->date('tanggal_mulai');
         $table->date('tanggal_selesai');
@@ -349,6 +350,61 @@ test('getQuartalForRecord handles empty dates safely and memoizes quartal matchi
     // Calling again returns memoized instance
     $secondQuartal = TanggalPelaksanaanKegiatansTable::getQuartalForRecord($q1Event);
     expect($secondQuartal)->toBe($matchedQuartal);
+
+    // CRITICAL: Ensure cachedQuartal does not pollute Eloquent attributes or cause SQL 1054 Unknown column on update/save
+    expect($q1Event->getAttributes())->not->toHaveKey('cachedQuartal');
+    expect($q1Event->getDirty())->not->toHaveKey('cachedQuartal');
+
+    $q1Event->update([
+        'jam_mulai' => '14:00',
+        'jam_selesai' => '16:00',
+        'pelaksanaan_termasuk_hari_weekend' => 0,
+    ]);
+
+    $fresh = $q1Event->fresh();
+    expect($fresh->jam_mulai)->toBe('14:00');
+    expect($fresh->jam_selesai)->toBe('16:00');
+});
+
+test('saving TanggalPelaksanaanKegiatan after calling memoization methods does not throw unknown column cachedQuartal error', function () {
+    QuartalDate::create([
+        'id_tahun_pelajaran' => 1,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $pk = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['id_tahun_pelajaran' => 1, 'id_organization' => 1, 'nama_program_kerja' => 'Proker Test']));
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk->id,
+        'nama_kegiatan' => 'Event Q1 Test',
+        'tanggal_mulai_kegiatan' => '2026-08-15',
+        'tanggal_selesai_kegiatan' => '2026-08-15',
+    ]);
+
+    // Simulate lifecycle before save in Filament (EditTanggalPelaksanaanKegiatan::beforeSave)
+    TanggalPelaksanaanKegiatansTable::getQuartalForRecord($event);
+    TanggalPelaksanaanKegiatansTable::isPlanningSelesai($event);
+    DisplayJadwalPelaksanaan::getColor($event);
+
+    expect($event->getAttributes())->not->toHaveKey('cachedQuartal');
+    expect($event->getAttributes())->not->toHaveKey('isPlanningSelesaiCache');
+    expect($event->getAttributes())->not->toHaveKey('_memoizedTanggalTerdekat');
+
+    expect($event->getDirty())->not->toHaveKey('cachedQuartal');
+
+    // Simulate update exactly like the user's error trace:
+    // update tanggal_pelaksanaan_kegiatan set jam_mulai = 14:00, jam_selesai = 16:00, pelaksanaan_termasuk_hari_weekend = 0 where id = ...
+    $event->update([
+        'jam_mulai' => '14:00',
+        'jam_selesai' => '16:00',
+        'pelaksanaan_termasuk_hari_weekend' => 0,
+    ]);
+
+    $refreshed = $event->fresh();
+    expect($refreshed->jam_mulai)->toBe('14:00');
+    expect($refreshed->jam_selesai)->toBe('16:00');
+    expect($refreshed->pelaksanaan_termasuk_hari_weekend)->toBeFalsy();
 });
 
 test('DisplayJadwalPelaksanaan getColor and getTooltip share memoized tanggal terdekat', function () {
