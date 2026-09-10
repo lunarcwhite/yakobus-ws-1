@@ -189,6 +189,32 @@ class AppServiceProvider extends ServiceProvider
             return $this;
         });
 
+        TextInputColumn::macro('dateInput', function () {
+            /** @var TextInputColumn $this */
+            $this->type('date')
+                ->alignCenter()
+                ->extraInputAttributes([
+                    'style' => 'min-width: 155px; cursor: pointer;',
+                    'onclick' => 'try { this.showPicker(); } catch (e) {}',
+                ], merge: true)
+                ->getStateUsing(function ($record) {
+                    $value = data_get($record, $this->getName());
+                    if (blank($value)) {
+                        return null;
+                    }
+                    if ($value instanceof \DateTimeInterface) {
+                        return $value->format('Y-m-d');
+                    }
+                    try {
+                        return \Carbon\Carbon::parse($value)->format('Y-m-d');
+                    } catch (\Throwable) {
+                        return $value;
+                    }
+                });
+
+            return $this;
+        });
+
         // Clear schedule conflict cache when relevant models are modified
         $conflictModels = [
             \App\Models\TanggalPelaksanaanKegiatan::class,

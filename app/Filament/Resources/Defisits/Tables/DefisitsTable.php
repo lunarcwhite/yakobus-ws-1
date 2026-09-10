@@ -43,8 +43,7 @@ class DefisitsTable
                     ->sortable(),
                 TextInputColumn::make('tanggal_pembayaran')
                     ->label('Tanggal Pembayaran')
-                    ->type('date')
-                    ->alignCenter()
+                    ->dateInput()
                     ->sortable(),
                 TextColumn::make('jumlah_defisit')
                     ->label('Jumlah Defisit')

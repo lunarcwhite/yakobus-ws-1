@@ -119,12 +119,7 @@ class RekapHonorPerOrangsTable
 
                 TextInputColumn::make('tanggal_dibayarkan')
                     ->label('Tanggal Dibayarkan')
-                    ->type('date')
-                    ->alignCenter()
-                    ->getStateUsing(fn($record) => $record->tanggal_dibayarkan ? \Carbon\Carbon::parse($record->tanggal_dibayarkan)->format('Y-m-d') : null)
-                    ->extraInputAttributes([
-                        'style' => 'min-width: 155px',
-                    ])
+                    ->dateInput()
                     ->sortable(),
 
                 TextInputColumn::make('catatan')

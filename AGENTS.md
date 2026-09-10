@@ -295,6 +295,117 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
      ```
    - **ATURAN**: Selalu gunakan typehint eksplisit **`\Illuminate\Database\Query\Builder $query`** pada method `using()` milik `Summarizer`.
 
+6. **Standar Properti Memoization/Cache pada Model Eloquent vs Kolom Fisik (Anti-Pollution Attributes)**:
+   - **Bahaya Penugasan Properti Dinamis Tanpa Deklarasi**:
+     - Jika sebuah properti PHP tidak dideklarasikan secara eksplisit di dalam class Model Eloquent, penugasan nilai dinamis (misal: `$record->cachedQuartal = $val` atau `$record->_workingDaysCount = 4`) akan ditangkap oleh magic method Eloquent `__set()`.
+     - Method `__set()` secara otomatis memasukkan properti tersebut ke dalam array internal model `$this->attributes['properti'] = $val`.
+     - Akibatnya, Eloquent menganggap properti ini sebagai kolom database riil yang telah dimodifikasi (*dirty attribute* via `$record->isDirty(...) === true`).
+     - Ketika model disimpan (melalui `$record->save()`, `$record->update()`, lifecycle hook Filament `beforeSave()`, atau callback `action()` pada tombol submit Filament), Eloquent menyertakan atribut tersebut ke dalam query SQL:
+       ```sql
+       -- Contoh kasus 1: cachedQuartal pada edit TanggalPelaksanaanKegiatan
+       UPDATE `tanggal_pelaksanaan_kegiatan` SET ..., `cachedQuartal` = ..., ... WHERE `id` = 664
+       
+       -- Contoh kasus 2: _workingDaysCount pada submit PengajuanPencairanAnggaran
+       UPDATE `pengajuan_pencairan_anggarans` SET `status_approval` = 1, `submitted_at` = ..., `_workingDaysCount` = 4 WHERE `id` = 212
+       ```
+     - Database MySQL akan melempar fatal error:
+       ```
+       SQLSTATE[42S22]: Column not found: 1054 Unknown column 'cachedQuartal' in 'field list'
+       SQLSTATE[42S22]: Column not found: 1054 Unknown column '_workingDaysCount' in 'field list'
+       ```
+     - Selain itu, pemanggilan `$record->toArray()` (misal pada `->fillForm(fn($record) => $record->toArray())` atau duplikasi data seperti `TanggalPelaksanaanKegiatanDesain::create($attributes)`) akan ikut membawa atribut non-kolom tersebut dan berpotensi merusak insert/update tabel lain.
+   - **Aturan Wajib (SOP) untuk Properti Memoization / In-Memory Cache**:
+     1. **Wajib Deklarasi Properti Eksplisit pada Model Class**:
+        Setiap kali menambahkan properti in-memory cache / memoization pada model Eloquent, **WAJIB** mendeklarasikannya sebagai properti publik eksplisit di dalam class Model target:
+        ```php
+        // Pada TanggalPelaksanaanKegiatan.php
+        class TanggalPelaksanaanKegiatan extends Model
+        {
+            public ?\Illuminate\Support\Collection $unfinishedPlanningActivitiesCache = null;
+            public mixed $cachedQuartal = null;
+            public ?bool $isPlanningSelesaiCache = null;
+            public mixed $_memoizedTanggalTerdekat = null;
+        }
+
+        // Pada PengajuanPencairanAnggaran.php
+        class PengajuanPencairanAnggaran extends Model
+        {
+            public ?int $_workingDaysCount = null;
+        }
+
+        // Pada LinimasaProgramKerja.php & LinimasaEventFrekuensi.php
+        class LinimasaProgramKerja extends Model
+        {
+            public ?int $_daysLeft = null;
+        }
+        ```
+        Dengan deklarasi properti publik ini, PHP langsung mengakses properti kelas tanpa memicu `__set()` Eloquent, sehingga properti **tidak akan pernah masuk ke `$attributes`**, tidak pernah berstatus *dirty*, tidak masuk ke `toArray()`, dan tidak akan pernah mencemari query `UPDATE`/`INSERT`.
+     2. **Penerapan Sanitasi / Defense-in-Depth pada Helper & Table Methods**:
+        Pada method atau helper yang melakukan memoization (contoh: `getQuartalForRecord()`, `getWorkingDaysCountForRecord()`, `isPlanningSelesai()`, `getTanggalTerdekat()`), selalu lakukan pembersihan defensif jika atribut tersebut sempat masuk ke `$attributes`:
+        ```php
+        if ($record->offsetExists('_workingDaysCount')) {
+            $record->offsetUnset('_workingDaysCount');
+        }
+        ```
+        Serta batasi penugasan nilai hanya jika properti tersebut telah dideklarasikan di class target:
+        ```php
+        if ($record instanceof PengajuanPencairanAnggaran || property_exists($record, '_workingDaysCount')) {
+            $record->_workingDaysCount = $count;
+        }
+        ```
+     3. **Pembersihan pada Filament Form Save Hook (`beforeSave()`) & Action Callbacks**:
+        - Jika sebuah hook Filament (seperti `beforeSave()`) memanggil helper sebelum penyimpanan record, pastikan atribut virtual dibersihkan sebelum `$record->save()` dieksekusi:
+          ```php
+          $record->offsetUnset('cachedQuartal');
+          $record->offsetUnset('isPlanningSelesaiCache');
+          $record->offsetUnset('_memoizedTanggalTerdekat');
+          ```
+        - Jika tombol aksi tabel (seperti `Action::make('submit')`) mengevaluasi memoization pada closure `disabled()` atau `tooltip()` sebelum user menekan submit, bersihkan atribut virtual sebelum memanggil `$record->update([...])`:
+          ```php
+          Action::make('submit')
+              ->disabled(fn($record) => $this->getWorkingDaysCountForRecord($record) < $batasHari)
+              ->action(function ($record, $livewire) {
+                  $record->offsetUnset('_workingDaysCount');
+                  $record->update([
+                      'submitted_at' => now(),
+                      'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
+                  ]);
+                  ...
+              })
+          ```
+
+   - **Checklist Kewaspadaan: Cara Mengenali & Mencegah Kasus Serupa (Early Warning System)**:
+     Setiap pengembang dan AI Agent **WAJIB** mewaspadai tanda-tanda berikut saat memodifikasi model, tabel, atau helper:
+
+     > [!CAUTION]
+     > **Tanda Bahaya Utama (The Trigger Pattern)**:
+     > Kapan pun Anda menulis kode yang menugaskan nilai sementara ke objek model Eloquent dengan format:
+     > ```php
+     > $record->cachedXxx = $val;
+     > $record->_workingDaysCount = $val;
+     > $record->isXxxDone = $val;
+     > ```
+     > **ALARM BAHAYA HARUS LANGSUNG MENYALA!** Model Eloquent Laravel **TIDAK SAMA** dengan objek PHP biasa (`stdClass`). Menugaskan properti tanpa deklarasi class akan langsung memicu magic method `__set()` yang menjadikannya *dirty column* di `$record->attributes`.
+
+     1. **Karakteristik & Gejala Error yang Wajib Diwaspadai**:
+        - Terjadi error `SQLSTATE[42S22]: Column not found: 1054 Unknown column '...' in 'field list'`.
+        - Error muncul **BUKAN saat SELECT**, melainkan saat:
+          - Menekan tombol **Simpan** pada form edit (`EditRecord::save()`).
+          - Menekan tombol aksi tabel Filament yang memanggil `$record->update([...])` (misal: Submit, Approve, Reject).
+          - Eksekusi duplikasi record via `$record->toArray()` (misal: `DesainModel::create($record->toArray())`).
+        - Nama kolom yang error di SQL persis sama dengan nama variabel/properti sementara yang dibuat di helper atau closure tabel (contoh: `cachedQuartal`, `_workingDaysCount`, `_daysLeft`, `isPlanningSelesaiCache`).
+
+     2. **Penyebab Sering Lolos di Unit Test Lokal (False Positive Trap)**:
+        - Di unit test lokal, developer sering kali hanya menguji output kalkulasi helper secara terisolasi (`expect(Helper::get($record))->toBe(...)`) **tanpa menguji pemanggilan `->update()` atau `->save()` setelahnya**.
+        - Akibatnya, query SQL `UPDATE` tidak pernah dieksekusi saat test berjalan di SQLite, sehingga bug fatal ini lolos ke produksi dan baru meledak ketika pengguna nyata menekan tombol simpan/submit di MySQL.
+
+     3. **SOP 3 Langkah Cepat Pencegahan (Quick Action Checklist)**:
+        Sebelum melakukan commit pada kode yang melibatkan memoization / properti sementara di `$record`:
+        - [ ] **Langkah 1 (Model Class)**: Buka model Eloquent target, deklarasikan properti publik nyata di class model (contoh: `public mixed $cachedQuartal = null;`, `public ?int $_workingDaysCount = null;`).
+        - [ ] **Langkah 2 (Helper / Sanitasi)**: Di method helper, tambahkan sanitasi `$record->offsetUnset('namaProperti')` jika sempat masuk ke attributes.
+        - [ ] **Langkah 3 (Action Callback)**: Di callback action Filament, tambahkan `$record->offsetUnset('namaProperti')` sebelum memanggil `$record->update([...])`.
+        - [ ] **Langkah 4 (Unit Test)**: Selalu sertakan test case yang memanggil `$record->update([...])` setelah helper dievaluasi untuk memastikan `expect($record->getAttributes())->not->toHaveKey('namaProperti')`.
+
 ---
 
 ## 11. Standar Penerapan Null Safety & Defensive Programming
@@ -347,6 +458,10 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
      // Atau jika dievaluasi via closure:
      ->content(fn ($record) => $record?->itemAnggaran?->nama_item_anggaran ?? '-')
      ```
+3. **Defensive Defaulting pada Blade Component (Anti-Undefined Variable)**:
+   - Pada file Blade view/komponen kustom yang dapat dipanggil dari berbagai konteks (misal: `ViewEntry`, modal Filament, `@include`, atau Controller):
+   - **DILARANG** mengakses variabel opsional secara langsung tanpa guard (misal: `$fileUrl = $url ?? ($attachment ? ... : null);` — saat `$url` bernilai `null` dan `$attachment` tidak dikirim di array view data, ekspresi sebelah kanan `??` tetap dievaluasi oleh PHP dan memicu crash `Undefined variable $attachment`).
+   - **WAJIB** menginisialisasi seluruh parameter view opsional di blok `@php` paling atas menggunakan null coalescing (`$var ?? null`) atau `isset()` sebelum digunakan di logika percabangan.
 
 ### C. Operasi Matematika, Keuangan & Agregasi Query
 1. **Null Coalescing Defaulting**:

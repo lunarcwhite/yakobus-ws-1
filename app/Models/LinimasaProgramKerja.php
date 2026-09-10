@@ -23,6 +23,8 @@ class LinimasaProgramKerja extends Model
         'slug'
     ];
 
+    public ?int $_daysLeft = null;
+
     protected static function booted(): void
     {
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));

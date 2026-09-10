@@ -141,6 +141,11 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         $this->originalQuartalId = $origQ?->id;
         $this->originalQuartalName = $origQ?->nama_quartal;
 
+        // Pastikan tidak ada virtual cache yang tersimpan di Eloquent attributes
+        $record->offsetUnset('cachedQuartal');
+        $record->offsetUnset('isPlanningSelesaiCache');
+        $record->offsetUnset('_memoizedTanggalTerdekat');
+
         // Load data relasi untuk diduplikasi
         $data = TanggalPelaksanaanKegiatan::where('id', $idTglEvent)
             ->with(['sasaranPeserta', 'biweeklyDates'])
