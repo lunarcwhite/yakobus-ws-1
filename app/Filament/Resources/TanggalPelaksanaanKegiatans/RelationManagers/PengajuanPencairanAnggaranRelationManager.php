@@ -591,6 +591,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         return null;
                     })
                     ->action(function ($record, $livewire) {
+                        $record->offsetUnset('_workingDaysCount');
                         $record->update([
                             'submitted_at' => now(),
                             'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
@@ -651,11 +652,21 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
 
     private function getWorkingDaysCountForRecord($record): int
     {
+        if ($record->offsetExists('_workingDaysCount')) {
+            $record->offsetUnset('_workingDaysCount');
+        }
+
         if (isset($record->_workingDaysCount)) {
             return $record->_workingDaysCount;
         }
 
-        return $record->_workingDaysCount = $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan));
+        $count = $this->getWorkingDaysCount(now(), Carbon::parse($record->tanggal_dibutuhkan));
+
+        if ($record instanceof PengajuanPencairanAnggaran || property_exists($record, '_workingDaysCount')) {
+            $record->_workingDaysCount = $count;
+        }
+
+        return $count;
     }
 
     private function getWorkingDaysCount(Carbon $from, Carbon $to): int
