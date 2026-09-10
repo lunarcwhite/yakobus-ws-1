@@ -42,6 +42,8 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/cetak-sdm/{id}', [CetakSdmController::class, 'cetak'])->name('cetak.sdm');
     Route::get('/cetak-lpj/{id}', [\App\Http\Controllers\Cetak\CetakLpjController::class, 'cetak'])->name('cetak.lpj');
     Route::get('/cetak-project-report/{id}', [\App\Http\Controllers\Cetak\CetakProjectReportController::class, 'cetak'])->name('cetak.project-report');
+    Route::get('/export-project-report-csv/{id}', [\App\Http\Controllers\Export\ExportProjectReportCsvController::class, 'exportSingle'])->name('export.project-report.csv');
+    Route::get('/export-project-report-all-csv', [\App\Http\Controllers\Export\ExportProjectReportCsvController::class, 'exportAll'])->name('export.project-report.all-csv');
     Route::get('/cetak-group-cek/{record}', [CetakDokumenController::class, 'cetakGroupCek'])->name('cetak.group-cek');
     Route::get('/cetak-transfer-pengajuan/{record}', [CetakDokumenController::class, 'cetakTransferPengajuan'])->name('cetak.transfer-pengajuan');
     Route::get('/cetak-bukti-penerimaan/{record}', [CetakDokumenController::class, 'cetakBuktiPenerimaan'])->name('cetak.bukti-penerimaan');

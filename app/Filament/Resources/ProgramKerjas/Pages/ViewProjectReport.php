@@ -99,6 +99,14 @@ class ViewProjectReport extends ViewRecord
                 ->url(fn(Model $record) => route('cetak.project-report', $record->id))
                 ->openUrlInNewTab(),
 
+            \Filament\Actions\Action::make('export_csv_project_report')
+                ->label('Export CSV Report')
+                ->color('success')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->url(fn(Model $record) => route('export.project-report.csv', $record->id))
+                ->openUrlInNewTab()
+                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
+
             \Filament\Actions\Action::make('submit_project_report')
                 ->label(fn(Model $record) => ($record->approvalProjectReport && in_array($record->approvalProjectReport->status_approved, [\App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT, \App\Enums\StatusApproval::DIREJECT_PLH])) ? 'Submit Ulang Project Report' : 'Submit Project Report')
                 ->color('success')
