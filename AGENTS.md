@@ -458,6 +458,10 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
      // Atau jika dievaluasi via closure:
      ->content(fn ($record) => $record?->itemAnggaran?->nama_item_anggaran ?? '-')
      ```
+3. **Defensive Defaulting pada Blade Component (Anti-Undefined Variable)**:
+   - Pada file Blade view/komponen kustom yang dapat dipanggil dari berbagai konteks (misal: `ViewEntry`, modal Filament, `@include`, atau Controller):
+   - **DILARANG** mengakses variabel opsional secara langsung tanpa guard (misal: `$fileUrl = $url ?? ($attachment ? ... : null);` — saat `$url` bernilai `null` dan `$attachment` tidak dikirim di array view data, ekspresi sebelah kanan `??` tetap dievaluasi oleh PHP dan memicu crash `Undefined variable $attachment`).
+   - **WAJIB** menginisialisasi seluruh parameter view opsional di blok `@php` paling atas menggunakan null coalescing (`$var ?? null`) atau `isset()` sebelum digunakan di logika percabangan.
 
 ### C. Operasi Matematika, Keuangan & Agregasi Query
 1. **Null Coalescing Defaulting**:

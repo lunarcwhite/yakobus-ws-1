@@ -1,7 +1,21 @@
 @php
-    $fileUrl = $url ?? ($attachment ? \Illuminate\Support\Facades\Storage::disk('public')->url($attachment) : null);
-    $path = $fileUrl ? (parse_url($fileUrl, PHP_URL_PATH) ?? $fileUrl) : null;
-    $ext = $path ? strtolower(pathinfo($path, PATHINFO_EXTENSION)) : '';
+    $rawUrl = $url ?? null;
+    $attachmentPath = $attachment ?? $path ?? ($state ?? null);
+
+    if (is_array($attachmentPath)) {
+        $attachmentPath = reset($attachmentPath) ?: null;
+    }
+
+    if (filled($rawUrl) && is_string($rawUrl)) {
+        $fileUrl = $rawUrl;
+    } elseif (filled($attachmentPath) && is_string($attachmentPath)) {
+        $fileUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($attachmentPath);
+    } else {
+        $fileUrl = null;
+    }
+
+    $parsedPath = $fileUrl ? (parse_url($fileUrl, PHP_URL_PATH) ?? $fileUrl) : null;
+    $ext = $parsedPath ? strtolower(pathinfo($parsedPath, PATHINFO_EXTENSION)) : '';
     $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'];
     $isImageFile = isset($isImage) ? (bool)$isImage : in_array($ext, $imageExtensions);
 @endphp
