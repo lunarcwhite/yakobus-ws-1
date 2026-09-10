@@ -296,54 +296,83 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
    - **ATURAN**: Selalu gunakan typehint eksplisit **`\Illuminate\Database\Query\Builder $query`** pada method `using()` milik `Summarizer`.
 
 6. **Standar Properti Memoization/Cache pada Model Eloquent vs Kolom Fisik (Anti-Pollution Attributes)**:
-   - **Bahaya Penugasan Properti Dinamis Tanpa Deklarasi (`$record->cachedQuartal = ...`)**:
-     - Jika sebuah properti PHP tidak dideklarasikan secara eksplisit di dalam class Model Eloquent, penugasan nilai dinamis seperti `$record->cachedQuartal = $val` akan ditangkap oleh magic method Eloquent `__set()`.
-     - Method `__set()` secara otomatis memasukkan properti tersebut ke dalam array internal model `$this->attributes['cachedQuartal'] = $val`.
-     - Akibatnya, Eloquent menganggap properti ini sebagai kolom database riil yang telah dimodifikasi (*dirty attribute* via `$record->isDirty('cachedQuartal') === true`).
-     - Ketika model disimpan (melalui `$record->save()`, `$record->update()`, atau form lifecycle hook Filament seperti `beforeSave()`), Eloquent menyertakan atribut tersebut ke dalam query SQL:
+   - **Bahaya Penugasan Properti Dinamis Tanpa Deklarasi**:
+     - Jika sebuah properti PHP tidak dideklarasikan secara eksplisit di dalam class Model Eloquent, penugasan nilai dinamis (misal: `$record->cachedQuartal = $val` atau `$record->_workingDaysCount = 4`) akan ditangkap oleh magic method Eloquent `__set()`.
+     - Method `__set()` secara otomatis memasukkan properti tersebut ke dalam array internal model `$this->attributes['properti'] = $val`.
+     - Akibatnya, Eloquent menganggap properti ini sebagai kolom database riil yang telah dimodifikasi (*dirty attribute* via `$record->isDirty(...) === true`).
+     - Ketika model disimpan (melalui `$record->save()`, `$record->update()`, lifecycle hook Filament `beforeSave()`, atau callback `action()` pada tombol submit Filament), Eloquent menyertakan atribut tersebut ke dalam query SQL:
        ```sql
+       -- Contoh kasus 1: cachedQuartal pada edit TanggalPelaksanaanKegiatan
        UPDATE `tanggal_pelaksanaan_kegiatan` SET ..., `cachedQuartal` = ..., ... WHERE `id` = 664
+       
+       -- Contoh kasus 2: _workingDaysCount pada submit PengajuanPencairanAnggaran
+       UPDATE `pengajuan_pencairan_anggarans` SET `status_approval` = 1, `submitted_at` = ..., `_workingDaysCount` = 4 WHERE `id` = 212
        ```
      - Database MySQL akan melempar fatal error:
        ```
        SQLSTATE[42S22]: Column not found: 1054 Unknown column 'cachedQuartal' in 'field list'
+       SQLSTATE[42S22]: Column not found: 1054 Unknown column '_workingDaysCount' in 'field list'
        ```
      - Selain itu, pemanggilan `$record->toArray()` (misal pada `->fillForm(fn($record) => $record->toArray())` atau duplikasi data seperti `TanggalPelaksanaanKegiatanDesain::create($attributes)`) akan ikut membawa atribut non-kolom tersebut dan berpotensi merusak insert/update tabel lain.
    - **Aturan Wajib (SOP) untuk Properti Memoization / In-Memory Cache**:
      1. **Wajib Deklarasi Properti Eksplisit pada Model Class**:
         Setiap kali menambahkan properti in-memory cache / memoization pada model Eloquent, **WAJIB** mendeklarasikannya sebagai properti publik eksplisit di dalam class Model target:
         ```php
+        // Pada TanggalPelaksanaanKegiatan.php
         class TanggalPelaksanaanKegiatan extends Model
         {
-            // Properti memoization in-memory (tidak masuk ke $attributes Eloquent)
             public ?\Illuminate\Support\Collection $unfinishedPlanningActivitiesCache = null;
             public mixed $cachedQuartal = null;
             public ?bool $isPlanningSelesaiCache = null;
             public mixed $_memoizedTanggalTerdekat = null;
-            ...
+        }
+
+        // Pada PengajuanPencairanAnggaran.php
+        class PengajuanPencairanAnggaran extends Model
+        {
+            public ?int $_workingDaysCount = null;
+        }
+
+        // Pada LinimasaProgramKerja.php & LinimasaEventFrekuensi.php
+        class LinimasaProgramKerja extends Model
+        {
+            public ?int $_daysLeft = null;
         }
         ```
         Dengan deklarasi properti publik ini, PHP langsung mengakses properti kelas tanpa memicu `__set()` Eloquent, sehingga properti **tidak akan pernah masuk ke `$attributes`**, tidak pernah berstatus *dirty*, tidak masuk ke `toArray()`, dan tidak akan pernah mencemari query `UPDATE`/`INSERT`.
      2. **Penerapan Sanitasi / Defense-in-Depth pada Helper & Table Methods**:
-        Pada method atau helper yang melakukan memoization (contoh: `getQuartalForRecord()`, `isPlanningSelesai()`, `getTanggalTerdekat()`), selalu lakukan pembersihan defensif jika atribut tersebut sempat masuk ke `$attributes`:
+        Pada method atau helper yang melakukan memoization (contoh: `getQuartalForRecord()`, `getWorkingDaysCountForRecord()`, `isPlanningSelesai()`, `getTanggalTerdekat()`), selalu lakukan pembersihan defensif jika atribut tersebut sempat masuk ke `$attributes`:
         ```php
-        if ($record->offsetExists('cachedQuartal')) {
-            $record->offsetUnset('cachedQuartal');
+        if ($record->offsetExists('_workingDaysCount')) {
+            $record->offsetUnset('_workingDaysCount');
         }
         ```
         Serta batasi penugasan nilai hanya jika properti tersebut telah dideklarasikan di class target:
         ```php
-        if ($record instanceof TanggalPelaksanaanKegiatan || property_exists($record, 'cachedQuartal')) {
-            $record->cachedQuartal = $model;
+        if ($record instanceof PengajuanPencairanAnggaran || property_exists($record, '_workingDaysCount')) {
+            $record->_workingDaysCount = $count;
         }
         ```
-     3. **Pembersihan pada Filament Form Save Hook (`beforeSave()`)**:
-        Jika sebuah hook Filament (seperti `beforeSave()`) memanggil helper yang menghitung data sebelum penyimpanan record, pastikan tidak ada atribut virtual yang tertinggal di dalam `$record->attributes` sebelum `$record->save()` dieksekusi:
-        ```php
-        $record->offsetUnset('cachedQuartal');
-        $record->offsetUnset('isPlanningSelesaiCache');
-        $record->offsetUnset('_memoizedTanggalTerdekat');
-        ```
+     3. **Pembersihan pada Filament Form Save Hook (`beforeSave()`) & Action Callbacks**:
+        - Jika sebuah hook Filament (seperti `beforeSave()`) memanggil helper sebelum penyimpanan record, pastikan atribut virtual dibersihkan sebelum `$record->save()` dieksekusi:
+          ```php
+          $record->offsetUnset('cachedQuartal');
+          $record->offsetUnset('isPlanningSelesaiCache');
+          $record->offsetUnset('_memoizedTanggalTerdekat');
+          ```
+        - Jika tombol aksi tabel (seperti `Action::make('submit')`) mengevaluasi memoization pada closure `disabled()` atau `tooltip()` sebelum user menekan submit, bersihkan atribut virtual sebelum memanggil `$record->update([...])`:
+          ```php
+          Action::make('submit')
+              ->disabled(fn($record) => $this->getWorkingDaysCountForRecord($record) < $batasHari)
+              ->action(function ($record, $livewire) {
+                  $record->offsetUnset('_workingDaysCount');
+                  $record->update([
+                      'submitted_at' => now(),
+                      'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
+                  ]);
+                  ...
+              })
+          ```
 
 ---
 
