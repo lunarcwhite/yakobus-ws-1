@@ -104,8 +104,7 @@ class TransferCashIn extends Page implements HasActions, HasTable
                     ->sortable(),
                 TextInputColumn::make('tanggal_pengembalian')
                     ->label('Tgl Pengembalian')
-                    ->alignCenter()
-                    ->type('date')
+                    ->dateInput()
                     ->sortable(),
                 TextColumn::make('jumlah_yang_dikembalikan')
                     ->label('Jumlah')

@@ -105,8 +105,7 @@ class TransferDefisit extends Page implements HasActions, HasTable
                     ->sortable(),
                 TextInputColumn::make('tanggal_pembayaran')
                     ->label('Tgl Pembayaran')
-                    ->alignCenter()
-                    ->type('date')
+                    ->dateInput()
                     ->sortable(),
                 TextColumn::make('jumlah_defisit')
                     ->label('Jumlah')

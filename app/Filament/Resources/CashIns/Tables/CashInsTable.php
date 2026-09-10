@@ -36,8 +36,7 @@ class CashInsTable
                     ->sortable(),
                 TextInputColumn::make('tanggal_pengembalian')
                     ->label('Tanggal Pengembalian')
-                    ->type('date')
-                    ->alignCenter()
+                    ->dateInput()
                     ->sortable(),
                 // ->updateStateUsing(fn ($record, $state) => $record->update(['tanggal_pengembalian' => blank($state) ? null : $state])),
                 TextColumn::make('jumlah_yang_dikembalikan')
