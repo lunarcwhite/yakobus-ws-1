@@ -279,6 +279,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
                             })
                     ),
             ])
+            ->defaultPaginationPageOption(50)
             ->filters([
                 SelectFilter::make('id_nota_realisasi_anggaran')
                     ->label('Filter Berdasarkan Nota')
