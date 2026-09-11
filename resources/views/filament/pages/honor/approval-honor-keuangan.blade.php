@@ -1,4 +1,100 @@
 <x-filament-panels::page>
+    @if ($isSyncing)
+        <div wire:poll.3s="checkSyncStatus" class="sync-banner-container">
+            <div class="sync-banner-content">
+                <span class="sync-spinner-wrapper">
+                    <svg class="sync-spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" style="opacity: 0.25;"></circle>
+                        <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" style="opacity: 0.75;"></path>
+                    </svg>
+                </span>
+                <div>
+                    <h4 class="sync-banner-title">Sedang Menyinkronkan Data Honor WS-2</h4>
+                    <p class="sync-banner-desc">Proses impor sedang berlangsung di latar belakang. Halaman akan otomatis memuat data terbaru setelah selesai.</p>
+                </div>
+            </div>
+            <div class="sync-badge">
+                <span>● Berjalan di Background</span>
+            </div>
+        </div>
+
+        <style>
+            .sync-banner-container {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.875rem 1.25rem;
+                margin-bottom: 1rem;
+                border-radius: 0.75rem;
+                background-color: #eff6ff;
+                border: 1px solid #bfdbfe;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            }
+            :root.dark .sync-banner-container, .dark .sync-banner-container {
+                background-color: #172554;
+                border-color: #1e3a8a;
+            }
+            .sync-banner-content {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+            }
+            .sync-spinner-wrapper {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 0.5rem;
+                border-radius: 0.5rem;
+                background-color: #dbeafe;
+                color: #1d4ed8;
+            }
+            :root.dark .sync-spinner-wrapper, .dark .sync-spinner-wrapper {
+                background-color: #1e3a8a;
+                color: #93c5fd;
+            }
+            .sync-spinner {
+                width: 1.5rem;
+                height: 1.5rem;
+                animation: sync-spin 1s linear infinite;
+            }
+            @keyframes sync-spin {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+            .sync-banner-title {
+                font-size: 0.875rem;
+                font-weight: 700;
+                color: #1e40af;
+                margin: 0;
+            }
+            :root.dark .sync-banner-title, .dark .sync-banner-title {
+                color: #bfdbfe;
+            }
+            .sync-banner-desc {
+                font-size: 0.75rem;
+                color: #2563eb;
+                margin: 0.125rem 0 0 0;
+            }
+            :root.dark .sync-banner-desc, .dark .sync-banner-desc {
+                color: #93c5fd;
+            }
+            .sync-badge {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.25rem 0.625rem;
+                border-radius: 9999px;
+                font-size: 0.75rem;
+                font-weight: 600;
+                background-color: #dbeafe;
+                color: #1e40af;
+            }
+            :root.dark .sync-badge, .dark .sync-badge {
+                background-color: #1e3a8a;
+                color: #bfdbfe;
+            }
+        </style>
+    @endif
+
     @if ($this->hasResubmittedData())
         <div class="p-4 mb-4 rounded-xl bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 flex items-center justify-between shadow-sm">
             <div class="flex items-center gap-3">
