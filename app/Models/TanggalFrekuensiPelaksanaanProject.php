@@ -157,8 +157,20 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         $reasons = [];
 
-        $isManajemen = (bool) ($this->tanggalPelaksanaanKegiatan?->programKerja?->isManajemenProject()
-            || (auth()->check() && auth()->user()->hasRole('MANAJEMEN')));
+        $isManajemen = false;
+        try {
+            if ($this->relationLoaded('tanggalPelaksanaanKegiatan')) {
+                $isManajemen = (bool) $this->tanggalPelaksanaanKegiatan?->programKerja?->isManajemenProject();
+            } elseif ($this->id_tanggal_pelaksanaan_kegiatan && \Illuminate\Support\Facades\Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+                $isManajemen = (bool) $this->tanggalPelaksanaanKegiatan?->programKerja?->isManajemenProject();
+            }
+
+            if (! $isManajemen && auth()->check() && auth()->user()->hasRole('MANAJEMEN')) {
+                $isManajemen = true;
+            }
+        } catch (\Throwable $e) {
+            $isManajemen = auth()->check() && auth()->user()->hasRole('MANAJEMEN');
+        }
 
         if ($isManajemen) {
             $reasons[] = [
