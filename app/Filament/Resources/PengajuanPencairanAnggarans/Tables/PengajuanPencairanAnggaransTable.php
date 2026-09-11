@@ -340,7 +340,7 @@ class PengajuanPencairanAnggaransTable
                                     ->label('No Cek')
                                     ->required(fn(Get $get) => $get('group_cek_option') === 'new')
                                     ->visible(fn(Get $get) => $get('group_cek_option') === 'new')
-                                    ->unique('group_ceks', 'no_cek')
+                                    ->unique('group_ceks', 'no_cek', ignoreRecord: false)
                                     ->validationMessages([
                                         'unique' => 'Nomor cek sudah terdaftar. Silakan pilih "Pilih Existing" jika ingin menggabungkannya.',
                                     ]),
@@ -508,7 +508,7 @@ class PengajuanPencairanAnggaransTable
                             ->label('No Cek')
                             ->required(fn(Get $get) => $get('group_cek_option') === 'new')
                             ->visible(fn(Get $get) => $get('group_cek_option') === 'new')
-                            ->unique('group_ceks', 'no_cek')
+                            ->unique('group_ceks', 'no_cek', ignoreRecord: false)
                             ->validationMessages([
                                 'unique' => 'Nomor cek sudah terdaftar. Silakan pilih "Pilih Existing" jika ingin menggabungkannya.',
                             ]),
@@ -583,7 +583,7 @@ class PengajuanPencairanAnggaransTable
                                 ->label('No Cek')
                                 ->required(fn(Get $get) => $get('group_cek_option') === 'new')
                                 ->visible(fn(Get $get) => $get('group_cek_option') === 'new')
-                                ->unique('group_ceks', 'no_cek')
+                                ->unique('group_ceks', 'no_cek', ignoreRecord: false)
                                 ->validationMessages([
                                     'unique' => 'Nomor cek sudah terdaftar. Silakan pilih "Pilih Existing" jika ingin menggabungkannya.',
                                 ]),
@@ -675,7 +675,7 @@ class PengajuanPencairanAnggaransTable
                                 ->label('No Cek')
                                 ->required(fn(Get $get) => $get('group_cek_option') === 'new')
                                 ->visible(fn(Get $get) => $get('group_cek_option') === 'new')
-                                ->unique('group_ceks', 'no_cek')
+                                ->unique('group_ceks', 'no_cek', ignoreRecord: false)
                                 ->validationMessages([
                                     'unique' => 'Nomor cek sudah terdaftar. Silakan pilih "Pilih Existing" jika ingin menggabungkannya.',
                                 ]),

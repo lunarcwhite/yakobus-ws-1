@@ -41,7 +41,7 @@ class ProgramKerjaResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return ! (auth()->check() && auth()->user()->hasRole('MANAJEMEN'));
+        return ! (auth()->check() && auth()->user()->hasRole(['MANAJEMEN', 'PURCHASING']));
     }
 
     public static function form(Schema $schema): Schema
