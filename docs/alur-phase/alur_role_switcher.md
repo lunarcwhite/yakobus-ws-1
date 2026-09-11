@@ -103,6 +103,7 @@ Selain hierarki peran umum, sistem menerapkan aturan *scoping access control* kh
      - Proyek investasi (`programKerjaInvestasi`) dari **seluruh unit**.
    - Proyek non-investasi dari unit sekolah (TK, SD, SMP, SMA) maupun Yayasan disaring keluar dari hasil query.
    - Endpoint cetak Purchasing ([`CetakPurchasingController`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/Cetak/CetakPurchasingController.php)) dilindungi otorisasi khusus (`PURCHASING`, `SUPER_ADMIN`, atau manajemen).
+   - Didokumentasikan lengkap pada [`alur_role_purchasing.md`](alur_role_purchasing.md).
 2. **Role `MANAJEMEN`**:
    - Terikat pada unit organisasinya (GA1, GA2, Yayasan).
    - Memiliki alur kerja cepat tanpa linimasa (*streamlined workflow*) yang didokumentasikan lengkap pada [`alur_role_manajemen.md`](alur_role_manajemen.md).
