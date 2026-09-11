@@ -17,18 +17,27 @@ use Illuminate\Support\Facades\Http;
 
 class PendalamanMateriHonorImporter
 {
-    public static function import(array $params = []): int
+    public static function import(array $params = [], ?array $rows = null): int
     {
-        $response = Http::timeout(60)->withHeaders([
-            'Accept' => 'application/json',
-            'X-API-Key' => config('app.ws2_api_key'),
-        ])->get(rtrim(config('app.ws2_url'), '/') . '/laporan-kehadiran-guru-pm', array_filter($params));
+        if ($rows === null) {
+            if (isset($params['rows']) && is_array($params['rows'])) {
+                $rows = $params['rows'];
+            } elseif (! empty($params) && array_is_list($params) && is_array($params[0])) {
+                $rows = $params;
+            } else {
+                $response = Http::timeout(60)->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])->get(rtrim(config('app.ws2_url'), '/') . '/laporan-kehadiran-guru-pm', array_filter($params));
 
-        if (! $response->successful()) {
-            throw new \RuntimeException('API Pendalaman Materi mengembalikan status: ' . $response->status());
+                if (! $response->successful()) {
+                    throw new \RuntimeException('API Pendalaman Materi mengembalikan status: ' . $response->status());
+                }
+
+                $rows = $response->json('data') ?? [];
+            }
         }
 
-        $rows = $response->json('data') ?? [];
         $unitIdsByLabel = self::getUnitIdsByLabel();
         $fees = MasterFeePendalamanMateri::query()->where('is_active', true)->get()
             ->keyBy(fn($fee) => $fee->pm_id . '|' . $fee->unit_id);
@@ -41,7 +50,61 @@ class PendalamanMateriHonorImporter
             }
         }
 
-        return DB::transaction(function () use ($rows, $fees, $unitIdsByLabel) {
+        // Pre-load master data to eliminate N+1 queries
+        $allEmployees = Employee::all();
+        $employeesByEmpId = $allEmployees->whereNotNull('employee_id')->keyBy('employee_id');
+        $employeesByName = $allEmployees->groupBy(fn($e) => mb_strtoupper(trim($e->nama), 'UTF-8'));
+        $orgMap = Organization::pluck('id', 'nama_organization')->toArray();
+
+        $allMonitoringIds = collect($rows)->flatMap(fn($r) => collect($r['detail_pertemuan'] ?? [])->pluck('monitoring_id'))->filter()->unique()->values()->all();
+        $allDates = collect($rows)->flatMap(fn($r) => collect($r['detail_pertemuan'] ?? [])->pluck('tanggal'))->filter()->unique()->values()->all();
+        $allPelatihIds = collect($rows)->map(fn($r) => $r['guru_id'] ?? $r['pelatih_id'] 
+            ?? data_get($r, 'guru.id') ?? data_get($r, 'pelatih.id')
+            ?? data_get($r, 'guru.0.id') ?? data_get($r, 'guru.0.pelatih_id'))->filter()->unique()->values()->all();
+
+        $existingHonorGroup = HonorPendalamanMateri::with('pengajuanHonor')
+            ->whereIn('monitoring_id', $allMonitoringIds)
+            ->get()
+            ->groupBy('monitoring_id');
+
+        $tEkskur = HonorEkskur::whereIn('tanggal_pertemuan', $allDates)
+            ->whereIn('pelatih_id', $allPelatihIds)
+            ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))
+            ->select(['id', 'tanggal_pertemuan', 'pelatih_id'])
+            ->get();
+        $tBpa = HonorBinaPrestasiAkademik::whereIn('tanggal_pertemuan', $allDates)
+            ->whereIn('pelatih_id', $allPelatihIds)
+            ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))
+            ->select(['id', 'tanggal_pertemuan', 'pelatih_id'])
+            ->get();
+        $tBpn = HonorBinaPrestasiNonAkademik::whereIn('tanggal_pertemuan', $allDates)
+            ->whereIn('pelatih_id', $allPelatihIds)
+            ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))
+            ->select(['id', 'tanggal_pertemuan', 'pelatih_id'])
+            ->get();
+        $tPm = HonorPendalamanMateri::whereIn('tanggal_pertemuan', $allDates)
+            ->whereIn('pelatih_id', $allPelatihIds)
+            ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))
+            ->select(['id', 'tanggal_pertemuan', 'pelatih_id'])
+            ->get();
+
+        $transportMapOthers = [];
+        foreach ($tEkskur as $item) {
+            $transportMapOthers["{$item->pelatih_id}_{$item->tanggal_pertemuan}"] = true;
+        }
+        foreach ($tBpa as $item) {
+            $transportMapOthers["{$item->pelatih_id}_{$item->tanggal_pertemuan}"] = true;
+        }
+        foreach ($tBpn as $item) {
+            $transportMapOthers["{$item->pelatih_id}_{$item->tanggal_pertemuan}"] = true;
+        }
+
+        $transportMapPm = [];
+        foreach ($tPm as $item) {
+            $transportMapPm["{$item->pelatih_id}_{$item->tanggal_pertemuan}"][] = $item->id;
+        }
+
+        return DB::transaction(function () use ($rows, $fees, $unitIdsByLabel, $orgMap, $employeesByEmpId, $employeesByName, $existingHonorGroup, $transportMapOthers, $transportMapPm) {
             $count = 0;
             $seen = [];
 
@@ -49,22 +112,21 @@ class PendalamanMateriHonorImporter
                 $unitId = self::resolveUnitId($row, $unitIdsByLabel);
                 $fee = $fees[($row['pm_id'] ?? '') . '|' . $unitId];
                 $unitName = is_array($row['unit'] ?? null) ? data_get($row, 'unit.nama') : ($row['unit'] ?? null);
-                $organization = Organization::where('nama_organization', $unitName)->first();
+                $idOrganization = $unitName ? ($orgMap[$unitName] ?? null) : null;
                 $pelatihId = $row['guru_id'] ?? $row['pelatih_id'] 
                     ?? data_get($row, 'guru.id') ?? data_get($row, 'pelatih.id')
                     ?? data_get($row, 'guru.0.id') ?? data_get($row, 'guru.0.pelatih_id');
                 $namaPelatih = $row['guru_aktor_pendukung'] 
                     ?? data_get($row, 'guru.nama_guru') ?? data_get($row, 'pelatih.nama_pelatih')
                     ?? data_get($row, 'guru.0.nama_guru') ?? data_get($row, 'guru.0.nama_pelatih') ?? data_get($row, 'guru.0.nama');
-                $employee = Employee::where('employee_id', $pelatihId)->first();
 
+                $employee = $pelatihId ? $employeesByEmpId->get($pelatihId) : null;
                 if (! $employee && $namaPelatih) {
-                    $upperName = mb_strtoupper(trim($namaPelatih), 'UTF-8');
-                    $employees = Employee::whereRaw('UPPER(nama) = ?', [$upperName])->get();
-                    if ($employees->count() > 1) {
+                    $matched = $employeesByName->get(mb_strtoupper(trim($namaPelatih), 'UTF-8'));
+                    if ($matched && $matched->count() > 1) {
                         throw new \RuntimeException("Guru/Pelatih '{$namaPelatih}' tidak dapat dipetakan secara unik.");
                     }
-                    $employee = $employees->first();
+                    $employee = $matched?->first();
                 }
 
                 foreach ($row['detail_pertemuan'] ?? [] as $detail) {
@@ -74,15 +136,12 @@ class PendalamanMateriHonorImporter
                         continue;
                     }
 
-                    $existing = HonorPendalamanMateri::where('monitoring_id', $monitoringId)
-                        ->where(function ($q) use ($pelatihId, $namaPelatih) {
-                            if ($pelatihId) {
-                                $q->where('pelatih_id', $pelatihId);
-                            } else {
-                                $q->where('nama_pelatih', $namaPelatih);
-                            }
-                        })
-                        ->first();
+                    $existing = ($existingHonorGroup->get($monitoringId) ?? collect())->first(function ($q) use ($pelatihId, $namaPelatih) {
+                        if ($pelatihId) {
+                            return (string) $q->pelatih_id === (string) $pelatihId;
+                        }
+                        return strcasecmp($q->nama_pelatih ?? '', $namaPelatih ?? '') === 0;
+                    });
 
                     if ($existing?->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
                         $seen[] = $existing->id;
@@ -90,15 +149,10 @@ class PendalamanMateriHonorImporter
                     }
 
                     $transport = (bool) (data_get($row, 'guru.transport') ?? data_get($row, 'pelatih.transport') ?? data_get($row, 'guru.0.transport', false));
-                    $hasTransport = HonorEkskur::whereDate('tanggal_pertemuan', $tanggal)
-                        ->where('pelatih_id', $pelatihId)->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))->exists()
-                        || HonorBinaPrestasiAkademik::whereDate('tanggal_pertemuan', $tanggal)->where('pelatih_id', $pelatihId)
-                        ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))->exists()
-                        || HonorBinaPrestasiNonAkademik::whereDate('tanggal_pertemuan', $tanggal)->where('pelatih_id', $pelatihId)
-                        ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))->exists()
-                        || HonorPendalamanMateri::whereDate('tanggal_pertemuan', $tanggal)->where('pelatih_id', $pelatihId)
-                        ->when($existing, fn($q) => $q->where('id', '!=', $existing->id))
-                        ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))->exists();
+                    $hasTransportOthers = isset($transportMapOthers["{$pelatihId}_{$tanggal}"]);
+                    $pmIds = $transportMapPm["{$pelatihId}_{$tanggal}"] ?? [];
+                    $hasTransportPm = !empty(array_diff($pmIds, $existing ? [$existing->id] : []));
+                    $hasTransport = $hasTransportOthers || $hasTransportPm;
 
                     $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
                     $submittedAt = $detail['submitted_at'] ?? now();
@@ -112,11 +166,13 @@ class PendalamanMateriHonorImporter
                         $matchAttributes['nama_pelatih'] = $namaPelatih;
                     }
 
+                    $assignTransport = $transport && ! $hasTransport;
+
                     $honor = HonorPendalamanMateri::updateOrCreate($matchAttributes, [
                         'pm_id' => $row['pm_id'],
                         'pm_kelas_id' => $row['pm_kelas_id'] ?? null,
                         'unit_api_id' => $unitId,
-                        'id_organization' => $organization?->id,
+                        'id_organization' => $idOrganization,
                         'id_employee' => $employee?->id,
                         'pelatih_id' => $pelatihId,
                         'nama_pelatih' => $namaPelatih,
@@ -133,10 +189,14 @@ class PendalamanMateriHonorImporter
                     ]);
                     $seen[] = $honor->id;
 
+                    if ($assignTransport) {
+                        $transportMapPm["{$pelatihId}_{$tanggal}"][] = $honor->id;
+                    }
+
                     $pengajuan = $honor->pengajuanHonor;
                     if ($pengajuan) {
                         $pengajuan->update([
-                            'transport' => $transport && ! $hasTransport,
+                            'transport' => $assignTransport,
                             'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                             'submitted_at' => $submittedAt,
                             'approved_ku_at' => $approvedKuAt,
@@ -178,32 +238,34 @@ class PendalamanMateriHonorImporter
 
     private static function getUnitIdsByLabel(): array
     {
-        try {
-            $response = Http::timeout(10)
-                ->withHeaders([
-                    'Accept' => 'application/json',
-                    'X-API-Key' => config('app.ws2_api_key'),
-                ])
-                ->get(rtrim(config('app.ws2_url'), '/') . '/ws1/units');
+        return cache()->remember('ws2_unit_ids_by_label', 3600, function () {
+            try {
+                $response = Http::timeout(10)
+                    ->withHeaders([
+                        'Accept' => 'application/json',
+                        'X-API-Key' => config('app.ws2_api_key'),
+                    ])
+                    ->get(rtrim(config('app.ws2_url'), '/') . '/ws1/units');
 
-            if (! $response->successful()) {
+                if (! $response->successful()) {
+                    return [];
+                }
+
+                return collect($response->json('data') ?? [])
+                    ->flatMap(function (array $unit) {
+                        $id = $unit['id'] ?? null;
+                        return $id ? collect([
+                            strtolower(trim((string) ($unit['name'] ?? ''))) => (string) $id,
+                            strtolower(trim((string) ($unit['nama'] ?? ''))) => (string) $id,
+                            strtolower(trim((string) ($unit['code'] ?? ''))) => (string) $id,
+                            strtolower(trim((string) ($unit['kode'] ?? ''))) => (string) $id,
+                        ]) : collect();
+                    })
+                    ->filter(fn($id, $label) => $label !== '')
+                    ->all();
+            } catch (\Throwable) {
                 return [];
             }
-
-            return collect($response->json('data') ?? [])
-                ->flatMap(function (array $unit) {
-                    $id = $unit['id'] ?? null;
-                    return $id ? collect([
-                        strtolower(trim((string) ($unit['name'] ?? ''))) => (string) $id,
-                        strtolower(trim((string) ($unit['nama'] ?? ''))) => (string) $id,
-                        strtolower(trim((string) ($unit['code'] ?? ''))) => (string) $id,
-                        strtolower(trim((string) ($unit['kode'] ?? ''))) => (string) $id,
-                    ]) : collect();
-                })
-                ->filter(fn($id, $label) => $label !== '')
-                ->all();
-        } catch (\Throwable) {
-            return [];
-        }
+        });
     }
 }

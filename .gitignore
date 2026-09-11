@@ -24,4 +24,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /docs/*
+!/docs/alur-phase/
+!/docs/alur-phase/**
 .claude

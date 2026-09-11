@@ -144,6 +144,14 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', $applyOrgFilter)
                         ->count()
                 ),
+            'Submitted to Finance' => Tab::make()
+                ->icon('heroicon-m-clipboard-document-list')
+                ->badge(
+                    ApprovalLpjModel::query()
+                        ->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+                        ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', $applyOrgFilter)
+                        ->count()
+                ),
             'Eskalasi ED' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(
@@ -156,7 +164,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(
                     ApprovalLpjModel::query()
-                        ->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR])
+                        ->where('status_approved', StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR)
                         ->whereHas('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', $applyOrgFilter)
                         ->count()
                 ),
@@ -204,8 +212,9 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
             match ($this->activeTab) {
                 'Submitted' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
+                'Submitted to Finance' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
                 'Eskalasi ED' => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR),
-                'Approved' => $query->whereIn('status_approved', [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR]),
+                'Approved' => $query->where('status_approved', StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR),
                 'Rejected' => $query->whereIn('status_approved', StatusApprovalProposal::rejected()),
                 default => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN),
             };
@@ -241,7 +250,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 \App\Utils\Event\EventBudgetDetailsHelper::getLpjTableColumn(),
                 TextColumn::make('status_approved')
                     ->label('Status approval')
-                    ->description(fn(Model $record) => $record->catatan ? "Catatan: {$record->catatan}" : null)
+                    ->description(fn(Model $record) => $record->status_approved?->isRejected() && !empty($record->catatan) ? "Catatan: {$record->catatan}" : null)
                     ->alignCenter(),
                 TextColumn::make('sisa_hari_approval')
                     ->label('Sisa Hari Approval')
@@ -377,6 +386,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                                 $record->update([
                                     'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                                     'stamp_waktu_under_review' => now(),
+                                    'catatan' => null,
                                 ]);
                             } else {
                                 $record->update([
@@ -384,6 +394,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                                     'stamp_waktu_under_review' => now(),
                                     'stamp_waktu_approved' => now(),
                                     'stamp_waktu_executive_director' => now(),
+                                    'catatan' => null,
                                 ]);
                             }
                         } elseif ($user->hasRole('KEUANGAN')) {

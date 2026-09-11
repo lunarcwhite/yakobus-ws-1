@@ -159,3 +159,82 @@ test('super admin unapprove action resets approval/rejection state back to DIAJU
 
     Carbon::setTestNow();
 });
+
+test('no_cek validation in cash approve action does not append pengajuan_pencairan_anggarans.id to group_ceks query', function () {
+    \Illuminate\Support\Facades\Schema::dropIfExists('group_ceks');
+    \Illuminate\Support\Facades\Schema::create('group_ceks', function ($table) {
+        $table->id();
+        $table->string('no_cek')->nullable();
+        $table->date('tanggal')->nullable();
+        $table->timestamps();
+    });
+
+    $record = new PengajuanPencairanAnggaran([
+        'id' => 165,
+        'jenis_pencairan_anggaran' => 'Cash',
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
+    ]);
+    $record->id = 165;
+    $record->exists = true;
+
+    // Test input with ignoreRecord: false (as implemented in PengajuanPencairanAnggaransTable & ViewPengajuanPencairanAnggaran)
+    $input = \Filament\Forms\Components\TextInput::make('no_cek')
+        ->unique('group_ceks', 'no_cek', ignoreRecord: false);
+    $input->model($record);
+
+    $rules = $input->getValidationRules();
+    $uniqueRule = collect($rules)->first(fn($r) => $r instanceof \Illuminate\Validation\Rules\Unique || str_starts_with((string)$r, 'unique:'));
+
+    expect($uniqueRule)->not()->toBeNull();
+
+    // Verify stringified rule does NOT contain 'pengajuan_pencairan_anggarans.id'
+    $ruleString = (string) $uniqueRule;
+    expect($ruleString)->not()->toContain('pengajuan_pencairan_anggarans.id')
+        ->and($ruleString)->toContain('group_ceks');
+
+    // Real validation test: new no_cek should pass without SQL "column not found" error
+    $validator = \Illuminate\Support\Facades\Validator::make(
+        ['no_cek' => 'CK-12345'],
+        ['no_cek' => $uniqueRule]
+    );
+    expect($validator->passes())->toBeTrue();
+
+    // Insert existing GroupCek with same no_cek
+    GroupCek::create(['no_cek' => 'CK-12345']);
+
+    // Real validation test: duplicate no_cek should fail validation
+    $validatorDuplicate = \Illuminate\Support\Facades\Validator::make(
+        ['no_cek' => 'CK-12345'],
+        ['no_cek' => $uniqueRule]
+    );
+    expect($validatorDuplicate->fails())->toBeTrue();
+});
+
+test('regression verification: unique without ignoreRecord false includes foreign key whereas with ignoreRecord false omits it', function () {
+    $record = new PengajuanPencairanAnggaran();
+    $record->id = 165;
+    $record->exists = true;
+
+    // Without ignoreRecord: false (old buggy behavior that triggered SQL 1054)
+    $oldInput = \Filament\Forms\Components\TextInput::make('no_cek')
+        ->unique('group_ceks', 'no_cek');
+    $oldInput->model($record);
+
+    $oldRules = $oldInput->getValidationRules();
+    $oldUniqueRule = collect($oldRules)->first(fn($r) => $r instanceof \Illuminate\Validation\Rules\Unique || str_starts_with((string)$r, 'unique:'));
+
+    expect((string) $oldUniqueRule)->toContain('pengajuan_pencairan_anggarans.id');
+
+    // With ignoreRecord: false (new fixed behavior)
+    $fixedInput = \Filament\Forms\Components\TextInput::make('no_cek')
+        ->unique('group_ceks', 'no_cek', ignoreRecord: false);
+    $fixedInput->model($record);
+
+    $fixedRules = $fixedInput->getValidationRules();
+    $fixedUniqueRule = collect($fixedRules)->first(fn($r) => $r instanceof \Illuminate\Validation\Rules\Unique || str_starts_with((string)$r, 'unique:'));
+
+    expect((string) $fixedUniqueRule)->not()->toContain('pengajuan_pencairan_anggarans.id')
+        ->and((string) $fixedUniqueRule)->toBe('unique:group_ceks,no_cek,NULL,id');
+});
+
+

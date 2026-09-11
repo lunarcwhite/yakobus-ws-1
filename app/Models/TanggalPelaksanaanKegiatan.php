@@ -236,6 +236,10 @@ class TanggalPelaksanaanKegiatan extends Model
 
     public function getUnfinishedPlanningActivities(bool $forceRefresh = false): \Illuminate\Support\Collection
     {
+        if ($this->programKerja?->isManajemenProject()) {
+            return collect();
+        }
+
         if ($this->unfinishedPlanningActivitiesCache !== null && ! $forceRefresh) {
             return $this->unfinishedPlanningActivitiesCache;
         }

@@ -326,7 +326,6 @@ beforeEach(function () {
             $table->string('jenis_pencairan_anggaran')->default('Transfer Langsung');
             $table->integer('status_approval')->default(StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value);
             $table->double('total_pencairan')->default(0);
-            $table->double('nominal')->default(0);
             $table->timestamps();
         });
     }
@@ -586,7 +585,7 @@ it('returns correct structure for approval_keuangan key', function () {
 
     PengajuanPencairanAnggaran::create([
         'id_tanggal_pelaksanaan_kegiatan' => $event->id,
-        'nominal' => 2500000,
+        'total_pencairan' => 2500000,
         'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE->value,
     ]);
 
@@ -596,7 +595,7 @@ it('returns correct structure for approval_keuangan key', function () {
         'bulan' => now()->month,
         'tahun' => now()->year,
         'total_amount' => 500000,
-        'status_approval' => StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
     ]);
 
     $data = ScorecardDetailHelper::getDetailData('approval_keuangan');
@@ -610,6 +609,12 @@ it('returns correct structure for approval_keuangan key', function () {
     expect($data['pencairan'][0]['jadwal_color'])->toBeIn(['success', 'warning', 'danger', 'gray']);
     expect($data['pencairan'][0]['frekuensi'])->not->toBeNull();
     expect($data['honor'][0]['nominal'])->toBe('Rp 500.000');
+
+    $summaryLabels = collect($data['summary'])->pluck('value', 'label');
+    expect($summaryLabels['Total Antrean'])->toBe(2);
+    expect($summaryLabels['Total Pengajuan'])->toBe('Rp 3.000.000');
+    expect($summaryLabels['Pengajuan Pencairan'])->toBe('1 (Rp 2.500.000)');
+    expect($summaryLabels['Pengajuan Honor'])->toBe('1 (Rp 500.000)');
 });
 
 it('handles unknown key gracefully with fallback structure', function () {
@@ -619,3 +624,40 @@ it('handles unknown key gracefully with fallback structure', function () {
     expect($data['summary'])->toBeEmpty();
     expect($data['items'])->toBeEmpty();
 });
+
+it('calculates approval_keuangan count in ScorecardCalculator accurately', function () {
+    $org = Organization::create(['nama_organization' => 'Unit SMA']);
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Lomba Sains',
+        'id_organization' => $org->id,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Workshop Robotik',
+        'tanggal_mulai_kegiatan' => now()->format('Y-m-d'),
+        'tanggal_selesai_kegiatan' => now()->format('Y-m-d'),
+    ]);
+
+    PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'total_pencairan' => 1500000,
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE->value,
+    ]);
+
+    PengajuanHonor::create([
+        'id_program_kerja' => $proker->id,
+        'nama_employee' => 'Pelatih Robotik',
+        'bulan' => now()->month,
+        'tahun' => now()->year,
+        'total_amount' => 750000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+    ]);
+
+    Cache::flush();
+    $stats = \App\Utils\Scorecard\ScorecardCalculator::getScorecardStats();
+
+    expect($stats)->toHaveKey('approval_keuangan');
+    expect($stats['approval_keuangan']['count'])->toBeGreaterThanOrEqual(2);
+});
+

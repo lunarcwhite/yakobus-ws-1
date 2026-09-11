@@ -39,6 +39,11 @@ class ProgramKerjaResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'nama_program_kerja';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return ! (auth()->check() && auth()->user()->hasRole(['MANAJEMEN', 'PURCHASING']));
+    }
+
     public static function form(Schema $schema): Schema
     {
         return ProgramKerjaForm::configure($schema);

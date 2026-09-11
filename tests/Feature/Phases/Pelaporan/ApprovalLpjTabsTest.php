@@ -275,6 +275,7 @@ test('KEPALA_UNIT sees Eskalasi ED tab scoped to unit organization', function ()
 
     expect(array_keys($tabs))->toBe([
         'Submitted',
+        'Submitted to Finance',
         'Eskalasi ED',
         'Approved',
         'Rejected',
@@ -282,8 +283,10 @@ test('KEPALA_UNIT sees Eskalasi ED tab scoped to unit organization', function ()
 
     // LPJ 1 is SD and in DIAJUKAN_KE_EXECUTIVE_DIRECTOR
     expect($tabs['Eskalasi ED']->getBadge())->toBe(1);
+    expect($tabs['Submitted to Finance']->getBadge())->toBe(0);
+    expect($tabs['Approved']->getBadge())->toBe(0);
 
-    // KU SD should not see LPJ 2 (SMP) in Eskalasi ED
+    // KU SD should not see LPJ 2 (SMP) in Eskalasi ED or Submitted to Finance
     $kuSmpUser = User::create([
         'name' => 'Kepala Unit SMP',
         'email' => 'ku_smp@test.com',
@@ -299,8 +302,10 @@ test('KEPALA_UNIT sees Eskalasi ED tab scoped to unit organization', function ()
     $pageSmp = new ApprovalLpj();
     $tabsSmp = $pageSmp->getTabs();
 
-    // SMP has no Eskalasi ED (LPJ 2 is DIAPPROVE_KEPALA_UNIT)
+    // SMP has no Eskalasi ED, but has 1 in Submitted to Finance (LPJ 2 is DIAPPROVE_KEPALA_UNIT)
     expect($tabsSmp['Eskalasi ED']->getBadge())->toBe(0);
+    expect($tabsSmp['Submitted to Finance']->getBadge())->toBe(1);
+    expect($tabsSmp['Approved']->getBadge())->toBe(0);
 });
 
 test('PLH retains Eskalasi ED tab unchanged', function () {
@@ -356,6 +361,94 @@ test('KEPALA_UNIT table query filters records in Eskalasi ED tab scoped to unit'
 
     expect($results)->toHaveCount(1)
         ->and($results->first()->status_approved)->toBe(StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR);
+});
+
+test('KEPALA_UNIT table query filters records in Submitted to Finance tab scoped to unit', function () {
+    $kuSmpUser = User::create([
+        'name' => 'Kepala Unit SMP Tab',
+        'email' => 'ku_smp_tab@test.com',
+        'id_organization' => 2,
+    ]);
+    \Illuminate\Support\Facades\DB::table('user_organization')->insert([
+        'id_user' => $kuSmpUser->id,
+        'id_organization' => 2,
+    ]);
+    $kuSmpUser->assignRole('KEPALA_UNIT');
+    Auth::login($kuSmpUser);
+
+    $page = new ApprovalLpj();
+    $page->activeTab = 'Submitted to Finance';
+
+    $table = $page->table(\Filament\Tables\Table::make($page));
+    $results = $table->getQuery()->get();
+
+    expect($results)->toHaveCount(1)
+        ->and($results->first()->status_approved)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT);
+});
+
+test('KEPALA_UNIT Approved tab only queries DIAPPROVE_EXECUTIVE_DIRECTOR records', function () {
+    $kuUser = User::create([
+        'name' => 'Kepala Unit SD Approved',
+        'email' => 'ku_sd_appr@test.com',
+        'id_organization' => 1,
+    ]);
+    \Illuminate\Support\Facades\DB::table('user_organization')->insert([
+        'id_user' => $kuUser->id,
+        'id_organization' => 1,
+    ]);
+    $kuUser->assignRole('KEPALA_UNIT');
+    Auth::login($kuUser);
+
+    // Create a final approved LPJ in SD
+    Model::withoutEvents(function () {
+        $orgSD = Organization::where('nama_organization', 'Unit SD')->first();
+        $prokerSD = ProgramKerja::where('id_organization', $orgSD->id)->first();
+        $kegiatanSD = TanggalPelaksanaanKegiatan::where('id_program_kerja', $prokerSD->id)->first();
+        $freqFinal = TanggalFrekuensiPelaksanaanProject::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $kegiatanSD->id,
+            'lpj_submitted_at' => now(),
+        ]);
+        ApprovalLpjModel::create([
+            'id_tgl_frekuensi' => $freqFinal->id,
+            'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+        ]);
+    });
+
+    $page = new ApprovalLpj();
+    $page->activeTab = 'Approved';
+
+    $table = $page->table(\Filament\Tables\Table::make($page));
+    $results = $table->getQuery()->get();
+
+    expect($results)->toHaveCount(1)
+        ->and($results->first()->status_approved)->toBe(StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR);
+});
+
+test('ApprovalLpj table status_approved description only shows catatan when rejected', function () {
+    $user = User::create(['name' => 'Admin User Note', 'email' => 'admin_note@test.com']);
+    $user->assignRole('SUPER_ADMIN');
+    Auth::login($user);
+
+    $page = new ApprovalLpj();
+    $table = $page->table(\Filament\Tables\Table::make($page));
+    $columns = $table->getColumns();
+    $statusCol = $columns['status_approved'];
+
+    // Mock record approved with old catatan
+    $approvedRecord = new ApprovalLpjModel([
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+        'catatan' => 'Residu catatan lama',
+    ]);
+    $statusCol->record($approvedRecord);
+    expect($statusCol->getDescriptionBelow())->toBeNull();
+
+    // Mock record rejected with catatan
+    $rejectedRecord = new ApprovalLpjModel([
+        'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+        'catatan' => 'Catatan penolakan aktual',
+    ]);
+    $statusCol->record($rejectedRecord);
+    expect($statusCol->getDescriptionBelow())->toBe('Catatan: Catatan penolakan aktual');
 });
 
 test('ApprovalLpj table registers Organization, Quartal, and Bulan select filters', function () {

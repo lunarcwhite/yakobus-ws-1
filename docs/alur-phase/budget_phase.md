@@ -1,0 +1,437 @@
+# Dokumentasi Budget Phase — Dashboard Anggaran
+
+> **Dibuat:** 2026-07-17
+> **Terakhir diperbarui:** 2026-07-30 (Sembunyikan fase Pelaksanaan/Execution dari Dashboard Anggaran)
+> **Cakupan:** [BudgetPhaseCalculator.php](../app/Utils/Budget/BudgetPhaseCalculator.php), [BudgetStat.php](../app/Utils/Budget/BudgetStat.php), [EventBudgetDetailsHelper.php](../app/Utils/Event/EventBudgetDetailsHelper.php), dan widget di [DashboardAnggaran.php](../app/Filament/Pages/Anggaran/DashboardAnggaran.php)
+
+---
+
+## 1. Overview: 5 Fase Budget
+
+Sistem anggaran terbagi menjadi **5 fase** dengan sumber data berbeda:
+
+```
+Desain ──► Perencanaan ──► Persiapan ──► Pelaksanaan ──► Pelaporan
+(Design)   (Planning)    (Preparation)  (Execution)    (Reporting)
+```
+
+| # | Fase | Nama Indonesia | Sumber Data Utama | Kolom Di-sum |
+|---|------|----------------|-------------------|-------------|
+| 1 | **Desain** | Design | `update_anggaran_program_kerja` (backup) → fallback `anggaran_program_kerja` | `total_budget_line` |
+| 2 | **Perencanaan** | Planning | `anggaran_program_kerja` (data aktif) | `total_budget_line` |
+| 3 | **Persiapan** | Preparation | `rincian_item_pencairan_anggarans` + `pengajuan_pencairan_anggarans` (`DIAPPROVE_FINANCE`; Cash hanya yang diambil) + `pengajuan_honor` (Non-Ekskur & Ekskur `DIAPPROVE_FINANCE`) | `jumlah_pengajuan` (Cash: proporsional diambil) + `total_amount` honor |
+| — | **Honor** | Honor | `pengajuan_honor` (hanya `DIAPPROVE_FINANCE`; Non-Ekskur via Event, Ekskur via `ProgramKerja` & `ProkerIsEkskur`) | `total_amount` (masuk Persiapan & Pelaporan sekaligus) |
+| 4 | ~~**Pelaksanaan**~~ | ~~Execution~~ | `penggunaan_anggaran` via `tanggal_frekuensi_pelaksanaan_projects` (sudah tidak ditampilkan di Dashboard, digantikan Realisasi di LPJ) | `jumlah` |
+| 5 | **Pelaporan** | Reporting | `realisasi_anggaran` via `tanggal_frekuensi_pelaksanaan_projects` + `pengajuan_honor` (Non-Ekskur & Ekskur `DIAPPROVE_FINANCE`) | `total` + `total_amount` honor |
+
+### Relasi Antar Tabel
+
+```
+ProgramKerja (Project)
+  │
+  ├── ProkerIsEkskur (Penanda Project Ekstrakurikuler)
+  │     └── Ekstrakurikuler ──► HonorEkskur (Honor Pelatih WS-2) ──► PengajuanHonor
+  │
+  └── TanggalPelaksanaanKegiatan (Event)
+        │
+        ├── AnggaranProgramKerja (Budget Line aktif; input_phase: 'Desain'/'Perencanaan')
+        │     │
+        │     ├── UpdateAnggaranProgramKerja (Backup fase Desain; FK: id_tgl_event)
+        │     └── HonorNonEkskur (Honor Panitia Internal) ──► PengajuanHonor
+        │
+        ├── PengajuanPencairanAnggaran (Pengajuan pencairan)
+        │     └── RincianItemPencairanAnggaran (Rincian item yang dicairkan)
+        │
+        └── TanggalFrekuensiPelaksanaanProject (Frekuensi/occurrence event)
+              ├── PenggunaanAnggaran (Realisasi penggunaan — fase Pelaksanaan)
+              └── RealisasiAnggaran (Realisasi LPJ — fase Pelaporan)
+```
+
+---
+
+## 2. BudgetPhaseCalculator — API Reference
+
+**File:** [app/Utils/Budget/BudgetPhaseCalculator.php](../app/Utils/Budget/BudgetPhaseCalculator.php)
+
+### 2.1 Aturan Umum BOS Filter
+
+Semua method menerima parameter `$excludeBos` (default: `true`) dan `$onlyBos` (default: `false`):
+
+| Parameter | Pola SQL |
+|-----------|----------|
+| `excludeBos=true` | `WHERE (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug='bos'))` |
+| `onlyBos=true` | `WHERE id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug='bos')` |
+
+> **IMPORTANT:** Pola `excludeBos` secara eksplisit mengikutsertakan baris dengan `id_sumber_dana = NULL`. Ini adalah aturan standar — setiap penyimpangan dari pola ini adalah bug.
+
+### 2.2 `getDesignBudget($event, $excludeBos, $onlyBos)`
+
+**Aturan:** Cek apakah ada backup (`update_anggaran_program_kerja`) untuk event ini.
+- **Jika ada backup:** SUM `total_budget_line` dari `update_anggaran_program_kerja` (dengan filter BOS)
+- **Jika tidak ada backup:** SUM `total_budget_line` dari `anggaran_program_kerja` (dengan filter BOS)
+
+**Digunakan oleh:** Widget yang perlu mengetahui "original design budget" sebelum diubah di fase perencanaan.
+
+### 2.3 `getPlanningBudget($event, $excludeBos, $strictPlanning, $onlyBos)`
+
+**Aturan:** Selalu dari `anggaran_program_kerja` (tabel aktif).
+- **Jika `strictPlanning=false`:** SUM semua `total_budget_line`
+- **Jika `strictPlanning=true`:** Hanya hitung jika backup exists; return `0.0` jika tidak ada backup (artinya event belum transition dari Desain ke Perencanaan)
+
+**Digunakan oleh:** Widget monitoring yang perlu membedakan "planning yang sudah di-approve" vs "semua planning".
+
+### 2.4 `getExecutionBudget($event, $excludeBos, $onlyBos)`
+
+> **Status per 2026-07-30:** Method dan subquery-nya TIDAK lagi digunakan di widget Dashboard Anggaran karena alur penggunaan anggaran sudah digantikan oleh Realisasi di LPJ. Method tetap dipertahankan di `BudgetPhaseCalculator` untuk backward compatibility query internal (`BudgetStat::getBudgetPhases()`). Lihat ponytail comment di source code.
+
+**Aturan:** SUM `jumlah` dari `penggunaan_anggaran` yang terkait dengan event melalui:
+```
+TanggalPelaksanaanKegiatan → TanggalFrekuensiPelaksanaanProject → PenggunaanAnggaran
+```
+
+BOS filter dilakukan via `id_item_anggaran` (karena `penggunaan_anggaran` tidak punya kolom `id_sumber_dana`).
+
+### 2.5 `getRealisasiBudget($event, $excludeBos, $onlyBos)`
+
+**Aturan:** SUM `total` dari `realisasi_anggaran` yang terkait dengan event melalui:
+```
+TanggalPelaksanaanKegiatan → TanggalFrekuensiPelaksanaanProject → RealisasiAnggaran
+```
+
+BOS filter via `id_item_anggaran`.
+
+### 2.6 Subquery Methods
+
+Digunakan di Filament Table / widget untuk efisiensi (single query dengan `addSelect()`):
+
+| Method | Mengembalikan |
+|--------|--------------|
+| `getDesignBudgetSubquery($excludeBos, $onlyBos)` | Subquery dengan CASE: backup exists → SUM backup, else SUM aktif |
+| `getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos)` | Jika strict: CASE backup exists → SUM aktif, else 0. Jika tidak: langsung SUM aktif |
+| `getExecutionBudgetSubquery($excludeBos, $onlyBos)` | SUM `jumlah` dari `penggunaan_anggaran` via frekuensi |
+| `getRealisasiBudgetSubquery($excludeBos, $onlyBos)` | SUM `total` dari `realisasi_anggaran` via frekuensi |
+| `getPersiapanBudget($event, $excludeBos, $onlyBos)` / `getPersiapanBudgetSubquery()` | SUM `jumlah_pengajuan` dari `rincian_item_pencairan_anggarans` JOIN `pengajuan_pencairan_anggarans` WHERE `status_approval = DIAPPROVE_FINANCE` (Untuk `jenis_pencairan_anggaran = 'Cash'`, hanya menghitung proporsi yang sudah diambil via `pengajuan_anggaran_diambil`) |
+| `getHonorBudget($event, $excludeBos, $onlyBos)` / `getHonorBudgetSubquery()` | SUM `total_amount` dari `pengajuan_honor` WHERE `status_approval = DIAPPROVE_FINANCE` |
+| `getCashInBudget($event)` / `getCashInBudgetSubquery()` | SUM `jumlah_yang_dikembalikan` dari `cash_ins` via `tanggal_frekuensi_pelaksanaan_projects` |
+| `getTotalCashInForEvents(array $eventIds)` | Menghitung array total `CashIn` beserta pecahan `cash` & `transfer` untuk daftar event ID |
+| `getDefisitBudget($event)` / `getDefisitBudgetSubquery()` | SUM `jumlah_defisit` dari `defisits` via `tanggal_frekuensi_pelaksanaan_projects` |
+| `getTotalDefisitForEvents(array $eventIds)` | Menghitung array total `Defisit` beserta pecahan `cash` & `transfer` untuk daftar event ID |
+| `getNetPersiapanBudgetTotal($event)` | Total persiapan bersih: `Persiapan Gross - Cash In + Defisit` |
+
+### 2.7 `applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi)`
+
+Menerapkan filter global pada query `TanggalPelaksanaanKegiatan`:
+1. **Investasi:** `whereHas('programKerja', fn($q) => $q->has('programKerjaInvestasi'))` / `doesntHave`
+2. **OnlyBudgeted:** Filter `whereHas('anggaranProgramKerja', ...)` dengan logika BOS
+3. **Non-budgeted BOS:** `orWhereDoesntHave('anggaranProgramKerja')` untuk tetap menampilkan event tanpa budget
+
+### 2.8 `determineExclusions($filter)`
+
+Menerjemahkan string filter dashboard menjadi boolean:
+| Filter String | exclude_bos | exclude_investasi | only_bos | only_investasi |
+|---------------|-------------|-------------------|----------|----------------|
+| `exclude_all` | true | true | false | false |
+| `exclude_bos` | true | false | false | false |
+| `exclude_investasi` | false | true | false | false |
+| `show_all` | false | false | false | false |
+| `only_bos` | false | true | true | false |
+| `only_investasi` | true | false | false | true |
+
+### 2.9 EventBudgetDetailsHelper — Modal Detail Action Reference
+
+**File:** [app/Utils/Event/EventBudgetDetailsHelper.php](../app/Utils/Event/EventBudgetDetailsHelper.php)
+
+Menyediakan modal aksi Filament untuk melihat rincian item anggaran di setiap fase pada widget/tabel:
+
+| Method Action | Modal Heading | Fase | Sumber Data Utama Modal |
+|---------------|---------------|------|-------------------------|
+| `getDesignBudgetDetailsAction()` | Detail Anggaran Awal (Desain) Event | Desain | `update_anggaran_program_kerja` (fallback `anggaran_program_kerja`) |
+| `getBudgetDetailsAction()` | Detail Anggaran Event | Perencanaan | `anggaran_program_kerja` (menampilkan badge perubahan vs Desain) |
+| `getPreparationBudgetDetailsAction()` | Detail Anggaran Persiapan Event | Persiapan | `rincian_item_pencairan_anggarans` (`DIAPPROVE_FINANCE`; Cash hanya yang diambil) + `rincian_honor` (`DIAPPROVE_FINANCE`) + `cash_ins` (Rincian & Total Pengembalian Dana CashIn) |
+| `getExecutionBudgetDetailsAction()` | Detail Anggaran Pelaksanaan Event | Pelaksanaan | `penggunaan_anggarans` via `tanggal_frekuensi_pelaksanaan_projects` |
+| `getReportingBudgetDetailsAction()` | Detail Anggaran Pelaporan Event | Pelaporan | `realisasi_anggarans` (lengkap dengan link attachment Nota, badge Auto Sync Transfer vs Manual, seksi rincian CashIn, seksi rincian Defisit LPJ, dan kartu ringkasan Net Disbursed vs Realisasi) + `rincian_honor` (`DIAPPROVE_FINANCE`) |
+
+---
+
+## 3. BudgetStat — API Reference
+
+**File:** [app/Utils/Budget/BudgetStat.php](../app/Utils/Budget/BudgetStat.php)
+
+**Budget Formula:** `q1_kuantitas * q2_frekuensi * q3_volume * harga_satuan`
+
+> **Catatan:** `BudgetStat` menggunakan formula perkalian komponen, sedangkan `BudgetPhaseCalculator` menggunakan `total_budget_line` (yang juga hasil dari formula yang sama, tapi pre-computed di database). Secara semantik sama, tapi pendekatan berbeda.
+
+### 3.1 `getBudgetStats($filters)`
+
+**Base query builder** untuk semua perhitungan di `BudgetStat`. Fallback ke session jika filter tidak diberikan:
+```php
+$excludeBos = $filters['exclude_bos'] ?? session('dashboard_exclude_bos', true);
+```
+
+**Penanganan Filter Tahun Pelajaran & Presedensi:**
+- Jika `$filters['tahun_pelajaran']` disediakan, `BudgetStat` menerapkan `->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)` pada `AnggaranProgramKerja` dan relasi `whereHas('programKerja')` serta `whereHas('tanggalPelaksanaanKegiatan')`.
+- Hal ini menjamin bahwa pemilihan tahun ajaran di dashboard tidak akan berbenturan (terkunci) oleh `session('tahun_pelajaran_aktif')` pada topbar switcher.
+
+**Pola BOS berbeda dari BudgetPhaseCalculator:**
+- `BudgetStat`: `whereDoesntHave('sumberDana', fn($q) => $q->where('slug', 'bos'))`
+- `BudgetPhaseCalculator`: `WHERE (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (...))`
+
+> ⚠️ **Potensi edge case berbeda:** `whereDoesntHave` tidak akan menghitung baris dengan `id_sumber_dana = NULL` (karena tidak ada relasi `sumberDana` yang cocok). Sebaliknya, `BudgetPhaseCalculator` dengan `whereNull` + `whereNotIn` akan tetap menghitungnya. Ini bisa menghasilkan total berbeda untuk event yang item anggarannya belum diset sumber dananya.
+
+### 3.2 `getBudgetPhases($filters)`
+
+**Method agregasi fase anggaran** — memuat `AnggaranProgramKerja` dengan SQL subqueries (`budget_persiapan`, `budget_pelaksanaan`, `budget_realisasi`) dan eager loading:
+- `itemAnggaran.kategoriItemAnggaran`
+- `honorNonEkskurs.pengajuanHonor` (dengan `withoutGlobalScope` jika filter tahun ajaran aktif)
+
+Kemudian menghitung aggregate per fase, menggabungkan honor ekstra, dan mendukung grouping per kategori / bulan.
+
+### 3.3 `getBudgetPhasesPerCategory($filters)` dan `getBudgetPhasesPerMonth($filters)`
+
+Wrapper di atas `getBudgetPhases()` yang mengelompokkan hasil per kategori atau per bulan.
+
+### 3.4 `getDeletedBackupLines($filters)`
+
+Query untuk `UpdateAnggaranProgramKerja` yang "orphaned" (FK `id_anggaran_program_kerja` NULL atau record aslinya sudah dihapus), juga mendukung `$filters['tahun_pelajaran']` dengan `withoutGlobalScope`.
+
+---
+
+## 4. Widget Mapping
+
+### 4.1 Widget mana menggunakan kalkulator yang mana
+
+| Widget | BudgetPhaseCalculator | BudgetStat | Query Sendiri | Catatan |
+|--------|:---:|:---:|:---:|------|
+| **BudgetPhaseChartWidget** | ✅ applyFilters + subqueries (tanpa pelaksanaan) | — | Base query (join event→proker→org), addSelect subqueries | Fase Pelaksanaan dihapus dari chart |
+| **AnggaranPerBulanChart** | ✅ determineExclusions | ✅ getBudgetPhasesPerMonth | — | |
+| **AnggaranPerKategoriChart** | ✅ determineExclusions | ✅ getBudgetPhasesPerCategory | — | |
+| **BudgetStatsOverview** | ✅ determineExclusions | ✅ getBudgetPhasesPerCategory | — | Stat tile Pelaksanaan dihapus |
+| **SumberDanaDonutChart** | ✅ determineExclusions | — | ✅ Query AnggaranProgramKerja + join sumber_danas | |
+| **TopProjectsChart** | ✅ determineExclusions | — | ✅ Query AnggaranProgramKerja + join proker | |
+| **MonitoringBudget** | ✅ applyFilters + subqueries (tanpa pelaksanaan) + EventBudgetDetailsHelper (4 modal) | — | Query event + join + addSelect subqueries | Kolom Execution Budget dihapus |
+
+### 4.2 Fase per Widget
+
+| Widget | Desain | Perencanaan | Persiapan | Pelaksanaan | Pelaporan |
+|--------|:---:|:---:|:---:|:---:|:---:|
+| **BudgetPhaseChartWidget** | ✅ subquery | ✅ subquery | ✅ subquery + honor | ❌ (dihapus) | ✅ subquery + honor |
+| **AnggaranPerBulanChart** | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **AnggaranPerKategoriChart** | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **MonitoringBudget** | ✅ subquery (modal) | ✅ subquery (modal) | ✅ subquery + honor (modal) | ❌ (dihapus) | ✅ subquery + honor (modal) |
+| **BudgetStatsOverview** | ✅ | ✅ | ✅ (via persiapan) | ❌ (dihapus) | ✅ |
+| **SumberDanaDonutChart** | ✅/✅ (toggle) | ✅/✅ (toggle) | ❌ | ❌ | ❌ |
+| **TopProjectsChart** | ✅/✅ (toggle) | ✅/✅ (toggle) | ❌ | ❌ | ❌ |
+| **BudgetHealthAlerts** | ❌ | ✅ subquery | ✅ subquery + honor | ❌ | ❌ |
+
+---
+
+## 5. Known Issues & Discrepancies
+
+> **Status per 2026-07-17:** 5 dari 8 issue telah diperbaiki (✅). 3 issue tersisa memerlukan perubahan di BudgetStat yang dampaknya lebih luas (⚠️).
+
+### 🔴 CRITICAL
+
+#### 5.1 ✅ FIXED — TopProjectsChart — BOS Filter `excludeBos` Menghilangkan NULL `id_sumber_dana`
+
+**File:** [TopProjectsChart.php:62-65](../app/Filament/Widgets/Anggaran/TopProjectsChart.php#L62-L65)
+
+**Masalah (sebelum fix):** Menggunakan `whereNotIn` **tanpa** `orWhereNull('id_sumber_dana')`. Di SQL, `NULL NOT IN (...)` mengevaluasi ke `NULL`/false, sehingga semua baris dengan `id_sumber_dana IS NULL` akan **hilang** dari hasil.
+
+**Fix:** Diganti dengan pola standar BudgetPhaseCalculator:
+```php
+$query->where(function ($w) {
+    $w->whereNull('anggaran_program_kerja.id_sumber_dana')
+      ->orWhereNotIn('anggaran_program_kerja.id_sumber_dana', function ($sq) {
+          $sq->select('id')->from('sumber_danas')->where('slug', 'bos');
+      });
+});
+```
+
+---
+
+### 🟡 HIGH
+
+#### 5.2 ✅ FIXED — AnggaranPerBulanChart & AnggaranPerKategoriChart — `strict_planning` Tidak Konsisten Antara Heading dan Chart
+
+**File:** [AnggaranPerBulanChart.php](../app/Filament/Widgets/Anggaran/AnggaranPerBulanChart.php), [AnggaranPerKategoriChart.php](../app/Filament/Widgets/Anggaran/AnggaranPerKategoriChart.php)
+
+**Masalah (sebelum fix):** `getHeading()` meneruskan `strict_planning` ke BudgetStat, tapi `getOptions()` tidak.
+
+**Fix:** Menambahkan `$strictPlanning` dan meneruskannya ke `getBudgetPhasesPerMonth()` / `getBudgetPhasesPerCategory()` di dalam `getOptions()`.
+
+---
+
+#### 5.3 ✅ FIXED — MonitoringBudget & BudgetHealthAlerts — `withSum` Pencairan Tidak Konsisten dengan `getPersiapanBudgetSubquery()`
+
+**File:** [MonitoringBudget.php](../app/Filament/Widgets/Anggaran/MonitoringBudget.php), [BudgetHealthAlerts.php](../app/Filament/Widgets/Anggaran/BudgetHealthAlerts.php)
+
+**Masalah (sebelum fix):** Kedua widget menggunakan `withSum` pada relasi `pengajuanPencairanAnggaran` dengan filter BOS inline (kolom `total_pencairan`), berbeda dengan `getPersiapanBudgetSubquery()` (kolom `jumlah_pengajuan`).
+
+**Fix:** `withSum` diganti dengan `addSelect(['budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery(...)])`. Import `StatusApprovalPencairanAnggaran` yang sudah tidak digunakan dihapus.
+
+---
+
+### 🟠 MEDIUM
+
+#### 5.4 ✅ FIXED — BudgetStat vs BudgetPhaseCalculator — Pola BOS Filter Berbeda
+
+| Kalkulator | Pola excludeBos |
+|------------|----------------|
+| **BudgetPhaseCalculator** | `WHERE (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug='bos'))` |
+| **BudgetStat (sebelum fix)** | `whereDoesntHave('sumberDana', fn($q) => $q->where('slug', 'bos'))` |
+
+**Masalah (sebelum fix):** `whereDoesntHave` tidak menghitung baris dengan `id_sumber_dana = NULL`.
+
+**Fix:** `getBudgetStats()` dan `getDeletedBackupLines()` di BudgetStat sekarang menggunakan pola `whereNull + whereNotIn` subquery, konsisten dengan BudgetPhaseCalculator.
+
+---
+
+#### 5.5 ✅ FIXED — BudgetStatsOverview — Variable Naming Confusion
+
+**File:** [BudgetStatsOverview.php](../app/Filament/Widgets/Anggaran/BudgetStatsOverview.php)
+
+**Masalah (sebelum fix):**
+1. Variable `$totalRealisasi` menampung `persiapan` — menyesatkan
+2. Formula `$totalDicairkan = persiapan - pelaporan` tidak intuitif
+
+**Fix:** 
+- Rename `$totalRealisasi` → `$totalPersiapan`
+- Hapus variable `$totalDicairkan`, stat "Total Dana Dicairkan" sekarang langsung menggunakan `$totalPersiapan`
+
+---
+
+#### 5.6 ✅ FIXED — BudgetStat::getBudgetStats() — Implicit Session Coupling
+
+**File:** [BudgetStat.php:21-24](../app/Utils/Budget/BudgetStat.php#L21-L24)
+
+**Masalah (sebelum fix):** `getBudgetStats()` dan `getDeletedBackupLines()` menggunakan session fallback:
+```php
+$excludeBos = isset($filters['exclude_bos']) ? (bool) $filters['exclude_bos'] : session('dashboard_exclude_bos', true);
+```
+
+Session ditulis oleh `BudgetStatsOverview` dan `MonitoringBudget` — jika widget-widget ini gagal render, BudgetStat membaca nilai stale.
+
+**Fix:** 
+- Session fallback diganti dengan default langsung: `$excludeBos = (bool) ($filters['exclude_bos'] ?? true);`
+- Blok `session([...])` dihapus dari `BudgetStatsOverview` dan `MonitoringBudget`
+
+---
+
+### 🔵 LOW
+
+#### 5.7 ✅ FIXED — BudgetStat::getBudgetPhases() — N+1 Performance Pattern
+
+Memuat semua baris `AnggaranProgramKerja` dengan eager loading 6+ relasi, lalu menghitung aggregate di PHP. Untuk dataset besar (>1000 baris), ini akan lambat.
+
+**Fix:** 
+- Hanya 2 eager load tersisa: `itemAnggaran.kategoriItemAnggaran` dan `honorNonEkskurs.pengajuanHonor` (honor tetap perlu PHP untuk month-splitting)
+- `persiapan`, `pelaksanaan`, `realisasi` sekarang dihitung via SQL `addSelect()` menggunakan BudgetPhaseCalculator subqueries
+- Join `tanggal_pelaksanaan_kegiatan` dan left join `update_anggaran_program_kerja` untuk direct column access
+
+---
+
+#### 5.8 ℹ️ NOT A BUG — SumberDanaDonutChart — Pendekatan BOS Filter Berbeda (Tapi Benar)
+
+**File:** [SumberDanaDonutChart.php:57-64](../app/Filament/Widgets/Anggaran/SumberDanaDonutChart.php#L57-L64)
+
+Pendekatan join langsung ke `sumber_danas` dengan filter pada `sumber_danas.slug` secara semantik setara dengan BudgetPhaseCalculator. `orWhereNull` sudah disertakan. **Bukan bug**, hanya inkonsistensi pola.
+
+---
+
+## 6. Dashboard Filter Flow
+
+```
+DashboardAnggaran.filtersForm()
+  │
+  ├── budget_filter      (Select: exclude_all | exclude_bos | exclude_investasi | show_all | only_bos | only_investasi)
+  ├── organization_id    (Select: Semua unit / unit spesifik)
+  ├── strict_planning    (Toggle: Approved Planning only)
+  └── only_budgeted      (Toggle: hanya event berbudget, default: true)
+        │
+        ▼
+  BudgetPhaseCalculator::determineExclusions($budget_filter)
+        │
+        ├── excludeBos, excludeInvestasi, onlyBos, onlyInvestasi
+        │
+        ▼
+  Masing-masing widget membaca filters lalu:
+    ├── applyFilters()         → BudgetPhaseChartWidget, MonitoringBudget, BudgetHealthAlerts
+    ├── getBudgetStats()       → BudgetStat-based widgets
+    ├── Custom query           → TopProjectsChart, SumberDanaDonutChart
+    └── Session fallback       → BudgetStat (jika filters tidak diberikan)
+```
+
+---
+
+## 7. Rekomendasi Perbaikan
+
+### Prioritas 1 — Bug Data Correctness ✅
+1. ✅ **TopProjectsChart**: Tambahkan `orWhereNull('anggaran_program_kerja.id_sumber_dana')` di blok `excludeBos`, mengikuti pola standar BudgetPhaseCalculator. **DONE**
+
+### Prioritas 2 — Konsistensi Filter ✅
+2. ✅ **AnggaranPerBulanChart & AnggaranPerKategoriChart**: Teruskan `strict_planning` ke `getOptions()`. **DONE**
+
+### Prioritas 3 — Unifikasi Penghitungan Persiapan ✅
+3. ✅ **MonitoringBudget & BudgetHealthAlerts**: Ganti `withSum` custom dengan `getPersiapanBudgetSubquery()` dari BudgetPhaseCalculator. **DONE**
+
+### Prioritas 4 — Standardisasi ✅
+4. ✅ **BudgetStat**: Gunakan pola BOS filter yang sama dengan BudgetPhaseCalculator (`whereNull` + `whereNotIn` subquery). **DONE**
+5. ✅ **BudgetStatsOverview**: Rename variable `$totalRealisasi` → `$totalPersiapan`, hapus formula `$totalDicairkan`. **DONE**
+
+### Prioritas 5 — Session & Performance ✅
+6. ✅ **Session coupling**: Hapus session fallback di BudgetStat, hapus session write di widget. **DONE**
+7. ✅ **BudgetStat::getBudgetPhases()**: Ganti PHP aggregation dengan SQL subquery. **DONE**
+
+### Ringkasan Status
+
+Seluruh perbaikan Prioritas 1–5 telah diselesaikan.
+
+---
+
+## 8. Integrasi Honor Ekstrakurikuler & Guard Anggaran
+
+> **Diperbarui:** 2026-08-14
+
+### 8.1 Karakteristik Honor Ekskur
+- Honor Ekstrakurikuler ditarik dari kehadiran riil WS-2 dan dilekatkan langsung ke **`ProgramKerja`** melalui relasi [`Ekstrakurikuler`](../app/Models/Ekstrakurikuler.php) dan [`ProkerIsEkskur`](../app/Models/ProkerIsEkskur.php) (tidak menempel pada `TanggalPelaksanaanKegiatan` individual).
+- Karena berbasis kehadiran aktual yang disetujui Finance, Honor Ekskur dialokasikan ke **Fase Persiapan** (dana cair) dan **Fase Pelaporan** (realisasi riil) secara simultan.
+
+### 8.2 Guard SisaBudgetHelper untuk Ekskur
+**File:** [`app/Utils/Budget/SisaBudgetHelper.php`](../app/Utils/Budget/SisaBudgetHelper.php)
+
+1. **`resolveProkerIdForEkskur($ekskur, ?int $idOrganization)`**:
+   - Memetakan ID Program Kerja melalui `Ekstrakurikuler->id_program_kerja`.
+   - *Fallback:* Jika kosong, mencocokkan `id_organization` ke model [`ProkerIsEkskur`](../app/Models/ProkerIsEkskur.php).
+2. **`totalBudgetProker($proker)`**:
+   - Menghitung total plafon pos *Honorarium Kegiatan* pada level `ProgramKerja`.
+3. **`getSisaBudgetHonorEkskur($prokerId, $currentHonorId)`**:
+   $$\text{Sisa Budget} = \max\Big(0,\ \text{Total Budget Proker} - \sum \text{Honor Ekskur Terpakai} - \sum \text{Pencairan Umum Pos Terkait}\Big)$$
+4. **`canClaimHonorEkskur($amount, $prokerId, $currentHonorId)`**:
+   - Memvalidasi kelayakan penarikan/pengajuan nominal honor terhadap sisa plafon proker.
+
+### 8.3 Pemetaan Budget Phase di BudgetStat
+**File:** [`app/Utils/Budget/BudgetStat.php`](../app/Utils/Budget/BudgetStat.php)
+
+- Method **`getHonorEkskurBudgetPhases($filters)`**:
+  - Mengambil seluruh `HonorEkskur` berstatus `DIAPPROVE_FINANCE` sesuai filter aktif.
+  - Memetakan nominal ke kategori *"Honorarium Kegiatan"* dan bulan administratif.
+  - Mengalokasikan nilai ke `'persiapan' => $totalAmount` dan `'pelaporan' => $totalAmount`.
+  - Digabungkan ke dalam `getBudgetPhases()`, sehingga otomatis terakumulasi pada chart per kategori, chart bulanan, dan monitoring budget.
+  - **Aturan Alokasi Transport Bentrok Tanggal Antar-Unit (Adik Unit):**
+    - Jika seorang pelatih mengajar di beberapa unit berbeda pada **tanggal yang sama**, pelatih hanya berhak atas 1x uang transport per hari.
+    - Pada perhitungan budget di `BudgetStat`, budget transport dialokasikan ke **unit adik** (unit tingkat lebih rendah) dengan urutan hierarki:
+      $$\text{TK / Daycare (Rank 1)} \prec \text{SD (Rank 2)} \prec \text{SMP (Rank 3)} \prec \text{SMA (Rank 4)}$$
+    - *Contoh:* Jika bentrok antara TK dan SD pada tanggal yang sama, budget transport (Rp 60.000) dibebankan ke budget **TK**, sedangkan **SD** hanya membebankan `fee` (tanpa transport).
+    - Mekanisme ini murni diterapkan pada level **kalkulasi / reporting** `BudgetStat` tanpa mengubah alur fisik database atau workflow approval.
+
+### 8.4 Integrasi LpjBudgetHelper
+**File:** [`app/Utils/Budget/LpjBudgetHelper.php`](../app/Utils/Budget/LpjBudgetHelper.php)
+
+- **`calculateTotalHonor($owner)`**: Menghitung total honor internal (*Non-Ekskur*) approved untuk event/frekuensi.
+- **`calculateTotalHonorEkskur($proker)`**: Menghitung total honor eksternal (*Ekskur*) approved untuk `ProgramKerja`.
+- **`calculateTotalPelaporan($owner)`**: Total realisasi LPJ + honor approved.
+- **`calculateTotalAnggaranTermasukHonor($owner)`**: Total dana keluar persiapan + honor approved.
+
+| Status | Count | Items |
+|--------|-------|-------|
+| ✅ Fixed | 8 | Semua 8 issue sudah diperbaiki |

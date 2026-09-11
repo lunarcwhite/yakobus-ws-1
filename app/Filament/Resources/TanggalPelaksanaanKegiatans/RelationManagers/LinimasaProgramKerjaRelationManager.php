@@ -28,6 +28,7 @@ use Illuminate\View\View;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use App\Utils\Formater\EmployeeSelectWithUnitFilter;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 class LinimasaProgramKerjaRelationManager extends RelationManager
@@ -41,6 +42,15 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
     protected static ?string $title = 'Linimasa event';
 
     protected static ?string $label = 'Linimasa event';
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        if ($ownerRecord->programKerja?->isManajemenProject() || (auth()->check() && auth()->user()->hasRole('MANAJEMEN'))) {
+            return false;
+        }
+
+        return true;
+    }
 
     protected $listeners = [
         'proposalCreated' => '$refresh',

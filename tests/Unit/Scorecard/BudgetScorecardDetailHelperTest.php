@@ -393,14 +393,24 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('source')->nullable();
+            $table->string('unit')->nullable();
             $table->unsignedBigInteger('id_employee')->nullable();
             $table->unsignedBigInteger('honorable_id')->nullable();
             $table->string('honorable_type')->nullable();
             $table->string('nama_employee')->nullable();
+            $table->double('fee', 15, 2)->default(0);
+            $table->boolean('transport')->default(0);
             $table->double('total_amount')->default(0);
+            $table->string('kegiatan')->nullable();
+            $table->text('catatan')->nullable();
             $table->integer('bulan')->nullable();
             $table->integer('tahun')->nullable();
             $table->integer('status_approval')->default(0);
+            $table->dateTime('submitted_at')->nullable();
+            $table->dateTime('approved_at')->nullable();
+            $table->dateTime('rejected_at')->nullable();
             $table->timestamps();
         });
     }
@@ -589,13 +599,18 @@ beforeEach(function () {
     PengajuanPencairanAnggaran::create([
         'id_tanggal_pelaksanaan_kegiatan' => $event->id,
         'total_amount' => 450000,
-        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        'total_pencairan' => 450000,
+        'status_approval' => \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value,
     ]);
 
     // LPJ Realization
     RealisasiAnggaran::create([
         'id_tgl_frekuensi' => $freq->id,
         'id_item_anggaran' => $item->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 400000,
         'total' => 400000,
     ]);
 
@@ -657,7 +672,8 @@ it('returns correct structure for preparation key', function () {
         ->and($data['key'])->toBe('preparation')
         ->and($data['title'])->toContain('Dana Dicairkan (Preparation)')
         ->and($data['summary'])->toBeArray()
-        ->and($data['items'])->toBeArray();
+        ->and($data['items'])->toBeArray()->not->toBeEmpty()
+        ->and($data['items'][0]['nominal'])->toBe('Rp 450.000');
 });
 
 it('returns correct structure for reporting key', function () {
@@ -669,7 +685,8 @@ it('returns correct structure for reporting key', function () {
         ->and($data['key'])->toBe('reporting')
         ->and($data['title'])->toContain('Realisasi Budget (Reporting)')
         ->and($data['summary'])->toBeArray()
-        ->and($data['items'])->toBeArray();
+        ->and($data['items'])->toBeArray()->not->toBeEmpty()
+        ->and($data['items'][0]['nominal'])->toBe('Rp 400.000');
 });
 
 it('returns correct structure for cash_in key', function () {
@@ -717,4 +734,110 @@ it('handles unknown key gracefully with fallback structure', function () {
         ->and($data['key'])->toBe('unknown')
         ->and($data['title'])->toBe('Rincian Budget Scorecard')
         ->and($data['summary'])->toBeArray()->toBeEmpty();
+});
+
+it('supports all approved LPJ statuses for realisasi reporting calculation', function () {
+    $org = Organization::first();
+    $tp = TahunPelajaran::first();
+
+    $proker = ProgramKerja::create([
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_program_kerja' => 'Proker LPJ Test',
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event LPJ Test',
+        'tanggal_mulai_kegiatan' => '2026-10-01',
+        'tanggal_selesai_kegiatan' => '2026-10-02',
+        'frekuensi' => 0,
+    ]);
+
+    $freq = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-10-01',
+        'tanggal_selesai' => '2026-10-02',
+    ]);
+
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => 1,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 250000,
+        'total_budget_line' => 250000,
+    ]);
+
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $freq->id,
+        'id_item_anggaran' => 1,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 250000,
+        'total' => 250000,
+    ]);
+
+    // Test DIAJUKAN_KE_EXECUTIVE_DIRECTOR
+    $lpj = ApprovalLpj::create([
+        'id_tgl_frekuensi' => $freq->id,
+        'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR->value,
+    ]);
+
+    $realisasi = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, false, false, true);
+    expect($realisasi)->toBe(250000.0);
+
+    // Test DIAPPROVE_EXECUTIVE_DIRECTOR
+    $lpj->update(['status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR->value]);
+    $realisasi2 = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, false, false, true);
+    expect($realisasi2)->toBe(250000.0);
+});
+
+it('includes Bina Prestasi and Pendalaman Materi in BudgetStat budget phases and per unit aggregation', function () {
+    $org = Organization::first();
+    $tp = TahunPelajaran::first();
+
+    // Create PengajuanHonor for Bina Prestasi Akademik
+    PengajuanHonor::create([
+        'source' => 'Bina Prestasi Akademik',
+        'id_organization' => $org->id,
+        'fee' => 150000,
+        'total_amount' => 150000,
+        'bulan' => 8,
+        'tahun' => (int) $tp->getStartYear(),
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    // Create PengajuanHonor for Pendalaman Materi
+    PengajuanHonor::create([
+        'source' => 'Pendalaman Materi',
+        'id_organization' => $org->id,
+        'fee' => 200000,
+        'total_amount' => 200000,
+        'bulan' => 9,
+        'tahun' => (int) $tp->getStartYear(),
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $phases = \App\Utils\Budget\BudgetStat::getBudgetPhases([
+        'tahun_pelajaran' => $tp->id,
+        'approved_reporting' => true,
+    ]);
+
+    $honorPhases = $phases->where('category', 'Honorarium Kegiatan');
+    expect($honorPhases)->not->toBeEmpty()
+        ->and($honorPhases->sum('persiapan'))->toBeGreaterThanOrEqual(350000)
+        ->and($honorPhases->sum('pelaporan'))->toBeGreaterThanOrEqual(350000);
+
+    $perUnit = \App\Utils\Budget\BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+        'tahun_pelajaran' => $tp->id,
+        'approved_reporting' => true,
+    ]);
+
+    expect($perUnit)->toHaveKey($org->nama_organization)
+        ->and($perUnit[$org->nama_organization])->toBeGreaterThanOrEqual(350000);
 });

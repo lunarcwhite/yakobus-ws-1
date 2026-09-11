@@ -5,6 +5,7 @@ namespace App\Utils\Scorecard;
 use App\Enums\JenisPengembalian;
 use App\Enums\StatusApproval;
 use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\CashIn;
 use App\Models\Defisit;
 use App\Models\PengajuanHonor;
@@ -278,14 +279,25 @@ class BudgetScorecardDetailHelper
         // 10 Recent approved disbursements
         $pencairanList = PengajuanPencairanAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
-            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
-            ->with(['tanggalPelaksanaanKegiatan.programKerja.organization'])
+            ->where(function ($q) use ($eventIds) {
+                $q->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+                    ->orWhereIn('id_tgl_frekuensi', function ($sub) use ($eventIds) {
+                        $sub->select('id')
+                            ->from('tanggal_frekuensi_pelaksanaan_projects')
+                            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds);
+                    });
+            })
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+            ->with([
+                'tanggalPelaksanaanKegiatan.programKerja.organization',
+                'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            ])
             ->latest('id')
             ->take(10)
             ->get()
             ->map(function ($p) {
-                $ev = $p->tanggalPelaksanaanKegiatan;
+                $ev = $p->tanggalPelaksanaanKegiatan 
+                    ?? $p->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
                 $jadwalArr = $ev ? DisplayJadwalPelaksanaan::fetch($ev) : [];
 
                 return [
@@ -295,22 +307,15 @@ class BudgetScorecardDetailHelper
                     'unit' => $ev?->programKerja?->organization?->nama_organization ?? '-',
                     'jadwal' => !empty($jadwalArr) ? implode('; ', array_slice($jadwalArr, 0, 2)) : '-',
                     'jadwal_color' => $ev ? DisplayJadwalPelaksanaan::getColor($ev) : 'gray',
-                    'nominal' => FormatAngkaJadiMataUang::rupiah($p->total_amount),
+                    'nominal' => FormatAngkaJadiMataUang::rupiah($p->total_pencairan),
                     'tanggal' => $p->updated_at ? $p->updated_at->translatedFormat('d M Y') : '-',
-                    'status_label' => $p->status_approval instanceof StatusApprovalProposal ? $p->status_approval->getLabel() : 'Approved Finance',
+                    'status_label' => $p->status_approval instanceof StatusApprovalPencairanAnggaran ? $p->status_approval->getLabel() : 'Approved Finance',
                 ];
             })
             ->all();
 
         // Separate Honor vs Operational disbursement
-        $totalHonor = (float) PengajuanHonor::query()
-            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
-            ->whereIn('honorable_id', function ($q) use ($eventIds) {
-                $q->select('id')->from('rincian_honor')->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds);
-            })
-            ->sum('total_amount');
-
+        $totalHonor = (float) ($phases->firstWhere('name', 'Honorarium Kegiatan')['persiapan'] ?? 0);
         $totalOperasional = max(0.0, $totalPersiapan - $totalHonor);
 
         return [
@@ -363,7 +368,11 @@ class BudgetScorecardDetailHelper
             ->whereIn('id_tgl_frekuensi', function ($sub) {
                 $sub->select('id_tgl_frekuensi')
                     ->from('approval_lpj')
-                    ->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE);
+                    ->whereIn('status_approved', [
+                        StatusApprovalProposal::DIAPPROVE_FINANCE,
+                        StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                        StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                    ]);
             })
             ->with(['tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization'])
             ->latest('id')
@@ -386,14 +395,7 @@ class BudgetScorecardDetailHelper
             })
             ->all();
 
-        $totalHonor = (float) PengajuanHonor::query()
-            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
-            ->whereIn('honorable_id', function ($q) use ($eventIds) {
-                $q->select('id')->from('rincian_honor')->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds);
-            })
-            ->sum('total_amount');
-
+        $totalHonor = (float) ($phases->firstWhere('name', 'Honorarium Kegiatan')['pelaporan'] ?? 0);
         $realisasiLpjNonHonor = max(0.0, $totalPelaporan - $totalHonor);
 
         return [

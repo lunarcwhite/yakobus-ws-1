@@ -210,15 +210,18 @@ class SyncWebhookController extends Controller
      */
     protected function syncAllWs2(array $params = []): array
     {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', '180');
+
         return [
             'master_ekskur' => SyncEkstrakurikulerFromApi::execute(),
             'master_binpres' => SyncMasterFeeBinaPrestasiAkademikFromApi::execute(),
             'master_bpn' => SyncMasterFeeBinaPrestasiNonAkademikFromApi::execute(),
             'master_pm' => SyncMasterFeePendalamanMateriFromApi::execute(),
             'kehadiran_ekskur' => EkskurHonorImporter::import($params),
-            'kehadiran_binpres' => BinaPrestasiAkademikHonorImporter::import(),
-            'kehadiran_bpn' => BinaPrestasiNonAkademikHonorImporter::import(),
-            'kehadiran_pm' => PendalamanMateriHonorImporter::import(),
+            'kehadiran_binpres' => BinaPrestasiAkademikHonorImporter::import($params),
+            'kehadiran_bpn' => BinaPrestasiNonAkademikHonorImporter::import($params),
+            'kehadiran_pm' => PendalamanMateriHonorImporter::import($params),
         ];
     }
 }

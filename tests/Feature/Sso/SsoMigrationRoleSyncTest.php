@@ -201,6 +201,9 @@ it('consolidates chen juliana roles PLH, YAYASAN, MANAJEMEN into executive_direc
         ->where('id_organization', $orgYayasan->id)
         ->exists();
     expect($purchasingHasYayasan)->toBeTrue();
+
+    // Assert User Purchasing assigned PURCHASING role
+    expect($uPurchasing->fresh()->hasRole('PURCHASING'))->toBeTrue();
 });
 
 

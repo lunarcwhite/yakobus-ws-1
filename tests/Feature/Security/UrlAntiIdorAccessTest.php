@@ -823,6 +823,8 @@ it('unauthenticated guest is redirected to login when accessing cetak and export
     $this->get('/cetak-sdm/1')->assertRedirect(route('login'));
     $this->get('/cetak-lpj/1')->assertRedirect(route('login'));
     $this->get('/cetak-project-report/1')->assertRedirect(route('login'));
+    $this->get('/export-project-report-csv/1')->assertRedirect(route('login'));
+    $this->get('/export-project-report-all-csv')->assertRedirect(route('login'));
     $this->get('/cetak-group-cek/1')->assertRedirect(route('login'));
     $this->get('/cetak-transfer-pengajuan/1')->assertRedirect(route('login'));
     $this->get('/cetak-bukti-penerimaan/1')->assertRedirect(route('login'));
@@ -881,6 +883,10 @@ it('prevents IDOR single record access across different units for non-super-admi
 
     // 2. User A cannot access Unit B's Cetak Project Report
     $response = $this->actingAs($userA)->get("/cetak-project-report/{$prokerB->id}");
+    expect(in_array($response->status(), [403, 404]))->toBeTrue();
+
+    // 2b. User A cannot access Unit B's Export Project Report CSV
+    $response = $this->actingAs($userA)->get("/export-project-report-csv/{$prokerB->id}");
     expect(in_array($response->status(), [403, 404]))->toBeTrue();
 
     // 3. User A cannot access Unit B's Cetak Kebutuhan

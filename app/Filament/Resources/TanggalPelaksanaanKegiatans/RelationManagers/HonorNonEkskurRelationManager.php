@@ -47,9 +47,24 @@ class HonorNonEkskurRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->hasRole('PIC') || $this->ownerRecord?->id_employee == auth()->user()?->employee?->id) {
+        $user = auth()->user();
+        if (!$user) {
+            return true;
+        }
+
+        if ($user->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
+        if ($user->hasRole('PIC') || ($this->ownerRecord?->id_employee && (int) $this->ownerRecord->id_employee === (int) $user->employee?->id)) {
+            return false;
+        }
+
+        $prokerOrgId = $this->ownerRecord?->programKerja?->id_organization;
+        if ($user->hasRole('MANAJEMEN') && $prokerOrgId && in_array($prokerOrgId, $user->organizationIds())) {
+            return false;
+        }
+
         return true;
     }
 

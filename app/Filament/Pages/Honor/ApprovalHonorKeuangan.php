@@ -39,6 +39,7 @@ use App\Services\BinaPrestasi\BinaPrestasiNonAkademikHonorImporter;
 use App\Services\PendalamanMateri\PendalamanMateriHonorImporter;
 use App\Utils\Honor\RekapHonorMatcher;
 use Illuminate\Support\Facades\DB;
+use App\Jobs\SyncHonorWs2Job;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 
@@ -48,6 +49,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     use InteractsWithTable;
 
     public ?string $activeTab = 'Pending';
+
+    public bool $isSyncing = false;
 
     protected string $view = 'filament.pages.honor.approval-honor-keuangan';
 
@@ -60,6 +63,17 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     protected static ?string $title = 'Approval Honor';
 
     protected static ?int $navigationSort = 1;
+
+    public function mount(): void
+    {
+        $userId = auth()->id();
+        if ($userId) {
+            $syncStatus = cache()->get("ws2_sync_status_{$userId}");
+            if ($syncStatus && ($syncStatus['status'] ?? '') === 'processing') {
+                $this->isSyncing = true;
+            }
+        }
+    }
 
     public function updatedActiveTab()
     {
@@ -749,9 +763,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalHeading('Sync Honor Ekskur, Bina Prestasi, dan Pendalaman Materi')
-                ->modalDescription('Mengambil seluruh data pending dari WS-2 tanpa filter periode.')
+                ->modalDescription('Mengambil seluruh data pending dari WS-2 tanpa filter periode di latar belakang (background job).')
                 ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
-                ->action(fn() => $this->importHonorWs2()),
+                ->action(fn() => $this->startSyncHonorWs2()),
             Action::make('tarik_data_ekskur')
                 ->label('Tarik Data Ekskur WS-2')
                 ->icon('heroicon-o-arrow-path')
@@ -818,6 +832,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     private function importEkskurData(array $data): void
     {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', '180');
+
         try {
             $syncedCount = EkskurHonorImporter::import($data);
 
@@ -839,24 +856,78 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         }
     }
 
-    private function importHonorWs2(): void
+    public function startSyncHonorWs2(): void
     {
-        try {
-            [$ekskur, $akademik, $bpn, $pm] = DB::transaction(function () {
-                return [
-                    EkskurHonorImporter::import([]),
-                    BinaPrestasiAkademikHonorImporter::import(),
-                    BinaPrestasiNonAkademikHonorImporter::import(),
-                    PendalamanMateriHonorImporter::import(),
-                ];
-            });
-            Notification::make()->title('Berhasil disinkronisasi')
-                ->body("Ekskur: {$ekskur} pertemuan. Bina Prestasi Akademik: {$akademik} pertemuan. BPN: {$bpn} pertemuan. PM: {$pm} pertemuan.")
-                ->success()->send();
-            $this->resetTable();
-        } catch (\Throwable $e) {
-            Notification::make()->title('Sync gagal; perubahan lokal dibatalkan')->body($e->getMessage())->danger()->send();
+        $userId = auth()->id();
+        if (! $userId) {
+            return;
         }
+
+        SyncHonorWs2Job::dispatch($userId);
+        $this->isSyncing = true;
+
+        cache()->put("ws2_sync_status_{$userId}", [
+            'status' => 'processing',
+            'started_at' => now()->toIso8601String(),
+        ], 600);
+
+        Notification::make()
+            ->title('Sinkronisasi Dimulai')
+            ->body('Proses penarikan data honor WS-2 sedang berjalan di latar belakang. Halaman akan otomatis diperbarui setelah selesai.')
+            ->info()
+            ->send();
+    }
+
+    public function checkSyncStatus(): void
+    {
+        $userId = auth()->id();
+        if (! $userId) {
+            $this->isSyncing = false;
+            return;
+        }
+
+        $cacheKey = "ws2_sync_status_{$userId}";
+        $statusData = cache()->get($cacheKey);
+
+        if (! $statusData) {
+            $this->isSyncing = false;
+            return;
+        }
+
+        $status = $statusData['status'] ?? '';
+
+        if ($status === 'completed') {
+            $this->isSyncing = false;
+            cache()->forget($cacheKey);
+
+            $counts = $statusData['counts'] ?? [];
+            $ekskur = $counts['ekskur'] ?? 0;
+            $akademik = $counts['akademik'] ?? 0;
+            $bpn = $counts['bpn'] ?? 0;
+            $pm = $counts['pm'] ?? 0;
+
+            Notification::make()
+                ->title('Sinkronisasi Honor WS-2 Selesai')
+                ->body("Ekskur: {$ekskur} pertemuan. Bina Prestasi Akademik: {$akademik} pertemuan. BPN: {$bpn} pertemuan. PM: {$pm} pertemuan.")
+                ->success()
+                ->send();
+
+            $this->resetTable();
+        } elseif ($status === 'failed') {
+            $this->isSyncing = false;
+            cache()->forget($cacheKey);
+
+            Notification::make()
+                ->title('Sinkronisasi Honor WS-2 Gagal')
+                ->body($statusData['error'] ?? 'Terjadi kesalahan saat sinkronisasi.')
+                ->danger()
+                ->send();
+        }
+    }
+
+    public function importHonorWs2(): void
+    {
+        $this->startSyncHonorWs2();
     }
 
     public function hasResubmittedData(): bool

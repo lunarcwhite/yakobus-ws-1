@@ -13,10 +13,19 @@ use Illuminate\Http\Request;
 class CetakPurchasingController extends Controller
 {
     /**
-     * Cetak satu project purchasing (GA1/GA2/Yayasan atau investasi).
+     * Cetak satu project purchasing (GA1/GA2 atau investasi).
      */
     public function cetakSatu($id)
     {
+        $user = auth()->user();
+        if (!$user) {
+            abort(401);
+        }
+
+        if (!$user->hasRole(['PURCHASING', 'SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mencetak project purchasing.');
+        }
+
         $query = ProgramKerja::with([
             'organization',
             'programKerjaInvestasi',
@@ -46,10 +55,19 @@ class CetakPurchasingController extends Controller
     }
 
     /**
-     * Cetak rekap semua project purchasing (GA1/GA2/Yayasan + investasi).
+     * Cetak rekap semua project purchasing (GA1/GA2 + investasi).
      */
     public function cetakSemua(Request $request)
     {
+        $user = auth()->user();
+        if (!$user) {
+            abort(401);
+        }
+
+        if (!$user->hasRole(['PURCHASING', 'SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mencetak rekap purchasing.');
+        }
+
         $query = ProgramKerja::with([
             'organization',
             'programKerjaInvestasi',

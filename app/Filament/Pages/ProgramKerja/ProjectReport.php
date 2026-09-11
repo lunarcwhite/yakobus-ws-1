@@ -197,6 +197,26 @@ class ProjectReport extends Page implements HasActions, HasTable
                     ->url(function ($record) {
                         return \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view-project-report', ['record' => $record]);
                     }),
+                \Filament\Actions\Action::make('Export CSV')
+                    ->button()
+                    ->color('success')
+                    ->icon('heroicon-m-arrow-down-tray')
+                    ->url(fn($record) => route('export.project-report.csv', $record->id))
+                    ->openUrlInNewTab()
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
             ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            \Filament\Actions\Action::make('export_all_project_report_csv')
+                ->label('Export Seluruh Project (CSV)')
+                ->color('success')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->url(fn() => route('export.project-report.all-csv'))
+                ->openUrlInNewTab()
+                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
+        ];
     }
 }

@@ -44,14 +44,21 @@ class RealisasiAnggaranRelationManager extends RelationManager
     public function isReadOnly(): bool
     {
         $owner = $this->getOwnerRecord();
+        $user = auth()->user();
+        if (!$user) {
+            return true;
+        }
 
         // Check if current user is the owner (PIC) or SUPER_ADMIN
         $isPicOrAdmin = false;
-        if (auth()->user()?->employee?->id == $owner->id_employee || auth()->user()?->hasRole('SUPER_ADMIN')) {
+        if (($user->employee?->id && (int) $user->employee->id === (int) $owner->id_employee) || $user->hasRole('SUPER_ADMIN')) {
             $isPicOrAdmin = true;
         }
 
-        if (!$isPicOrAdmin) {
+        $prokerOrgId = $owner->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+        $isManajemen = $user->hasRole('MANAJEMEN') && $prokerOrgId && in_array($prokerOrgId, $user->organizationIds());
+
+        if (!$isPicOrAdmin && !$isManajemen) {
             return true;
         }
 

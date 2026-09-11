@@ -34,9 +34,24 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
 
     public function isReadOnly(): bool
     {
-        if (auth()->user()->employee && (auth()->user()->employee->id == $this->ownerRecord->id_employee || auth()->user()->hasRole('SUPER_ADMIN'))) {
+        $user = auth()->user();
+        if (!$user) {
+            return true;
+        }
+
+        if ($user->hasRole('SUPER_ADMIN')) {
             return false;
         }
+
+        if ($user->employee && (int) $user->employee->id === (int) $this->ownerRecord->id_employee) {
+            return false;
+        }
+
+        $prokerOrgId = $this->ownerRecord->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
+        if ($user->hasRole('MANAJEMEN') && $prokerOrgId && in_array($prokerOrgId, $user->organizationIds())) {
+            return false;
+        }
+
         return true;
     }
 

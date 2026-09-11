@@ -19,6 +19,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
+use App\Utils\Database\QueryUtils;
 use Filament\Tables\Grouping\Group;
 
 class LpjEvent extends Page implements HasActions, HasTable
@@ -57,6 +58,8 @@ class LpjEvent extends Page implements HasActions, HasTable
 
         if ($user && $user->hasActiveRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
             // Privileged roles can view all events
+        } elseif ($user?->hasActiveRole('MANAJEMEN')) {
+            QueryUtils::applyAccessControl($query, 'programKerja');
         } elseif ($user?->employee?->id) {
             $query->where('id_employee', $user->employee->id);
         } else {

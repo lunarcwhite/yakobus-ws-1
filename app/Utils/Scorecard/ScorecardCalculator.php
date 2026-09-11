@@ -62,9 +62,14 @@ class ScorecardCalculator
         $countPencairan = $queryPencairan->count();
         $trendPencairan = self::getTrendData($queryPencairan);
 
+        $pendingHonorStatuses = [
+            StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+            ...StatusApprovalProposal::pendingFinance(),
+        ];
+
         $queryHonor = PengajuanHonor::whereIn(
             'status_approval',
-            StatusApprovalProposal::pendingFinance()
+            $pendingHonorStatuses
         );
         $countHonor = $queryHonor->count();
         $trendHonor = self::getTrendData($queryHonor);

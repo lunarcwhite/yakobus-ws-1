@@ -74,14 +74,17 @@ class QueryUtils
             // 3. Purchasing Access
             $canCheckPurchasing = $relationToProgram !== null || ($query->getModel() instanceof ProgramKerja) || method_exists($query->getModel(), 'programKerjaInvestasi');
             if ($canCheckPurchasing && $user->hasActiveRole('PURCHASING')) {
-                $orgIds = Organization::whereIn('nama_organization', ['GA1', 'GA2', 'YAYASAN'])
+                $orgIds = Organization::whereIn('nama_organization', ['GA1', 'GA2'])
                     ->pluck('id');
 
                 $purchasingCondition = function ($q) use ($relationToProgram, $orgIds) {
                     if ($relationToProgram) {
                         $q->whereHas($relationToProgram, function ($sq) use ($orgIds) {
-                            $sq->whereIn('id_organization', $orgIds);
-                        })->orWhereHas("{$relationToProgram}.programKerjaInvestasi");
+                            $sq->where(function ($sub) use ($orgIds) {
+                                $sub->whereIn('id_organization', $orgIds)
+                                    ->orWhereHas('programKerjaInvestasi');
+                            });
+                        });
                     } else {
                         $q->whereIn('id_organization', $orgIds)
                             ->orWhereHas('programKerjaInvestasi');
