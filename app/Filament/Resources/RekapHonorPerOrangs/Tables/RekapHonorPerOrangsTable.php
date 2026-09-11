@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Utils\Formater\BulanFormatter;
 use App\Utils\Database\QueryUtils;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
 use App\Filament\Filters\BulanSelectFilter;
@@ -18,6 +19,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 class RekapHonorPerOrangsTable
 {
+    public static function canManage(): bool
+    {
+        return (bool) auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']);
+    }
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -28,6 +34,17 @@ class RekapHonorPerOrangsTable
                         ->with(['employee', 'organization', 'pengajuanHonor.employee'])
                 )
             )
+            ->recordUrl(function ($record) {
+                if (! self::canManage()) {
+                    return null;
+                }
+
+                try {
+                    return \App\Filament\Resources\RekapHonorPerOrangs\RekapHonorPerOrangResource::getUrl('edit', ['record' => $record]);
+                } catch (\Throwable) {
+                    return null;
+                }
+            })
             ->groups([
                 Group::make('bulan')
                     ->label('Bulan')
@@ -91,6 +108,7 @@ class RekapHonorPerOrangsTable
                     ->label('Dibayarkan')
                     ->moneyInput()
                     ->alignEnd()
+                    ->disabled(fn() => !self::canManage())
                     ->afterStateUpdated(function ($record, $state) {
                         if (blank($state)) {
                             $record->tanggal_dibayarkan = null;
@@ -120,10 +138,12 @@ class RekapHonorPerOrangsTable
                 TextInputColumn::make('tanggal_dibayarkan')
                     ->label('Tanggal Dibayarkan')
                     ->dateInput()
+                    ->disabled(fn() => !self::canManage())
                     ->sortable(),
 
                 TextInputColumn::make('catatan')
                     ->label('Catatan')
+                    ->disabled(fn() => !self::canManage())
                     ->extraInputAttributes([
                         'style' => 'min-width:350px',
                     ])
@@ -232,12 +252,14 @@ class RekapHonorPerOrangsTable
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
+                ViewAction::make(),
+                EditAction::make()
+                    ->visible(fn() => self::canManage()),
                 \Filament\Actions\Action::make('merge_into')
                     ->label('Gabungkan ke Rekap Lain')
                     ->icon('heroicon-o-arrow-right-start-on-rectangle')
                     ->color('warning')
-                    ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->visible(fn() => self::canManage())
                     ->modalHeading(fn(\App\Models\RekapHonorPerOrang $record) => "Gabungkan Rekap '{$record->nama}' ke Rekap Lain")
                     ->modalDescription('Seluruh rincian pengajuan honor dari rekap ini akan dipindahkan ke rekap tujuan yang Anda pilih, dan rekap saat ini akan dihapus.')
                     ->schema(function (\App\Models\RekapHonorPerOrang $record) {
@@ -293,7 +315,7 @@ class RekapHonorPerOrangsTable
                         ->label('Gabungkan Rekap Terpilih')
                         ->icon('heroicon-o-arrows-pointing-in')
                         ->color('warning')
-                        ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                        ->visible(fn() => self::canManage())
                         ->modalHeading('Gabungkan Rekapitulasi Terpilih')
                         ->modalDescription('Pilih salah satu rekapitulasi sebagai data utama. Seluruh pengajuan honor dari rekap lainnya akan dialihkan ke data utama ini, dan rekap duplikat akan dihapus.')
                         ->schema(function (\Illuminate\Database\Eloquent\Collection $records) {
@@ -363,7 +385,7 @@ class RekapHonorPerOrangsTable
                         ->label('Set Pembayaran Massal')
                         ->icon('heroicon-o-banknotes')
                         ->color('success')
-                        ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                        ->visible(fn() => self::canManage())
                         ->modalHeading('Set Pembayaran Massal')
                         ->modalDescription('Perbarui tanggal dan nominal/status pembayaran untuk seluruh rekapitulasi honor yang dipilih.')
                         ->schema([
@@ -433,7 +455,8 @@ class RekapHonorPerOrangsTable
                                 ->send();
                         })
                         ->deselectRecordsAfterCompletion(),
-                ]),
+                ])
+                    ->visible(fn() => self::canManage()),
             ]);
     }
 }
