@@ -157,66 +157,87 @@ class TanggalFrekuensiPelaksanaanProject extends Model
     {
         $reasons = [];
 
-        // 1. Check Pelaksanaan Submitted
-        $isPelaksanaanSubmitted = $this->pelaksanaan_submitted_at !== null;
-        $reasons[] = [
-            'key' => 'pelaksanaan',
-            'label' => 'Submit Pelaksanaan Event',
-            'status' => $isPelaksanaanSubmitted,
-            'message' => $isPelaksanaanSubmitted
-                ? 'Fase Pelaksanaan Event sudah disubmit.'
-                : 'Fase Pelaksanaan Event belum disubmit.',
-            'action_label' => 'Menuju Pelaksanaan Event',
-            'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]),
-        ];
+        $isManajemen = (bool) ($this->tanggalPelaksanaanKegiatan?->programKerja?->isManajemenProject()
+            || (auth()->check() && auth()->user()->hasRole('MANAJEMEN')));
 
-        // 2. Check Kegiatan Linimasa 'Update Output Kunci' & Data Output Kunci
-        $targetOutputsCount = \App\Models\KegiatanOutputKunci::where('id_tgl_event', $this->id_tanggal_pelaksanaan_kegiatan)->count();
-        $outputTask = $this->linimasaProgramKerja()
-            ->where('kegiatan', 'Update Output Kunci')
-            ->first();
+        if ($isManajemen) {
+            $reasons[] = [
+                'key' => 'pelaksanaan',
+                'label' => 'Submit Pelaksanaan Event',
+                'status' => true,
+                'message' => 'Fase Pelaksanaan dilewati untuk alur Manajemen.',
+                'action_label' => null,
+                'action_url' => null,
+            ];
 
-        $actualOutputs = $this->outputKunciFrekuensiKegiatan;
-
-        if ($targetOutputsCount === 0 && $actualOutputs->isEmpty()) {
             $reasons[] = [
                 'key' => 'output_kunci',
                 'label' => 'Kegiatan Output Kunci Event',
                 'status' => true,
-                'message' => 'Event tidak memiliki Output Kunci yang disyaratkan.',
-            ];
-        } elseif (!$outputTask) {
-            $reasons[] = [
-                'key' => 'output_kunci',
-                'label' => 'Kegiatan Output Kunci Event',
-                'status' => false,
-                'message' => 'Kegiatan linimasa "Update Output Kunci" belum dibuat / disinkronkan.',
-                'action_label' => 'Isi Output Kunci di Pelaksanaan',
-                'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]) . '?tab=Output+Kunci',
-            ];
-        } elseif ((int)$outputTask->status !== 1 || $outputTask->aktual_selesai === null) {
-            $unfinishedCount = $actualOutputs->filter(fn($item) => empty($item->aktual))->count();
-            $message = 'Kegiatan linimasa "Update Output Kunci" belum aktual selesai';
-            if ($unfinishedCount > 0) {
-                $message .= " (terdapat {$unfinishedCount} item Output Kunci yang belum diisi nilai aktualnya)";
-            }
-            $message .= '.';
-
-            $reasons[] = [
-                'key' => 'output_kunci',
-                'label' => 'Kegiatan Output Kunci Event',
-                'status' => false,
-                'message' => $message,
-                'action_label' => 'Isi Output Kunci di Pelaksanaan',
-                'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]) . '?tab=Output+Kunci',
+                'message' => 'Output Kunci tidak disyaratkan untuk alur Manajemen.',
             ];
         } else {
+            // 1. Check Pelaksanaan Submitted
+            $isPelaksanaanSubmitted = $this->pelaksanaan_submitted_at !== null;
             $reasons[] = [
-                'key' => 'output_kunci',
-                'label' => 'Kegiatan Output Kunci Event',
-                'status' => true,
-                'message' => 'Kegiatan linimasa "Update Output Kunci" telah aktual selesai.',
+                'key' => 'pelaksanaan',
+                'label' => 'Submit Pelaksanaan Event',
+                'status' => $isPelaksanaanSubmitted,
+                'message' => $isPelaksanaanSubmitted
+                    ? 'Fase Pelaksanaan Event sudah disubmit.'
+                    : 'Fase Pelaksanaan Event belum disubmit.',
+                'action_label' => 'Menuju Pelaksanaan Event',
+                'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]),
             ];
+
+            // 2. Check Kegiatan Linimasa 'Update Output Kunci' & Data Output Kunci
+            $targetOutputsCount = \App\Models\KegiatanOutputKunci::where('id_tgl_event', $this->id_tanggal_pelaksanaan_kegiatan)->count();
+            $outputTask = $this->linimasaProgramKerja()
+                ->where('kegiatan', 'Update Output Kunci')
+                ->first();
+
+            $actualOutputs = $this->outputKunciFrekuensiKegiatan;
+
+            if ($targetOutputsCount === 0 && $actualOutputs->isEmpty()) {
+                $reasons[] = [
+                    'key' => 'output_kunci',
+                    'label' => 'Kegiatan Output Kunci Event',
+                    'status' => true,
+                    'message' => 'Event tidak memiliki Output Kunci yang disyaratkan.',
+                ];
+            } elseif (!$outputTask) {
+                $reasons[] = [
+                    'key' => 'output_kunci',
+                    'label' => 'Kegiatan Output Kunci Event',
+                    'status' => false,
+                    'message' => 'Kegiatan linimasa "Update Output Kunci" belum dibuat / disinkronkan.',
+                    'action_label' => 'Isi Output Kunci di Pelaksanaan',
+                    'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]) . '?tab=Output+Kunci',
+                ];
+            } elseif ((int)$outputTask->status !== 1 || $outputTask->aktual_selesai === null) {
+                $unfinishedCount = $actualOutputs->filter(fn($item) => empty($item->aktual))->count();
+                $message = 'Kegiatan linimasa "Update Output Kunci" belum aktual selesai';
+                if ($unfinishedCount > 0) {
+                    $message .= " (terdapat {$unfinishedCount} item Output Kunci yang belum diisi nilai aktualnya)";
+                }
+                $message .= '.';
+
+                $reasons[] = [
+                    'key' => 'output_kunci',
+                    'label' => 'Kegiatan Output Kunci Event',
+                    'status' => false,
+                    'message' => $message,
+                    'action_label' => 'Isi Output Kunci di Pelaksanaan',
+                    'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]) . '?tab=Output+Kunci',
+                ];
+            } else {
+                $reasons[] = [
+                    'key' => 'output_kunci',
+                    'label' => 'Kegiatan Output Kunci Event',
+                    'status' => true,
+                    'message' => 'Kegiatan linimasa "Update Output Kunci" telah aktual selesai.',
+                ];
+            }
         }
 
         $canSubmit = collect($reasons)->every(fn($r) => $r['status'] === true);

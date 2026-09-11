@@ -19,6 +19,10 @@ class EventProgressCalculator
     {
         $desainScore = 0;
         if ($programKerja) {
+            if ($programKerja->isManajemenProject()) {
+                return 10;
+            }
+
             if ($programKerja->status_approval === StatusApproval::DIAPPROVE_PLH) {
                 $desainScore = 10;
             } elseif ($programKerja->status_approval === StatusApproval::DIAJUKAN_KE_PLH) {
@@ -39,6 +43,10 @@ class EventProgressCalculator
      */
     public static function isDataSyncComplete(TanggalPelaksanaanKegiatan $event): bool
     {
+        if ($event->programKerja?->isManajemenProject()) {
+            return true;
+        }
+
         return LinimasaProgramKerja::whereNotNull('id_aktivitas_kunci')
             ->where('id_tanggal_pelaksanaan_kegiatan', $event->id)
             ->exists();

@@ -67,6 +67,12 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
     public function aktifRelation(): void
     {
+        $isManajemen = (bool) ($this->record->programKerja?->isManajemenProject() || (auth()->check() && auth()->user()->hasRole('MANAJEMEN')));
+        if ($isManajemen) {
+            $this->activeRelationManager = 'budget';
+            return;
+        }
+
         // 1. Cek apakah relasi linimasaProgramKerja KOSONG
         if (!$this->record->linimasaProgramKerja()->exists()) {
             $this->activeRelationManager = 'linimasa';
@@ -97,6 +103,15 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
     protected function getAllRelationManagers(): array
     {
+        $isManajemen = (bool) ($this->record->programKerja?->isManajemenProject() || (auth()->check() && auth()->user()->hasRole('MANAJEMEN')));
+
+        if ($isManajemen) {
+            return [
+                'budget' => AnggaranProgramKerjaRelationManager::class,
+                'perencanaanBerulang' => TanggalFrekuensiPelaksanaanProjectRelationManager::class,
+            ];
+        }
+
         return [
             'budget' => AnggaranProgramKerjaRelationManager::class,
             'linimasa' => LinimasaProgramKerjaRelationManager::class,

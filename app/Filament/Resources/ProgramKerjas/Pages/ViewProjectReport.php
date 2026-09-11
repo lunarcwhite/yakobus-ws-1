@@ -117,8 +117,10 @@ class ViewProjectReport extends ViewRecord
                         return false;
                     }
                     $picActors = \App\Utils\Formater\ProgramKerjaPicPicker::getPicAktor($record);
-                    $isPic = $user->hasAnyRole(['PIC', 'PIC_EVENT', 'UNIT', 'SUPER_ADMIN'])
-                        || $picActors->contains(fn($aktor) => $aktor->employee?->user_id == $user->id);
+                    $isManajemen = $user->hasRole('MANAJEMEN') && in_array($record->id_organization, $user->organizationIds());
+                    $isPic = $user->hasAnyRole(['PIC', 'PIC_EVENT', 'UNIT', 'MANAJEMEN', 'SUPER_ADMIN'])
+                        || $picActors->contains(fn($aktor) => $aktor->employee?->user_id == $user->id)
+                        || $isManajemen;
                     if (!$isPic) {
                         return false;
                     }
@@ -134,17 +136,24 @@ class ViewProjectReport extends ViewRecord
                 })
                 ->requiresConfirmation()
                 ->action(function (Model $record) {
+                    $isManajemen = $record->isManajemenProject() || auth()->user()?->hasRole('MANAJEMEN');
+                    $targetStatus = $isManajemen
+                        ? \App\Enums\StatusApproval::DIAJUKAN_KE_PLH
+                        : \App\Enums\StatusApproval::DIAJUKAN;
+
                     \App\Models\ApprovalProjectReport::updateOrCreate(
                         ['id_program_kerja' => $record->id],
                         [
                             'status_report' => 1,
-                            'status_approved' => \App\Enums\StatusApproval::DIAJUKAN,
+                            'status_approved' => $targetStatus,
                             'stamp_waktu_diajukan' => now(),
+                            'stamp_waktu_under_review' => $isManajemen ? now() : null,
+                            'stamp_waktu_diajukan_ke_plh' => $isManajemen ? now() : null,
                         ]
                     );
                     \Filament\Notifications\Notification::make()
                         ->title('Berhasil!')
-                        ->body('Project Report berhasil disubmit ke Kepala Unit.')
+                        ->body($isManajemen ? 'Project Report berhasil disubmit ke Executive Director (PLH).' : 'Project Report berhasil disubmit ke Kepala Unit.')
                         ->success()
                         ->send();
                     $this->record->refresh();

@@ -707,4 +707,18 @@ class ProgramKerja extends Model
     {
         return $this->hasOne(ProgramKerjaInvestasi::class, 'id_program_kerja', 'id');
     }
+
+    public function isManajemenProject(): bool
+    {
+        if ($this->latar_belakang_kebutuhan_isu === 'Input dari Manajemen') {
+            return true;
+        }
+
+        $orgName = optional($this->organization)->nama_organization;
+        if ($orgName && in_array(trim($orgName), ['GA1', 'GA2'])) {
+            return true;
+        }
+
+        return false;
+    }
 }

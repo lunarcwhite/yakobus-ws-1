@@ -230,7 +230,14 @@ class ViewLpj extends ViewRecord
                     $minTanggal = $tanggalSelesai ? \Illuminate\Support\Carbon::parse($tanggalSelesai)->addDay() : null;
                     $maxTanggal = $tanggalSelesai ? \Illuminate\Support\Carbon::parse($tanggalSelesai)->addWeeks(2) : null;
 
-                    DB::transaction(function () use ($record, $employeeId, $minTanggal, $maxTanggal) {
+                    $isManajemen = (bool) ($record->tanggalPelaksanaanKegiatan?->programKerja?->isManajemenProject()
+                        || auth()->user()?->hasRole('MANAJEMEN'));
+
+                    $targetStatus = $isManajemen
+                        ? StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT
+                        : StatusApprovalProposal::DIAJUKAN;
+
+                    DB::transaction(function () use ($record, $employeeId, $minTanggal, $maxTanggal, $targetStatus, $isManajemen) {
                         $record->update([
                             'lpj_submitted_at' => now(),
                         ]);
@@ -239,7 +246,12 @@ class ViewLpj extends ViewRecord
 
                         \App\Models\ApprovalLpj::updateOrCreate(
                             ['id_tgl_frekuensi' => $record->id],
-                            ['status_lpj' => 1, 'status_approved' => StatusApprovalProposal::DIAJUKAN, 'catatan' => null]
+                            [
+                                'status_lpj' => 1,
+                                'status_approved' => $targetStatus,
+                                'catatan' => null,
+                                'stamp_waktu_under_review' => $isManajemen ? now() : null,
+                            ]
                         );
 
                         \App\Models\LinimasaEventFrekuensi::updateOrCreate(
@@ -262,7 +274,7 @@ class ViewLpj extends ViewRecord
 
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body('LPJ event berhasil disubmit.')
+                        ->body($isManajemen ? 'LPJ event berhasil disubmit langsung ke Finance.' : 'LPJ event berhasil disubmit.')
                         ->success()
                         ->send();
 

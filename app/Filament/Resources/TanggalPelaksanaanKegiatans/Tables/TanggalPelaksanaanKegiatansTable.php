@@ -30,6 +30,7 @@ use Filament\Forms\Components\Select;
 use App\Enums\Hari;
 use Filament\Forms\Components\Checkbox;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
+use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\DeleteAction;
 use Filament\Schemas\Components\Section;
 use Filament\Tables\Enums\RecordActionsPosition;
@@ -86,6 +87,13 @@ class TanggalPelaksanaanKegiatansTable
 
         if (isset($record->isPlanningSelesaiCache)) {
             return $record->isPlanningSelesaiCache;
+        }
+
+        if ($record->programKerja?->isManajemenProject() || (auth()->check() && auth()->user()->hasRole('MANAJEMEN'))) {
+            if ($record instanceof TanggalPelaksanaanKegiatan || property_exists($record, 'isPlanningSelesaiCache')) {
+                $record->isPlanningSelesaiCache = true;
+            }
+            return true;
         }
 
         $result = ($record->linimasaProgramKerja->isNotEmpty() &&
@@ -217,6 +225,10 @@ class TanggalPelaksanaanKegiatansTable
                     ->label('Status perencanaan')
                     ->badge()
                     ->color(function ($record) {
+                        if ($record->programKerja?->isManajemenProject() || (auth()->check() && auth()->user()->hasRole('MANAJEMEN'))) {
+                            return 'success';
+                        }
+
                         // Cek 1: Apakah data linimasa tidak ada/kosong?
                         if ($record->linimasaProgramKerja->isEmpty()) {
                             return 'danger'; // Warna merah/abu-abu untuk menandakan belum ada data
@@ -226,6 +238,10 @@ class TanggalPelaksanaanKegiatansTable
                         return $record->getUnfinishedPlanningActivities()->isNotEmpty() ? 'warning' : 'success';
                     })
                     ->state(function ($record) {
+                        if ($record->programKerja?->isManajemenProject() || (auth()->check() && auth()->user()->hasRole('MANAJEMEN'))) {
+                            return 'Perencanaan event selesai';
+                        }
+
                         // Cek 1: Teks jika linimasa kosong
                         if ($record->linimasaProgramKerja->isEmpty()) {
                             return 'Belum ada linimasa';
@@ -237,6 +253,10 @@ class TanggalPelaksanaanKegiatansTable
                             : 'Perencanaan event selesai';
                     })
                     ->tooltip(function ($record) {
+                        if ($record->programKerja?->isManajemenProject() || (auth()->check() && auth()->user()->hasRole('MANAJEMEN'))) {
+                            return 'Alur Manajemen: Tidak memerlukan pengisian linimasa.';
+                        }
+
                         // Tooltip jika linimasa sama sekali belum dibuat
                         if ($record->linimasaProgramKerja->isEmpty()) {
                             return 'Harap membuat linimasa terlebih dahulu.';

@@ -107,6 +107,23 @@ return new class extends Migration
                         ]);
                     }
                 }
+
+                // Pastikan role PURCHASING terpasang pada akun
+                $purchasingRole = Role::firstOrCreate(['name' => 'PURCHASING', 'guard_name' => 'web']);
+                if (!$uPurchasing->hasRole('PURCHASING')) {
+                    $uPurchasing->assignRole('PURCHASING');
+                }
+
+                // Pastikan permissions esensial untuk PURCHASING terdaftar dan terpasang
+                if (Schema::hasTable('permissions')) {
+                    $essentialPermissions = ['View:PurchasingProject', 'View:ProgramKerja', 'View:AnggaranProgramKerja'];
+                    foreach ($essentialPermissions as $permName) {
+                        $perm = \Spatie\Permission\Models\Permission::firstOrCreate(['name' => $permName, 'guard_name' => 'web']);
+                        if (!$purchasingRole->hasPermissionTo($perm)) {
+                            $purchasingRole->givePermissionTo($perm);
+                        }
+                    }
+                }
             }
         }
     }

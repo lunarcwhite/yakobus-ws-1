@@ -759,9 +759,6 @@ class InputProjectManajemen extends Page implements HasForms
 
                 // Register default user roles for actors if needed
                 app(CreateUserForEmployee::class)->execute($employeeId);
-
-                // Run SyncLinimasa to satisfy isDataSyncComplete() and build linimasa tasks
-                app(SyncLinimasa::class)->execute($event, $employeeId);
             }
 
             // Sync budget to UpdateAnggaranProgramKerja (matching AnggaranProgramKerjaRelationManager sync mechanism)
@@ -781,46 +778,6 @@ class InputProjectManajemen extends Page implements HasForms
 
                     $event->updateAnggaranProgramKerja()->create($dataToInsert);
                 }
-
-                $event->linimasaProgramKerja()->firstOrCreate(
-                    ['kegiatan' => 'Sinkronisasi budget event'],
-                    [
-                        'id_employee' => $employeeId ?? auth()->user()?->employee?->id,
-                        'rencana_mulai' => now(),
-                        'rencana_selesai' => now(),
-                        'output' => 'Budget event tersinkronisasi',
-                        'status' => 0,
-                        'input_phase' => 'Planning',
-                        'slug' => "{$event->id}?relation=budget"
-                    ]
-                );
-
-                $event->linimasaProgramKerja()
-                    ->where('kegiatan', 'Sinkronisasi budget event')
-                    ->update([
-                        'status' => 1,
-                        'aktual_selesai' => now()
-                    ]);
-            } else {
-                $event->linimasaProgramKerja()->firstOrCreate(
-                    ['kegiatan' => 'Sinkronisasi budget event'],
-                    [
-                        'id_employee' => $employeeId ?? auth()->user()?->employee?->id,
-                        'rencana_mulai' => now(),
-                        'rencana_selesai' => now(),
-                        'output' => 'Budget event tersinkronisasi',
-                        'status' => 0,
-                        'input_phase' => 'Planning',
-                        'slug' => "{$event->id}?relation=budget"
-                    ]
-                );
-
-                $event->linimasaProgramKerja()
-                    ->where('kegiatan', 'Sinkronisasi budget event')
-                    ->update([
-                        'status' => 1,
-                        'aktual_selesai' => now()
-                    ]);
             }
 
             DB::commit();
