@@ -21,24 +21,28 @@ class EkskurHonorImporter
         $startDate = $data['start_date'] ?? null;
         $endDate = $data['end_date'] ?? null;
 
-        $apiUrl = rtrim(config('app.ws2_url'), '/') . '/laporan-kehadiran-pelatih';
+        if (isset($data['rows']) && is_array($data['rows'])) {
+            $laporanData = $data['rows'];
+        } else {
+            $apiUrl = rtrim(config('app.ws2_url'), '/') . '/laporan-kehadiran-pelatih';
 
-        $response = Http::timeout(30)
-            ->withHeaders([
-                'Accept' => 'application/json',
-                'X-API-Key' => config('app.ws2_api_key'),
-            ])
-            ->get($apiUrl, array_filter([
-                'bulan' => $bulan,
-                'tahun' => $tahun,
-            ]));
+            $response = Http::timeout(30)
+                ->withHeaders([
+                    'Accept' => 'application/json',
+                    'X-API-Key' => config('app.ws2_api_key'),
+                ])
+                ->get($apiUrl, array_filter([
+                    'bulan' => $bulan,
+                    'tahun' => $tahun,
+                ]));
 
-        if (!$response->successful()) {
-            throw new \Exception('API WS-2 mengembalikan status: ' . $response->status());
+            if (!$response->successful()) {
+                throw new \Exception('API WS-2 mengembalikan status: ' . $response->status());
+            }
+
+            $json = $response->json();
+            $laporanData = $json['data'] ?? [];
         }
-
-        $json = $response->json();
-        $laporanData = $json['data'] ?? [];
 
         $hanyaResubmitted = $data['hanya_resubmitted'] ?? false;
         if ($hanyaResubmitted) {
@@ -54,23 +58,24 @@ class EkskurHonorImporter
         $ekskulIds = collect($laporanData)->pluck('ekskul_id')->filter()->unique()->values()->toArray();
         $ekskulNames = collect($laporanData)->pluck('ekstrakurikuler')->filter()->unique()->values()->toArray();
 
-        $ekskurCache = Ekstrakurikuler::whereIn('ekskur_api_id', $ekskulIds)
-            ->orWhereIn('nama_ekskul', $ekskulNames)
-            ->get()
-            ->toArray();
+        $ekskurModels = Ekstrakurikuler::with('programKerja')
+            ->where(function ($q) use ($ekskulIds, $ekskulNames) {
+                $q->whereIn('ekskur_api_id', $ekskulIds)
+                  ->orWhereIn('nama_ekskul', $ekskulNames);
+            })
+            ->get();
+        $ekskurCache = $ekskurModels->toArray();
 
-        $getEkskurLokal = function (string $ekskurApiId, ?string $namaEkskul = null, ?string $unitName = null) use ($ekskurCache) {
+        $orgMap = Organization::pluck('id', 'nama_organization')->toArray();
+
+        $getEkskurLokal = function (string $ekskurApiId, ?string $namaEkskul = null, ?string $unitName = null) use ($ekskurCache, $orgMap) {
             foreach ($ekskurCache as $ekskur) {
                 if (!empty($ekskurApiId) && ($ekskur['ekskur_api_id'] ?? '') === $ekskurApiId) {
                     return $ekskur;
                 }
             }
             if (!empty($namaEkskul)) {
-                $orgId = null;
-                if ($unitName) {
-                    $organization = Organization::where('nama_organization', $unitName)->first();
-                    $orgId = $organization ? $organization->id : null;
-                }
+                $orgId = $unitName ? ($orgMap[$unitName] ?? null) : null;
                 foreach ($ekskurCache as $ekskur) {
                     if (strcasecmp($ekskur['nama_ekskul'] ?? '', $namaEkskul) === 0) {
                         if (!$orgId || ($ekskur['id_organization'] ?? null) == $orgId) {
@@ -89,6 +94,33 @@ class EkskurHonorImporter
             }
         }
 
+        // Pre-load master data to eliminate N+1 queries
+        $allEmployees = Employee::all();
+        $allMonitoringIds = collect($laporanData)->flatMap(fn($r) => collect($r['detail_pertemuan'] ?? [])->pluck('monitoring_id'))->filter()->unique()->values()->all();
+        $allDates = collect($laporanData)->flatMap(fn($r) => collect($r['detail_pertemuan'] ?? [])->pluck('tanggal'))->filter()->unique()->values()->all();
+
+        $existingHonorGroup = HonorEkskur::with('pengajuanHonor')
+            ->whereIn('monitoring_id', $allMonitoringIds)
+            ->get()
+            ->groupBy('monitoring_id');
+
+        $existingTransports = HonorEkskur::whereIn('tanggal_pertemuan', $allDates)
+            ->whereHas('pengajuanHonor', fn($q) => $q->where('transport', true))
+            ->select(['id', 'tanggal_pertemuan', 'id_employee', 'guru_pendukung_api', 'pelatih_id'])
+            ->get();
+
+        $transportByEmpDate = [];
+        $transportByApiDate = [];
+        foreach ($existingTransports as $tRec) {
+            $tDate = (string) $tRec->tanggal_pertemuan;
+            if ($tRec->id_employee) {
+                $transportByEmpDate["{$tRec->id_employee}_{$tDate}"][] = $tRec->id;
+            }
+            if ($tRec->guru_pendukung_api) {
+                $transportByApiDate["{$tRec->guru_pendukung_api}_{$tDate}"][] = $tRec->id;
+            }
+        }
+
         DB::beginTransaction();
         try {
             $syncedCount = 0;
@@ -99,13 +131,12 @@ class EkskurHonorImporter
 
                 $idOrganization = null;
                 if ($ekskur) {
-                    $localEkskurModel = Ekstrakurikuler::find($ekskur['id']);
+                    $localEkskurModel = $ekskurModels->firstWhere('id', $ekskur['id']);
                     $idOrganization = $localEkskurModel && $localEkskurModel->programKerja ? $localEkskurModel->programKerja->id_organization : null;
                 }
 
                 if (!$idOrganization && !empty($row['unit'])) {
-                    $org = Organization::where('nama_organization', $row['unit'])->first();
-                    $idOrganization = $org ? $org->id : null;
+                    $idOrganization = $orgMap[$row['unit']] ?? null;
                 }
 
                 $idProgramKerja = $ekskur ? ($ekskur['id_program_kerja'] ?? null) : null;
@@ -113,7 +144,10 @@ class EkskurHonorImporter
                     $idProgramKerja = SisaBudgetHelper::resolveProkerIdForEkskur($ekskur, $idOrganization);
                 }
 
-                $employee = Employee::where('nama', 'like', '%' . $row['guru_aktor_pendukung'] . '%')->first();
+                $guruNama = $row['guru_aktor_pendukung'] ?? '';
+                $employee = $allEmployees->first(function ($e) use ($guruNama) {
+                    return stripos($e->nama, $guruNama) !== false || stripos($guruNama, $e->nama) !== false;
+                });
                 $idEmployee = $employee ? $employee->id : null;
 
                 // Ambil transport dari data pelatih di API, dengan fallback ke status internal real (bukan EKSTERNAL)
@@ -140,7 +174,7 @@ class EkskurHonorImporter
                 }
 
                 // Delete only pending local records for this coach and month that are NOT in the API payload anymore
-                $staleRecords = HonorEkskur::where([
+                $staleRecords = HonorEkskur::with('pengajuanHonor')->where([
                     'ekstrakurikuler' => $row['ekstrakurikuler'],
                     'guru_pendukung_api' => $row['guru_aktor_pendukung'],
                 ])
@@ -174,16 +208,13 @@ class EkskurHonorImporter
                     $approvedKuDate = \Carbon\Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
 
-                    // Check if record already exists locally by composite key: monitoring_id + coach
-                    $existingLocal = HonorEkskur::where('monitoring_id', $monitoringId)
-                        ->where(function ($q) use ($pelatihId, $row) {
-                            if ($pelatihId) {
-                                $q->where('pelatih_id', $pelatihId);
-                            } else {
-                                $q->where('guru_pendukung_api', $row['guru_aktor_pendukung']);
-                            }
-                        })
-                        ->first();
+                    // In-memory lookup: check if record already exists locally by composite key: monitoring_id + coach
+                    $existingLocal = ($existingHonorGroup->get($monitoringId) ?? collect())->first(function ($rec) use ($pelatihId, $row) {
+                        if ($pelatihId) {
+                            return (string) $rec->pelatih_id === (string) $pelatihId;
+                        }
+                        return strcasecmp($rec->guru_pendukung_api ?? '', $row['guru_aktor_pendukung'] ?? '') === 0;
+                    });
 
                     if ($existingLocal) {
                         $status = $existingLocal->pengajuanHonor?->status_approval;
@@ -193,24 +224,14 @@ class EkskurHonorImporter
                             continue;
                         }
 
-                        // Cek apakah di database sudah ada transport untuk pelatih ini pada tanggal tersebut (selain record ini)
+                        // Cek apakah di database sudah ada transport untuk pelatih ini pada tanggal tersebut (in-memory)
                         $hasDbTransport = false;
                         if ($idEmployee) {
-                            $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
-                                ->where('id_employee', $idEmployee)
-                                ->where('id', '!=', $existingLocal->id)
-                                ->whereHas('pengajuanHonor', function ($q) {
-                                    $q->where('transport', true);
-                                })
-                                ->exists();
+                            $tIds = $transportByEmpDate["{$idEmployee}_{$tanggal}"] ?? [];
+                            $hasDbTransport = !empty(array_diff($tIds, [$existingLocal->id]));
                         } else {
-                            $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
-                                ->where('guru_pendukung_api', $row['guru_aktor_pendukung'])
-                                ->where('id', '!=', $existingLocal->id)
-                                ->whereHas('pengajuanHonor', function ($q) {
-                                    $q->where('transport', true);
-                                })
-                                ->exists();
+                            $tIds = $transportByApiDate["{$row['guru_aktor_pendukung']}_{$tanggal}"] ?? [];
+                            $hasDbTransport = !empty(array_diff($tIds, [$existingLocal->id]));
                         }
 
                         $pelatihKey = $idEmployee ? "emp_{$idEmployee}" : "api_{$row['guru_aktor_pendukung']}";
@@ -220,6 +241,11 @@ class EkskurHonorImporter
                         if ($transport && !$hasDbTransport && !isset($transportTracker[$memKey])) {
                             $assignTransport = true;
                             $transportTracker[$memKey] = true;
+                            if ($idEmployee) {
+                                $transportByEmpDate["{$idEmployee}_{$tanggal}"][] = $existingLocal->id;
+                            } else {
+                                $transportByApiDate["{$row['guru_aktor_pendukung']}_{$tanggal}"][] = $existingLocal->id;
+                            }
                         }
 
                         // Update the existing record (this is useful if status was reject_finance but now resubmitted)
@@ -258,22 +284,14 @@ class EkskurHonorImporter
                         continue;
                     }
 
-                    // Cek apakah di database sudah ada transport untuk pelatih ini pada tanggal tersebut
+                    // Cek apakah di database sudah ada transport untuk pelatih ini pada tanggal tersebut (in-memory)
                     $hasDbTransport = false;
                     if ($idEmployee) {
-                        $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
-                            ->where('id_employee', $idEmployee)
-                            ->whereHas('pengajuanHonor', function ($q) {
-                                $q->where('transport', true);
-                            })
-                            ->exists();
+                        $tIds = $transportByEmpDate["{$idEmployee}_{$tanggal}"] ?? [];
+                        $hasDbTransport = !empty($tIds);
                     } else {
-                        $hasDbTransport = HonorEkskur::where('tanggal_pertemuan', $tanggal)
-                            ->where('guru_pendukung_api', $row['guru_aktor_pendukung'])
-                            ->whereHas('pengajuanHonor', function ($q) {
-                                $q->where('transport', true);
-                            })
-                            ->exists();
+                        $tIds = $transportByApiDate["{$row['guru_aktor_pendukung']}_{$tanggal}"] ?? [];
+                        $hasDbTransport = !empty($tIds);
                     }
 
                     // Cek in-memory di loop impor saat ini
@@ -305,6 +323,14 @@ class EkskurHonorImporter
                         'jam_mulai' => $detail['jam_mulai'] ?? null,
                         'jam_selesai' => $detail['jam_selesai'] ?? null,
                     ]);
+
+                    if ($assignTransport) {
+                        if ($idEmployee) {
+                            $transportByEmpDate["{$idEmployee}_{$tanggal}"][] = $honor->id;
+                        } else {
+                            $transportByApiDate["{$row['guru_aktor_pendukung']}_{$tanggal}"][] = $honor->id;
+                        }
+                    }
 
                     $pengajuanHonor = $honor->pengajuanHonor;
                     if ($pengajuanHonor) {

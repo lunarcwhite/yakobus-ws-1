@@ -818,6 +818,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     private function importEkskurData(array $data): void
     {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', '180');
+
         try {
             $syncedCount = EkskurHonorImporter::import($data);
 
@@ -841,13 +844,44 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     private function importHonorWs2(): void
     {
+        @set_time_limit(180);
+        @ini_set('max_execution_time', '180');
+
         try {
-            [$ekskur, $akademik, $bpn, $pm] = DB::transaction(function () {
+            $ws2Url = rtrim(config('app.ws2_url'), '/');
+            $apiKey = config('app.ws2_api_key');
+
+            $responses = Http::pool(fn (\Illuminate\Http\Client\Pool $pool) => [
+                $pool->as('ekskur')->timeout(30)->withHeaders(['Accept' => 'application/json', 'X-API-Key' => $apiKey])
+                    ->get($ws2Url . '/laporan-kehadiran-pelatih'),
+                $pool->as('akademik')->timeout(30)->withHeaders(['Accept' => 'application/json', 'X-API-Key' => $apiKey])
+                    ->get($ws2Url . '/laporan-kehadiran-pelatih-bp'),
+                $pool->as('bpn')->timeout(30)->withHeaders(['Accept' => 'application/json', 'X-API-Key' => $apiKey])
+                    ->get($ws2Url . '/laporan-kehadiran-pelatih-bpn'),
+                $pool->as('pm')->timeout(30)->withHeaders(['Accept' => 'application/json', 'X-API-Key' => $apiKey])
+                    ->get($ws2Url . '/laporan-kehadiran-guru-pm'),
+            ]);
+
+            foreach ($responses as $key => $res) {
+                if ($res instanceof \Throwable) {
+                    throw new \RuntimeException("Koneksi WS-2 ({$key}) gagal: " . $res->getMessage());
+                }
+                if (! $res->successful()) {
+                    throw new \RuntimeException("API WS-2 ({$key}) mengembalikan status: " . $res->status());
+                }
+            }
+
+            $ekskurRows = $responses['ekskur']->json('data') ?? [];
+            $akademikRows = $responses['akademik']->json('data') ?? [];
+            $bpnRows = $responses['bpn']->json('data') ?? [];
+            $pmRows = $responses['pm']->json('data') ?? [];
+
+            [$ekskur, $akademik, $bpn, $pm] = DB::transaction(function () use ($ekskurRows, $akademikRows, $bpnRows, $pmRows) {
                 return [
-                    EkskurHonorImporter::import([]),
-                    BinaPrestasiAkademikHonorImporter::import(),
-                    BinaPrestasiNonAkademikHonorImporter::import(),
-                    PendalamanMateriHonorImporter::import(),
+                    EkskurHonorImporter::import(['rows' => $ekskurRows]),
+                    BinaPrestasiAkademikHonorImporter::import([], $akademikRows),
+                    BinaPrestasiNonAkademikHonorImporter::import([], $bpnRows),
+                    PendalamanMateriHonorImporter::import([], $pmRows),
                 ];
             });
             Notification::make()->title('Berhasil disinkronisasi')
