@@ -90,16 +90,25 @@ $$\text{calculateDefisitLPJ}(\$owner) = \max\left(0.0, \text{Total Realisasi LPJ
 Di mana:
 - $\text{Budget Cair} = \text{calculateTotalAnggaran}(\$owner)$ (total pencairan bertipe transfer approved + uang cash yang diambil fisik).
 - $\text{Total Realisasi LPJ} = \sum \text{RealisasiAnggaran::total}$.
-- $\sum \text{Defisit Paid} = \sum \text{Defisit::jumlah\_defisit}$ dengan `sumber_defisit = 'lpj'`.
+- $\sum \text{Defisit Paid} = \sum \text{Defisit::jumlah\_defisit}$ (mencakup defisit hasil approval LPJ maupun reimburse mandiri sebelum LPJ untuk mencegah *double reimbursement*).
 
-### 3.2. Form Modal Approval (`SisaCashInSchema.php`)
+### 3.2. Form Input Mandiri (Standalone Entry Sebelum LPJ)
+Pengguna/Keuangan dapat membuat record Defisit langsung melalui menu **Pengeluaran Budget $\rightarrow$ Defisit $\rightarrow$ New Defisit** tanpa harus menunggu LPJ diajukan:
+- **Pilihan Event Bebas:** Seluruh event/frekuensi aktif dapat dipilih langsung dari dropdown tanpa restriksi status `approvalLpj`.
+- **Opsi Sumber Defisit (`sumber_defisit`):**
+  - `'reimburse'` $\rightarrow$ *Reimburse / Talangan Mandiri (Sebelum LPJ)*.
+  - `'lpj'` $\rightarrow$ *Defisit Realisasi LPJ*.
+- **Kaitan Pencairan Opsional:** Pengguna dapat menghubungkan ke pengajuan pencairan spesifik via `id_pengajuan_pencairan_anggaran`.
+- **Proteksi Rollback:** Penolakan (*reject*) LPJ hanya menghapus record dengan `sumber_defisit = 'lpj'`, sehingga data reimburse mandiri (`'reimburse'`) tetap tersimpan aman.
+
+### 3.3. Form Modal Approval LPJ (`SisaCashInSchema.php`)
 Ketika Keuangan membuka modal *Approve LPJ* pada `ApprovalLpj.php` atau `ViewLpj.php`:
 - Jika `calculateDefisitLPJ($record) > 0`, muncul section **"Defisit Anggaran LPJ"**:
   - Placeholder informasi nominal defisit yang belum diganti (contoh: `Rp 450.000`).
   - Toggle `input_defisit_ke_menu_defisit` (default `true`) $\rightarrow$ *"Masukkan defisit anggaran LPJ ke menu Defisit"*.
   - Select `jenis_pembayaran_defisit` (enum `JenisPengembalian`: `CASH` atau `TRANSFER`, default `CASH`), visible jika toggle aktif.
 
-### 3.3. Eksekusi Pembentukan & Rollback
+### 3.4. Eksekusi Pembentukan & Rollback
 - **Saat Approve Keuangan:**
   Method `LpjBudgetHelper::processDefisitOnApprove($frekuensi, $data)` mengecek jika toggle aktif dan nominal defisit $> 0$, lalu mengeksekusi:
   ```php
@@ -112,7 +121,7 @@ Ketika Keuangan membuka modal *Approve LPJ* pada `ApprovalLpj.php` atau `ViewLpj
   ]);
   ```
 - **Saat Reject LPJ:**
-  Jika LPJ ditolak oleh Keuangan atau PLH/ED, method `LpjBudgetHelper::rollbackDefisitOnReject($frekuensi)` menghapus record `Defisit` dengan kriteria `sumber_defisit = 'lpj'` dan `id_pengajuan_pencairan_anggaran IS NULL`.
+  Jika LPJ ditolak oleh Keuangan atau PLH/ED, method `LpjBudgetHelper::rollbackDefisitOnReject($frekuensi)` menghapus record `Defisit` dengan kriteria `sumber_defisit = 'lpj'` dan `id_pengajuan_pencairan_anggaran IS NULL`. Record bertipe `'reimburse'` tidak terhapus.
 
 ---
 

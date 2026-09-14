@@ -117,6 +117,39 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
         return in_array($this, self::approvedOrAdvancedKU());
     }
 
+    public static function approvedCases(): array
+    {
+        return [
+            self::DIAPPROVE_FINANCE,
+            self::DIAPPROVE_KEPALA_UNIT,
+            self::DIAPPROVE_UNIT,
+            self::DIAPPROVE_EXECUTIVE_DIRECTOR,
+        ];
+    }
+
+    public static function approvedValues(): array
+    {
+        return self::values(self::approvedCases());
+    }
+
+    public function isApproved(): bool
+    {
+        return in_array($this, self::approvedCases(), true);
+    }
+
+    public static function fromValue(mixed $value): ?self
+    {
+        if ($value instanceof self) {
+            return $value;
+        }
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return self::tryFrom((int) $value);
+    }
+
     public static function readyForPersiapan(): array
     {
         return [
@@ -143,7 +176,7 @@ enum StatusApprovalProposal: int implements HasColor, HasLabel
 
     public static function values(array $cases): array
     {
-        return array_map(fn($case) => $case->value, $cases);
+        return array_map(fn($case) => $case instanceof self ? $case->value : (int) $case, $cases);
 
         //penggunaan di query
         //->whereIn('status_approval', StatusApproval::values(StatusApproval::conflictBlockers()))

@@ -11,6 +11,7 @@ use App\Models\PengajuanPencairanAnggaran;
 use App\Models\PengajuanAnggaranDiambil;
 use App\Enums\JenisPengembalian;
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusFrekuensi;
 
 class LpjBudgetHelper
 {
@@ -19,7 +20,9 @@ class LpjBudgetHelper
     const JENIS_CASH = 'Cash';
     const SUMBER_LPJ = 'lpj';
     const SUMBER_PENCAIRAN = 'pencairan';
+    const SUMBER_MANUAL = 'manual';
     const SUMBER_DEFISIT = 'lpj';
+    const SUMBER_DEFISIT_REIMBURSE = 'reimburse';
 
     /**
      * Helper untuk menentukan kolom filter dan ID yang sesuai berdasarkan tipe event (single-date vs multi-date).
@@ -27,8 +30,9 @@ class LpjBudgetHelper
     private static function getBudgetFilter(TanggalFrekuensiPelaksanaanProject $owner): array
     {
         $parent = $owner->tanggalPelaksanaanKegiatan;
+        $frekuensi = StatusFrekuensi::fromValue($parent?->frekuensi);
 
-        if ($parent?->frekuensi?->isSingleTanggal()) {
+        if ($frekuensi?->isSingleTanggal()) {
             return ['id_tanggal_pelaksanaan_kegiatan', $parent->id];
         }
 
@@ -52,7 +56,7 @@ class LpjBudgetHelper
         $diambilTotal = (float) PengajuanAnggaranDiambil::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->whereHas('pengajuanPencairanAnggaran', function ($q) use ($filterColumn, $filterId) {
                 $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                  ->where($filterColumn, $filterId);
+                    ->where($filterColumn, $filterId);
             })->sum('jumlah_anggaran_yang_diambil');
 
         return $transferTotal + $diambilTotal;
@@ -97,7 +101,7 @@ class LpjBudgetHelper
         if ($defisitsQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $defisitsQuery instanceof \Illuminate\Database\Eloquent\Builder) {
             $defisitsQuery = $defisitsQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
         }
-        $total_defisit_paid = (float) $defisitsQuery->where('sumber_defisit', self::SUMBER_DEFISIT)->sum('jumlah_defisit');
+        $total_defisit_paid = (float) $defisitsQuery->sum('jumlah_defisit');
 
         return max(0.0, $total_lpj - $budget_cair - $total_defisit_paid);
     }
@@ -414,11 +418,23 @@ class LpjBudgetHelper
     }
 
     /**
+     * Hitung total realisasi anggaran LPJ.
+     */
+    public static function calculateTotalRealisasi(TanggalFrekuensiPelaksanaanProject $owner): float
+    {
+        $realisasiQuery = $owner->realisasiAnggaran();
+        if ($realisasiQuery instanceof \Illuminate\Database\Eloquent\Relations\Relation || $realisasiQuery instanceof \Illuminate\Database\Eloquent\Builder) {
+            $realisasiQuery = $realisasiQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+        return (float) $realisasiQuery->sum('total');
+    }
+
+    /**
      * Hitung total realisasi pelaporan (Realisasi LPJ + Honor yang diapprove).
      */
     public static function calculateTotalPelaporan(TanggalFrekuensiPelaksanaanProject $owner): float
     {
-        $realisasiLpj = (float) $owner->realisasiAnggaran()->sum('total');
+        $realisasiLpj = static::calculateTotalRealisasi($owner);
         $honor = static::calculateTotalHonor($owner);
         return $realisasiLpj + $honor;
     }
@@ -431,4 +447,3 @@ class LpjBudgetHelper
         return static::calculateTotalAnggaran($owner) + static::calculateTotalHonor($owner);
     }
 }
-

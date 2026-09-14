@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\CashIns\Schemas;
 
 use App\Enums\JenisPengembalian;
+use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Utils\Budget\EventTargetPickerHelper;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\DatePicker;
@@ -13,6 +15,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
+use Illuminate\Database\Eloquent\Builder;
 
 class CashInForm
 {
@@ -23,30 +26,25 @@ class CashInForm
                 Section::make('Informasi Cash In / Pengembalian')
                     ->schema([
                         Select::make('id_tanggal_frekuensi_pelaksanaan_project')
-                            ->label('Tanggal Pelaksanaan Project')
+                            ->label('Pilih Event & Tanggal Target Pelaksanaan')
+                            ->placeholder('Ketik nama unit, event, atau tanggal...')
                             ->relationship(
                                 'tanggalFrekuensiPelaksanaanProject',
                                 'nama_sub_kegiatan',
-                                fn($query) => $query->with('tanggalPelaksanaanKegiatan.frekuensi')->whereHas('approvalLpj', function ($q) {
-                                    $q->whereIn('status_approved', [
-                                        \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
-                                        \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR->value,
-                                        \App\Enums\StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR->value,
-                                    ]);
-                                })
+                                fn(Builder $query, ?string $search = null) => EventTargetPickerHelper::modifyEventQuery($query, $search)
                             )
-                            ->getOptionLabelFromRecordUsing(function ($record) {
-                                $sisaBudget = \App\Utils\Budget\LpjBudgetHelper::calculateSisaBudgetLPJ($record);
-                                $sisaPencairan = \App\Utils\Budget\LpjBudgetHelper::calculateSisaPencairanBelumDiambil($record);
-
-                                $formattedSisaBudget = "Rp " . number_format($sisaBudget, 0, ',', '.');
-                                $formattedSisaPencairan = "Rp " . number_format($sisaPencairan, 0, ',', '.');
-
-                                return ($record->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'N/A') . " - {$record->nama_sub_kegiatan} (Sisa LPJ: {$formattedSisaBudget} | Sisa Pencairan Belum Diambil: {$formattedSisaPencairan})";
-                            })
+                            ->getOptionLabelFromRecordUsing(fn($record) => EventTargetPickerHelper::formatOptionLabelForCashIn($record))
                             ->searchable()
                             ->preload()
-                            ->required(),
+                            ->required()
+                            ->live()
+                            ->columnSpanFull(),
+
+                        Placeholder::make('ringkasan_event_target')
+                            ->hiddenLabel()
+                            ->content(fn(Get $get) => EventTargetPickerHelper::renderEventSummaryCard($get('id_tanggal_frekuensi_pelaksanaan_project'), 'cash_in'))
+                            ->visible(fn(Get $get) => filled($get('id_tanggal_frekuensi_pelaksanaan_project')))
+                            ->columnSpanFull(),
 
                         DatePicker::make('tanggal_pengembalian')
                             ->label('Tanggal Pengembalian')
@@ -74,16 +72,40 @@ class CashInForm
                         Select::make('sumber_pengembalian')
                             ->label('Sumber Pengembalian')
                             ->options([
-                                'lpj' => 'Sisa LPJ',
+                                'manual' => 'Pengembalian Mandiri / Lainnya (Sebelum LPJ)',
                                 'pencairan' => 'Sisa Pencairan Belum Diambil',
+                                'lpj' => 'Sisa LPJ',
                             ])
-                            ->default('lpj')
+                            ->default('manual')
                             ->required(),
+
+                        Select::make('id_pengajuan_pencairan_anggaran')
+                            ->label('Pencairan Anggaran Terkait (Opsional)')
+                            ->relationship(
+                                'pengajuanPencairanAnggaran',
+                                'keterangan_kebutuhan_anggaran',
+                                function ($query, Get $get) {
+                                    $frekuensiId = $get('id_tanggal_frekuensi_pelaksanaan_project');
+                                    if ($frekuensiId) {
+                                        $query->where(function ($q) use ($frekuensiId) {
+                                            $q->where('id_tgl_frekuensi', $frekuensiId)
+                                                ->orWhereHas('tanggalFrekuensiPelaksanaanProject', fn($sq) => $sq->where('id', $frekuensiId));
+                                        });
+                                    }
+                                    $query->whereIn('status_approval', StatusApprovalPencairanAnggaran::approvedCases());
+                                }
+                            )
+                            ->getOptionLabelFromRecordUsing(fn($record) => EventTargetPickerHelper::formatOptionLabelForPencairan($record))
+                            ->searchable()
+                            ->preload()
+                            ->helperText('Pilih pengajuan pencairan jika pengembalian ini mengembalikan sisa dari pencairan tertentu.')
+                            ->visible(fn(Get $get) => !empty($get('id_tanggal_frekuensi_pelaksanaan_project')))
+                            ->columnSpanFull(),
                     ])->columns(2),
 
                 Section::make('Detail Transfer')
                     ->relationship('transferCashIn')
-                    ->visible(fn(Get $get) => $get('jenis_pengembalian') == JenisPengembalian::TRANSFER)
+                    ->visible(fn(Get $get) => JenisPengembalian::fromValue($get('jenis_pengembalian'))?->isTransfer() ?? false)
                     ->schema([
                         Select::make('nama_bank')
                             ->label('Nama Bank')
@@ -117,7 +139,7 @@ class CashInForm
                             ->label('Upload Bukti Transfer')
                             ->directory('bukti-transfer')
                             ->disk('public')
-                            ->required()
+                            // ->required()
                             ->columnSpanFull(),
                     ])->columns(2),
 

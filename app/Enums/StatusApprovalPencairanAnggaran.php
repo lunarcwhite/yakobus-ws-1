@@ -45,6 +45,24 @@ enum StatusApprovalPencairanAnggaran: int implements HasColor, HasLabel
         return in_array($this, self::canEdit());
     }
 
+    public static function approvedCases(): array
+    {
+        return [
+            self::DIAPPROVE_FINANCE,
+        ];
+    }
+
+    public static function approvedValues(): array
+    {
+        return self::values(self::approvedCases());
+    }
+
+    public function isApproved(): bool
+    {
+        return in_array($this, self::approvedCases(), true);
+    }
+
+
     /**
      * Helper untuk mendapatkan opsi di Select Filter atau Form
      */
@@ -55,9 +73,25 @@ enum StatusApprovalPencairanAnggaran: int implements HasColor, HasLabel
         ])->toArray();
     }
 
+    /**
+     * Safely resolve mixed value (int/string/Enum) to StatusApprovalPencairanAnggaran instance.
+     */
+    public static function fromValue(mixed $value): ?self
+    {
+        if ($value instanceof self) {
+            return $value;
+        }
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return self::tryFrom((int) $value);
+    }
+
     public static function values(array $cases): array
     {
-        return array_map(fn($case) => $case->value, $cases);
+        return array_map(fn($case) => $case instanceof self ? $case->value : (int) $case, $cases);
 
         //penggunaan di query
         //->whereIn('status_approval', StatusApproval::values(StatusApproval::conflictBlockers()))
