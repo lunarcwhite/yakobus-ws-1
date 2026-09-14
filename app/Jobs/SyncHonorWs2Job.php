@@ -34,8 +34,10 @@ class SyncHonorWs2Job implements ShouldQueue
 
     public function handle(): void
     {
-        @set_time_limit(180);
-        @ini_set('max_execution_time', '180');
+        if (! app()->runningUnitTests()) {
+            @set_time_limit(180);
+            @ini_set('max_execution_time', '180');
+        }
 
         $cacheKey = "ws2_sync_status_{$this->userId}";
         Cache::put($cacheKey, [
