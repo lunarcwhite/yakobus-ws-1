@@ -48,6 +48,19 @@ class PendalamanMateriHonorImporter
             if (! isset($fees[$key]) || (float) $fees[$key]->fee_pertemuan <= 0) {
                 throw new \RuntimeException("Fee Pendalaman Materi belum tersedia/aktif untuk pm_id '{$row['pm_id']}' dan unit_id '{$unitId}'.");
             }
+
+            $namaPelatih = data_get($row, 'guru.nama_guru') ?? data_get($row, 'guru.0.nama_pelatih') ?? data_get($row, 'guru.0.nama_guru') ?? data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'guru_aktor_pendukung', 'Guru/Pelatih');
+            $kegiatan = $row['pendalaman_materi'] ?? $row['nama_program'] ?? 'Pendalaman Materi';
+            foreach ($row['detail_pertemuan'] ?? [] as $detail) {
+                $monitoringId = $detail['monitoring_id'] ?? null;
+                $tanggal = $detail['tanggal'] ?? null;
+                if (!$monitoringId || !$tanggal) {
+                    continue;
+                }
+                if (blank($detail['approved_kepala_unit_at'] ?? null)) {
+                    throw new \RuntimeException("Penarikan data kehadiran Pendalaman Materi dibatalkan: Pertemuan tanggal {$tanggal} (monitoring_id: {$monitoringId}) untuk {$namaPelatih} pada kegiatan '{$kegiatan}' belum disetujui oleh Kepala Unit (approved_kepala_unit_at kosong).");
+                }
+            }
         }
 
         // Pre-load master data to eliminate N+1 queries
@@ -154,8 +167,8 @@ class PendalamanMateriHonorImporter
                     $hasTransportPm = !empty(array_diff($pmIds, $existing ? [$existing->id] : []));
                     $hasTransport = $hasTransportOthers || $hasTransportPm;
 
-                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
-                    $submittedAt = $detail['submitted_at'] ?? now();
+                    $approvedKuAt = $detail['approved_kepala_unit_at'];
+                    $submittedAt = $detail['submitted_at'] ?? $approvedKuAt;
                     $approvedKuDate = Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = Bulan::getTargetMonthForDate($approvedKuDate);
 

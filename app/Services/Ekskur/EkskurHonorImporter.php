@@ -92,6 +92,26 @@ class EkskurHonorImporter
             if (!$ekskur || is_null($ekskur['fee_pertemuan'])) {
                 throw new \Exception("Fee pertemuan untuk Ekskul '{$row['ekstrakurikuler']}' belum diset. Silakan hubungi admin atau set fee terlebih dahulu.");
             }
+
+            $guruNama = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', 'Pelatih');
+            $kegiatan = $row['ekstrakurikuler'] ?? 'Ekskul';
+            foreach ($row['detail_pertemuan'] ?? [] as $detail) {
+                $tanggal = $detail['tanggal'] ?? null;
+                $monitoringId = $detail['monitoring_id'] ?? null;
+                if (!$tanggal || !$monitoringId) {
+                    continue;
+                }
+                if ($startDate && $tanggal < $startDate) {
+                    continue;
+                }
+                if ($endDate && $tanggal > $endDate) {
+                    continue;
+                }
+
+                if (blank($detail['approved_kepala_unit_at'] ?? null)) {
+                    throw new \RuntimeException("Penarikan data kehadiran Ekskul dibatalkan: Pertemuan tanggal {$tanggal} (monitoring_id: {$monitoringId}) untuk {$guruNama} pada kegiatan '{$kegiatan}' belum disetujui oleh Kepala Unit (approved_kepala_unit_at kosong).");
+                }
+            }
         }
 
         // Pre-load master data to eliminate N+1 queries
@@ -165,11 +185,11 @@ class EkskurHonorImporter
                     $targetMonths = [$bulan];
                 } else {
                     $targetMonths = collect($detailPertemuan)->map(function ($detail) {
-                        $tanggal = $detail['tanggal'] ?? null;
-                        if (!$tanggal) {
+                        $approvedKuAt = $detail['approved_kepala_unit_at'] ?? null;
+                        if (!$approvedKuAt) {
                             return null;
                         }
-                        return \App\Enums\Bulan::getTargetMonthForDate(\Carbon\Carbon::parse($tanggal));
+                        return \App\Enums\Bulan::getTargetMonthForDate(\Carbon\Carbon::parse($approvedKuAt));
                     })->filter()->unique()->toArray();
                 }
 
@@ -203,8 +223,8 @@ class EkskurHonorImporter
                         continue;
                     }
 
-                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
-                    $submittedAt = $detail['submitted_at'] ?? now();
+                    $approvedKuAt = $detail['approved_kepala_unit_at'];
+                    $submittedAt = $detail['submitted_at'] ?? $approvedKuAt;
                     $approvedKuDate = \Carbon\Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
 

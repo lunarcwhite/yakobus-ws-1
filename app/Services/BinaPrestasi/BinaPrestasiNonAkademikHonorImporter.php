@@ -48,6 +48,19 @@ class BinaPrestasiNonAkademikHonorImporter
             if (! isset($fees[$key]) || (float) $fees[$key]->fee_pertemuan <= 0) {
                 throw new \RuntimeException("Fee Bina Prestasi Non-Akademik belum tersedia/aktif untuk bpn_id '{$bpnId}' dan unit_id '{$unitId}'.");
             }
+
+            $namaPelatih = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name', 'Pelatih');
+            $kegiatan = $row['bina_prestasi_non_akademik'] ?? $row['bina_prestasi'] ?? 'Bina Prestasi Non-Akademik';
+            foreach ($row['detail_pertemuan'] ?? [] as $detail) {
+                $monitoringId = $detail['monitoring_id'] ?? null;
+                $tanggal = $detail['tanggal'] ?? null;
+                if (!$monitoringId || !$tanggal) {
+                    continue;
+                }
+                if (blank($detail['approved_kepala_unit_at'] ?? null)) {
+                    throw new \RuntimeException("Penarikan data kehadiran Bina Prestasi Non-Akademik dibatalkan: Pertemuan tanggal {$tanggal} (monitoring_id: {$monitoringId}) untuk {$namaPelatih} pada kegiatan '{$kegiatan}' belum disetujui oleh Kepala Unit (approved_kepala_unit_at kosong).");
+                }
+            }
         }
 
         // Pre-load master data to eliminate N+1 queries
@@ -143,8 +156,8 @@ class BinaPrestasiNonAkademikHonorImporter
                     $hasTransportBpn = !empty(array_diff($bpnIds, $existing ? [$existing->id] : []));
                     $hasTransport = $hasTransportEkskur || $hasTransportBpa || $hasTransportBpn;
 
-                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
-                    $submittedAt = $detail['submitted_at'] ?? now();
+                    $approvedKuAt = $detail['approved_kepala_unit_at'];
+                    $submittedAt = $detail['submitted_at'] ?? $approvedKuAt;
                     $approvedKuDate = Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = Bulan::getTargetMonthForDate($approvedKuDate);
 

@@ -45,6 +45,19 @@ class BinaPrestasiAkademikHonorImporter
             if (! isset($fees[$key]) || (float) $fees[$key]->fee_pertemuan <= 0) {
                 throw new \RuntimeException("Fee Bina Prestasi Akademik belum tersedia/aktif untuk bp_id '{$row['bp_id']}' dan unit_id '{$unitId}'.");
             }
+
+            $namaPelatih = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name', 'Pelatih');
+            $kegiatan = $row['bina_prestasi'] ?? 'Bina Prestasi Akademik';
+            foreach ($row['detail_pertemuan'] ?? [] as $detail) {
+                $monitoringId = $detail['monitoring_id'] ?? null;
+                $tanggal = $detail['tanggal'] ?? null;
+                if (!$monitoringId || !$tanggal) {
+                    continue;
+                }
+                if (blank($detail['approved_kepala_unit_at'] ?? null)) {
+                    throw new \RuntimeException("Penarikan data kehadiran Bina Prestasi Akademik dibatalkan: Pertemuan tanggal {$tanggal} (monitoring_id: {$monitoringId}) untuk {$namaPelatih} pada kegiatan '{$kegiatan}' belum disetujui oleh Kepala Unit (approved_kepala_unit_at kosong).");
+                }
+            }
         }
 
         // Pre-load master data to eliminate N+1 queries
@@ -126,8 +139,8 @@ class BinaPrestasiAkademikHonorImporter
                     $hasTransportBpa = !empty(array_diff($bpaIds, $existing ? [$existing->id] : []));
                     $hasTransport = $hasTransportEkskur || $hasTransportBpa;
 
-                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? $detail['submitted_at'] ?? now();
-                    $submittedAt = $detail['submitted_at'] ?? now();
+                    $approvedKuAt = $detail['approved_kepala_unit_at'];
+                    $submittedAt = $detail['submitted_at'] ?? $approvedKuAt;
                     $approvedKuDate = Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
 
