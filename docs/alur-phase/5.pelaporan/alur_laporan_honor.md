@@ -253,7 +253,7 @@ Record baru diinisialisasi `total_honor = 0`, `dibayarkan = 0`, kemudian `pengaj
 
 Di `resources/views/filament/pages/honor/approval-honor-keuangan.blade.php`:
 
-- Jika `hasResubmittedData()` bernilai `true`, ditampilkan banner amber **"Ada Pengajuan Ulang (Resubmitted) di WS-2"** dengan tombol **"Tarik Data Pengajuan Ulang"**.
+- Dievaluasi secara asinkron via Livewire `wire:init="checkResubmittedStatus"` dan properti `$hasResubmitted` (menghindari blocking cURL pada siklus render awal tabel). Jika `$hasResubmitted` bernilai `true`, ditampilkan banner amber **"Ada Pengajuan Ulang (Resubmitted) di WS-2"** dengan tombol **"Tarik Data Pengajuan Ulang"**.
 - Tombol memicu aksi `tarik_data_ekskur` dengan `hanya_resubmitted: true` (menarik hanya baris yang mengandung detail berstatus `resubmitted`).
 - `hasResubmittedData()`: cache 600 detik; memanggil API WS-2 `/laporan-kehadiran-pelatih` untuk bulan aktif (`Bulan::getActiveDateFor()`) dan mengembalikan `true` bila ada detail `approval_status === 'resubmitted'`.
 
