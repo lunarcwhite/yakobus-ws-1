@@ -386,7 +386,7 @@ class ProgramKerjaForm
                                             return StatusFrekuensi::getOptions();
                                         })
                                         ->required()
-                                        ->default(0)
+                                        ->default(StatusFrekuensi::Harian->value)
                                         ->live(),
                                     Fieldset::make('hari_bi_weekly')
                                         ->label('Tentukan hari untuk frekuensi 2 kali seminggu')

@@ -377,7 +377,7 @@ class TanggalPelaksanaanKegiatansTable
                             ->label('Frekuensi pelaksanaan event')
                             ->options(fn() => StatusFrekuensi::getOptions())
                             ->required()
-                            ->default(0)
+                            ->default(StatusFrekuensi::Harian->value)
                             ->live(),
 
                         Section::make()
