@@ -68,6 +68,17 @@ beforeEach(function () {
             $table->index(['model_id', 'model_type']);
         });
     }
+
+    if (! Schema::hasTable('notifications')) {
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+    }
 });
 
 test('it can mount unified notification center component successfully', function () {
@@ -106,4 +117,28 @@ test('it switches active tabs correctly in the drawer', function () {
         ->assertSet('activeTab', 'review')
         ->call('setTab', 'reminder')
         ->assertSet('activeTab', 'reminder');
+});
+
+test('it displays database notifications and can mark them as read', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    \Filament\Notifications\Notification::make()
+        ->title('Sinkronisasi Honor WS-2 Selesai')
+        ->body('Ekskur: 5 pertemuan')
+        ->success()
+        ->sendToDatabase($user);
+
+    \Illuminate\Support\Facades\Cache::flush();
+
+    expect($user->unreadNotifications()->count())->toBe(1);
+    $notif = $user->unreadNotifications()->first();
+
+    $lw = Livewire::test(UnifiedNotificationCenter::class)
+        ->assertSee('Sinkronisasi Honor WS-2 Selesai')
+        ->assertSee('Ekskur: 5 pertemuan');
+
+    $lw->call('markAsRead', "db-notif-{$notif->id}");
+
+    expect($user->fresh()->unreadNotifications()->count())->toBe(0);
 });

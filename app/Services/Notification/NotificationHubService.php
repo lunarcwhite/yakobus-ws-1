@@ -1045,6 +1045,65 @@ class NotificationHubService
             }
         }
 
+        // 5. Notifikasi Sistem / Database Notifications (Background Jobs WS-2, dll.)
+        if (Schema::hasTable('notifications')) {
+            try {
+                $dbNotifs = $user->unreadNotifications()
+                    ->latest()
+                    ->take(10)
+                    ->get();
+
+                foreach ($dbNotifs as $notif) {
+                    $data = $notif->data ?? [];
+                    $title = $data['title'] ?? 'Notifikasi Sistem';
+                    $body = $data['body'] ?? '';
+                    $status = $data['status'] ?? 'info';
+                    $statusColor = match ($status) {
+                        'success' => 'success',
+                        'danger' => 'danger',
+                        'warning' => 'warning',
+                        default => 'info',
+                    };
+                    $icon = match ($status) {
+                        'success' => 'heroicon-o-check-circle',
+                        'danger' => 'heroicon-o-x-circle',
+                        'warning' => 'heroicon-o-exclamation-triangle',
+                        default => 'heroicon-o-bell-alert',
+                    };
+
+                    $url = '#';
+                    $actionLabel = 'Tandai Dibaca';
+                    if (! empty($data['actions']) && is_array($data['actions'])) {
+                        foreach ($data['actions'] as $act) {
+                            if (! empty($act['url'])) {
+                                $url = $act['url'];
+                                $actionLabel = $act['label'] ?? 'Lihat';
+                                break;
+                            }
+                        }
+                    }
+
+                    $items->push([
+                        'id' => "db-notif-{$notif->id}",
+                        'category' => 'reminder',
+                        'type_label' => 'Notifikasi Sistem',
+                        'title' => $title,
+                        'subtitle' => $body,
+                        'status_label' => ucfirst($status),
+                        'status_color' => $statusColor,
+                        'icon' => $icon,
+                        'timestamp' => $notif->created_at ?? now(),
+                        'date' => $this->formatDate($notif->created_at),
+                        'url' => $url,
+                        'action_label' => $actionLabel,
+                        'can_mark_read' => true,
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                // Defensive fallback
+            }
+        }
+
         return $items;
     }
 
