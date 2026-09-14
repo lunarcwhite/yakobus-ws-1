@@ -9,6 +9,7 @@ use App\Filament\Filters\OrganizationSelectFilter;
 use App\Models\FeeTransport;
 use App\Models\HonorPendalamanMateri;
 use App\Utils\Database\QueryUtils;
+use App\Filament\Actions\BulkUpdateBulanHonorAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -121,6 +122,7 @@ class HonorPendalamanMaterisTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkUpdateBulanHonorAction::make(),
                     DeleteBulkAction::make(),
                 ]),
             ])

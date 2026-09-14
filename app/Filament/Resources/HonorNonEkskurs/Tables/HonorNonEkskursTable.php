@@ -15,6 +15,7 @@ use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use App\Models\HonorNonEkskur;
 use App\Models\Organization;
+use App\Filament\Actions\BulkUpdateBulanHonorAction;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Illuminate\Database\Eloquent\Builder;
@@ -106,6 +107,7 @@ class HonorNonEkskursTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkUpdateBulanHonorAction::make(),
                     DeleteBulkAction::make()
                 ])
             ])

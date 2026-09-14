@@ -5,6 +5,7 @@ namespace App\Filament\Resources\HonorEkskurs\Tables;
 use App\Enums\Bulan;
 use App\Models\HonorEkskur;
 use App\Enums\StatusApprovalProposal;
+use App\Filament\Actions\BulkUpdateBulanHonorAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -126,6 +127,7 @@ class HonorEkskursTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkUpdateBulanHonorAction::make(),
                     DeleteBulkAction::make()
                 ])
             ]);

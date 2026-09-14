@@ -167,15 +167,29 @@ class PengajuanHonor extends Model
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
             }
 
-            if (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true) && $model->honorable?->tanggal_pertemuan) {
+            if ($model->isDirty('bulan') && filled($model->bulan)) {
+                $model->bulan = (string) $model->bulan;
+                if (!$model->isDirty('tahun')) {
+                    $currentTp = \App\Models\TahunPelajaran::current();
+                    $startYear = $currentTp ? $currentTp->getStartYear() : now()->year;
+                    $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
+                    $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
+                }
+            } elseif ($model->honorable && isset($model->honorable->bulan) && filled($model->honorable->bulan)) {
+                $model->bulan = (string) $model->honorable->bulan;
+                if (!$model->tahun) {
+                    $currentTp = \App\Models\TahunPelajaran::current();
+                    $startYear = $currentTp ? $currentTp->getStartYear() : now()->year;
+                    $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
+                    $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
+                }
+            } elseif (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true) && $model->honorable?->tanggal_pertemuan) {
                 $meetingDate = \Carbon\Carbon::parse($model->honorable->tanggal_pertemuan);
                 $model->bulan = (string) $meetingDate->month;
                 $model->tahun = $meetingDate->year;
 
                 return;
-            }
-
-            if ($model->approved_ku_at) {
+            } elseif ($model->approved_ku_at) {
                 $approvedKuDate = \Carbon\Carbon::parse($model->approved_ku_at);
                 $model->bulan = (string) \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
                 $model->tahun = \App\Enums\Bulan::getTargetYearForDate($approvedKuDate);
