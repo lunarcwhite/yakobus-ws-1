@@ -2,10 +2,10 @@
 
 namespace App\Enums;
 
-// use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
-enum StatusFrekuensi: int implements HasLabel
+enum StatusFrekuensi: int implements HasColor, HasLabel
 {
     case Sekali = 0;
     case Harian = 1;
@@ -35,6 +35,17 @@ enum StatusFrekuensi: int implements HasLabel
         };
     }
 
+    public function getColor(): string|array|null
+    {
+        return match ($this) {
+            self::Sekali => 'gray',
+            self::Harian => 'info',
+            self::Mingguan => 'primary',
+            self::BiWeekly, self::DuaMingguan => 'warning',
+            self::Bulanan, self::Bulan2, self::Kuartal => 'success',
+        };
+    }
+
     public static function showInForm(): array
     {
         return [
@@ -56,6 +67,74 @@ enum StatusFrekuensi: int implements HasLabel
         return collect(self::showInForm())->mapWithKeys(fn($status) => [
             $status->value => $status->getLabel()
         ])->toArray();
+    }
+
+    /**
+     * Safely resolve mixed value (int/string/Enum) to StatusFrekuensi enum instance.
+     */
+    public static function fromValue(mixed $value): ?self
+    {
+        if ($value instanceof self) {
+            return $value;
+        }
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return self::tryFrom((int) $value);
+    }
+
+    /**
+     * Daftar cases yang bertipe Multi-Tanggal (Bulanan, Bulan2, Kuartal).
+     * @return array<self>
+     */
+    public static function multiTanggalCases(): array
+    {
+        return [
+            self::Bulanan,
+            self::Bulan2,
+            self::Kuartal,
+        ];
+    }
+
+    /**
+     * Daftar cases yang bertipe Single-Tanggal (Sekali, Harian, Mingguan, BiWeekly, DuaMingguan).
+     * @return array<self>
+     */
+    public static function singleTanggalCases(): array
+    {
+        return [
+            self::Sekali,
+            self::Harian,
+            self::Mingguan,
+            self::BiWeekly,
+            self::DuaMingguan,
+        ];
+    }
+
+    /**
+     * Mendapatkan array nilai integer dari kumpulan cases.
+     */
+    public static function values(array $cases): array
+    {
+        return array_map(fn($case) => $case instanceof self ? $case->value : (int) $case, $cases);
+    }
+
+    /**
+     * Nilai integer untuk seluruh multi-tanggal.
+     */
+    public static function multiTanggalValues(): array
+    {
+        return self::values(self::multiTanggalCases());
+    }
+
+    /**
+     * Nilai integer untuk seluruh single-tanggal.
+     */
+    public static function singleTanggalValues(): array
+    {
+        return self::values(self::singleTanggalCases());
     }
 
     /**
@@ -84,15 +163,7 @@ enum StatusFrekuensi: int implements HasLabel
      */
     public static function isMultiTanggalValue(mixed $value): bool
     {
-        if ($value instanceof self) {
-            return $value->isMultiTanggal();
-        }
-
-        if (is_null($value)) {
-            return false;
-        }
-
-        $enum = self::tryFrom((int) $value);
+        $enum = self::fromValue($value);
         return $enum ? $enum->isMultiTanggal() : false;
     }
 
@@ -101,15 +172,7 @@ enum StatusFrekuensi: int implements HasLabel
      */
     public static function isSingleTanggalValue(mixed $value): bool
     {
-        if ($value instanceof self) {
-            return $value->isSingleTanggal();
-        }
-
-        if (is_null($value)) {
-            return true;
-        }
-
-        $enum = self::tryFrom((int) $value);
+        $enum = self::fromValue($value);
         return $enum ? $enum->isSingleTanggal() : true;
     }
 }

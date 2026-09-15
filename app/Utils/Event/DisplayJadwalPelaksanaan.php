@@ -13,7 +13,7 @@ class DisplayJadwalPelaksanaan
      */
     public static function fetch(Model $record): array
     {
-        $frekuensi = $record->frekuensi;
+        $frekuensi = StatusFrekuensi::fromValue($record->frekuensi);
         $relasiDates = $record->tanggalFrekuensiPelaksanaanProject;
 
         if (! $record->tanggal_mulai_kegiatan) {
@@ -31,8 +31,11 @@ class DisplayJadwalPelaksanaan
 
         $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
 
-        if (StatusFrekuensi::isMultiTanggalValue($frekuensi)) {
+        if ($frekuensi && $frekuensi->isMultiTanggal()) {
             return $relasiDates->map(function ($item) use ($formatDate) {
+                if ($item->tanggal_mulai && $item->tanggal_selesai && Carbon::parse($item->tanggal_mulai)->isSameDay(Carbon::parse($item->tanggal_selesai))) {
+                    return $formatDate($item->tanggal_mulai);
+                }
                 return $formatDate($item->tanggal_mulai) . ' - ' . $formatDate($item->tanggal_selesai);
             })->toArray();
         }
@@ -46,12 +49,20 @@ class DisplayJadwalPelaksanaan
                 $textHari = " ({$record->biWeeklyDates->hari1}, {$record->biWeeklyDates->hari2})";
             }
 
+            if ($minDate && $maxDate && Carbon::parse($minDate)->isSameDay(Carbon::parse($maxDate))) {
+                return [$formatDate($minDate) . $textHari];
+            }
+
             return [$formatDate($minDate) . ' - ' . $formatDate($maxDate) . $textHari];
         }
 
         // Sekali, Harian, Mingguan, DuaMingguan
         $minDate = $relasiDates->min('tanggal_mulai');
         $maxDate = $relasiDates->max('tanggal_selesai');
+
+        if ($minDate && $maxDate && Carbon::parse($minDate)->isSameDay(Carbon::parse($maxDate))) {
+            return [$formatDate($minDate)];
+        }
 
         return [$formatDate($minDate) . ' - ' . $formatDate($maxDate)];
 
@@ -153,17 +164,14 @@ class DisplayJadwalPelaksanaan
         $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
 
         $parent = $record->tanggalPelaksanaanKegiatan;
-        if ($parent && StatusFrekuensi::isSingleTanggalValue($parent->frekuensi)) {
+        $frekuensi = StatusFrekuensi::fromValue($parent?->frekuensi);
+        if ($frekuensi && $frekuensi->isSingleTanggal()) {
             $siblingDates = $parent->tanggalFrekuensiPelaksanaanProject;
             if ($siblingDates && $siblingDates->isNotEmpty()) {
                 $minDate = $siblingDates->min('tanggal_mulai');
                 $maxDate = $siblingDates->max('tanggal_selesai');
 
                 $textHari = '';
-                $frekuensi = $parent->frekuensi instanceof StatusFrekuensi
-                    ? $parent->frekuensi
-                    : StatusFrekuensi::tryFrom((int)$parent->frekuensi);
-
                 if ($frekuensi === StatusFrekuensi::BiWeekly && $parent->biWeeklyDates) {
                     $textHari = " ({$parent->biWeeklyDates->hari1}, {$parent->biWeeklyDates->hari2})";
                 }
@@ -187,6 +195,33 @@ class DisplayJadwalPelaksanaan
      */
     public static function getDetailColor(Model $record): string
     {
+        $parent = $record->tanggalPelaksanaanKegiatan;
+        $frekuensi = StatusFrekuensi::fromValue($parent?->frekuensi);
+        if ($frekuensi && $frekuensi->isSingleTanggal()) {
+            $siblingDates = $parent->tanggalFrekuensiPelaksanaanProject;
+            if ($siblingDates && $siblingDates->isNotEmpty()) {
+                $minDate = $siblingDates->min('tanggal_mulai');
+                $maxDate = $siblingDates->max('tanggal_selesai');
+
+                if ($minDate && $maxDate) {
+                    $today = now()->startOfDay();
+                    $start = Carbon::parse($minDate)->startOfDay();
+                    $end = Carbon::parse($maxDate)->startOfDay();
+
+                    if ($today->between($start, $end)) {
+                        return 'success';
+                    }
+                    if ($today->lt($start)) {
+                        $diff = $today->diffInDays($start, false);
+                        if ($diff == 0) return 'danger';
+                        if ($diff <= 7) return 'warning';
+                        return 'success';
+                    }
+                    return 'gray';
+                }
+            }
+        }
+
         if (! $record->tanggal_mulai) {
             return 'gray';
         }
@@ -205,6 +240,35 @@ class DisplayJadwalPelaksanaan
      */
     public static function getDetailTooltip(Model $record): string
     {
+        $parent = $record->tanggalPelaksanaanKegiatan;
+        $frekuensi = StatusFrekuensi::fromValue($parent?->frekuensi);
+        if ($frekuensi && $frekuensi->isSingleTanggal()) {
+            $siblingDates = $parent->tanggalFrekuensiPelaksanaanProject;
+            if ($siblingDates && $siblingDates->isNotEmpty()) {
+                $minDate = $siblingDates->min('tanggal_mulai');
+                $maxDate = $siblingDates->max('tanggal_selesai');
+
+                if ($minDate && $maxDate) {
+                    $today = now()->startOfDay();
+                    $start = Carbon::parse($minDate)->startOfDay();
+                    $end = Carbon::parse($maxDate)->startOfDay();
+
+                    if ($today->between($start, $end)) {
+                        $endFormatted = $end->translatedFormat('d M Y');
+                        return "Event sedang berlangsung (s/d {$endFormatted})";
+                    }
+                    if ($today->lt($start)) {
+                        $diff = $today->diffInDays($start, false);
+                        $startFormatted = $start->translatedFormat('d M Y');
+                        if ($diff == 0) return "Perhatian: Jadwal mulai adalah Hari Ini ({$startFormatted})!";
+                        if ($diff <= 7) return "Mendekati jadwal mulai: H-{$diff} ({$startFormatted})";
+                        return "Jadwal mulai dalam {$diff} hari ({$startFormatted})";
+                    }
+                    return 'Jadwal pelaksanaan telah berakhir.';
+                }
+            }
+        }
+
         if (! $record->tanggal_mulai) {
             return 'Tanggal belum diatur.';
         }

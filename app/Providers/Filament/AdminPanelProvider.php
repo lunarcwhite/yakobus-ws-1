@@ -82,8 +82,6 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
-            ->databaseNotifications()
-            ->databaseNotificationsPolling('30s')
             ->sidebarCollapsibleOnDesktop()
             ->sidebarWidth('17rem')
             ->renderHook(

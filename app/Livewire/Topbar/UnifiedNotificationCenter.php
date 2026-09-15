@@ -56,10 +56,19 @@ class UnifiedNotificationCenter extends Component
     }
 
     /**
-     * Tandai catatan review atau balasan sebagai sudah dibaca.
+     * Tandai catatan review, balasan, atau notifikasi database sebagai sudah dibaca.
      */
     public function markAsRead($id): void
     {
+        if (str_starts_with((string) $id, 'db-notif-')) {
+            $dbId = str_replace('db-notif-', '', (string) $id);
+            if (Auth::check()) {
+                Auth::user()->unreadNotifications()->where('id', $dbId)->update(['read_at' => now()]);
+                \Illuminate\Support\Facades\Cache::flush();
+            }
+            return;
+        }
+
         $numericId = (int) str_replace(['reply-', 'note-'], '', (string) $id);
         $note = \App\Models\ReviewNote::find($numericId);
         if ($note) {

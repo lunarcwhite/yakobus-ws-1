@@ -334,3 +334,12 @@ test('ApprovalHonorKeuangan startSyncHonorWs2 dispatches background job and chec
     expect($page->isSyncing)->toBeFalse()
         ->and(Cache::has("ws2_sync_status_{$user->id}"))->toBeFalse();
 });
+
+test('SyncHonorWs2Job defines WithoutOverlapping middleware to prevent concurrent execution', function () {
+    $job = new SyncHonorWs2Job(1);
+    $middleware = $job->middleware();
+
+    expect($middleware)->toHaveCount(1)
+        ->and($middleware[0])->toBeInstanceOf(\Illuminate\Queue\Middleware\WithoutOverlapping::class);
+});
+

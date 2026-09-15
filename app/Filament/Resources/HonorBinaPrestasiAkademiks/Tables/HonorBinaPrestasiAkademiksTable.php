@@ -7,6 +7,7 @@ use App\Enums\StatusApprovalProposal;
 use App\Models\HonorBinaPrestasiAkademik;
 use App\Models\Organization;
 use App\Utils\Database\QueryUtils;
+use App\Filament\Actions\BulkUpdateBulanHonorAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -64,7 +65,7 @@ class HonorBinaPrestasiAkademiksTable
                     })
                     ->sortable(),
                 TextColumn::make('nama_kegiatan')
-                    ->label('Kegiatan')
+                    ->label('Bina Prestasi')
                     ->sortable()
                     ->searchable(),
                 TextColumn::make('nama_kelas')
@@ -103,7 +104,7 @@ class HonorBinaPrestasiAkademiksTable
                 BulanSelectFilter::make(),
                 OrganizationSelectFilter::make(),
                 SelectFilter::make('nama_pelatih')
-                    ->label('Pelatih')
+                    ->label('Pelatih / Guru')
                     ->options(function () {
                         return HonorBinaPrestasiAkademik::query()
                             ->whereNotNull('nama_pelatih')
@@ -121,6 +122,7 @@ class HonorBinaPrestasiAkademiksTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkUpdateBulanHonorAction::make(),
                     DeleteBulkAction::make(),
                 ]),
             ])

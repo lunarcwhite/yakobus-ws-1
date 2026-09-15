@@ -164,7 +164,7 @@ class PenjadwalanAktivitasForm
                         ->options(function () {
                             return StatusFrekuensi::getOptions();
                         })
-                        ->default(0)
+                        ->default(StatusFrekuensi::Harian->value)
                         ->live() // PENTING: Ini memberitahu Filament untuk me-render ulang form saat nilai berubah
                         ->required(),
 

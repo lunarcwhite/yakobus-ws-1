@@ -187,6 +187,7 @@ class InputProjectManajemen extends Page implements HasForms
                         Select::make('frekuensi')
                             ->label('Frekuensi Pelaksanaan')
                             ->options(StatusFrekuensi::getOptions())
+                            ->default(StatusFrekuensi::Harian->value)
                             ->required(),
                         TextInput::make('lokasi_kegiatan')
                             ->label('Lokasi Kegiatan'),

@@ -7,6 +7,7 @@ use App\Enums\StatusApprovalProposal;
 use App\Models\HonorBinaPrestasiNonAkademik;
 use App\Models\Organization;
 use App\Utils\Database\QueryUtils;
+use App\Filament\Actions\BulkUpdateBulanHonorAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -121,6 +122,7 @@ class HonorBinaPrestasiNonAkademiksTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkUpdateBulanHonorAction::make(),
                     DeleteBulkAction::make(),
                 ]),
             ])

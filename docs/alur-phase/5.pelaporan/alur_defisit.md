@@ -90,16 +90,31 @@ $$\text{calculateDefisitLPJ}(\$owner) = \max\left(0.0, \text{Total Realisasi LPJ
 Di mana:
 - $\text{Budget Cair} = \text{calculateTotalAnggaran}(\$owner)$ (total pencairan bertipe transfer approved + uang cash yang diambil fisik).
 - $\text{Total Realisasi LPJ} = \sum \text{RealisasiAnggaran::total}$.
-- $\sum \text{Defisit Paid} = \sum \text{Defisit::jumlah\_defisit}$ dengan `sumber_defisit = 'lpj'`.
+- $\sum \text{Defisit Paid} = \sum \text{Defisit::jumlah\_defisit}$ (mencakup defisit hasil approval LPJ maupun reimburse mandiri sebelum LPJ untuk mencegah *double reimbursement*).
 
-### 3.2. Form Modal Approval (`SisaCashInSchema.php`)
+### 3.2. Form Input Mandiri (Standalone Entry Sebelum LPJ)
+Pengguna/Keuangan dapat membuat record Defisit langsung melalui menu **Pengeluaran Budget $\rightarrow$ Defisit $\rightarrow$ New Defisit** tanpa harus menunggu LPJ diajukan atau disetujui:
+- **Filtering Dropdown Event Berbasis Cicil LPJ (`EventTargetPickerHelper::modifyEventQuery(..., 'defisit')`):**
+  - **Proposal Disetujui:** Hanya event yang proposal kegiatannya telah disetujui (`status_approved` approved oleh Finance atau Kepala Unit).
+  - **Wajib Sudah Mencicil LPJ:** Hanya event yang **sudah mulai mencicil LPJ** (memiliki record `realisasiAnggaran` tercatat). Fitur cicil LPJ memungkinkan unit memasukkan bukti belanja pengeluaran secara bertahap sehingga Keuangan dapat mendeteksi kondisi saldo defisit lebih awal sebelum LPJ final diajukan.
+  - **Single-Tanggal vs Multi-Tanggal:** Event Single-Tanggal dikelompokkan hanya ke record pertama (LIMIT 1) agar tidak muncul puluhan baris kembar untuk kegiatan rutin kontinu. Sementara event Multi-Tanggal menampilkan setiap periode frekuensinya secara mandiri.
+- **Label Opsi & Summary Card:**
+  - Label dropdown menampilkan informasi unit, judul kegiatan, periode, jadwal dinamis, serta status defisit dan total realisasi: `【Unit】 Nama Kegiatan  ▸  📅 Jadwal  ▸  Defisit LPJ: Rp ... (Realisasi: Rp ...)`.
+  - Kartu ringkasan interaktif menampilkan badge *Cicil LPJ (X item)* jika LPJ belum diajukan namun telah memiliki item pengeluaran riil.
+- **Opsi Sumber Defisit (`sumber_defisit`):**
+  - `'reimburse'` $\rightarrow$ *Reimburse / Talangan Mandiri (Sebelum LPJ)*.
+  - `'lpj'` $\rightarrow$ *Defisit Realisasi LPJ*.
+- **Kaitan Pencairan Opsional:** Pengguna dapat menghubungkan ke pengajuan pencairan spesifik via `id_pengajuan_pencairan_anggaran`.
+- **Proteksi Rollback:** Penolakan (*reject*) LPJ hanya menghapus record dengan `sumber_defisit = 'lpj'`, sehingga data reimburse mandiri (`'reimburse'`) tetap tersimpan aman.
+
+### 3.3. Form Modal Approval LPJ (`SisaCashInSchema.php`)
 Ketika Keuangan membuka modal *Approve LPJ* pada `ApprovalLpj.php` atau `ViewLpj.php`:
 - Jika `calculateDefisitLPJ($record) > 0`, muncul section **"Defisit Anggaran LPJ"**:
   - Placeholder informasi nominal defisit yang belum diganti (contoh: `Rp 450.000`).
   - Toggle `input_defisit_ke_menu_defisit` (default `true`) $\rightarrow$ *"Masukkan defisit anggaran LPJ ke menu Defisit"*.
   - Select `jenis_pembayaran_defisit` (enum `JenisPengembalian`: `CASH` atau `TRANSFER`, default `CASH`), visible jika toggle aktif.
 
-### 3.3. Eksekusi Pembentukan & Rollback
+### 3.4. Eksekusi Pembentukan & Rollback
 - **Saat Approve Keuangan:**
   Method `LpjBudgetHelper::processDefisitOnApprove($frekuensi, $data)` mengecek jika toggle aktif dan nominal defisit $> 0$, lalu mengeksekusi:
   ```php
@@ -112,7 +127,7 @@ Ketika Keuangan membuka modal *Approve LPJ* pada `ApprovalLpj.php` atau `ViewLpj
   ]);
   ```
 - **Saat Reject LPJ:**
-  Jika LPJ ditolak oleh Keuangan atau PLH/ED, method `LpjBudgetHelper::rollbackDefisitOnReject($frekuensi)` menghapus record `Defisit` dengan kriteria `sumber_defisit = 'lpj'` dan `id_pengajuan_pencairan_anggaran IS NULL`.
+  Jika LPJ ditolak oleh Keuangan atau PLH/ED, method `LpjBudgetHelper::rollbackDefisitOnReject($frekuensi)` menghapus record `Defisit` dengan kriteria `sumber_defisit = 'lpj'` dan `id_pengajuan_pencairan_anggaran IS NULL`. Record bertipe `'reimburse'` tidak terhapus.
 
 ---
 

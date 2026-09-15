@@ -16,11 +16,12 @@
 
 
 ### Karakteristik Utama
-- **Dua sumber pembentukan:**
+- **Tiga sumber pembentukan:**
   1. **Otomatis saat Keuangan Approve LPJ** — via modal `SisaCashInSchema` & helper `LpjBudgetHelper::processSisaCashInOnApprove` (sumber: `'lpj'` & `'pencairan'`).
   2. **Manual dari menu Pengambilan Dana** — action **Cash In** per pengajuan pencairan (sumber: `'pencairan'`, menyertakan `id_pengajuan_pencairan_anggaran`).
+  3. **Mandiri dari menu Cash In** — input bebas via `New Cash In` (`CreateCashIn`) tanpa menunggu LPJ di-submit/diapprove (sumber: `'manual'`, `'lpj'`, atau `'pencairan'`).
 - **Auto-Hook model `CashIn`** (`saving`): membuat `BuktiPenerimaan` otomatis bila Cash > Rp 500.000, dan meng-generate nomor kwitansi/No. LPJ.
-- **Rollback otomatis** saat LPJ yang sudah diapprove Keuangan kemudian ditolak (oleh Keuangan/PLH), kecuali Cash In yang berasal dari Pengambilan Dana manual.
+- **Rollback otomatis** saat LPJ yang sudah diapprove Keuangan kemudian ditolak (oleh Keuangan/PLH), hanya menghapus Cash In otomatis LPJ (`sumber_pengembalian IN ('lpj', 'pencairan')` dan `id_pengajuan_pencairan_anggaran IS NULL`). Transaksi mandiri (`sumber_pengembalian = 'manual'`) dan transaksi dari Pengambilan Dana aman tersimpan.
 
 ---
 
@@ -131,6 +132,23 @@ Eksekusi dalam `DB::transaction`:
 2. Jika `jenis_pengembalian` = Transfer, buat child `TransferCashIn` (`id_cash_in`, bank, atas nama, rekening, tanggal, bukti).
 3. Notifikasi: "Berhasil!" bila CashIn terbentuk; "Tidak ada sisa" (warning) bila `$cashIn` null.
 
+### 3.3. Mandiri dari Menu Cash In (Standalone Entry Sebelum LPJ)
+
+Pengguna/Keuangan dapat membuat record Cash In langsung melalui menu **Penerimaan Budget $\rightarrow$ Cash In $\rightarrow$ New Cash In** tanpa harus menunggu LPJ diajukan atau diapprove:
+- **Filtering Dropdown Event Berbasis Cicil LPJ & Pencairan (`EventTargetPickerHelper::modifyEventQuery(..., 'cash_in')`):**
+  - **Proposal Disetujui:** Hanya event yang proposal kegiatannya telah disetujui (`status_approved` approved oleh Finance atau Kepala Unit).
+  - **Syarat Kelayakan:** Event harus **sudah mencicil LPJ** (memiliki record `realisasiAnggaran`) ATAU **sudah memiliki pencairan dana yang disetujui** (`pengajuanPencairanAnggaran` dengan status `DIAPPROVE_FINANCE` atau `DIAPPROVE_KEPALA_UNIT`). Hal ini memastikan pengembalian kas hanya dapat dilakukan pada event yang memang memegang dana pencairan atau sedang dalam proses pelaporan belanja.
+  - **Single-Tanggal vs Multi-Tanggal:** Event Single-Tanggal dikelompokkan ke baris pertama (LIMIT 1) untuk menghindari duplikasi puluhan sesi harian/mingguan, sedangkan Multi-Tanggal menampilkan seluruh periode bulanan/kuartal secara lengkap.
+- **Label Opsi & Summary Card:**
+  - Label opsi menyertakan indikator sisa budget LPJ dan sisa pencairan jika ada: `【Unit】 Nama Kegiatan  ▸  📅 Jadwal  ▸  Sisa LPJ: Rp ... | Sisa Cair: Rp ...`.
+  - Kartu ringkasan interaktif menampilkan KPI finansial lengkap (Budget Cair, Realisasi, Sisa Budget, Sisa Belum Diambil, Cash In Tercatat) dan badge status waktu serta badge *Cicil LPJ (X item)* jika LPJ belum selesai diajukan.
+- **Opsi Sumber Pengembalian (`sumber_pengembalian`):**
+  - `'manual'` $\rightarrow$ *Pengembalian Mandiri / Bebas (Sebelum LPJ)*.
+  - `'lpj'` $\rightarrow$ *Sisa Budget LPJ*.
+  - `'pencairan'` $\rightarrow$ *Sisa Pencairan Belum Diambil*.
+- **Kaitan Pencairan Opsional:** Tersedia Select `id_pengajuan_pencairan_anggaran` yang difilter secara dinamis berdasarkan event yang dipilih jika pengembalian terkait pengajuan pencairan tertentu.
+- **Proteksi Rollback:** Penolakan (*reject*) LPJ hanya menghapus record otomatis (`sumber_pengembalian IN ('lpj', 'pencairan')` dan `id_pengajuan_pencairan_anggaran IS NULL`). Record pengembalian mandiri (`'manual'`) tidak akan terhapus.
+
 ---
 
 ## 4. Model & Auto-Hook (`CashIn`)
@@ -227,11 +245,12 @@ Kolom `$fillable`: `id_tanggal_frekuensi_pelaksanaan_project`, `id_pengajuan_pen
 ### 7.1. `CashInForm` (`app/Filament/Resources/CashIns/Schemas/CashInForm.php`)
 
 - **Section "Informasi Cash In / Pengembalian":**
-  - `id_tanggal_frekuensi_pelaksanaan_project` — Select relasi `tanggalFrekuensiPelaksanaanProject` (label `nama_sub_kegiatan`), `whereHas('approvalLpj', status DIAPPROVE_FINANCE)`; label opsi menampilkan `"{nama_kegiatan} - {nama_sub_kegiatan} (Sisa LPJ: Rp … | Sisa Pencairan Belum Diambil: Rp …)"` via `LpjBudgetHelper`.
+  - `id_tanggal_frekuensi_pelaksanaan_project` — Select relasi `tanggalFrekuensiPelaksanaanProject` (label `nama_sub_kegiatan`), terbuka untuk seluruh event (tanpa restriksi approval LPJ); label opsi menampilkan `"{nama_kegiatan} - {nama_sub_kegiatan} (Sisa LPJ: Rp … | Sisa Pencairan Belum Diambil: Rp …)"` via `LpjBudgetHelper`.
+  - `id_pengajuan_pencairan_anggaran` — Select relasi pencairan dana tunai/transfer (opsional), dinamis difilter per event yang dipilih.
   - `tanggal_pengembalian` — DatePicker (default `now()`, format `d M Y`), required.
   - `jumlah_yang_dikembalikan` — TextInput numeric, prefix `Rp`, mask `$money($input)`, strip `,`, `live(onBlur)`.
   - `jenis_pengembalian` — Select `JenisPengembalian`, required, `live`.
-  - `sumber_pengembalian` — Select: `'lpj' => 'Sisa LPJ'`, `'pencairan' => 'Sisa Pencairan Belum Diambil'`, default `'lpj'`.
+  - `sumber_pengembalian` — Select: `'manual' => 'Pengembalian Mandiri / Bebas (Sebelum LPJ)'`, `'lpj' => 'Sisa LPJ'`, `'pencairan' => 'Sisa Pencairan Belum Diambil'`, default `'manual'`.
 - **Section "Detail Transfer"** (visible bila `jenis = TRANSFER`, `relationship('transferCashIn')`): `nama_bank` (BCA/CIMB/Mandiri/Permata), `atas_nama`, `rekening_tujuan`, `tanggal_transfer`, `bukti_transfer` (FileUpload disk `public`, directory `bukti-transfer`).
 - **Section "Detail Cash"** (visible bila `jenis = CASH`):
   - `buat_bukti_penerimaan_otomatis` (Toggle, default true, hanya visible bila `jumlah > 500000`).
@@ -259,7 +278,7 @@ Kolom `$fillable`: `id_tanggal_frekuensi_pelaksanaan_project`, `id_pengajuan_pen
 ## 9. Caveats (Hal-hal Penting)
 
 1. **CashIn dibuat pada stage Keuangan** (bukan PLH). Ini berbeda dari rencana awal di `lpj-approval-flow-analysis.md` yang memperkirakan pembuatan CashIn dipindah ke PLH/ED.
-2. **Rollback Safety:** `rollbackSisaCashInOnReject` hanya menghapus CashIn otomatis (`id_pengajuan_pencairan_anggaran IS NULL`). CashIn manual dari `PengambilanDana` (yang mengisi `id_pengajuan_pencairan_anggaran`) tidak terpengaruh.
+2. **Rollback Safety:** `rollbackSisaCashInOnReject` hanya menghapus CashIn otomatis dari approval LPJ (`sumber_pengembalian IN ('lpj', 'pencairan')` DAN `id_pengajuan_pencairan_anggaran IS NULL`). CashIn mandiri (`sumber_pengembalian = 'manual'`) dan CashIn dari `PengambilanDana` (yang mengisi `id_pengajuan_pencairan_anggaran`) aman dan tidak terpengaruh saat LPJ direject.
 3. **Auto Bukti > Rp 500.000:** cash di atas nominal tersebut otomatis dibuatkan `BuktiPenerimaan`; untuk ≤ Rp 500.000, bukti wajib dipilih/dibuat via form.
 4. **Duplikasi Entry Point approve/reject** LPJ (`ApprovalLpj.php` & `ViewLpj.php`) — keduanya menggunakan shared helper `LpjBudgetHelper` dan `SisaCashInSchema` (DRY) agar perilaku konsisten.
 5. **Cetak Receipt** memakai route `cetak.cash-in` (`CetakDokumenController`) → menghasilkan PDF kwitansi.

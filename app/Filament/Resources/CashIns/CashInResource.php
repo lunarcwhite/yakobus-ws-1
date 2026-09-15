@@ -22,7 +22,7 @@ class CashInResource extends Resource
 {
     use HasRecordAccessControl;
 
-    protected static ?string $accessControlRelation = 'pengajuanPencairanAnggaran.tanggalPelaksanaanKegiatan.programKerja';
+    protected static ?string $accessControlRelation = 'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja';
 
     protected static ?string $model = CashIn::class;
 

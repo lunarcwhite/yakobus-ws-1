@@ -95,7 +95,9 @@
         </style>
     @endif
 
-    @if ($this->hasResubmittedData())
+    <div wire:init="checkResubmittedStatus"></div>
+
+    @if ($hasResubmitted)
         <div class="p-4 mb-4 rounded-xl bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 flex items-center justify-between shadow-sm">
             <div class="flex items-center gap-3">
                 <span class="p-2 rounded-lg bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300">

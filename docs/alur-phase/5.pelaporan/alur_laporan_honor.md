@@ -253,7 +253,7 @@ Record baru diinisialisasi `total_honor = 0`, `dibayarkan = 0`, kemudian `pengaj
 
 Di `resources/views/filament/pages/honor/approval-honor-keuangan.blade.php`:
 
-- Jika `hasResubmittedData()` bernilai `true`, ditampilkan banner amber **"Ada Pengajuan Ulang (Resubmitted) di WS-2"** dengan tombol **"Tarik Data Pengajuan Ulang"**.
+- Dievaluasi secara asinkron via Livewire `wire:init="checkResubmittedStatus"` dan properti `$hasResubmitted` (menghindari blocking cURL pada siklus render awal tabel). Jika `$hasResubmitted` bernilai `true`, ditampilkan banner amber **"Ada Pengajuan Ulang (Resubmitted) di WS-2"** dengan tombol **"Tarik Data Pengajuan Ulang"**.
 - Tombol memicu aksi `tarik_data_ekskur` dengan `hanya_resubmitted: true` (menarik hanya baris yang mengandung detail berstatus `resubmitted`).
 - `hasResubmittedData()`: cache 600 detik; memanggil API WS-2 `/laporan-kehadiran-pelatih` untuk bulan aktif (`Bulan::getActiveDateFor()`) dan mengembalikan `true` bila ada detail `approval_status === 'resubmitted'`.
 
@@ -279,9 +279,10 @@ Alur impor penarikan data kehadiran pelatih ekskur & bina prestasi dari API WS-2
 
 1. **Panggil API:** GET `{ws2_url}/laporan-kehadiran-pelatih?bulan&tahun` (timeout 30 s). Jika `hanya_resubmitted`, baris difilter yang detail pertemuannya mengandung `approval_status === 'resubmitted'`. Jika hasil kosong → `0`.
 2. **Resolusi ekskul lokal:** dicocokkan via `ekskur_api_id` (prioritas) atau `nama_ekskul` (case-insensitive, dibatasi unit bila ada). **Wajib punya `fee_pertemuan`** yang terisi, jika tidak → exception & import dibatalkan.
-3. **Relasi person:** `Employee` dicari via `nama` (LIKE `guru_aktor_pendukung`) → `id_employee`; `pelatih_id` diambil dari payload `pelatih.id`.
-4. **Penentuan bulan target:** bila `bulan` disertakan, hanya bulan tersebut; selain itu dikumpulkan unik dari `Bulan::getTargetMonthForDate(approved_kepala_unit_at)` tiap detail (berlaku juga untuk sinkronisasi Bina Prestasi Akademik).
-5. **Deduplikasi & Kunci Komposit (`monitoring_id` + `pelatih_id`):**
+3. **Validasi Wajib Persetujuan Kepala Unit (`approved_kepala_unit_at`):** Seluruh sesi pertemuan pada payload `detail_pertemuan` **wajib** memiliki `approved_kepala_unit_at` yang terisi (tidak boleh `null`, kosong, atau tidak ada). Jika ditemukan sesi pertemuan yang belum disetujui Kepala Unit, **seluruh transaksi impor dibatalkan (abort/rollback)** dan sistem melempar `RuntimeException` yang ditampilkan sebagai notifikasi error ke pengguna. Berlaku seragam untuk seluruh modul sumber WS-2 (*Ekskur*, *Bina Prestasi Akademik*, *Bina Prestasi Non-Akademik*, dan *Pendalaman Materi*).
+4. **Relasi person:** `Employee` dicari via `nama` (LIKE `guru_aktor_pendukung`) → `id_employee`; `pelatih_id` diambil dari payload `pelatih.id`.
+5. **Penentuan bulan target:** bila `bulan` disertakan, hanya bulan tersebut; selain itu dikumpulkan unik dari `Bulan::getTargetMonthForDate(approved_kepala_unit_at)` tiap detail (berlaku juga untuk sinkronisasi Bina Prestasi Akademik).
+6. **Deduplikasi & Kunci Komposit (`monitoring_id` + `pelatih_id`):**
    - `monitoring_id` adalah ID Sesi Presensi / Pertemuan yang dapat menaungi lebih dari 1 pelatih (*1-to-many*).
    - Pencocokan record lokal dilakukan secara komposit: **`monitoring_id` + `pelatih_id`** (atau nama pelatih).
    - **Pengecualian Proteksi (*Skip Approved*):** Record lokal yang sudah `DIAPPROVE_FINANCE` **dilewati (tidak ditimpa/diubah)** secara granular per individu pelatih.

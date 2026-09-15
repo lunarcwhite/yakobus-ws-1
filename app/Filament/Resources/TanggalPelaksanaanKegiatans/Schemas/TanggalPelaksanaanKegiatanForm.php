@@ -155,10 +155,22 @@ class TanggalPelaksanaanKegiatanForm
                             ->options(function () {
                                 return StatusFrekuensi::getOptions();
                             })
-                            ->disabled()
+                            ->live()
+                            ->disabled(function (?TanggalPelaksanaanKegiatan $record) {
+                                if (! $record) {
+                                    return false;
+                                }
+
+                                $proposal = $record->approvalProposal;
+                                if (! $proposal) {
+                                    return false;
+                                }
+
+                                return ! $proposal->status_approved?->isRejected();
+                            })
                             ->dehydrated(true)
                             ->required()
-                            ->default(0),
+                            ->default(StatusFrekuensi::Harian->value),
                         Group::make()
                             ->relationship('biWeeklyDates')
                             ->schema([

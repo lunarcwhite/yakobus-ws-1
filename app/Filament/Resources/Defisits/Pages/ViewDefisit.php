@@ -9,7 +9,6 @@ use Filament\Resources\Pages\ViewRecord;
 class ViewDefisit extends ViewRecord
 {
     protected static string $resource = DefisitResource::class;
-
     protected function getHeaderActions(): array
     {
         return [

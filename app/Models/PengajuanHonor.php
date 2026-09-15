@@ -78,14 +78,23 @@ class PengajuanHonor extends Model
     protected static function booted()
     {
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope(customCallback: function ($builder, $currentId) {
-            $hasRincian = \Illuminate\Support\Facades\Schema::hasTable('rincian_honor') && \Illuminate\Support\Facades\Schema::hasTable('tanggal_pelaksanaan_kegiatan') && \Illuminate\Support\Facades\Schema::hasTable('program_kerja');
-            $hasHonor = \Illuminate\Support\Facades\Schema::hasTable('honor') && \Illuminate\Support\Facades\Schema::hasTable('program_kerja');
+            static $schemaFlags = null;
+            if ($schemaFlags === null) {
+                $schemaFlags = [
+                    'hasRincian' => \Illuminate\Support\Facades\Schema::hasTable('rincian_honor') && \Illuminate\Support\Facades\Schema::hasTable('tanggal_pelaksanaan_kegiatan') && \Illuminate\Support\Facades\Schema::hasTable('program_kerja'),
+                    'hasHonor' => \Illuminate\Support\Facades\Schema::hasTable('honor') && \Illuminate\Support\Facades\Schema::hasTable('program_kerja'),
+                    'hasTahun' => \Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'tahun'),
+                ];
+            }
+
+            $hasRincian = $schemaFlags['hasRincian'];
+            $hasHonor = $schemaFlags['hasHonor'];
 
             $currentTp = \App\Models\TahunPelajaran::current();
             $startYear = $currentTp ? $currentTp->getStartYear() : null;
             $endYear = $currentTp ? $currentTp->getEndYear() : null;
 
-            $builder->where(function ($q) use ($currentId, $startYear, $endYear, $hasRincian, $hasHonor) {
+            $builder->where(function ($q) use ($currentId, $startYear, $endYear, $hasRincian, $hasHonor, $schemaFlags) {
                 $hasBranch = false;
 
                 if ($hasRincian) {
@@ -118,7 +127,7 @@ class PengajuanHonor extends Model
                     }
                 }
 
-                if ($startYear && $endYear && \Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'tahun')) {
+                if ($startYear && $endYear && $schemaFlags['hasTahun']) {
                     $closure = function ($sub) use ($startYear, $endYear) {
                         $sub->whereNotIn('honorable_type', [
                             \App\Models\HonorNonEkskur::class,
@@ -158,18 +167,28 @@ class PengajuanHonor extends Model
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
             }
 
-            if (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true) && $model->honorable?->tanggal_pertemuan) {
-                $meetingDate = \Carbon\Carbon::parse($model->honorable->tanggal_pertemuan);
-                $model->bulan = (string) $meetingDate->month;
-                $model->tahun = $meetingDate->year;
-
-                return;
-            }
-
-            if ($model->approved_ku_at) {
+            if ($model->isDirty('bulan') && filled($model->bulan)) {
+                $model->bulan = (string) $model->bulan;
+                if (!$model->isDirty('tahun')) {
+                    $currentTp = \App\Models\TahunPelajaran::current();
+                    $startYear = $currentTp ? $currentTp->getStartYear() : now()->year;
+                    $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
+                    $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
+                }
+            } elseif ($model->approved_ku_at) {
                 $approvedKuDate = \Carbon\Carbon::parse($model->approved_ku_at);
                 $model->bulan = (string) \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
                 $model->tahun = \App\Enums\Bulan::getTargetYearForDate($approvedKuDate);
+            } elseif ($model->honorable && isset($model->honorable->bulan) && filled($model->honorable->bulan)) {
+                $model->bulan = (string) $model->honorable->bulan;
+                if (!$model->tahun) {
+                    $currentTp = \App\Models\TahunPelajaran::current();
+                    $startYear = $currentTp ? $currentTp->getStartYear() : now()->year;
+                    $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
+                    $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
+                }
+            } elseif (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true)) {
+                throw new \RuntimeException("Pengajuan honor {$model->source} untuk '" . ($model->nama_employee ?? 'Pelatih') . "' dibatalkan: Tanggal persetujuan Kepala Unit (approved_ku_at) tidak ditemukan atau belum disetujui.");
             } else {
                 if ($model->honorable && isset($model->honorable->bulan)) {
                     $model->bulan = (string) $model->honorable->bulan;
@@ -214,6 +233,7 @@ class PengajuanHonor extends Model
             }
 
             $model->clearBudgetCache();
+            \Illuminate\Support\Facades\Cache::forget('badge_approval_honor_keuangan');
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
             if ($model->source === 'Bina Prestasi Akademik') {
                 \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
@@ -233,6 +253,7 @@ class PengajuanHonor extends Model
             }
 
             $model->clearBudgetCache();
+            \Illuminate\Support\Facades\Cache::forget('badge_approval_honor_keuangan');
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
             if ($model->source === 'Bina Prestasi Akademik') {
                 \App\Utils\Cache\CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
