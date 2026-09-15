@@ -175,6 +175,10 @@ class PengajuanHonor extends Model
                     $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
                     $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
                 }
+            } elseif ($model->approved_ku_at) {
+                $approvedKuDate = \Carbon\Carbon::parse($model->approved_ku_at);
+                $model->bulan = (string) \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
+                $model->tahun = \App\Enums\Bulan::getTargetYearForDate($approvedKuDate);
             } elseif ($model->honorable && isset($model->honorable->bulan) && filled($model->honorable->bulan)) {
                 $model->bulan = (string) $model->honorable->bulan;
                 if (!$model->tahun) {
@@ -183,16 +187,8 @@ class PengajuanHonor extends Model
                     $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
                     $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
                 }
-            } elseif (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true) && $model->honorable?->tanggal_pertemuan) {
-                $meetingDate = \Carbon\Carbon::parse($model->honorable->tanggal_pertemuan);
-                $model->bulan = (string) $meetingDate->month;
-                $model->tahun = $meetingDate->year;
-
-                return;
-            } elseif ($model->approved_ku_at) {
-                $approvedKuDate = \Carbon\Carbon::parse($model->approved_ku_at);
-                $model->bulan = (string) \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
-                $model->tahun = \App\Enums\Bulan::getTargetYearForDate($approvedKuDate);
+            } elseif (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true)) {
+                throw new \RuntimeException("Pengajuan honor {$model->source} untuk '" . ($model->nama_employee ?? 'Pelatih') . "' dibatalkan: Tanggal persetujuan Kepala Unit (approved_ku_at) tidak ditemukan atau belum disetujui.");
             } else {
                 if ($model->honorable && isset($model->honorable->bulan)) {
                     $model->bulan = (string) $model->honorable->bulan;

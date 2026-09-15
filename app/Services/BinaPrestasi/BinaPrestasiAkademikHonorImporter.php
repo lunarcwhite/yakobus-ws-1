@@ -139,10 +139,14 @@ class BinaPrestasiAkademikHonorImporter
                     $hasTransportBpa = !empty(array_diff($bpaIds, $existing ? [$existing->id] : []));
                     $hasTransport = $hasTransportEkskur || $hasTransportBpa;
 
-                    $approvedKuAt = $detail['approved_kepala_unit_at'];
+                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? null;
+                    if (blank($approvedKuAt)) {
+                        throw new \RuntimeException("Penarikan data kehadiran Bina Prestasi Akademik dibatalkan: Pertemuan tanggal {$tanggal} (monitoring_id: {$monitoringId}) untuk {$namaPelatih} belum disetujui Kepala Unit (approved_kepala_unit_at kosong).");
+                    }
                     $submittedAt = $detail['submitted_at'] ?? $approvedKuAt;
                     $approvedKuDate = Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
+                    $meetingTargetYear = \App\Enums\Bulan::getTargetYearForDate($approvedKuDate);
 
                     $matchAttributes = ['monitoring_id' => $monitoringId];
                     if ($pelatihId) {
@@ -179,6 +183,8 @@ class BinaPrestasiAkademikHonorImporter
                     }
 
                     $honor->pengajuanHonor()->update([
+                        'bulan' => (string) $meetingTargetMonth,
+                        'tahun' => $meetingTargetYear,
                         'transport' => $assignTransport,
                         'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                         'submitted_at' => $submittedAt,

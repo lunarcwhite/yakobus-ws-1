@@ -167,10 +167,14 @@ class PendalamanMateriHonorImporter
                     $hasTransportPm = !empty(array_diff($pmIds, $existing ? [$existing->id] : []));
                     $hasTransport = $hasTransportOthers || $hasTransportPm;
 
-                    $approvedKuAt = $detail['approved_kepala_unit_at'];
+                    $approvedKuAt = $detail['approved_kepala_unit_at'] ?? null;
+                    if (blank($approvedKuAt)) {
+                        throw new \RuntimeException("Penarikan data kehadiran Pendalaman Materi dibatalkan: Pertemuan tanggal {$tanggal} (monitoring_id: {$monitoringId}) untuk {$namaPelatih} belum disetujui Kepala Unit (approved_kepala_unit_at kosong).");
+                    }
                     $submittedAt = $detail['submitted_at'] ?? $approvedKuAt;
                     $approvedKuDate = Carbon::parse($approvedKuAt);
                     $meetingTargetMonth = Bulan::getTargetMonthForDate($approvedKuDate);
+                    $meetingTargetYear = Bulan::getTargetYearForDate($approvedKuDate);
 
                     $matchAttributes = ['monitoring_id' => $monitoringId];
                     if ($pelatihId) {
@@ -209,6 +213,8 @@ class PendalamanMateriHonorImporter
                     $pengajuan = $honor->pengajuanHonor;
                     if ($pengajuan) {
                         $pengajuan->update([
+                            'bulan' => (string) $meetingTargetMonth,
+                            'tahun' => $meetingTargetYear,
                             'transport' => $assignTransport,
                             'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                             'submitted_at' => $submittedAt,
