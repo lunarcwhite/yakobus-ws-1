@@ -665,6 +665,77 @@ test('CetakHonorController filters by in_out = IN and returns only internal empl
         ->and($recordsKegiatanIn->first()->in_out)->toBe('IN');
 });
 
+test('CetakHonorController monthly filter prioritizes PengajuanHonor bulan column over physical date cut-off', function () {
+    $emp = Employee::create(['nama' => 'PELATIH BULAN KHUSUS', 'unit' => 'SMP']);
+
+    // Tanggal 05 Aug 2026 secara cut-off fisik (11 Jul - 10 Aug) adalah Bulan 7,
+    // namun secara eksplisit diset bulan = 8 (Agustus)
+    $honorAgustus = PengajuanHonor::create([
+        'bulan' => '8',
+        'tahun' => 2026,
+        'unit' => 'SMP',
+        'id_employee' => $emp->id,
+        'nama_employee' => 'PELATIH BULAN KHUSUS',
+        'tanggal' => '05 Aug 2026',
+        'kegiatan' => 'Pramuka Agustus',
+        'fee' => 100000,
+        'transport' => false,
+        'total_amount' => 100000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+    ]);
+
+    // Record lain dengan tanggal yang sama (05 Aug 2026) namun bulan = 7 (Juli)
+    $honorJuli = PengajuanHonor::create([
+        'bulan' => '7',
+        'tahun' => 2026,
+        'unit' => 'SMP',
+        'id_employee' => $emp->id,
+        'nama_employee' => 'PELATIH BULAN KHUSUS',
+        'tanggal' => '05 Aug 2026',
+        'kegiatan' => 'Pramuka Juli',
+        'fee' => 100000,
+        'transport' => false,
+        'total_amount' => 100000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+    ]);
+
+    $superAdmin = User::create(['name' => 'Admin Bulan Test', 'email' => 'admin_bulan@test.com', 'password' => bcrypt('password')]);
+    \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $superAdmin->assignRole('SUPER_ADMIN');
+    $this->actingAs($superAdmin);
+
+    $controller = new CetakHonorController();
+
+    // Filter Bulan 8: hanya honorAgustus yang harus muncul
+    $request8 = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '8',
+    ]);
+    $view8 = $controller->cetakRekap($request8);
+    $records8 = $view8->getData()['records'];
+    $person8 = $records8->firstWhere('nama_employee', 'PELATIH BULAN KHUSUS');
+
+    expect($person8)->not->toBeNull()
+        ->and($person8->grand_total)->toBe(100000.0)
+        ->and($person8->kegiatan_list)->toContain('Pramuka Agustus')
+        ->and($person8->kegiatan_list)->not->toContain('Pramuka Juli');
+
+    // Filter Bulan 7: hanya honorJuli yang harus muncul
+    $request7 = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '7',
+    ]);
+    $view7 = $controller->cetakRekap($request7);
+    $records7 = $view7->getData()['records'];
+    $person7 = $records7->firstWhere('nama_employee', 'PELATIH BULAN KHUSUS');
+
+    expect($person7)->not->toBeNull()
+        ->and($person7->grand_total)->toBe(100000.0)
+        ->and($person7->kegiatan_list)->toContain('Pramuka Juli')
+        ->and($person7->kegiatan_list)->not->toContain('Pramuka Agustus');
+});
+
+
 
 
 

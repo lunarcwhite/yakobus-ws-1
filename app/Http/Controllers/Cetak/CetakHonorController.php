@@ -87,20 +87,22 @@ class CetakHonorController extends Controller
             });
         }
 
-        // Apply custom monthly filter: 11th of this month to 10th of next month
+        // Filter by month: Prioritaskan kolom 'bulan' pengajuan honor, fallback ke RangeTanggalFilter jika kosong
         if ($filterBulan && $filterBulan != 'all') {
             $records = $records->filter(function ($record) use ($filterBulan) {
-                if (empty($record->tanggal)) {
-                    return $record->bulan == $filterBulan;
+                if (filled($record->bulan)) {
+                    return (int) $record->bulan === (int) $filterBulan;
                 }
 
-                $dates = RangeTanggalFilter::parse($record->tanggal);
-                if ($dates) {
-                    [$start, $end] = $dates;
-                    return RangeTanggalFilter::isDateInMonthRange($start, $filterBulan) || RangeTanggalFilter::isDateInMonthRange($end, $filterBulan);
+                if (!empty($record->tanggal)) {
+                    $dates = RangeTanggalFilter::parse($record->tanggal);
+                    if ($dates) {
+                        [$start, $end] = $dates;
+                        return RangeTanggalFilter::isDateInMonthRange($start, $filterBulan) || RangeTanggalFilter::isDateInMonthRange($end, $filterBulan);
+                    }
                 }
 
-                return $record->bulan == $filterBulan;
+                return false;
             });
         }
 
