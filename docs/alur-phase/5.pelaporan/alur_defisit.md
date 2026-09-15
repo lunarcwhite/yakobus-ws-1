@@ -93,8 +93,14 @@ Di mana:
 - $\sum \text{Defisit Paid} = \sum \text{Defisit::jumlah\_defisit}$ (mencakup defisit hasil approval LPJ maupun reimburse mandiri sebelum LPJ untuk mencegah *double reimbursement*).
 
 ### 3.2. Form Input Mandiri (Standalone Entry Sebelum LPJ)
-Pengguna/Keuangan dapat membuat record Defisit langsung melalui menu **Pengeluaran Budget $\rightarrow$ Defisit $\rightarrow$ New Defisit** tanpa harus menunggu LPJ diajukan:
-- **Pilihan Event Bebas:** Seluruh event/frekuensi aktif dapat dipilih langsung dari dropdown tanpa restriksi status `approvalLpj`.
+Pengguna/Keuangan dapat membuat record Defisit langsung melalui menu **Pengeluaran Budget $\rightarrow$ Defisit $\rightarrow$ New Defisit** tanpa harus menunggu LPJ diajukan atau disetujui:
+- **Filtering Dropdown Event Berbasis Cicil LPJ (`EventTargetPickerHelper::modifyEventQuery(..., 'defisit')`):**
+  - **Proposal Disetujui:** Hanya event yang proposal kegiatannya telah disetujui (`status_approved` approved oleh Finance atau Kepala Unit).
+  - **Wajib Sudah Mencicil LPJ:** Hanya event yang **sudah mulai mencicil LPJ** (memiliki record `realisasiAnggaran` tercatat). Fitur cicil LPJ memungkinkan unit memasukkan bukti belanja pengeluaran secara bertahap sehingga Keuangan dapat mendeteksi kondisi saldo defisit lebih awal sebelum LPJ final diajukan.
+  - **Single-Tanggal vs Multi-Tanggal:** Event Single-Tanggal dikelompokkan hanya ke record pertama (LIMIT 1) agar tidak muncul puluhan baris kembar untuk kegiatan rutin kontinu. Sementara event Multi-Tanggal menampilkan setiap periode frekuensinya secara mandiri.
+- **Label Opsi & Summary Card:**
+  - Label dropdown menampilkan informasi unit, judul kegiatan, periode, jadwal dinamis, serta status defisit dan total realisasi: `【Unit】 Nama Kegiatan  ▸  📅 Jadwal  ▸  Defisit LPJ: Rp ... (Realisasi: Rp ...)`.
+  - Kartu ringkasan interaktif menampilkan badge *Cicil LPJ (X item)* jika LPJ belum diajukan namun telah memiliki item pengeluaran riil.
 - **Opsi Sumber Defisit (`sumber_defisit`):**
   - `'reimburse'` $\rightarrow$ *Reimburse / Talangan Mandiri (Sebelum LPJ)*.
   - `'lpj'` $\rightarrow$ *Defisit Realisasi LPJ*.

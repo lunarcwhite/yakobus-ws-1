@@ -31,7 +31,7 @@ class DefisitForm
                             ->relationship(
                                 'tanggalFrekuensiPelaksanaanProject',
                                 'nama_sub_kegiatan',
-                                fn(Builder $query, ?string $search = null) => EventTargetPickerHelper::modifyEventQuery($query, $search)
+                                fn(Builder $query, ?string $search = null) => EventTargetPickerHelper::modifyEventQuery($query, $search, 'defisit')
                             )
                             ->getOptionLabelFromRecordUsing(fn($record) => EventTargetPickerHelper::formatOptionLabelForDefisit($record))
                             ->searchable()

@@ -135,7 +135,13 @@ Eksekusi dalam `DB::transaction`:
 ### 3.3. Mandiri dari Menu Cash In (Standalone Entry Sebelum LPJ)
 
 Pengguna/Keuangan dapat membuat record Cash In langsung melalui menu **Penerimaan Budget $\rightarrow$ Cash In $\rightarrow$ New Cash In** tanpa harus menunggu LPJ diajukan atau diapprove:
-- **Pilihan Event Bebas:** Seluruh event/frekuensi aktif dapat dipilih langsung dari dropdown tanpa restriksi status `approvalLpj`. Label opsi tetap menyertakan indikator sisa budget LPJ dan sisa pencairan jika ada.
+- **Filtering Dropdown Event Berbasis Cicil LPJ & Pencairan (`EventTargetPickerHelper::modifyEventQuery(..., 'cash_in')`):**
+  - **Proposal Disetujui:** Hanya event yang proposal kegiatannya telah disetujui (`status_approved` approved oleh Finance atau Kepala Unit).
+  - **Syarat Kelayakan:** Event harus **sudah mencicil LPJ** (memiliki record `realisasiAnggaran`) ATAU **sudah memiliki pencairan dana yang disetujui** (`pengajuanPencairanAnggaran` dengan status `DIAPPROVE_FINANCE` atau `DIAPPROVE_KEPALA_UNIT`). Hal ini memastikan pengembalian kas hanya dapat dilakukan pada event yang memang memegang dana pencairan atau sedang dalam proses pelaporan belanja.
+  - **Single-Tanggal vs Multi-Tanggal:** Event Single-Tanggal dikelompokkan ke baris pertama (LIMIT 1) untuk menghindari duplikasi puluhan sesi harian/mingguan, sedangkan Multi-Tanggal menampilkan seluruh periode bulanan/kuartal secara lengkap.
+- **Label Opsi & Summary Card:**
+  - Label opsi menyertakan indikator sisa budget LPJ dan sisa pencairan jika ada: `【Unit】 Nama Kegiatan  ▸  📅 Jadwal  ▸  Sisa LPJ: Rp ... | Sisa Cair: Rp ...`.
+  - Kartu ringkasan interaktif menampilkan KPI finansial lengkap (Budget Cair, Realisasi, Sisa Budget, Sisa Belum Diambil, Cash In Tercatat) dan badge status waktu serta badge *Cicil LPJ (X item)* jika LPJ belum selesai diajukan.
 - **Opsi Sumber Pengembalian (`sumber_pengembalian`):**
   - `'manual'` $\rightarrow$ *Pengembalian Mandiri / Bebas (Sebelum LPJ)*.
   - `'lpj'` $\rightarrow$ *Sisa Budget LPJ*.

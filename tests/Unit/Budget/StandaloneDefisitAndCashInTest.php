@@ -233,6 +233,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
             $table->unsignedBigInteger('id_kategori_item_anggaran')->nullable();
             $table->unsignedBigInteger('id_item_anggaran')->nullable();
+            $table->text('keterangan')->nullable();
             $table->double('q1_kuantitas')->default(1);
             $table->double('q2_frekuensi')->default(1);
             $table->double('q3_volume')->default(1);
@@ -240,6 +241,12 @@ beforeEach(function () {
             $table->double('harga_satuan')->default(0);
             $table->double('total')->default(0);
             $table->timestamps();
+        });
+    }
+
+    if (DbSchema::hasTable('realisasi_anggarans') && !DbSchema::hasColumn('realisasi_anggarans', 'keterangan')) {
+        DbSchema::table('realisasi_anggarans', function (Blueprint $table) {
+            $table->text('keterangan')->nullable();
         });
     }
 
@@ -474,9 +481,16 @@ test('filament reactive closures in DefisitForm and CashInForm execute without e
         'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
     ]);
 
+    // Berikan realisasi anggaran (cicil LPJ) agar event eligible muncul di dropdown Defisit & Cash In
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensi->id,
+        'total' => 0,
+    ]);
+
     $pencairan = PengajuanPencairanAnggaran::create([
         'id_tgl_frekuensi' => $frekuensi->id,
         'total_pencairan' => 1250000,
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
         'keterangan_kebutuhan_anggaran' => 'Pembelian ATK',
     ]);
 
@@ -544,7 +558,7 @@ test('dropdown in DefisitForm and CashInForm only shows events with approved pro
     $org = Organization::create(['nama_organization' => 'SMA', 'anggaran_organization' => 50000000]);
     $proker = ProgramKerja::create(['id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id, 'nama_program_kerja' => 'Proker Proposal Filter']);
 
-    // Event 1: Proposal Approved (Finance) -> Harus Muncul
+    // Event 1: Proposal Approved (Finance) -> Harus Muncul (memiliki RealisasiAnggaran / cicil LPJ)
     $kegiatanApproved = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Event Approved Finance']);
     $frekuensiApproved = TanggalFrekuensiPelaksanaanProject::create([
         'id_tanggal_pelaksanaan_kegiatan' => $kegiatanApproved->id,
@@ -555,8 +569,12 @@ test('dropdown in DefisitForm and CashInForm only shows events with approved pro
         'id_tanggal_pelaksanaan_kegiatan' => $kegiatanApproved->id,
         'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
     ]);
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensiApproved->id,
+        'total' => 1000000,
+    ]);
 
-    // Event 2: Proposal Approved (Kepala Unit) -> Harus Muncul
+    // Event 2: Proposal Approved (Kepala Unit) -> Harus Muncul (memiliki RealisasiAnggaran / cicil LPJ)
     $kegiatanApprovedKU = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Event Approved KU']);
     $frekuensiApprovedKU = TanggalFrekuensiPelaksanaanProject::create([
         'id_tanggal_pelaksanaan_kegiatan' => $kegiatanApprovedKU->id,
@@ -567,8 +585,12 @@ test('dropdown in DefisitForm and CashInForm only shows events with approved pro
         'id_tanggal_pelaksanaan_kegiatan' => $kegiatanApprovedKU->id,
         'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
     ]);
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensiApprovedKU->id,
+        'total' => 1000000,
+    ]);
 
-    // Event 3: Proposal Pending / Draft (DIAJUKAN) -> TIDAK Boleh Muncul
+    // Event 3: Proposal Pending / Draft (DIAJUKAN) -> TIDAK Boleh Muncul (meski ada cicilan realisasi)
     $kegiatanPending = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Event Pending Proposal']);
     $frekuensiPending = TanggalFrekuensiPelaksanaanProject::create([
         'id_tanggal_pelaksanaan_kegiatan' => $kegiatanPending->id,
@@ -578,6 +600,10 @@ test('dropdown in DefisitForm and CashInForm only shows events with approved pro
         'id_program_kerja' => $proker->id,
         'id_tanggal_pelaksanaan_kegiatan' => $kegiatanPending->id,
         'status_approved' => StatusApprovalProposal::DIAJUKAN,
+    ]);
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensiPending->id,
+        'total' => 500000,
     ]);
 
     // Event 4: Proposal Rejected (DIREJECT_FINANCE) -> TIDAK Boleh Muncul
@@ -795,6 +821,96 @@ test('enum helpers on StatusFrekuensi, StatusApprovalPencairanAnggaran, and Jeni
         ->and(StatusApprovalProposal::fromValue(1))->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
         ->and(StatusApprovalProposal::fromValue(null))->toBeNull();
 });
+
+test('dropdown filtering for defisit requires cicil lpj, and cash_in allows cicil lpj or approved pencairan', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027']);
+    $org = Organization::create(['nama_organization' => 'SMP', 'anggaran_organization' => 50000000]);
+    $proker = ProgramKerja::create(['id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id, 'nama_program_kerja' => 'Proker Cicil LPJ']);
+
+    // Event A: Hanya Proposal Approved, BELUM ada pencairan & BELUM ada realisasi (Belum cicil LPJ)
+    $kegiatanA = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Event Kosong Belum Cicil']);
+    $frekuensiA = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatanA->id,
+        'nama_sub_kegiatan' => 'Frekuensi A',
+        'tanggal_mulai' => '2026-09-01',
+        'tanggal_selesai' => '2026-09-01',
+    ]);
+    ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatanA->id,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+    ]);
+
+    // Event B: Proposal Approved + SUDAH mencicil LPJ (memiliki RealisasiAnggaran)
+    $kegiatanB = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Event Sudah Mencicil LPJ']);
+    $frekuensiB = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatanB->id,
+        'nama_sub_kegiatan' => 'Frekuensi B',
+        'tanggal_mulai' => '2026-09-02',
+        'tanggal_selesai' => '2026-09-02',
+    ]);
+    ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatanB->id,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+    ]);
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensiB->id,
+        'keterangan' => 'Belanja Spanduk & Konsumsi (Cicil LPJ)',
+        'q1_kuantitas' => 1,
+        'harga_satuan' => 1500000,
+        'total' => 1500000,
+    ]);
+
+    // Event C: Proposal Approved + Memiliki Pencairan Approved (tapi belum mencicil realisasi)
+    $kegiatanC = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Event Ada Pencairan Belum Cicil']);
+    $frekuensiC = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatanC->id,
+        'nama_sub_kegiatan' => 'Frekuensi C',
+        'tanggal_mulai' => '2026-09-03',
+        'tanggal_selesai' => '2026-09-03',
+    ]);
+    ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatanC->id,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+    ]);
+    PengajuanPencairanAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensiC->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatanC->id,
+        'total_pencairan' => 5000000,
+        'jenis_pencairan_anggaran' => 'Cash',
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+    ]);
+
+    // 1. Uji Dropdown Defisit: HANYA Event B yang sudah mencicil LPJ yang muncul
+    $defisitDropdown = \App\Utils\Budget\EventTargetPickerHelper::modifyEventQuery(
+        TanggalFrekuensiPelaksanaanProject::query(),
+        null,
+        'defisit'
+    )->get();
+
+    expect($defisitDropdown->pluck('id')->all())->toContain($frekuensiB->id)
+        ->and($defisitDropdown->pluck('id')->all())->not->toContain($frekuensiA->id)
+        ->and($defisitDropdown->pluck('id')->all())->not->toContain($frekuensiC->id);
+
+    // 2. Uji Dropdown Cash In: Event B (cicil LPJ) dan Event C (ada pencairan cair) HARUS muncul, Event A TIDAK muncul
+    $cashInDropdown = \App\Utils\Budget\EventTargetPickerHelper::modifyEventQuery(
+        TanggalFrekuensiPelaksanaanProject::query(),
+        null,
+        'cash_in'
+    )->get();
+
+    expect($cashInDropdown->pluck('id')->all())->toContain($frekuensiB->id)
+        ->and($cashInDropdown->pluck('id')->all())->toContain($frekuensiC->id)
+        ->and($cashInDropdown->pluck('id')->all())->not->toContain($frekuensiA->id);
+
+    // 3. Uji Summary Card badge pada Event B yang mencicil LPJ
+    $cardB = \App\Utils\Budget\EventTargetPickerHelper::renderEventSummaryCard($frekuensiB->id, 'defisit');
+    expect($cardB->toHtml())->toContain('Cicil LPJ (1 item)')
+        ->and($cardB->toHtml())->toContain('Realisasi LPJ');
+});
+
 
 
 

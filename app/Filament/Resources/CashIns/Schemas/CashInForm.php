@@ -31,7 +31,7 @@ class CashInForm
                             ->relationship(
                                 'tanggalFrekuensiPelaksanaanProject',
                                 'nama_sub_kegiatan',
-                                fn(Builder $query, ?string $search = null) => EventTargetPickerHelper::modifyEventQuery($query, $search)
+                                fn(Builder $query, ?string $search = null) => EventTargetPickerHelper::modifyEventQuery($query, $search, 'cash_in')
                             )
                             ->getOptionLabelFromRecordUsing(fn($record) => EventTargetPickerHelper::formatOptionLabelForCashIn($record))
                             ->searchable()

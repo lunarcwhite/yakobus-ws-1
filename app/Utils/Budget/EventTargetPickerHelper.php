@@ -2,6 +2,7 @@
 
 namespace App\Utils\Budget;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
 use App\Models\PengajuanPencairanAnggaran;
@@ -17,7 +18,7 @@ class EventTargetPickerHelper
      * Memodifikasi query dropdown frekuensi project agar terurut rapi
      * berdasarkan tanggal pelaksanaan terbaru dan mendukung pencarian lintas relasi.
      */
-    public static function modifyEventQuery(Builder $query, ?string $search = null): Builder
+    public static function modifyEventQuery(Builder $query, ?string $search = null, ?string $context = null): Builder
     {
         $approvedStatuses = StatusApprovalProposal::approvedCases();
         $multiTanggalCases = StatusFrekuensi::multiTanggalCases();
@@ -35,8 +36,32 @@ class EventTargetPickerHelper
         ])
         ->whereHas('tanggalPelaksanaanKegiatan.approvalProposal', function (Builder $pq) use ($approvedStatuses) {
             $pq->whereIn('status_approved', $approvedStatuses);
-        })
-        ->where(function (Builder $q) use ($multiTanggalCases) {
+        });
+
+        // Context-aware filter:
+        // 1. Defisit: Hanya event yang sudah mulai mencicil LPJ (memiliki realisasi anggaran tercatat)
+        if ($context === 'defisit') {
+            $query->where(function (Builder $q) {
+                $q->whereHas('realisasiAnggaran')
+                  ->orWhereHas('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.realisasiAnggaran');
+            });
+        }
+        // 2. Cash In: Event yang sudah mencicil LPJ ATAU sudah memiliki dana pencairan yang disetujui Finance
+        elseif ($context === 'cash_in') {
+            $approvedPencairanCases = StatusApprovalPencairanAnggaran::approvedCases();
+            $query->where(function (Builder $q) use ($approvedPencairanCases) {
+                $q->whereHas('realisasiAnggaran')
+                  ->orWhereHas('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.realisasiAnggaran')
+                  ->orWhereHas('pengajuanPencairanAnggaran', function (Builder $pq) use ($approvedPencairanCases) {
+                      $pq->whereIn('status_approval', $approvedPencairanCases);
+                  })
+                  ->orWhereHas('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.pengajuanPencairanAnggaran', function (Builder $pq) use ($approvedPencairanCases) {
+                      $pq->whereIn('status_approval', $approvedPencairanCases);
+                  });
+            });
+        }
+
+        $query->where(function (Builder $q) use ($multiTanggalCases) {
             // 1. Multi-Tanggal (Bulanan, Bulan2, Kuartal):
             // Tampilkan seluruh record periode frekuensi karena masing-masing memiliki siklus pelaporan/pencairan tersendiri.
             $q->whereHas('tanggalPelaksanaanKegiatan', function (Builder $sq) use ($multiTanggalCases) {
@@ -129,18 +154,25 @@ class EventTargetPickerHelper
 
         $jadwal = DisplayJadwalPelaksanaan::getDetailState($record);
         $defisit = LpjBudgetHelper::calculateDefisitLPJ($record);
+        $realisasi = LpjBudgetHelper::calculateTotalRealisasi($record);
         $formattedDefisit = "Rp " . number_format($defisit, 0, ',', '.');
+        $formattedRealisasi = "Rp " . number_format($realisasi, 0, ',', '.');
 
         $freqTag = $frekuensi ? " ({$frekuensi->getLabel()})" : '';
         $sub = $record->nama_sub_kegiatan ?: '';
 
+        $infoDefisit = "Defisit LPJ: {$formattedDefisit}";
+        if ($realisasi > 0) {
+            $infoDefisit .= " (Realisasi: {$formattedRealisasi})";
+        }
+
         if ($frekuensi && $frekuensi->isMultiTanggal()) {
             $periodeText = ($sub && $sub !== $kegiatan) ? " [{$sub}]" : '';
-            return "【{$unit}】 {$kegiatan}{$periodeText}{$freqTag}  ▸  📅 {$jadwal}  ▸  Defisit LPJ: {$formattedDefisit}";
+            return "【{$unit}】 {$kegiatan}{$periodeText}{$freqTag}  ▸  📅 {$jadwal}  ▸  {$infoDefisit}";
         }
 
         $subText = ($sub && $sub !== $kegiatan) ? " [{$sub}]" : '';
-        return "【{$unit}】 {$kegiatan}{$subText}{$freqTag}  ▸  📅 {$jadwal}  ▸  Defisit LPJ: {$formattedDefisit}";
+        return "【{$unit}】 {$kegiatan}{$subText}{$freqTag}  ▸  📅 {$jadwal}  ▸  {$infoDefisit}";
     }
 
     /**
@@ -220,11 +252,14 @@ class EventTargetPickerHelper
         $budgetCair = LpjBudgetHelper::calculateTotalAnggaran($record);
         $realisasi = LpjBudgetHelper::calculateTotalRealisasi($record);
         $hasLpj = $record->approvalLpj !== null;
+        $realisasiCount = $record->realisasiAnggaran?->count() ?? 0;
+        $isCicilLpj = $realisasiCount > 0;
+
         $lpjStatus = StatusApprovalProposal::fromValue($record->approvalLpj?->status_approved);
         $lpjStatusText = $hasLpj
             ? ($lpjStatus?->getLabel() ?? 'LPJ Tersedia')
-            : 'Belum Ada LPJ';
-        $lpjColor = $hasLpj ? ($lpjStatus?->getColor() ?? 'info') : 'gray';
+            : ($isCicilLpj ? "Cicil LPJ ({$realisasiCount} item)" : 'Belum Ada LPJ');
+        $lpjColor = $hasLpj ? ($lpjStatus?->getColor() ?? 'info') : ($isCicilLpj ? 'warning' : 'gray');
         $lpjBadgeStyle = $colorStyles[$lpjColor] ?? $colorStyles['gray'];
 
         $fmt = fn($val) => "Rp " . number_format((float)$val, 0, ',', '.');
