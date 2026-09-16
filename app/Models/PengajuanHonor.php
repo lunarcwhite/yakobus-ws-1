@@ -15,6 +15,7 @@ class PengajuanHonor extends Model
         'bulan',
         'id_employee',
         'nama_employee',
+        'jenis_pelatih',
         'id_organization',
         'unit',
         'kegiatan',
@@ -317,5 +318,34 @@ class PengajuanHonor extends Model
     public function rekapHonorPerOrang()
     {
         return $this->belongsTo(RekapHonorPerOrang::class, 'rekap_honor_per_orang_id');
+    }
+
+    /**
+     * Tentukan apakah pengajuan honor ini berkategori Eksternal (OUT).
+     * Menghormati jenis_pelatih dari WS-2 jika ada ('Eksternal' vs 'Internal').
+     * Fallback ke master pegawai (PKS / PKH) atau null employee.
+     */
+    public function isEksternal(): bool
+    {
+        if (filled($this->jenis_pelatih)) {
+            return strcasecmp(trim($this->jenis_pelatih), 'Eksternal') === 0;
+        }
+
+        $emp = $this->employee ?? $this->rekapHonorPerOrang?->employee;
+        $empId = $this->id_employee ?? $this->rekapHonorPerOrang?->id_employee;
+
+        if (empty($empId)) {
+            return true;
+        }
+
+        return $emp?->isEksternal() ?? true;
+    }
+
+    /**
+     * Tentukan apakah pengajuan honor ini berkategori Internal (IN).
+     */
+    public function isInternal(): bool
+    {
+        return !$this->isEksternal();
     }
 }

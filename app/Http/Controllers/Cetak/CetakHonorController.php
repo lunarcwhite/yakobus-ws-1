@@ -77,11 +77,11 @@ class CetakHonorController extends Controller
         // Filter by IN / OUT category
         if ($filterInOut === 'IN') {
             $records = $records->filter(function ($item) {
-                return !empty($item->id_employee) && !($item->employee?->isEksternal() ?? false);
+                return $item->isInternal();
             });
         } elseif ($filterInOut === 'OUT') {
             $records = $records->filter(function ($item) {
-                return empty($item->id_employee) || ($item->employee?->isEksternal() ?? true);
+                return $item->isEksternal();
             });
         }
 
@@ -120,16 +120,12 @@ class CetakHonorController extends Controller
                 $rekap = $first->rekapHonorPerOrang;
                 $rekapName = $rekap?->nama;
                 $rawName = filled($rekapName) ? $rekapName : ($first->nama_employee ?? $first->employee?->nama ?? '');
-                $inOutList = $group->map(function ($item) use ($rekap) {
-                    $emp = $item->employee ?? $rekap?->employee;
-                    $empId = $item->id_employee ?? $rekap?->id_employee;
-                    $isEksternal = empty($empId) || ($emp?->isEksternal() ?? true);
-                    return $isEksternal ? 'OUT' : 'IN';
+                $inOutList = $group->map(function ($item) {
+                    return $item->isEksternal() ? 'OUT' : 'IN';
                 })->unique()->values()->implode(', ');
 
                 $firstEmpId = $first->id_employee ?? $rekap?->id_employee;
-                $firstEmp = $first->employee ?? $rekap?->employee;
-                $firstIsInternal = !empty($firstEmpId) && !($firstEmp?->isEksternal() ?? false);
+                $firstIsInternal = $first->isInternal();
 
                 return (object)[
                     'id_employee' => $firstEmpId,
@@ -158,8 +154,7 @@ class CetakHonorController extends Controller
                 $first = $group->first();
                 $penerimaList = $group->pluck('nama_employee')->unique()->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', ');
                 $inOutList = $group->map(function ($item) {
-                    $isEksternal = empty($item->id_employee) || ($item->employee?->isEksternal() ?? true);
-                    return $isEksternal ? 'OUT' : 'IN';
+                    return $item->isEksternal() ? 'OUT' : 'IN';
                 })->unique()->values()->implode(', ');
 
                 return (object)[

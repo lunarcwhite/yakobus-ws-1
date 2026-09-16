@@ -110,6 +110,12 @@ class BinaPrestasiAkademikHonorImporter
 
                 $employee = CoachNameParser::findEmployee($allEmployees, $namaPelatih, $pelatihId);
 
+                // Ambil jenis_pelatih dari data pelatih di API (Internal / Eksternal)
+                $jenisPelatih = data_get($row, 'pelatih.jenis');
+                $isInternal = filled($jenisPelatih)
+                    ? (strcasecmp(trim($jenisPelatih), 'Internal') === 0)
+                    : ($employee && $employee->isInternal());
+
                 foreach ($row['detail_pertemuan'] ?? [] as $detail) {
                     $monitoringId = $detail['monitoring_id'] ?? null;
                     $tanggal = $detail['tanggal'] ?? null;
@@ -127,7 +133,10 @@ class BinaPrestasiAkademikHonorImporter
                         continue;
                     }
 
-                    $transport = (bool) data_get($row, 'pelatih.transport', false);
+                    $transport = isset($row['pelatih']['transport']) 
+                        ? (bool) $row['pelatih']['transport'] 
+                        : (! $isInternal);
+
                     $hasTransportEkskur = isset($transportMapEkskur["{$pelatihId}_{$tanggal}"]);
                     $bpaIds = $transportMapBpa["{$pelatihId}_{$tanggal}"] ?? [];
                     $hasTransportBpa = !empty(array_diff($bpaIds, $existing ? [$existing->id] : []));
@@ -151,7 +160,7 @@ class BinaPrestasiAkademikHonorImporter
 
                     $assignTransport = $transport && ! $hasTransport;
 
-                    $honor = HonorBinaPrestasiAkademik::updateOrCreate($matchAttributes, [
+                    $honorPayload = [
                         'bp_id' => $row['bp_id'],
                         'bp_kelas_id' => $row['bp_kelas_id'] ?? null,
                         'unit_api_id' => $unitId,
@@ -169,14 +178,19 @@ class BinaPrestasiAkademikHonorImporter
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                         'jam_mulai' => $detail['jam_mulai'] ?? null,
                         'jam_selesai' => $detail['jam_selesai'] ?? null,
-                    ]);
+                    ];
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('honor_bina_prestasi_akademik', 'jenis_pelatih')) {
+                        $honorPayload['jenis_pelatih'] = $jenisPelatih;
+                    }
+
+                    $honor = HonorBinaPrestasiAkademik::updateOrCreate($matchAttributes, $honorPayload);
                     $seen[] = $honor->id;
 
                     if ($assignTransport) {
                         $transportMapBpa["{$pelatihId}_{$tanggal}"][] = $honor->id;
                     }
 
-                    $honor->pengajuanHonor()->update([
+                    $pengajuanPayload = [
                         'bulan' => (string) $meetingTargetMonth,
                         'tahun' => $meetingTargetYear,
                         'transport' => $assignTransport,
@@ -186,7 +200,12 @@ class BinaPrestasiAkademikHonorImporter
                         'approved_at' => null,
                         'rejected_at' => null,
                         'catatan' => null,
-                    ]);
+                    ];
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
+                        $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
+                    }
+
+                    $honor->pengajuanHonor()->update($pengajuanPayload);
                     $count++;
                 }
             }

@@ -470,6 +470,55 @@ Perintah ini otomatis:
 
 ---
 
+## 7.2 Klasifikasi Pelatih: Internal vs Eksternal (IN / OUT) & Integrasi WS-2
+
+Aplikasi menerapkan arsitektur terintegrasi (**Opsi B Terintegrasi**) untuk menentukan status **Internal (IN)** atau **Eksternal (OUT)** serta hak uang transport pelatih:
+
+```
+Payload Presensi WS-2 ──> 'pelatih.jenis' ('Internal'/'Eksternal')
+                           │
+                           ├──> Disimpan di Tabel Sumber (`honor`, `honor_bp...`, `honor_pm`)
+                           │
+                           └──> Diteruskan ke Kolom Terindeks `pengajuan_honors.jenis_pelatih`
+                                 │
+                                 ├──> RekapHonorPerOrang: getInOutAttribute()
+                                 ├──> RekapHonorPerUnit: Aggregasi SQL in_amount & out_amount
+                                 └──> CetakHonorController: Filter & grouping IN/OUT
+```
+
+### A. Format Payload Presensi WS-2
+Payload dari WS-2 (*Ekskur*, *Bina Prestasi*, dan *Pendalaman Materi*) mengirimkan objek pelatih/guru dengan atribut `jenis` dan `transport`:
+```json
+"pelatih": {
+  "id": "31a2f700-d7ca-4d94-83a0-8a212c7b30de",
+  "nama_pelatih": "Yohanna Margaretha",
+  "jenis": "Internal",
+  "transport": false
+}
+```
+
+### B. Hierarki Penentuan Status Internal vs Eksternal
+1. **Prioritas Utama (Data WS-2)**:
+   - Jika kolom `pengajuan_honors.jenis_pelatih` terisi:
+     - `'Internal'` $\rightarrow$ **IN** (Internal Yayasan).
+     - `'Eksternal'` $\rightarrow$ **OUT** (Eksternal).
+2. **Fallback Otomatis (Data Master Pegawai Lokal)**:
+   - Jika `jenis_pelatih` bernilai `null` (misalnya data historis atau kegiatan internal *Non-Ekskur*):
+     - Jika `id_employee` kosong $\rightarrow$ **OUT**.
+     - Jika `id_employee` terdaftar di tabel `employee`, evaluasi ikatan kerja:
+       - Status ikatan kerja kontrak pihak luar: `employment_status IN ('PKS', 'PKH')` $\rightarrow$ **OUT**.
+       - Status ikatan kerja yayasan lainnya $\rightarrow$ **IN**.
+3. **Sentralisasi Logika pada Model `PengajuanHonor`**:
+   - Disediakan method pembantu `$record->isEksternal(): bool` dan `$record->isInternal(): bool`.
+
+### C. Hak Uang Transport
+- Jika API WS-2 mengirimkan flag boolean eksplisit pada `pelatih.transport` / `guru.transport`, nilai tersebut **dihormati sepenuhnya**.
+- Jika flag transport tidak dikirim oleh API (`null`), sistem menerapkan fallback cerdas:
+  - Pelatih berstatus **Internal** tidak menerima transport (`transport = false`).
+  - Pelatih berstatus **Eksternal** berhak menerima transport (`transport = true`, tetap tunduk pada aturan maksimal 1x per hari per tanggal di seluruh unit).
+
+---
+
 ## 8. Model & Relasi
 
 - **`HonorNonEkskur` (Tabel: `rincian_honor`)**: Riwayat data riil per-kegiatan internal (FK: `id_tanggal_pelaksanaan_kegiatan`, `id_anggaran_program_kerja`). Tidak menggunakan `monitoring_id`.

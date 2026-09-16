@@ -136,6 +136,15 @@ class PendalamanMateriHonorImporter
 
                 $employee = CoachNameParser::findEmployee($allEmployees, $namaPelatih, $pelatihId);
 
+                $jenisPelatih = data_get($row, 'guru.jenis') 
+                    ?? data_get($row, 'pelatih.jenis') 
+                    ?? data_get($row, 'guru.0.jenis')
+                    ?? data_get($row, 'jenis');
+
+                $isInternal = filled($jenisPelatih)
+                    ? (strcasecmp(trim($jenisPelatih), 'Internal') === 0)
+                    : ($employee && $employee->isInternal());
+
                 foreach ($row['detail_pertemuan'] ?? [] as $detail) {
                     $monitoringId = $detail['monitoring_id'] ?? null;
                     $tanggal = $detail['tanggal'] ?? null;
@@ -155,7 +164,12 @@ class PendalamanMateriHonorImporter
                         continue;
                     }
 
-                    $transport = (bool) (data_get($row, 'guru.transport') ?? data_get($row, 'pelatih.transport') ?? data_get($row, 'guru.0.transport', false));
+                    $hasTransportApi = data_get($row, 'guru.transport') 
+                        ?? data_get($row, 'pelatih.transport') 
+                        ?? data_get($row, 'guru.0.transport');
+                    $transport = ! is_null($hasTransportApi) 
+                        ? (bool) $hasTransportApi 
+                        : (! $isInternal);
                     $hasTransportOthers = isset($transportMapOthers["{$pelatihId}_{$tanggal}"]);
                     $pmIds = $transportMapPm["{$pelatihId}_{$tanggal}"] ?? [];
                     $hasTransportPm = !empty(array_diff($pmIds, $existing ? [$existing->id] : []));
@@ -179,7 +193,7 @@ class PendalamanMateriHonorImporter
 
                     $assignTransport = $transport && ! $hasTransport;
 
-                    $honor = HonorPendalamanMateri::updateOrCreate($matchAttributes, [
+                    $honorPayload = [
                         'pm_id' => $row['pm_id'],
                         'pm_kelas_id' => $row['pm_kelas_id'] ?? null,
                         'unit_api_id' => $unitId,
@@ -197,7 +211,12 @@ class PendalamanMateriHonorImporter
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                         'jam_mulai' => $detail['jam_mulai'] ?? null,
                         'jam_selesai' => $detail['jam_selesai'] ?? null,
-                    ]);
+                    ];
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('honor_pendalaman_materi', 'jenis_pelatih')) {
+                        $honorPayload['jenis_pelatih'] = $jenisPelatih;
+                    }
+
+                    $honor = HonorPendalamanMateri::updateOrCreate($matchAttributes, $honorPayload);
                     $seen[] = $honor->id;
 
                     if ($assignTransport) {
@@ -206,7 +225,7 @@ class PendalamanMateriHonorImporter
 
                     $pengajuan = $honor->pengajuanHonor;
                     if ($pengajuan) {
-                        $pengajuan->update([
+                        $pengajuanPayload = [
                             'bulan' => (string) $meetingTargetMonth,
                             'tahun' => $meetingTargetYear,
                             'transport' => $assignTransport,
@@ -216,7 +235,12 @@ class PendalamanMateriHonorImporter
                             'approved_at' => null,
                             'rejected_at' => null,
                             'catatan' => null,
-                        ]);
+                        ];
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
+                            $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
+                        }
+
+                        $pengajuan->update($pengajuanPayload);
                     }
 
                     $count++;

@@ -170,9 +170,16 @@ class EkskurHonorImporter
                 $employee = CoachNameParser::findEmployee($allEmployees, $guruNama, $pelatihId);
                 $idEmployee = $employee ? $employee->id : null;
 
-                // Ambil transport dari data pelatih di API, dengan fallback ke status internal real (ikatan kerja bukan PKS / PKH)
-                $isInternal = $employee && $employee->isInternal();
-                $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : (! $isInternal);
+                // Ambil jenis_pelatih dari data pelatih di API (Internal / Eksternal)
+                $jenisPelatih = data_get($row, 'pelatih.jenis');
+                $isInternal = filled($jenisPelatih)
+                    ? (strcasecmp(trim($jenisPelatih), 'Internal') === 0)
+                    : ($employee && $employee->isInternal());
+
+                // Ambil transport dari data pelatih di API, dengan fallback ke status internal
+                $transport = isset($row['pelatih']['transport'])
+                    ? (bool) $row['pelatih']['transport']
+                    : (! $isInternal);
 
                 $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
 
@@ -268,7 +275,7 @@ class EkskurHonorImporter
                         }
 
                         // Update the existing record (this is useful if status was reject_finance but now resubmitted)
-                        $existingLocal->update([
+                        $existingPayload = [
                             'bulan' => $meetingTargetMonth,
                             'ekstrakurikuler' => $row['ekstrakurikuler'],
                             'nama_program_api' => $row['ekstrakurikuler'],
@@ -285,18 +292,26 @@ class EkskurHonorImporter
                             'pelatih_id' => $pelatihId,
                             'jam_mulai' => $detail['jam_mulai'] ?? null,
                             'jam_selesai' => $detail['jam_selesai'] ?? null,
-                        ]);
+                        ];
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('honor', 'jenis_pelatih')) {
+                            $existingPayload['jenis_pelatih'] = $jenisPelatih;
+                        }
+                        $existingLocal->update($existingPayload);
 
                         $pengajuanHonor = $existingLocal->pengajuanHonor;
                         if ($pengajuanHonor) {
-                            $pengajuanHonor->update([
+                            $pengajuanPayload = [
                                 'transport' => $assignTransport,
                                 'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, // Reset back to pending for Finance review
                                 'submitted_at' => $submittedAt,
                                 'approved_ku_at' => $approvedKuAt,
                                 'approved_at' => null,
                                 'rejected_at' => null,
-                            ]);
+                            ];
+                            if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
+                                $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
+                            }
+                            $pengajuanHonor->update($pengajuanPayload);
                         }
 
                         $syncedCount++;
@@ -323,7 +338,7 @@ class EkskurHonorImporter
                         $transportTracker[$memKey] = true;
                     }
 
-                    $honor = HonorEkskur::create([
+                    $honorPayload = [
                         'bulan' => $meetingTargetMonth,
                         'ekstrakurikuler' => $row['ekstrakurikuler'],
                         'nama_program_api' => $row['ekstrakurikuler'],
@@ -341,7 +356,11 @@ class EkskurHonorImporter
                         'pelatih_id' => $pelatihId,
                         'jam_mulai' => $detail['jam_mulai'] ?? null,
                         'jam_selesai' => $detail['jam_selesai'] ?? null,
-                    ]);
+                    ];
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('honor', 'jenis_pelatih')) {
+                        $honorPayload['jenis_pelatih'] = $jenisPelatih;
+                    }
+                    $honor = HonorEkskur::create($honorPayload);
 
                     if ($assignTransport) {
                         if ($idEmployee) {
@@ -353,14 +372,18 @@ class EkskurHonorImporter
 
                     $pengajuanHonor = $honor->pengajuanHonor;
                     if ($pengajuanHonor) {
-                        $pengajuanHonor->update([
+                        $pengajuanPayload = [
                             'transport' => $assignTransport,
                             'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
                             'submitted_at' => $submittedAt,
                             'approved_ku_at' => $approvedKuAt,
                             'approved_at' => null,
                             'rejected_at' => null,
-                        ]);
+                        ];
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
+                            $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
+                        }
+                        $pengajuanHonor->update($pengajuanPayload);
                     }
 
                     $syncedCount++;

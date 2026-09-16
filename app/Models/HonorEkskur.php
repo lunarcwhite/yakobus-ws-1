@@ -25,6 +25,7 @@ class HonorEkskur extends Model
         'api_approval_status',
         'catatan_reject_api',
         'pelatih_id',
+        'jenis_pelatih',
         'jam_mulai',
         'jam_selesai',
     ];
@@ -64,7 +65,7 @@ class HonorEkskur extends Model
             $resolvedName = $model->employee?->nama ?? \App\Utils\Honor\CoachNameParser::clean($model->guru_pendukung_api);
             $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
 
-            $model->pengajuanHonor()->updateOrCreate([], [
+            $payload = [
                 'bulan' => $model->bulan,
                 'id_employee' => $model->id_employee,
                 'nama_employee' => $namaEmployee,
@@ -74,7 +75,13 @@ class HonorEkskur extends Model
                 'fee' => $model->fee,
                 'source' => 'Ekskur',
                 'tanggal' => $tanggal,
-            ]);
+            ];
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
+                $payload['jenis_pelatih'] = $model->jenis_pelatih;
+            }
+
+            $model->pengajuanHonor()->updateOrCreate([], $payload);
 
             \App\Utils\Cache\CacheStd::incrementEkskurHonorCacheVersion();
         });

@@ -239,6 +239,7 @@ beforeEach(function () {
         $table->unsignedBigInteger('id_employee')->nullable();
         $table->string('pelatih_id')->nullable();
         $table->string('nama_pelatih')->nullable();
+        $table->string('jenis_pelatih')->nullable();
         $table->string('nama_kegiatan');
         $table->string('nama_kelas')->nullable();
         $table->date('tanggal_pertemuan');
@@ -262,6 +263,7 @@ beforeEach(function () {
         $table->unsignedBigInteger('id_employee')->nullable();
         $table->string('pelatih_id')->nullable();
         $table->string('nama_pelatih')->nullable();
+        $table->string('jenis_pelatih')->nullable();
         $table->string('nama_kegiatan');
         $table->string('nama_kelas')->nullable();
         $table->date('tanggal_pertemuan');
@@ -288,6 +290,7 @@ beforeEach(function () {
         $table->string('bulan')->nullable();
         $table->unsignedBigInteger('id_employee')->nullable();
         $table->string('nama_employee')->nullable();
+        $table->string('jenis_pelatih')->nullable();
         $table->unsignedBigInteger('id_organization')->nullable();
         $table->string('unit')->nullable();
         $table->string('kegiatan')->nullable();
