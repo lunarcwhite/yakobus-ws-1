@@ -736,6 +736,88 @@ test('CetakHonorController monthly filter prioritizes PengajuanHonor bulan colum
         ->and($person7->kegiatan_list)->not->toContain('Pramuka Agustus');
 });
 
+test('CetakHonorController filters by source / tipe correctly', function () {
+    $emp = Employee::create(['nama' => 'PELATIH MULTI SOURCE', 'unit' => 'SMP']);
+
+    PengajuanHonor::create([
+        'bulan' => '8',
+        'tahun' => 2026,
+        'unit' => 'SMP',
+        'id_employee' => $emp->id,
+        'nama_employee' => 'PELATIH MULTI SOURCE',
+        'kegiatan' => 'Kegiatan Non-Ekskur',
+        'source' => 'Non-Ekskur',
+        'fee' => 150000,
+        'transport' => false,
+        'total_amount' => 150000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    PengajuanHonor::create([
+        'bulan' => '8',
+        'tahun' => 2026,
+        'unit' => 'SMP',
+        'id_employee' => $emp->id,
+        'nama_employee' => 'PELATIH MULTI SOURCE',
+        'kegiatan' => 'Kegiatan Ekskur',
+        'source' => 'Ekskur',
+        'fee' => 200000,
+        'transport' => false,
+        'total_amount' => 200000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $superAdmin = User::create(['name' => 'Admin Source Filter', 'email' => 'admin_source@test.com', 'password' => bcrypt('password')]);
+    \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $superAdmin->assignRole('SUPER_ADMIN');
+    $this->actingAs($superAdmin);
+
+    $controller = new CetakHonorController();
+
+    // 1. Filter source = 'Ekskur' (per-individu)
+    $reqEkskur = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '8',
+        'source' => 'Ekskur',
+    ]);
+    $viewEkskur = $controller->cetakRekap($reqEkskur);
+    $recordsEkskur = $viewEkskur->getData()['records'];
+
+    expect($recordsEkskur)->toHaveCount(1)
+        ->and($recordsEkskur->first()->kegiatan_list)->toBe('Kegiatan Ekskur')
+        ->and($recordsEkskur->first()->source_list)->toBe('Ekskur')
+        ->and($recordsEkskur->first()->grand_total)->toBe(200000.0);
+
+    // 2. Filter source = 'Non-Ekskur' (per-kegiatan)
+    $reqNonEkskur = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-kegiatan',
+        'bulan' => '8',
+        'source' => 'Non-Ekskur',
+    ]);
+    $viewNonEkskur = $controller->cetakRekap($reqNonEkskur);
+    $recordsNonEkskur = $viewNonEkskur->getData()['records'];
+
+    expect($recordsNonEkskur)->toHaveCount(1)
+        ->and($recordsNonEkskur->first()->kegiatan)->toBe('Kegiatan Non-Ekskur')
+        ->and($recordsNonEkskur->first()->source)->toBe('Non-Ekskur')
+        ->and($recordsNonEkskur->first()->grand_total)->toBe(150000.0);
+
+    // 3. Filter source = 'all' (per-individu combines both)
+    $reqAll = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '8',
+        'source' => 'all',
+    ]);
+    $viewAll = $controller->cetakRekap($reqAll);
+    $recordsAll = $viewAll->getData()['records'];
+
+    expect($recordsAll)->toHaveCount(1)
+        ->and($recordsAll->first()->source_list)->toContain('Non-Ekskur')
+        ->and($recordsAll->first()->source_list)->toContain('Ekskur')
+        ->and($recordsAll->first()->grand_total)->toBe(350000.0);
+});
+
+
 
 
 

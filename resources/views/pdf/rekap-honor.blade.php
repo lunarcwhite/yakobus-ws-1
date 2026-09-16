@@ -200,7 +200,7 @@
         <div class="header-text">
             <h3>YAYASAN SANTO YAKOBUS</h3>
             <h4>REKAPITULASI LAPORAN HONOR {{ $format === 'per-individu' ? 'PER INDIVIDU' : 'PER KEGIATAN' }}</h4>
-            <p>UNIT: {{ $unit }} | BULAN: {{ $bulan }} | STATUS: {{ $status ?? 'Semua' }} | KATEGORI: {{ $in_out ?? 'Semua' }}</p>
+            <p>UNIT: {{ $unit }} | BULAN: {{ $bulan }} | STATUS: {{ $status ?? 'Semua' }} | KATEGORI: {{ $in_out ?? 'Semua' }} | TIPE: {{ $sumber ?? 'Semua' }}</p>
         </div>
     </div>
 
@@ -237,7 +237,12 @@
                         <td class="text-left" style="font-weight: bold;">{{ !empty($record->nama_employee) ? strtoupper($record->nama_employee) : '-' }}</td>
                         <td class="text-center" style="font-weight: bold;">{{ $record->in_out ?? '-' }}</td>
                         <td class="text-center">{{ \App\Enums\Bulan::fromInt((int)$record->bulan) }}</td>
-                        <td class="text-left">{{ $record->kegiatan_list ?? '-' }}</td>
+                        <td class="text-left">
+                            {{ $record->kegiatan_list ?? '-' }}
+                            @if(!empty($record->source_list) && $record->source_list !== '-')
+                                <br><span style="font-size: 8px; color: #555;">Tipe: {{ $record->source_list }}</span>
+                            @endif
+                        </td>
                         <td class="text-right">Rp {{ number_format($record->total_fee, 0, ',', '.') }}</td>
                         <td class="text-right">Rp {{ number_format($record->total_transport, 0, ',', '.') }}</td>
                         <td class="text-right" style="font-weight: bold;">Rp {{ number_format($record->grand_total, 0, ',', '.') }}</td>
@@ -289,7 +294,12 @@
                     <tr>
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td>{{ $record->unit ?? '-' }}</td>
-                        <td class="text-left" style="font-weight: bold;">{{ $record->kegiatan ?? '-' }}</td>
+                        <td class="text-left" style="font-weight: bold;">
+                            {{ $record->kegiatan ?? '-' }}
+                            @if(!empty($record->source) && $record->source !== '-')
+                                <br><span style="font-size: 8px; font-weight: normal; color: #555;">Tipe: {{ $record->source }}</span>
+                            @endif
+                        </td>
                         <td class="text-center" style="font-weight: bold;">{{ $record->in_out ?? '-' }}</td>
                         <td class="text-center">{{ $record->tanggal }}</td>
                         <td class="text-center">{{ $record->jumlah_penerima ?? 0 }}</td>
