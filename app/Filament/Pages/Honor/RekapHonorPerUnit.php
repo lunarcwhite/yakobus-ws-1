@@ -64,13 +64,13 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                 'pengajuan_honors.unit',
                 DB::raw("SUM(CASE 
                     WHEN pengajuan_honors.id_employee IS NOT NULL 
-                         AND UPPER(TRIM(COALESCE(employee.unit, ''))) != 'EKSTERNAL' 
+                         AND UPPER(TRIM(COALESCE(employee.employment_status, ''))) NOT IN ('PKS', 'PKH') 
                     THEN pengajuan_honors.total_amount 
                     ELSE 0 
                 END) as in_amount"),
                 DB::raw("SUM(CASE 
                     WHEN pengajuan_honors.id_employee IS NULL 
-                         OR UPPER(TRIM(COALESCE(employee.unit, ''))) = 'EKSTERNAL' 
+                         OR UPPER(TRIM(COALESCE(employee.employment_status, ''))) IN ('PKS', 'PKH') 
                     THEN pengajuan_honors.total_amount 
                     ELSE 0 
                 END) as out_amount"),

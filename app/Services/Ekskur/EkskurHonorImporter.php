@@ -170,8 +170,8 @@ class EkskurHonorImporter
                 });
                 $idEmployee = $employee ? $employee->id : null;
 
-                // Ambil transport dari data pelatih di API, dengan fallback ke status internal real (bukan EKSTERNAL)
-                $isInternal = $employee && strtoupper(trim((string)$employee->unit)) !== 'EKSTERNAL';
+                // Ambil transport dari data pelatih di API, dengan fallback ke status internal real (ikatan kerja bukan PKS / PKH)
+                $isInternal = $employee && $employee->isInternal();
                 $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : (! $isInternal);
 
                 $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;

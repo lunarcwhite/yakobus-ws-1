@@ -72,8 +72,8 @@ class RekapHonorPerOrang extends Model
 
     /**
      * Get the IN/OUT category for this rekap.
-     * IN: Internal Yayasan (id_employee exists and employee.unit != 'EKSTERNAL')
-     * OUT: External (id_employee is null, or employee.unit == 'EKSTERNAL', or pelatih_id)
+     * IN: Internal Yayasan (id_employee exists and employee.employment_status not in ['PKS', 'PKH'])
+     * OUT: External (id_employee is null, or employee.employment_status in ['PKS', 'PKH'], or pelatih_id)
      * If mixed across pengajuan honor: "IN, OUT"
      */
     public function getInOutAttribute(): string
@@ -89,15 +89,14 @@ class RekapHonorPerOrang extends Model
                 return 'OUT';
             }
 
-            $empUnit = strtoupper(trim((string)($emp?->unit ?? '')));
-            return ($empUnit === 'EKSTERNAL') ? 'OUT' : 'IN';
+            return ($emp && $emp->isEksternal()) ? 'OUT' : 'IN';
         })->unique()->values();
 
         if ($types->isNotEmpty()) {
             return $types->implode(', ');
         }
 
-        if ($this->employee && strtoupper(trim((string)$this->employee->unit)) === 'EKSTERNAL') {
+        if ($this->employee && $this->employee->isEksternal()) {
             return 'OUT';
         }
 

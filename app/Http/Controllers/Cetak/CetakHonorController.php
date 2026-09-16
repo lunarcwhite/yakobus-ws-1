@@ -77,13 +77,11 @@ class CetakHonorController extends Controller
         // Filter by IN / OUT category
         if ($filterInOut === 'IN') {
             $records = $records->filter(function ($item) {
-                $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
-                return !empty($item->id_employee) && $empUnit !== 'EKSTERNAL';
+                return !empty($item->id_employee) && !($item->employee?->isEksternal() ?? false);
             });
         } elseif ($filterInOut === 'OUT') {
             $records = $records->filter(function ($item) {
-                $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
-                return empty($item->id_employee) || $empUnit === 'EKSTERNAL';
+                return empty($item->id_employee) || ($item->employee?->isEksternal() ?? true);
             });
         }
 
@@ -125,15 +123,13 @@ class CetakHonorController extends Controller
                 $inOutList = $group->map(function ($item) use ($rekap) {
                     $emp = $item->employee ?? $rekap?->employee;
                     $empId = $item->id_employee ?? $rekap?->id_employee;
-                    $empUnit = strtoupper(trim((string)($emp?->unit ?? '')));
-                    $isEksternal = empty($empId) || $empUnit === 'EKSTERNAL';
+                    $isEksternal = empty($empId) || ($emp?->isEksternal() ?? true);
                     return $isEksternal ? 'OUT' : 'IN';
                 })->unique()->values()->implode(', ');
 
                 $firstEmpId = $first->id_employee ?? $rekap?->id_employee;
                 $firstEmp = $first->employee ?? $rekap?->employee;
-                $firstEmpUnit = strtoupper(trim((string)($firstEmp?->unit ?? '')));
-                $firstIsInternal = !empty($firstEmpId) && $firstEmpUnit !== 'EKSTERNAL';
+                $firstIsInternal = !empty($firstEmpId) && !($firstEmp?->isEksternal() ?? false);
 
                 return (object)[
                     'id_employee' => $firstEmpId,
@@ -162,8 +158,7 @@ class CetakHonorController extends Controller
                 $first = $group->first();
                 $penerimaList = $group->pluck('nama_employee')->unique()->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', ');
                 $inOutList = $group->map(function ($item) {
-                    $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
-                    $isEksternal = empty($item->id_employee) || $empUnit === 'EKSTERNAL';
+                    $isEksternal = empty($item->id_employee) || ($item->employee?->isEksternal() ?? true);
                     return $isEksternal ? 'OUT' : 'IN';
                 })->unique()->values()->implode(', ');
 

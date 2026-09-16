@@ -61,6 +61,7 @@ beforeEach(function () {
         $table->id();
         $table->string('nama');
         $table->string('unit')->nullable();
+        $table->string('employment_status')->nullable();
         $table->timestamps();
     });
 
@@ -430,7 +431,7 @@ test('RekapHonorMatcher aggregates 3 units in same month and keeps different mon
 
 test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed IN, OUT', function () {
     $empInternal = Employee::create(['nama' => 'GURU INTERNAL', 'unit' => 'SMP']);
-    $empEksternal = Employee::create(['nama' => 'PELATIH EKSTERNAL TERDAFTAR', 'unit' => 'EKSTERNAL']);
+    $empEksternal = Employee::create(['nama' => 'PELATIH EKSTERNAL TERDAFTAR', 'unit' => 'SMP', 'employment_status' => 'PKS']);
     $empMulti = Employee::create(['nama' => 'ORANG MULTI SUMBER', 'unit' => 'SMA']);
 
     // 1. IN only (guru internal, transport = false)
@@ -467,7 +468,7 @@ test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed
     ]);
     expect($rOutNoTransport->fresh()->in_out)->toBe('OUT');
 
-    // 3. OUT only (pelatih eksternal yang terdaftar di employee dengan unit = EKSTERNAL)
+    // 3. OUT only (pelatih eksternal yang terdaftar di employee dengan employment_status = PKS)
     $rOutEmpEksternal = RekapHonorPerOrang::create([
         'bulan' => 8,
         'nama' => 'PELATIH EKSTERNAL TERDAFTAR',
@@ -544,7 +545,7 @@ test('CetakHonorController allows previewing unapproved pending honor before fin
 
 test('CetakHonorController correctly maps IN and OUT for internal and external teachers', function () {
     $empInternal = Employee::create(['nama' => 'BUDI SANTOSO', 'unit' => 'SMP']);
-    $empEksternal = Employee::create(['nama' => 'COACH ALEX', 'unit' => 'EKSTERNAL']);
+    $empEksternal = Employee::create(['nama' => 'COACH ALEX', 'unit' => 'SD', 'employment_status' => 'PKS']);
 
     PengajuanHonor::create([
         'bulan' => 8,
@@ -565,7 +566,7 @@ test('CetakHonorController correctly maps IN and OUT for internal and external t
         'unit' => 'SD',
         'kegiatan' => 'Ekskul Basket',
         'fee' => 150000,
-        'transport' => false, // No transport, but unit = EKSTERNAL -> must be OUT
+        'transport' => false, // No transport, but employment_status = PKS -> must be OUT
         'total_amount' => 150000,
         'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
     ]);
@@ -592,7 +593,7 @@ test('CetakHonorController correctly maps IN and OUT for internal and external t
 
 test('CetakHonorController filters by in_out = IN and returns only internal employees', function () {
     $empInternal = Employee::create(['nama' => 'GURU INTERNAL', 'unit' => 'SMP']);
-    $empEksternal = Employee::create(['nama' => 'PELATIH LUAR', 'unit' => 'EKSTERNAL']);
+    $empEksternal = Employee::create(['nama' => 'PELATIH LUAR', 'unit' => 'SMP', 'employment_status' => 'PKH']);
 
     PengajuanHonor::create([
         'bulan' => 8,

@@ -312,8 +312,8 @@ Seluruh modul honor yang bersumber dari WS-2 (*Ekskur*, *Bina Prestasi Akademik*
 - Menampilkan total uang **In** (tanpa transport / internal), **Out** (dengan transport / eksternal), dan **Grand Total** dikelompokkan per **Bulan** dan **Unit**.
 - **Cakupan Pra-Approval & Pasca-Approval**: Mengagregasi pengajuan `pengajuan_honors` berstatus `DIAPPROVE_KEPALA_UNIT` (*Pending Finance*) dan `DIAPPROVE_FINANCE` (*Approved Finance*), sehingga Keuangan dapat memantau estimasi total honor per unit **sebelum** menekan tombol Approve.
 - **Klasifikasi IN / OUT**:
-  - **IN** (*Internal*): `SUM(CASE WHEN pengajuan_honors.id_employee IS NOT NULL AND UPPER(TRIM(COALESCE(emp.unit, ''))) != 'EKSTERNAL' THEN pengajuan_honors.total_amount ELSE 0 END)` — honor pegawai/guru internal yayasan.
-  - **OUT** (*External*): `SUM(CASE WHEN pengajuan_honors.id_employee IS NULL OR UPPER(TRIM(COALESCE(emp.unit, ''))) = 'EKSTERNAL' OR pengajuan_honors.source IN ('Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik') THEN pengajuan_honors.total_amount ELSE 0 END)` — honor + uang transport pelatih/tenaga eksternal (termasuk bila terdaftar di tabel `employee` dengan unit `EKSTERNAL` atau tidak menerima uang transport karena batasan 1x per hari).
+  - **IN** (*Internal*): `SUM(CASE WHEN pengajuan_honors.id_employee IS NOT NULL AND UPPER(TRIM(COALESCE(emp.employment_status, ''))) NOT IN ('PKS', 'PKH') THEN pengajuan_honors.total_amount ELSE 0 END)` — honor pegawai/guru internal yayasan.
+  - **OUT** (*External*): `SUM(CASE WHEN pengajuan_honors.id_employee IS NULL OR UPPER(TRIM(COALESCE(emp.employment_status, ''))) IN ('PKS', 'PKH') THEN pengajuan_honors.total_amount ELSE 0 END)` — honor + uang transport pelatih/tenaga eksternal (termasuk bila terdaftar di tabel `employee` dengan ikatan kerja `PKS` atau `PKH` atau tidak menerima uang transport karena batasan 1x per hari).
   - **Total**: `SUM(total_amount)` = $In + Out$.
 - **Pengurutan Kalender Akademik (Juli s/d Juni)**: Pengelompokan bulan dan sorting kolom bulan diurutkan secara tahun ajaran menggunakan ekspresi SQL:
   $$\text{CASE WHEN } (bulan + 0) \ge 7 \text{ THEN } (bulan + 0) - 6 \text{ ELSE } (bulan + 0) + 6 \text{ END ASC}$$
@@ -329,8 +329,8 @@ Seluruh modul honor yang bersumber dari WS-2 (*Ekskur*, *Bina Prestasi Akademik*
 - **Kolom Dinamis**:
   - **Unit (`unit_list`)**: Menampilkan seluruh unit asal secara dinamis (contoh: `SMP, SMA`).
   - **IN / OUT**: Menampilkan badge kategori person:
-    - **`IN`**: Pegawai/guru internal yayasan (`employee.unit != 'EKSTERNAL'`).
-    - **`OUT`**: Pelatih/tenaga eksternal (`pelatih_id`, `id_employee` null, atau `employee.unit = 'EKSTERNAL'`), terlepas dari apakah menerima transport atau tidak.
+    - **`IN`**: Pegawai/guru internal yayasan (`employment_status` bukan `PKS`/`PKH`).
+    - **`OUT`**: Pelatih/tenaga eksternal (`pelatih_id`, `id_employee` null, atau `employment_status` bernilai `PKS`/`PKH`), terlepas dari apakah menerima transport atau tidak.
     - **`IN, OUT`**: Pegawai internal yang memiliki gabungan pengajuan internal dan pengajuan melatih luar dalam bulan yang sama.
 - **Sorting Default**: Diurutkan secara alfabetis berdasarkan `nama` Ascending (`->defaultSort('nama', 'asc')`).
 - **Filter**: Filter Nama, Bulan, Unit (multi-unit aware), IN / OUT, dan Status Pembayaran.

@@ -129,10 +129,13 @@ class PengajuanHonor extends Model
 
                 if ($startYear && $endYear && $schemaFlags['hasTahun']) {
                     $closure = function ($sub) use ($startYear, $endYear) {
-                        $sub->whereNotIn('honorable_type', [
-                            \App\Models\HonorNonEkskur::class,
-                            \App\Models\HonorEkskur::class,
-                        ])->where(function ($yearQuery) use ($startYear, $endYear) {
+                        $sub->where(function ($typeQ) {
+                            $typeQ->whereNull('honorable_type')
+                                ->orWhereNotIn('honorable_type', [
+                                    \App\Models\HonorNonEkskur::class,
+                                    \App\Models\HonorEkskur::class,
+                                ]);
+                        })->where(function ($yearQuery) use ($startYear, $endYear) {
                             $yearQuery->where(function ($w) use ($startYear) {
                                 $w->where('tahun', $startYear)
                                   ->whereIn('bulan', ['7', '8', '9', '10', '11', '12', 7, 8, 9, 10, 11, 12]);

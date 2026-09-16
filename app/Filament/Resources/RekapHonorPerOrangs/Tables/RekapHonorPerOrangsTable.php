@@ -197,12 +197,12 @@ class RekapHonorPerOrangsTable
                                 $q->where(function ($sub) {
                                     $sub->whereNotNull('id_employee')
                                         ->whereHas('employee', function ($empQ) {
-                                            $empQ->whereRaw("UPPER(TRIM(COALESCE(unit, ''))) != 'EKSTERNAL'");
+                                            $empQ->whereRaw("UPPER(TRIM(COALESCE(employment_status, ''))) NOT IN ('PKS', 'PKH')");
                                         });
                                 })->orWhereHas('pengajuanHonor', function ($subPh) {
                                     $subPh->whereNotNull('id_employee')
                                         ->whereHas('employee', function ($empQ) {
-                                            $empQ->whereRaw("UPPER(TRIM(COALESCE(unit, ''))) != 'EKSTERNAL'");
+                                            $empQ->whereRaw("UPPER(TRIM(COALESCE(employment_status, ''))) NOT IN ('PKS', 'PKH')");
                                         });
                                 });
                             });
@@ -212,13 +212,13 @@ class RekapHonorPerOrangsTable
                                 $q->whereNull('id_employee')
                                     ->orWhereNotNull('pelatih_id')
                                     ->orWhereHas('employee', function ($empQ) {
-                                        $empQ->whereRaw("UPPER(TRIM(COALESCE(unit, ''))) = 'EKSTERNAL'");
+                                        $empQ->whereRaw("UPPER(TRIM(COALESCE(employment_status, ''))) IN ('PKS', 'PKH')");
                                     })
                                     ->orWhereHas('pengajuanHonor', function ($subPh) {
                                         $subPh->whereNull('id_employee')
                                             ->orWhereNotNull('pelatih_id')
                                             ->orWhereHas('employee', function ($empQ) {
-                                                $empQ->whereRaw("UPPER(TRIM(COALESCE(unit, ''))) = 'EKSTERNAL'");
+                                                $empQ->whereRaw("UPPER(TRIM(COALESCE(employment_status, ''))) IN ('PKS', 'PKH')");
                                             });
                                     });
                             });

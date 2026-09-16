@@ -51,6 +51,7 @@ beforeEach(function () {
         $table->id();
         $table->string('nama')->nullable();
         $table->string('unit')->nullable();
+        $table->string('employment_status')->nullable();
         $table->timestamps();
     });
 
@@ -176,7 +177,7 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
     $empSMA = \App\Models\Employee::create(['nama' => 'GURU SMA', 'unit' => 'SMA']);
     $empSMP = \App\Models\Employee::create(['nama' => 'GURU SMP', 'unit' => 'SMP']);
     $empTK = \App\Models\Employee::create(['nama' => 'GURU TK', 'unit' => 'TK']);
-    $empEksternal = \App\Models\Employee::create(['nama' => 'PELATIH EKSTERNAL DI SD', 'unit' => 'EKSTERNAL']);
+    $empEksternal = \App\Models\Employee::create(['nama' => 'PELATIH EKSTERNAL DI SD', 'unit' => 'SD', 'employment_status' => 'PKS']);
 
     // Create pengajuan honor records for different months and units
     PengajuanHonor::create([
@@ -254,13 +255,13 @@ test('subquery aggregates in_amount, out_amount, and total_amount accurately and
             'pengajuan_honors.unit',
             DB::raw("SUM(CASE 
                 WHEN pengajuan_honors.id_employee IS NOT NULL 
-                     AND UPPER(TRIM(COALESCE(employee.unit, ''))) != 'EKSTERNAL' 
+                     AND UPPER(TRIM(COALESCE(employee.employment_status, ''))) NOT IN ('PKS', 'PKH') 
                 THEN pengajuan_honors.total_amount 
                 ELSE 0 
             END) as in_amount"),
             DB::raw("SUM(CASE 
                 WHEN pengajuan_honors.id_employee IS NULL 
-                     OR UPPER(TRIM(COALESCE(employee.unit, ''))) = 'EKSTERNAL' 
+                     OR UPPER(TRIM(COALESCE(employee.employment_status, ''))) IN ('PKS', 'PKH') 
                 THEN pengajuan_honors.total_amount 
                 ELSE 0 
             END) as out_amount"),
