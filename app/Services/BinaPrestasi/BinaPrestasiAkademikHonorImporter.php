@@ -8,6 +8,7 @@ use App\Models\HonorBinaPrestasiAkademik;
 use App\Models\HonorEkskur;
 use App\Models\MasterFeeBinaPrestasiAkademik;
 use App\Models\Organization;
+use App\Utils\Honor\CoachNameParser;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -95,7 +96,7 @@ class BinaPrestasiAkademikHonorImporter
             $transportMapBpa["{$item->pelatih_id}_{$item->tanggal_pertemuan}"][] = $item->id;
         }
 
-        return DB::transaction(function () use ($rows, $fees, $unitIdsByLabel, $orgMap, $employeesByEmpId, $employeesByName, $existingHonorGroup, $transportMapEkskur, $transportMapBpa) {
+        return DB::transaction(function () use ($rows, $fees, $unitIdsByLabel, $orgMap, $allEmployees, $employeesByEmpId, $employeesByName, $existingHonorGroup, $transportMapEkskur, $transportMapBpa) {
             $count = 0;
             $seen = [];
 
@@ -107,14 +108,7 @@ class BinaPrestasiAkademikHonorImporter
                 $pelatihId = $row['pelatih_id'] ?? data_get($row, 'pelatih.id');
                 $namaPelatih = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih');
 
-                $employee = $pelatihId ? $employeesByEmpId->get($pelatihId) : null;
-                if (! $employee && $namaPelatih) {
-                    $matched = $employeesByName->get(mb_strtoupper(trim($namaPelatih), 'UTF-8'));
-                    if ($matched && $matched->count() > 1) {
-                        throw new \RuntimeException("Pelatih '{$namaPelatih}' tidak dapat dipetakan secara unik.");
-                    }
-                    $employee = $matched?->first();
-                }
+                $employee = CoachNameParser::findEmployee($allEmployees, $namaPelatih, $pelatihId);
 
                 foreach ($row['detail_pertemuan'] ?? [] as $detail) {
                     $monitoringId = $detail['monitoring_id'] ?? null;

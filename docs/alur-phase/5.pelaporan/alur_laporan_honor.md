@@ -419,6 +419,57 @@ Seluruh penulisan nama aktor, pelatih, dan pegawai pada ekosistem Laporan Honor 
 
 ---
 
+## 7.1 Resolusi Nama Pelatih Majemuk & Eksternal (`CoachNameParser`)
+
+**File Utama:** `app/Utils/Honor/CoachNameParser.php`  
+**Command Remediasi Data:** `app/Console/Commands/FixMismatchedCoachHonorCommand.php` (`php artisan honor:fix-mismatched-coaches {--dry-run}`)
+
+Pada data absensi yang ditarik dari WS-2 (*Ekskur*, *Bina Prestasi Akademik*, *Bina Prestasi Non-Akademik*, dan *Pendalaman Materi*), sering kali nama pelatih yang bertugas dikirim dalam format majemuk bersama nama vendor atau afiliasi tim. Contoh nyata:
+- `"Bela Ardianti Simbolon - Tim Inovia Kosasih"`
+- `"Maria Ika Anggraini - Tim Inovia Kosasih"`
+- `"Coach Anton – Sanggar Merpati"`
+- `"Budi Santoso (Pelatih Basket)"`
+
+### A. Risiko False-Positive Substring Match
+Sebelum perbaikan, pencocokan data pegawai ke tabel `employee` menggunakan logika substring longgar `stripos($guruNama, $e->nama) !== false`. Apabila nama vendor/tim mengandung nama salah satu pegawai yang terdaftar di master yayasan (misal pegawai bernama `"Inovia Kosasih"`), maka input pelatih eksternal seperti `"Maria Ika Anggraini - Tim Inovia Kosasih"` akan terdeteksi sebagai Inovia Kosasih, menimpa nama Maria Ika Anggraini, dan salah mengalirkan hak honornya ke rekening Inovia Kosasih.
+
+### B. Mekanisme Resolusi Bertingkat (`CoachNameParser`)
+Untuk mencegah false-positive tersebut, seluruh importer dan hook model honor menggunakan helper terpusat `CoachNameParser`:
+
+1. **Pembersihan Nama Individu (`CoachNameParser::clean(?string $rawName): string`)**:
+   - Memotong string pada delimiter tim/afiliasi umum: ` - `, ` – ` (en-dash), ` — ` (em-dash), dan tanda kurung buka `(`.
+   - Mengembalikan nama individu pelatih yang bersih tanpa imbuhan tim (contoh: `"Bela Ardianti Simbolon"` dan `"Maria Ika Anggraini"`).
+2. **Ekstraksi Nama Afiliasi Vendor (`CoachNameParser::extractAffiliation(?string $rawName): ?string`)**:
+   - Mengekstrak nama tim di belakang tanda pemisah atau di dalam tanda kurung untuk keperluan log atau audit trail (contoh: `"Tim Inovia Kosasih"`).
+3. **Pencocokan Pegawai Bertingkat (`CoachNameParser::findEmployee(...)`)**:
+   - **Tingkat 1**: Pencocokan via `pelatih_id` terhadap `employee.employee_id`.
+   - **Tingkat 2**: *Exact match* nama bersih (`cleanName`) terhadap `employee.nama` (case-insensitive & multibyte-safe).
+   - **Tingkat 3**: *Exact match* string mentah (`rawName`) terhadap `employee.nama`.
+   - **Tingkat 4**: *Substring match* **HANYA** dievaluasi terhadap nama bersih (`cleanName`), **BUKAN** terhadap `rawName`. Dengan demikian, nama tim seperti `"Inovia Kosasih"` tidak akan pernah mencocokkan pelatih eksternal Maria Ika Anggraini ke Inovia Kosasih.
+   - Jika pelatih eksternal belum/tidak terdaftar di master pegawai, method mengembalikan `null` dengan aman (bukan false positive).
+4. **Prinsip Audit Trail & Nama Rekap**:
+   - String asli dari WS-2 (misal `"Maria Ika Anggraini - Tim Inovia Kosasih"`) **tetap dipertahankan** pada kolom fisik `guru_pendukung_api` / `nama_pelatih` sebagai jejak audit asal data API.
+   - Kolom `nama_employee` pada `pengajuan_honors` dan kolom `nama` pada `rekap_honor_per_orangs` menggunakan nama bersih individu (contoh: `"MARIA IKA ANGGRAINI"`).
+   - Di buku kas Keuangan (`RekapHonorPerOrang`), Maria Ika Anggraini tercatat sebagai baris tersendiri dengan status **OUT** (eksternal), sedangkan Bela Ardianti Simbolon dan Inovia Kosasih tetap memiliki akun masing-masing tanpa tercampur.
+
+### C. Konsol Remediasi Data Historis
+Untuk memperbaiki data masa lalu yang terlanjur terasosiasi salah sasaran ke Inovia Kosasih atau pelatih lain, disediakan perintah Artisan:
+```bash
+# Cek daftar data yang perlu diselaraskan tanpa mengubah database
+php artisan honor:fix-mismatched-coaches --dry-run
+
+# Eksekusi perbaikan database dan kalkulasi ulang rekapitulasi
+php artisan honor:fix-mismatched-coaches
+```
+Perintah ini otomatis:
+- Memeriksa ke-4 tabel honor (`honor`, `honor_bina_prestasi_akademik`, `honor_bina_prestasi_non_akademik`, `honor_pendalaman_materi`).
+- Menyelaraskan `id_employee` ke ID yang benar atau `null`.
+- Memperbarui `nama_employee` pada `pengajuan_honors`.
+- Memindahkan relasi ke kartu `RekapHonorPerOrang` yang sesuai via `RekapHonorMatcher`.
+- Menghitung ulang akumulasi `total_honor` pada rekap dan menghapus kartu rekap yang kosong.
+
+---
+
 ## 8. Model & Relasi
 
 - **`HonorNonEkskur` (Tabel: `rincian_honor`)**: Riwayat data riil per-kegiatan internal (FK: `id_tanggal_pelaksanaan_kegiatan`, `id_anggaran_program_kerja`). Tidak menggunakan `monitoring_id`.

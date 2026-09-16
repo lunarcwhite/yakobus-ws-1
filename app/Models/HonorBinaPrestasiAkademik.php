@@ -55,7 +55,7 @@ class HonorBinaPrestasiAkademik extends Model
     protected static function booted(): void
     {
         static::saved(function (self $model) {
-            $resolvedName = $model->employee?->nama ?? $model->nama_pelatih;
+            $resolvedName = $model->employee?->nama ?? \App\Utils\Honor\CoachNameParser::clean($model->nama_pelatih);
             $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
 
             $model->pengajuanHonor()->updateOrCreate([], [

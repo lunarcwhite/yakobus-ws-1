@@ -61,7 +61,7 @@ class HonorEkskur extends Model
 
         static::saved(function ($model) {
             $tanggal = $model->tanggal_pertemuan ? \Carbon\Carbon::parse($model->tanggal_pertemuan)->format('d M Y') : null;
-            $resolvedName = $model->employee?->nama ?? $model->guru_pendukung_api;
+            $resolvedName = $model->employee?->nama ?? \App\Utils\Honor\CoachNameParser::clean($model->guru_pendukung_api);
             $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
 
             $model->pengajuanHonor()->updateOrCreate([], [

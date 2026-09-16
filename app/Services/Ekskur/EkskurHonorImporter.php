@@ -8,6 +8,7 @@ use App\Models\HonorEkskur;
 use App\Models\Organization;
 use App\Enums\StatusApprovalProposal;
 use App\Utils\Budget\SisaBudgetHelper;
+use App\Utils\Honor\CoachNameParser;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
 
@@ -164,10 +165,9 @@ class EkskurHonorImporter
                     $idProgramKerja = SisaBudgetHelper::resolveProkerIdForEkskur($ekskur, $idOrganization);
                 }
 
-                $guruNama = $row['guru_aktor_pendukung'] ?? '';
-                $employee = $allEmployees->first(function ($e) use ($guruNama) {
-                    return stripos($e->nama, $guruNama) !== false || stripos($guruNama, $e->nama) !== false;
-                });
+                $pelatihId = $row['pelatih']['id'] ?? null;
+                $guruNama = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '');
+                $employee = CoachNameParser::findEmployee($allEmployees, $guruNama, $pelatihId);
                 $idEmployee = $employee ? $employee->id : null;
 
                 // Ambil transport dari data pelatih di API, dengan fallback ke status internal real (ikatan kerja bukan PKS / PKH)
@@ -175,7 +175,6 @@ class EkskurHonorImporter
                 $transport = isset($row['pelatih']['transport']) ? (bool) $row['pelatih']['transport'] : (! $isInternal);
 
                 $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
-                $pelatihId = $row['pelatih']['id'] ?? null;
 
                 $detailPertemuan = $row['detail_pertemuan'] ?? [];
                 $apiMonitoringIds = collect($detailPertemuan)->pluck('monitoring_id')->filter()->toArray();
