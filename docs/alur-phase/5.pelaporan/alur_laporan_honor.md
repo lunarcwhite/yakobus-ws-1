@@ -519,6 +519,40 @@ Payload dari WS-2 (*Ekskur*, *Bina Prestasi*, dan *Pendalaman Materi*) mengirimk
 
 ---
 
+## 7.3 Cetak & Rekapitulasi Laporan Honor (Web Preview & PDF)
+
+**Controller:** `app/Http/Controllers/Cetak/CetakHonorController.php`  
+**Web View:** `resources/views/cetak/rekap-honor.blade.php` (`GET /honor/cetak-rekap`)  
+**PDF View:** `resources/views/pdf/rekap-honor.blade.php` (`GET /honor/cetak-rekap?cetak=pdf`)  
+
+Modul ini menyediakan sarana pratinjau interaktif berbasis web serta pencetakan dokumen resmi PDF rekapitulasi honor Yayasan Santo Yakobus (Landscape A4).
+
+### Parameter Filter yang Didukung
+1. **Format Rekap (`format`)**:
+   - `per-kegiatan`: Mengelompokkan baris berdasarkan kegiatan, unit, dan tanggal. Menampilkan daftar penerima, jumlah orang, total honor, transport, dan grand total.
+   - `per-individu`: Mengagregasi seluruh honor per pegawai/pelatih dalam satu baris (termasuk bila mengajar lintas unit), menampilkan daftar kegiatan, total honor, transport, dan grand total.
+2. **Unit / Divisi (`organization`)**:
+   - Pilihan unit organisasi spesifik atau `all` (dibatasi oleh RBAC; role non-manajerial hanya dapat melihat unit miliknya).
+3. **Bulan (`bulan`)**:
+   - Pilihan bulan cut-off pembayaran (1 s.d. 12) atau `all`.
+4. **Status Approval (`status`)**:
+   - `all_active`: Mengikutsertakan honor yang telah diapprove Kepala Unit (pending finance) dan yang sudah disetujui Finance.
+   - `approved_finance`: Hanya menampilkan honor yang telah disetujui penuh oleh Keuangan.
+   - `pending_finance`: Hanya menampilkan honor yang sedang menunggu persetujuan Keuangan.
+5. **Kategori IN / OUT (`in_out`)**:
+   - `all`: Menampilkan seluruh kategori (IN & OUT).
+   - `IN`: Hanya pegawai/pelatih berstatus internal.
+   - `OUT`: Hanya pegawai/pelatih berstatus eksternal.
+6. **Tipe / Sumber Data (`source`)**:
+   - `all`: Semua tipe/sumber kegiatan.
+   - `Non-Ekskur`: Kegiatan internal unit / non-ekskur.
+   - `Ekskur`: Ekstrakurikuler hasil integrasi WS-2.
+   - `Bina Prestasi Akademik`: Pembinaan prestasi akademik hasil integrasi WS-2.
+   - `Bina Prestasi Non-Akademik`: Pembinaan prestasi non-akademik hasil integrasi WS-2.
+   - `Pendalaman Materi`: Pendalaman materi hasil integrasi WS-2.
+
+---
+
 ## 8. Model & Relasi
 
 - **`HonorNonEkskur` (Tabel: `rincian_honor`)**: Riwayat data riil per-kegiatan internal (FK: `id_tanggal_pelaksanaan_kegiatan`, `id_anggaran_program_kerja`). Tidak menggunakan `monitoring_id`.

@@ -334,6 +334,17 @@
                             <option value="OUT" {{ ($filterInOut ?? '') === 'OUT' ? 'selected' : '' }}>Hanya OUT (Eksternal)</option>
                         </select>
                     </div>
+
+                    <div class="form-group">
+                        <label for="source">Tipe / Sumber</label>
+                        <select name="source" id="source">
+                            @foreach ($sumberOptions as $val => $lbl)
+                            <option value="{{ $val }}" {{ ($filterSource ?? 'all') === $val ? 'selected' : '' }}>
+                                {{ $lbl }}
+                            </option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
                 <div class="btn-container">
@@ -409,7 +420,14 @@
                                 </span>
                             </td>
                             <td class="text-center">{{ \App\Enums\Bulan::fromInt((int)$record->bulan) }}</td>
-                            <td>{{ $record->kegiatan_list ?? '-' }}</td>
+                            <td>
+                                {{ $record->kegiatan_list ?? '-' }}
+                                @if(!empty($record->source_list) && $record->source_list !== '-')
+                                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">
+                                    <span style="display: inline-block; padding: 1px 6px; border-radius: 3px; background-color: #f1f5f9; border: 1px solid #cbd5e1;">{{ $record->source_list }}</span>
+                                </div>
+                                @endif
+                            </td>
                             <td class="text-right">Rp {{ number_format($record->total_fee, 0, ',', '.') }}</td>
                             <td class="text-right">Rp {{ number_format($record->total_transport, 0, ',', '.') }}</td>
                             <td class="text-right" style="font-weight: bold; color: #1e3a8a;">Rp {{ number_format($record->grand_total, 0, ',', '.') }}</td>
@@ -461,7 +479,14 @@
                         <tr>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td>{{ $record->unit ?? '-' }}</td>
-                            <td><strong>{{ $record->kegiatan ?? '-' }}</strong></td>
+                            <td>
+                                <strong>{{ $record->kegiatan ?? '-' }}</strong>
+                                @if(!empty($record->source) && $record->source !== '-')
+                                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">
+                                    <span style="display: inline-block; padding: 1px 6px; border-radius: 3px; background-color: #f1f5f9; border: 1px solid #cbd5e1;">{{ $record->source }}</span>
+                                </div>
+                                @endif
+                            </td>
                             <td class="text-center">
                                 <span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; background-color: {{ $record->in_out === 'IN' ? '#dcfce7; color: #166534;' : ($record->in_out === 'OUT' ? '#e0f2fe; color: #075985;' : '#fef3c7; color: #92400e;') }}">
                                     {{ $record->in_out ?? '-' }}
@@ -505,6 +530,9 @@
             if (document.getElementById('in_out')) {
                 document.getElementById('in_out').value = 'all';
             }
+            if (document.getElementById('source')) {
+                document.getElementById('source').value = 'all';
+            }
             document.getElementById('filterForm').submit();
         }
 
@@ -515,6 +543,7 @@
             const bulan = document.getElementById('bulan').value;
             const status = document.getElementById('status') ? document.getElementById('status').value : 'all_active';
             const in_out = document.getElementById('in_out') ? document.getElementById('in_out').value : 'all';
+            const source = document.getElementById('source') ? document.getElementById('source').value : 'all';
 
             const url = new URL(form.action);
             url.searchParams.set('format', format);
@@ -522,6 +551,7 @@
             url.searchParams.set('bulan', bulan);
             url.searchParams.set('status', status);
             url.searchParams.set('in_out', in_out);
+            url.searchParams.set('source', source);
             url.searchParams.set('cetak', 'pdf');
 
             window.open(url.toString(), '_blank');

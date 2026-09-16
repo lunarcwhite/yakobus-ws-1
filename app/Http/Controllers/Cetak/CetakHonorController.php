@@ -15,6 +15,15 @@ use Illuminate\Support\Facades\DB;
 
 class CetakHonorController extends Controller
 {
+    public const SUMBER_OPTIONS = [
+        'all' => 'Semua Tipe / Sumber',
+        'Non-Ekskur' => 'Non-Ekskur',
+        'Ekskur' => 'Ekstrakurikuler (Ekskur)',
+        'Bina Prestasi Akademik' => 'Bina Prestasi Akademik',
+        'Bina Prestasi Non-Akademik' => 'Bina Prestasi Non-Akademik',
+        'Pendalaman Materi' => 'Pendalaman Materi',
+    ];
+
     public function cetakRekap(Request $request)
     {
         $user = Auth::user();
@@ -33,6 +42,7 @@ class CetakHonorController extends Controller
         $filterOrganization = $request->input('organization', 'all');
         $filterStatus = $request->input('status', 'all_active');
         $filterInOut = $request->input('in_out', 'all');
+        $filterSource = $request->input('source', $request->input('sumber', 'all'));
 
         // Force organization filter if not admin/finance/plh
         if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
@@ -69,6 +79,11 @@ class CetakHonorController extends Controller
             if ($org) {
                 $query->where('unit', $org->nama_organization);
             }
+        }
+
+        // Filter by source / tipe
+        if ($filterSource && $filterSource !== 'all') {
+            $query->where('source', $filterSource);
         }
 
         // Get records
@@ -117,6 +132,7 @@ class CetakHonorController extends Controller
                 $first = $group->first();
                 $kegiatanList = $group->pluck('kegiatan')->unique()->filter()->implode(', ');
                 $unitList = $group->pluck('unit')->unique()->filter()->implode(', ');
+                $sourceList = $group->pluck('source')->unique()->filter()->implode(', ');
                 $rekap = $first->rekapHonorPerOrang;
                 $rekapName = $rekap?->nama;
                 $rawName = filled($rekapName) ? $rekapName : ($first->nama_employee ?? $first->employee?->nama ?? '');
@@ -134,6 +150,7 @@ class CetakHonorController extends Controller
                     'unit' => $unitList ?: ($first->unit ?? '-'),
                     'bulan' => $first->bulan,
                     'kegiatan_list' => $kegiatanList,
+                    'source_list' => $sourceList ?: '-',
                     'total_fee' => $group->sum('fee'),
                     'total_transport' => $group->sum(function ($item) {
                         return $item->total_amount - $item->fee;
@@ -162,6 +179,7 @@ class CetakHonorController extends Controller
                     'in_out' => $inOutList ?: 'IN',
                     'unit' => $first->unit,
                     'tanggal' => $first->tanggal,
+                    'source' => $first->source ?? '-',
                     'jumlah_penerima' => $group->pluck('id_employee')->unique()->count(),
                     'penerima_list' => $penerimaList,
                     'total_fee' => $group->sum('fee'),
@@ -192,6 +210,8 @@ class CetakHonorController extends Controller
                 default => 'Semua (IN & OUT)',
             };
 
+            $sumberLabel = self::SUMBER_OPTIONS[$filterSource] ?? 'Semua Tipe / Sumber';
+
             $data = [
                 'records' => $records,
                 'format' => $filterFormat,
@@ -199,6 +219,8 @@ class CetakHonorController extends Controller
                 'filterStatus' => $filterStatus,
                 'in_out' => $inOutLabel,
                 'filterInOut' => $filterInOut,
+                'sumber' => $sumberLabel,
+                'filterSource' => $filterSource,
                 'bulan' => $filterBulan != 'all' ? Bulan::fromInt((int)$filterBulan) : 'Semua Bulan',
                 'unit' => $filterOrganization != 'all' ? (Organization::find($filterOrganization)->nama_organization ?? 'Semua Unit') : 'Semua Unit',
             ];
@@ -222,6 +244,8 @@ class CetakHonorController extends Controller
             'filterOrganization' => $filterOrganization,
             'filterStatus' => $filterStatus,
             'filterInOut' => $filterInOut,
+            'filterSource' => $filterSource,
+            'sumberOptions' => self::SUMBER_OPTIONS,
         ]);
     }
 }
