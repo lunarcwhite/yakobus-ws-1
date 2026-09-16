@@ -312,8 +312,8 @@ Seluruh modul honor yang bersumber dari WS-2 (*Ekskur*, *Bina Prestasi Akademik*
 - Menampilkan total uang **In** (tanpa transport / internal), **Out** (dengan transport / eksternal), dan **Grand Total** dikelompokkan per **Bulan** dan **Unit**.
 - **Cakupan Pra-Approval & Pasca-Approval**: Mengagregasi pengajuan `pengajuan_honors` berstatus `DIAPPROVE_KEPALA_UNIT` (*Pending Finance*) dan `DIAPPROVE_FINANCE` (*Approved Finance*), sehingga Keuangan dapat memantau estimasi total honor per unit **sebelum** menekan tombol Approve.
 - **Klasifikasi IN / OUT**:
-  - **IN** (*Internal*): `SUM(CASE WHEN pengajuan_honors.id_employee IS NOT NULL AND UPPER(TRIM(COALESCE(emp.unit, ''))) != 'EKSTERNAL' THEN pengajuan_honors.total_amount ELSE 0 END)` — honor pegawai/guru internal yayasan.
-  - **OUT** (*External*): `SUM(CASE WHEN pengajuan_honors.id_employee IS NULL OR UPPER(TRIM(COALESCE(emp.unit, ''))) = 'EKSTERNAL' OR pengajuan_honors.source IN ('Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik') THEN pengajuan_honors.total_amount ELSE 0 END)` — honor + uang transport pelatih/tenaga eksternal (termasuk bila terdaftar di tabel `employee` dengan unit `EKSTERNAL` atau tidak menerima uang transport karena batasan 1x per hari).
+  - **IN** (*Internal*): `SUM(CASE WHEN pengajuan_honors.id_employee IS NOT NULL AND UPPER(TRIM(COALESCE(emp.employment_status, ''))) NOT IN ('PKS', 'PKH') THEN pengajuan_honors.total_amount ELSE 0 END)` — honor pegawai/guru internal yayasan.
+  - **OUT** (*External*): `SUM(CASE WHEN pengajuan_honors.id_employee IS NULL OR UPPER(TRIM(COALESCE(emp.employment_status, ''))) IN ('PKS', 'PKH') THEN pengajuan_honors.total_amount ELSE 0 END)` — honor + uang transport pelatih/tenaga eksternal (termasuk bila terdaftar di tabel `employee` dengan ikatan kerja `PKS` atau `PKH` atau tidak menerima uang transport karena batasan 1x per hari).
   - **Total**: `SUM(total_amount)` = $In + Out$.
 - **Pengurutan Kalender Akademik (Juli s/d Juni)**: Pengelompokan bulan dan sorting kolom bulan diurutkan secara tahun ajaran menggunakan ekspresi SQL:
   $$\text{CASE WHEN } (bulan + 0) \ge 7 \text{ THEN } (bulan + 0) - 6 \text{ ELSE } (bulan + 0) + 6 \text{ END ASC}$$
@@ -329,8 +329,8 @@ Seluruh modul honor yang bersumber dari WS-2 (*Ekskur*, *Bina Prestasi Akademik*
 - **Kolom Dinamis**:
   - **Unit (`unit_list`)**: Menampilkan seluruh unit asal secara dinamis (contoh: `SMP, SMA`).
   - **IN / OUT**: Menampilkan badge kategori person:
-    - **`IN`**: Pegawai/guru internal yayasan (`employee.unit != 'EKSTERNAL'`).
-    - **`OUT`**: Pelatih/tenaga eksternal (`pelatih_id`, `id_employee` null, atau `employee.unit = 'EKSTERNAL'`), terlepas dari apakah menerima transport atau tidak.
+    - **`IN`**: Pegawai/guru internal yayasan (`employment_status` bukan `PKS`/`PKH`).
+    - **`OUT`**: Pelatih/tenaga eksternal (`pelatih_id`, `id_employee` null, atau `employment_status` bernilai `PKS`/`PKH`), terlepas dari apakah menerima transport atau tidak.
     - **`IN, OUT`**: Pegawai internal yang memiliki gabungan pengajuan internal dan pengajuan melatih luar dalam bulan yang sama.
 - **Sorting Default**: Diurutkan secara alfabetis berdasarkan `nama` Ascending (`->defaultSort('nama', 'asc')`).
 - **Filter**: Filter Nama, Bulan, Unit (multi-unit aware), IN / OUT, dan Status Pembayaran.
@@ -416,6 +416,106 @@ Seluruh penulisan nama aktor, pelatih, dan pegawai pada ekosistem Laporan Honor 
 | | `resources/views/pdf/rekap-honor.blade.php` | Kolom `nama_employee` dan `penerima_list` diformat `strtoupper(...)`. Lembar Persetujuan tanda tangan menggunakan jabatan **`EXECUTIVE DIRECTOR`**. |
 | | `resources/views/cetak/rekap-honor.blade.php` | Kolom `nama_employee` dan `penerima_list` pada web preview diformat `strtoupper(...)`. |
 | **Migrasi Data Production** | `2026_08_20_150000_capitalize_existing_honor_names.php` | Skrip data migration otomatis (`php artisan migrate`) untuk mengonversi data lama pada 6 tabel honor ke uppercase via `chunkById(200)`. |
+
+---
+
+## 7.1 Resolusi Nama Pelatih Majemuk & Eksternal (`CoachNameParser`)
+
+**File Utama:** `app/Utils/Honor/CoachNameParser.php`  
+**Command Remediasi Data:** `app/Console/Commands/FixMismatchedCoachHonorCommand.php` (`php artisan honor:fix-mismatched-coaches {--dry-run}`)
+
+Pada data absensi yang ditarik dari WS-2 (*Ekskur*, *Bina Prestasi Akademik*, *Bina Prestasi Non-Akademik*, dan *Pendalaman Materi*), sering kali nama pelatih yang bertugas dikirim dalam format majemuk bersama nama vendor atau afiliasi tim. Contoh nyata:
+- `"Bela Ardianti Simbolon - Tim Inovia Kosasih"`
+- `"Maria Ika Anggraini - Tim Inovia Kosasih"`
+- `"Coach Anton – Sanggar Merpati"`
+- `"Budi Santoso (Pelatih Basket)"`
+
+### A. Risiko False-Positive Substring Match
+Sebelum perbaikan, pencocokan data pegawai ke tabel `employee` menggunakan logika substring longgar `stripos($guruNama, $e->nama) !== false`. Apabila nama vendor/tim mengandung nama salah satu pegawai yang terdaftar di master yayasan (misal pegawai bernama `"Inovia Kosasih"`), maka input pelatih eksternal seperti `"Maria Ika Anggraini - Tim Inovia Kosasih"` akan terdeteksi sebagai Inovia Kosasih, menimpa nama Maria Ika Anggraini, dan salah mengalirkan hak honornya ke rekening Inovia Kosasih.
+
+### B. Mekanisme Resolusi Bertingkat (`CoachNameParser`)
+Untuk mencegah false-positive tersebut, seluruh importer dan hook model honor menggunakan helper terpusat `CoachNameParser`:
+
+1. **Pembersihan Nama Individu (`CoachNameParser::clean(?string $rawName): string`)**:
+   - Memotong string pada delimiter tim/afiliasi umum: ` - `, ` – ` (en-dash), ` — ` (em-dash), dan tanda kurung buka `(`.
+   - Mengembalikan nama individu pelatih yang bersih tanpa imbuhan tim (contoh: `"Bela Ardianti Simbolon"` dan `"Maria Ika Anggraini"`).
+2. **Ekstraksi Nama Afiliasi Vendor (`CoachNameParser::extractAffiliation(?string $rawName): ?string`)**:
+   - Mengekstrak nama tim di belakang tanda pemisah atau di dalam tanda kurung untuk keperluan log atau audit trail (contoh: `"Tim Inovia Kosasih"`).
+3. **Pencocokan Pegawai Bertingkat (`CoachNameParser::findEmployee(...)`)**:
+   - **Tingkat 1**: Pencocokan via `pelatih_id` terhadap `employee.employee_id`.
+   - **Tingkat 2**: *Exact match* nama bersih (`cleanName`) terhadap `employee.nama` (case-insensitive & multibyte-safe).
+   - **Tingkat 3**: *Exact match* string mentah (`rawName`) terhadap `employee.nama`.
+   - **Tingkat 4**: *Substring match* **HANYA** dievaluasi terhadap nama bersih (`cleanName`), **BUKAN** terhadap `rawName`. Dengan demikian, nama tim seperti `"Inovia Kosasih"` tidak akan pernah mencocokkan pelatih eksternal Maria Ika Anggraini ke Inovia Kosasih.
+   - Jika pelatih eksternal belum/tidak terdaftar di master pegawai, method mengembalikan `null` dengan aman (bukan false positive).
+4. **Prinsip Audit Trail & Nama Rekap**:
+   - String asli dari WS-2 (misal `"Maria Ika Anggraini - Tim Inovia Kosasih"`) **tetap dipertahankan** pada kolom fisik `guru_pendukung_api` / `nama_pelatih` sebagai jejak audit asal data API.
+   - Kolom `nama_employee` pada `pengajuan_honors` dan kolom `nama` pada `rekap_honor_per_orangs` menggunakan nama bersih individu (contoh: `"MARIA IKA ANGGRAINI"`).
+   - Di buku kas Keuangan (`RekapHonorPerOrang`), Maria Ika Anggraini tercatat sebagai baris tersendiri dengan status **OUT** (eksternal), sedangkan Bela Ardianti Simbolon dan Inovia Kosasih tetap memiliki akun masing-masing tanpa tercampur.
+
+### C. Konsol Remediasi Data Historis
+Untuk memperbaiki data masa lalu yang terlanjur terasosiasi salah sasaran ke Inovia Kosasih atau pelatih lain, disediakan perintah Artisan:
+```bash
+# Cek daftar data yang perlu diselaraskan tanpa mengubah database
+php artisan honor:fix-mismatched-coaches --dry-run
+
+# Eksekusi perbaikan database dan kalkulasi ulang rekapitulasi
+php artisan honor:fix-mismatched-coaches
+```
+Perintah ini otomatis:
+- Memeriksa ke-4 tabel honor (`honor`, `honor_bina_prestasi_akademik`, `honor_bina_prestasi_non_akademik`, `honor_pendalaman_materi`).
+- Menyelaraskan `id_employee` ke ID yang benar atau `null`.
+- Memperbarui `nama_employee` pada `pengajuan_honors`.
+- Memindahkan relasi ke kartu `RekapHonorPerOrang` yang sesuai via `RekapHonorMatcher`.
+- Menghitung ulang akumulasi `total_honor` pada rekap dan menghapus kartu rekap yang kosong.
+
+---
+
+## 7.2 Klasifikasi Pelatih: Internal vs Eksternal (IN / OUT) & Integrasi WS-2
+
+Aplikasi menerapkan arsitektur terintegrasi (**Opsi B Terintegrasi**) untuk menentukan status **Internal (IN)** atau **Eksternal (OUT)** serta hak uang transport pelatih:
+
+```
+Payload Presensi WS-2 ──> 'pelatih.jenis' ('Internal'/'Eksternal')
+                           │
+                           ├──> Disimpan di Tabel Sumber (`honor`, `honor_bp...`, `honor_pm`)
+                           │
+                           └──> Diteruskan ke Kolom Terindeks `pengajuan_honors.jenis_pelatih`
+                                 │
+                                 ├──> RekapHonorPerOrang: getInOutAttribute()
+                                 ├──> RekapHonorPerUnit: Aggregasi SQL in_amount & out_amount
+                                 └──> CetakHonorController: Filter & grouping IN/OUT
+```
+
+### A. Format Payload Presensi WS-2
+Payload dari WS-2 (*Ekskur*, *Bina Prestasi*, dan *Pendalaman Materi*) mengirimkan objek pelatih/guru dengan atribut `jenis` dan `transport`:
+```json
+"pelatih": {
+  "id": "31a2f700-d7ca-4d94-83a0-8a212c7b30de",
+  "nama_pelatih": "Yohanna Margaretha",
+  "jenis": "Internal",
+  "transport": false
+}
+```
+
+### B. Hierarki Penentuan Status Internal vs Eksternal
+1. **Prioritas Utama (Data WS-2)**:
+   - Jika kolom `pengajuan_honors.jenis_pelatih` terisi:
+     - `'Internal'` $\rightarrow$ **IN** (Internal Yayasan).
+     - `'Eksternal'` $\rightarrow$ **OUT** (Eksternal).
+2. **Fallback Otomatis (Data Master Pegawai Lokal)**:
+   - Jika `jenis_pelatih` bernilai `null` (misalnya data historis atau kegiatan internal *Non-Ekskur*):
+     - Jika `id_employee` kosong $\rightarrow$ **OUT**.
+     - Jika `id_employee` terdaftar di tabel `employee`, evaluasi ikatan kerja:
+       - Status ikatan kerja kontrak pihak luar: `employment_status IN ('PKS', 'PKH')` $\rightarrow$ **OUT**.
+       - Status ikatan kerja yayasan lainnya $\rightarrow$ **IN**.
+3. **Sentralisasi Logika pada Model `PengajuanHonor`**:
+   - Disediakan method pembantu `$record->isEksternal(): bool` dan `$record->isInternal(): bool`.
+
+### C. Hak Uang Transport
+- Jika API WS-2 mengirimkan flag boolean eksplisit pada `pelatih.transport` / `guru.transport`, nilai tersebut **dihormati sepenuhnya**.
+- Jika flag transport tidak dikirim oleh API (`null`), sistem menerapkan fallback cerdas:
+  - Pelatih berstatus **Internal** tidak menerima transport (`transport = false`).
+  - Pelatih berstatus **Eksternal** berhak menerima transport (`transport = true`, tetap tunduk pada aturan maksimal 1x per hari per tanggal di seluruh unit).
 
 ---
 

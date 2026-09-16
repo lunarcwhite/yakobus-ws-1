@@ -61,6 +61,7 @@ beforeEach(function () {
         $table->id();
         $table->string('nama');
         $table->string('unit')->nullable();
+        $table->string('employment_status')->nullable();
         $table->timestamps();
     });
 
@@ -430,7 +431,7 @@ test('RekapHonorMatcher aggregates 3 units in same month and keeps different mon
 
 test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed IN, OUT', function () {
     $empInternal = Employee::create(['nama' => 'GURU INTERNAL', 'unit' => 'SMP']);
-    $empEksternal = Employee::create(['nama' => 'PELATIH EKSTERNAL TERDAFTAR', 'unit' => 'EKSTERNAL']);
+    $empEksternal = Employee::create(['nama' => 'PELATIH EKSTERNAL TERDAFTAR', 'unit' => 'SMP', 'employment_status' => 'PKS']);
     $empMulti = Employee::create(['nama' => 'ORANG MULTI SUMBER', 'unit' => 'SMA']);
 
     // 1. IN only (guru internal, transport = false)
@@ -467,7 +468,7 @@ test('RekapHonorPerOrang in_out accessor correctly classifies IN, OUT, and mixed
     ]);
     expect($rOutNoTransport->fresh()->in_out)->toBe('OUT');
 
-    // 3. OUT only (pelatih eksternal yang terdaftar di employee dengan unit = EKSTERNAL)
+    // 3. OUT only (pelatih eksternal yang terdaftar di employee dengan employment_status = PKS)
     $rOutEmpEksternal = RekapHonorPerOrang::create([
         'bulan' => 8,
         'nama' => 'PELATIH EKSTERNAL TERDAFTAR',
@@ -544,7 +545,7 @@ test('CetakHonorController allows previewing unapproved pending honor before fin
 
 test('CetakHonorController correctly maps IN and OUT for internal and external teachers', function () {
     $empInternal = Employee::create(['nama' => 'BUDI SANTOSO', 'unit' => 'SMP']);
-    $empEksternal = Employee::create(['nama' => 'COACH ALEX', 'unit' => 'EKSTERNAL']);
+    $empEksternal = Employee::create(['nama' => 'COACH ALEX', 'unit' => 'SD', 'employment_status' => 'PKS']);
 
     PengajuanHonor::create([
         'bulan' => 8,
@@ -565,7 +566,7 @@ test('CetakHonorController correctly maps IN and OUT for internal and external t
         'unit' => 'SD',
         'kegiatan' => 'Ekskul Basket',
         'fee' => 150000,
-        'transport' => false, // No transport, but unit = EKSTERNAL -> must be OUT
+        'transport' => false, // No transport, but employment_status = PKS -> must be OUT
         'total_amount' => 150000,
         'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
     ]);
@@ -592,7 +593,7 @@ test('CetakHonorController correctly maps IN and OUT for internal and external t
 
 test('CetakHonorController filters by in_out = IN and returns only internal employees', function () {
     $empInternal = Employee::create(['nama' => 'GURU INTERNAL', 'unit' => 'SMP']);
-    $empEksternal = Employee::create(['nama' => 'PELATIH LUAR', 'unit' => 'EKSTERNAL']);
+    $empEksternal = Employee::create(['nama' => 'PELATIH LUAR', 'unit' => 'SMP', 'employment_status' => 'PKH']);
 
     PengajuanHonor::create([
         'bulan' => 8,
@@ -664,6 +665,77 @@ test('CetakHonorController filters by in_out = IN and returns only internal empl
         ->and($recordsKegiatanIn->first()->kegiatan)->toBe('Rapat Kurikulum')
         ->and($recordsKegiatanIn->first()->in_out)->toBe('IN');
 });
+
+test('CetakHonorController monthly filter prioritizes PengajuanHonor bulan column over physical date cut-off', function () {
+    $emp = Employee::create(['nama' => 'PELATIH BULAN KHUSUS', 'unit' => 'SMP']);
+
+    // Tanggal 05 Aug 2026 secara cut-off fisik (11 Jul - 10 Aug) adalah Bulan 7,
+    // namun secara eksplisit diset bulan = 8 (Agustus)
+    $honorAgustus = PengajuanHonor::create([
+        'bulan' => '8',
+        'tahun' => 2026,
+        'unit' => 'SMP',
+        'id_employee' => $emp->id,
+        'nama_employee' => 'PELATIH BULAN KHUSUS',
+        'tanggal' => '05 Aug 2026',
+        'kegiatan' => 'Pramuka Agustus',
+        'fee' => 100000,
+        'transport' => false,
+        'total_amount' => 100000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+    ]);
+
+    // Record lain dengan tanggal yang sama (05 Aug 2026) namun bulan = 7 (Juli)
+    $honorJuli = PengajuanHonor::create([
+        'bulan' => '7',
+        'tahun' => 2026,
+        'unit' => 'SMP',
+        'id_employee' => $emp->id,
+        'nama_employee' => 'PELATIH BULAN KHUSUS',
+        'tanggal' => '05 Aug 2026',
+        'kegiatan' => 'Pramuka Juli',
+        'fee' => 100000,
+        'transport' => false,
+        'total_amount' => 100000,
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+    ]);
+
+    $superAdmin = User::create(['name' => 'Admin Bulan Test', 'email' => 'admin_bulan@test.com', 'password' => bcrypt('password')]);
+    \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $superAdmin->assignRole('SUPER_ADMIN');
+    $this->actingAs($superAdmin);
+
+    $controller = new CetakHonorController();
+
+    // Filter Bulan 8: hanya honorAgustus yang harus muncul
+    $request8 = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '8',
+    ]);
+    $view8 = $controller->cetakRekap($request8);
+    $records8 = $view8->getData()['records'];
+    $person8 = $records8->firstWhere('nama_employee', 'PELATIH BULAN KHUSUS');
+
+    expect($person8)->not->toBeNull()
+        ->and($person8->grand_total)->toBe(100000.0)
+        ->and($person8->kegiatan_list)->toContain('Pramuka Agustus')
+        ->and($person8->kegiatan_list)->not->toContain('Pramuka Juli');
+
+    // Filter Bulan 7: hanya honorJuli yang harus muncul
+    $request7 = Request::create('/honor/cetak-rekap', 'GET', [
+        'format' => 'per-individu',
+        'bulan' => '7',
+    ]);
+    $view7 = $controller->cetakRekap($request7);
+    $records7 = $view7->getData()['records'];
+    $person7 = $records7->firstWhere('nama_employee', 'PELATIH BULAN KHUSUS');
+
+    expect($person7)->not->toBeNull()
+        ->and($person7->grand_total)->toBe(100000.0)
+        ->and($person7->kegiatan_list)->toContain('Pramuka Juli')
+        ->and($person7->kegiatan_list)->not->toContain('Pramuka Agustus');
+});
+
 
 
 

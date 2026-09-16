@@ -70,7 +70,10 @@ class HonorNonEkskur extends Model
             $resolvedName = $model->employee?->nama ?? $model->nama_employee;
             $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
 
-            $model->pengajuanHonor()->updateOrCreate([], [
+            $isEksternal = empty($model->id_employee) || ($model->employee?->isEksternal() ?? true);
+            $jenisPelatih = $isEksternal ? 'Eksternal' : 'Internal';
+
+            $payload = [
                 'bulan' => $model->bulan,
                 'id_employee' => $model->id_employee,
                 'nama_employee' => $namaEmployee,
@@ -81,7 +84,13 @@ class HonorNonEkskur extends Model
                 'source' => 'Non-Ekskur',
                 'tanggal' => $tanggal,
                 'transport' => empty($model->id_employee),
-            ]);
+            ];
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
+                $payload['jenis_pelatih'] = $jenisPelatih;
+            }
+
+            $model->pengajuanHonor()->updateOrCreate([], $payload);
         });
 
         static::updated(function ($record) {

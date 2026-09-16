@@ -99,4 +99,21 @@ class Employee extends Model
         return $this->hasMany(EmployeePosition::class, 'id_employee', 'id')
             ->where('is_additional', true);
     }
+
+    /**
+     * Menentukan apakah pegawai merupakan tenaga eksternal berdasarkan status ikatan kerja (PKS atau PKH).
+     */
+    public function isEksternal(): bool
+    {
+        $status = strtoupper(trim((string) $this->employment_status));
+        return in_array($status, ['PKS', 'PKH'], true);
+    }
+
+    /**
+     * Menentukan apakah pegawai merupakan tenaga internal yayasan.
+     */
+    public function isInternal(): bool
+    {
+        return ! $this->isEksternal();
+    }
 }

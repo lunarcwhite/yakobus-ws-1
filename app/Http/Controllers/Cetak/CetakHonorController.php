@@ -77,30 +77,30 @@ class CetakHonorController extends Controller
         // Filter by IN / OUT category
         if ($filterInOut === 'IN') {
             $records = $records->filter(function ($item) {
-                $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
-                return !empty($item->id_employee) && $empUnit !== 'EKSTERNAL';
+                return $item->isInternal();
             });
         } elseif ($filterInOut === 'OUT') {
             $records = $records->filter(function ($item) {
-                $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
-                return empty($item->id_employee) || $empUnit === 'EKSTERNAL';
+                return $item->isEksternal();
             });
         }
 
-        // Apply custom monthly filter: 11th of this month to 10th of next month
+        // Filter by month: Prioritaskan kolom 'bulan' pengajuan honor, fallback ke RangeTanggalFilter jika kosong
         if ($filterBulan && $filterBulan != 'all') {
             $records = $records->filter(function ($record) use ($filterBulan) {
-                if (empty($record->tanggal)) {
-                    return $record->bulan == $filterBulan;
+                if (filled($record->bulan)) {
+                    return (int) $record->bulan === (int) $filterBulan;
                 }
 
-                $dates = RangeTanggalFilter::parse($record->tanggal);
-                if ($dates) {
-                    [$start, $end] = $dates;
-                    return RangeTanggalFilter::isDateInMonthRange($start, $filterBulan) || RangeTanggalFilter::isDateInMonthRange($end, $filterBulan);
+                if (!empty($record->tanggal)) {
+                    $dates = RangeTanggalFilter::parse($record->tanggal);
+                    if ($dates) {
+                        [$start, $end] = $dates;
+                        return RangeTanggalFilter::isDateInMonthRange($start, $filterBulan) || RangeTanggalFilter::isDateInMonthRange($end, $filterBulan);
+                    }
                 }
 
-                return $record->bulan == $filterBulan;
+                return false;
             });
         }
 
@@ -120,18 +120,12 @@ class CetakHonorController extends Controller
                 $rekap = $first->rekapHonorPerOrang;
                 $rekapName = $rekap?->nama;
                 $rawName = filled($rekapName) ? $rekapName : ($first->nama_employee ?? $first->employee?->nama ?? '');
-                $inOutList = $group->map(function ($item) use ($rekap) {
-                    $emp = $item->employee ?? $rekap?->employee;
-                    $empId = $item->id_employee ?? $rekap?->id_employee;
-                    $empUnit = strtoupper(trim((string)($emp?->unit ?? '')));
-                    $isEksternal = empty($empId) || $empUnit === 'EKSTERNAL';
-                    return $isEksternal ? 'OUT' : 'IN';
+                $inOutList = $group->map(function ($item) {
+                    return $item->isEksternal() ? 'OUT' : 'IN';
                 })->unique()->values()->implode(', ');
 
                 $firstEmpId = $first->id_employee ?? $rekap?->id_employee;
-                $firstEmp = $first->employee ?? $rekap?->employee;
-                $firstEmpUnit = strtoupper(trim((string)($firstEmp?->unit ?? '')));
-                $firstIsInternal = !empty($firstEmpId) && $firstEmpUnit !== 'EKSTERNAL';
+                $firstIsInternal = $first->isInternal();
 
                 return (object)[
                     'id_employee' => $firstEmpId,
@@ -160,9 +154,7 @@ class CetakHonorController extends Controller
                 $first = $group->first();
                 $penerimaList = $group->pluck('nama_employee')->unique()->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->implode(', ');
                 $inOutList = $group->map(function ($item) {
-                    $empUnit = strtoupper(trim((string)($item->employee?->unit ?? '')));
-                    $isEksternal = empty($item->id_employee) || $empUnit === 'EKSTERNAL';
-                    return $isEksternal ? 'OUT' : 'IN';
+                    return $item->isEksternal() ? 'OUT' : 'IN';
                 })->unique()->values()->implode(', ');
 
                 return (object)[

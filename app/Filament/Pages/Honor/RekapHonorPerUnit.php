@@ -52,6 +52,35 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             ? "COALESCE(pengajuan_honors.tahun, '') || '-' || pengajuan_honors.bulan || '-' || COALESCE(pengajuan_honors.unit, '')"
             : "CONCAT(COALESCE(pengajuan_honors.tahun, ''), '-', pengajuan_honors.bulan, '-', COALESCE(pengajuan_honors.unit, ''))";
 
+        $hasJenisPelatih = \Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih');
+        $inCase = $hasJenisPelatih
+            ? "SUM(CASE 
+                WHEN (pengajuan_honors.jenis_pelatih IS NOT NULL AND LOWER(pengajuan_honors.jenis_pelatih) = 'internal')
+                     OR (pengajuan_honors.jenis_pelatih IS NULL AND pengajuan_honors.id_employee IS NOT NULL AND UPPER(TRIM(COALESCE(employee.employment_status, ''))) NOT IN ('PKS', 'PKH'))
+                THEN pengajuan_honors.total_amount 
+                ELSE 0 
+            END) as in_amount"
+            : "SUM(CASE 
+                WHEN pengajuan_honors.id_employee IS NOT NULL 
+                     AND UPPER(TRIM(COALESCE(employee.employment_status, ''))) NOT IN ('PKS', 'PKH') 
+                THEN pengajuan_honors.total_amount 
+                ELSE 0 
+            END) as in_amount";
+
+        $outCase = $hasJenisPelatih
+            ? "SUM(CASE 
+                WHEN (pengajuan_honors.jenis_pelatih IS NOT NULL AND LOWER(pengajuan_honors.jenis_pelatih) = 'eksternal')
+                     OR (pengajuan_honors.jenis_pelatih IS NULL AND (pengajuan_honors.id_employee IS NULL OR UPPER(TRIM(COALESCE(employee.employment_status, ''))) IN ('PKS', 'PKH')))
+                THEN pengajuan_honors.total_amount 
+                ELSE 0 
+            END) as out_amount"
+            : "SUM(CASE 
+                WHEN pengajuan_honors.id_employee IS NULL 
+                     OR UPPER(TRIM(COALESCE(employee.employment_status, ''))) IN ('PKS', 'PKH') 
+                THEN pengajuan_honors.total_amount 
+                ELSE 0 
+            END) as out_amount";
+
         $subquery = DB::table('pengajuan_honors')
             ->leftJoin('employee', 'pengajuan_honors.id_employee', '=', 'employee.id')
             ->whereIn('pengajuan_honors.status_approval', [
@@ -62,18 +91,8 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                 'pengajuan_honors.bulan',
                 'pengajuan_honors.tahun',
                 'pengajuan_honors.unit',
-                DB::raw("SUM(CASE 
-                    WHEN pengajuan_honors.id_employee IS NOT NULL 
-                         AND UPPER(TRIM(COALESCE(employee.unit, ''))) != 'EKSTERNAL' 
-                    THEN pengajuan_honors.total_amount 
-                    ELSE 0 
-                END) as in_amount"),
-                DB::raw("SUM(CASE 
-                    WHEN pengajuan_honors.id_employee IS NULL 
-                         OR UPPER(TRIM(COALESCE(employee.unit, ''))) = 'EKSTERNAL' 
-                    THEN pengajuan_honors.total_amount 
-                    ELSE 0 
-                END) as out_amount"),
+                DB::raw($inCase),
+                DB::raw($outCase),
                 DB::raw('SUM(pengajuan_honors.total_amount) as total_amount'),
                 DB::raw("{$concatExpr} as id")
             ])

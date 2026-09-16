@@ -432,6 +432,30 @@ Seluruh perbaikan Prioritas 1–5 telah diselesaikan.
 - **`calculateTotalPelaporan($owner)`**: Total realisasi LPJ + honor approved.
 - **`calculateTotalAnggaranTermasukHonor($owner)`**: Total dana keluar persiapan + honor approved.
 
+---
+
+## 9. Penyisipan Pos Anggaran Pasca-Approval Finance (Super Admin Bypass)
+
+> **Diperbarui:** 2026-09-16  
+> **Helper:** [`app/Utils/Budget/SuperAdminBudgetInsertionHelper.php`](../app/Utils/Budget/SuperAdminBudgetInsertionHelper.php)  
+> **Resource Table:** [`app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/AnggaranProgramKerjaRelationManager.php`](../app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/AnggaranProgramKerjaRelationManager.php)
+
+### 9.1 Latar Belakang & Masalah
+Ketika proposal kegiatan telah disetujui sampai Finance (`StatusApprovalProposal::DIAPPROVE_FINANCE`), tabel anggaran terkunci (*read-only*) bagi PIC, Kepala Unit, dan Keuangan. Namun, pada operasional riil sering kali ditemukan kebutuhan mendesak untuk menyisipkan pos anggaran tertentu (misalnya: pos *"Honor Pembina"* untuk ekstrakurikuler/bina prestasi) agar dapat dipilih pada form Laporan Honor (`HonorNonEkskurRelationManager`).
+
+Membatalkan (*reject/cancel*) proposal yang sudah di-approve Finance akan:
+1. Menghapus data persiapan frekuensi pertama (`LinimasaEventFrekuensi`, panitia persiapan, kebutuhan, rundown).
+2. Memaksa pengulangan alur verifikasi (PIC $\rightarrow$ KU $\rightarrow$ Finance) dari awal.
+
+### 9.2 Mekanisme Penyisipan Langsung
+Sistem menyediakan aksi khusus:
+- **Header Action:** `sisip_anggaran_post_approval` (*"Sisip Pos Anggaran (Super Admin)"*).
+- **Akses Ketat:** **Hanya terlihat dan dapat dieksekusi oleh role `SUPER_ADMIN`** saat proposal berstatus `DIAPPROVE_FINANCE`. User dengan role lain tetap berstatus read-only.
+- **Validasi Plafon Baseline:** Mengevaluasi batas toleransi 5% baseline yayasan via `SuperAdminBudgetInsertionHelper::checkPlafonLimit()`. Jika penambahan melampaui toleransi, modal menampilkan peringatan (*warning badge*) secara reaktif sebelum disimpan.
+- **Audit Trail & Keamanan:** Menyimpan catatan `alasan_penyisipan` dan mencatat aktivitas ke `activity_log` melalui `ActivityLogEngine`.
+- **Integritas State Machine:** Status proposal tetap `DIAPPROVE_FINANCE`, linimasa persiapan tetap utuh, dan pos anggaran baru seketika tersedia di dropdown Laporan Honor maupun pencairan.
+
 | Status | Count | Items |
 |--------|-------|-------|
-| ✅ Fixed | 8 | Semua 8 issue sudah diperbaiki |
+| ✅ Fixed | 9 | Semua 9 issue dan modul penyisipan pasca-approval selesai |
+

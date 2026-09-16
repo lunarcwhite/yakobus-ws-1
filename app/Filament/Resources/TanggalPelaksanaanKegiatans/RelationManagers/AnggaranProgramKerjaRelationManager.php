@@ -26,7 +26,9 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Budget\CustomizedRateBadgeHelper;
 use App\Utils\Budget\SuperAdminBudgetResetHelper;
+use App\Utils\Budget\SuperAdminBudgetInsertionHelper;
 use App\Models\KategoriItemAnggaran;
+use Filament\Schemas\Components\Grid;
 use App\Models\ItemAnggaran;
 use Filament\Tables\Columns\Summarizers\Summarizer;
 use Illuminate\Database\Query\Builder;
@@ -643,6 +645,155 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->after(
                         fn() => $this->updateLinimasa()
                     ),
+                Action::make('sisip_anggaran_post_approval')
+                    ->label('Sisip Pos Anggaran (Super Admin)')
+                    ->icon('heroicon-m-plus-circle')
+                    ->color('success')
+                    ->visible(fn() => SuperAdminBudgetInsertionHelper::canInsertPostApproval($this->ownerRecord, auth()->user()))
+                    ->modalHeading('Sisip Pos Anggaran Pasca-Approval Finance')
+                    ->modalDescription('Tindakan khusus Super Admin. Menambahkan pos anggaran baru pada event yang proposalnya sudah disetujui Finance tanpa membatalkan status proposal dan tanpa menghapus data persiapan.')
+                    ->modalWidth('4xl')
+                    ->modalSubmitActionLabel('Simpan Pos Anggaran')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            Select::make('kategori_item_anggaran_id')
+                                ->label('Kategori Item Anggaran')
+                                ->options(fn() => KategoriItemAnggaran::pluck('nama_kategori_item_anggaran', 'id'))
+                                ->searchable()
+                                ->preload()
+                                ->required()
+                                ->live(),
+                            Select::make('id_item_anggaran')
+                                ->label('Budget Item')
+                                ->options(fn(Get $get) => $get('kategori_item_anggaran_id')
+                                    ? ItemAnggaran::where('kategori_item_anggaran_id', $get('kategori_item_anggaran_id'))->pluck('nama_item_anggaran', 'id')
+                                    : []
+                                )
+                                ->searchable()
+                                ->preload()
+                                ->required()
+                                ->live()
+                                ->afterStateUpdated(function ($state, Set $set) {
+                                    $item = ItemAnggaran::with('kategoriItemAnggaran')->find($state);
+                                    if ($item) {
+                                        $set('harga_satuan', $item->budget_item_anggaran ?? 0);
+                                        $set('id_satuan_kuantitas', $item->kategoriItemAnggaran?->id_satuan_kuantitas);
+                                        $set('id_satuan_frekuensi', $item->kategoriItemAnggaran?->id_satuan_frekuensi);
+                                        $set('id_satuan_volume', $item->kategoriItemAnggaran?->id_satuan_volume);
+                                    }
+                                }),
+                        ]),
+                        TextInput::make('keterangan')
+                            ->label('Keterangan / Uraian Pos')
+                            ->placeholder('Contoh: Honor Pembina Ekstrakurikuler')
+                            ->required(),
+                        Grid::make(3)->schema([
+                            TextInput::make('q1_kuantitas')
+                                ->label('Kuantitas (Q1)')
+                                ->numeric()
+                                ->default(1)
+                                ->required()
+                                ->live(onBlur: true),
+                            TextInput::make('q2_frekuensi')
+                                ->label('Frekuensi (Q2)')
+                                ->numeric()
+                                ->default(1)
+                                ->required()
+                                ->live(onBlur: true),
+                            TextInput::make('q3_volume')
+                                ->label('Volume (Q3)')
+                                ->numeric()
+                                ->default(1)
+                                ->required()
+                                ->live(onBlur: true),
+                        ]),
+                        Grid::make(3)->schema([
+                            Select::make('id_satuan_kuantitas')
+                                ->label('Satuan Q1')
+                                ->relationship('satuanKuantitas', 'satuan_kuantitas')
+                                ->searchable()
+                                ->preload(),
+                            Select::make('id_satuan_frekuensi')
+                                ->label('Satuan Q2')
+                                ->relationship('satuanFrekuensi', 'satuan_frekuensi')
+                                ->searchable()
+                                ->preload(),
+                            Select::make('id_satuan_volume')
+                                ->label('Satuan Q3')
+                                ->relationship('satuanVolume', 'satuan_volume')
+                                ->searchable()
+                                ->preload(),
+                        ]),
+                        Grid::make(2)->schema([
+                            TextInput::make('harga_satuan')
+                                ->label('Harga Satuan')
+                                ->moneyInput()
+                                ->required()
+                                ->live(onBlur: true),
+                            Select::make('id_sumber_dana')
+                                ->label('Sumber Dana')
+                                ->relationship('sumberDana', 'nama_sumber_dana')
+                                ->searchable()
+                                ->preload()
+                                ->default(function () {
+                                    return SumberDana::firstWhere('slug', 'yayasan')?->id ?? SumberDana::first()?->id;
+                                })
+                                ->required(),
+                        ]),
+                        Placeholder::make('total_preview')
+                            ->label('Total Nominal Pos Anggaran')
+                            ->content(function (Get $get) {
+                                $q1 = (float) ($get('q1_kuantitas') ?: 1);
+                                $q2 = (float) ($get('q2_frekuensi') ?: 1);
+                                $q3 = (float) ($get('q3_volume') ?: 1);
+                                $harga = (float) ($get('harga_satuan') ?: 0);
+                                $total = $q1 * $q2 * $q3 * $harga;
+                                return new HtmlString('<span class="text-lg font-bold text-primary-600 dark:text-primary-400">Rp ' . number_format($total, 0, ',', '.') . '</span>');
+                            }),
+                        Placeholder::make('plafon_warning')
+                            ->label('Status Plafon Baseline Organisasi')
+                            ->visible(function (Get $get) {
+                                $q1 = (float) ($get('q1_kuantitas') ?: 1);
+                                $q2 = (float) ($get('q2_frekuensi') ?: 1);
+                                $q3 = (float) ($get('q3_volume') ?: 1);
+                                $harga = (float) ($get('harga_satuan') ?: 0);
+                                $total = $q1 * $q2 * $q3 * $harga;
+                                if ($total <= 0) return false;
+                                $check = SuperAdminBudgetInsertionHelper::checkPlafonLimit($this->ownerRecord, $total);
+                                return $check['exceeds'];
+                            })
+                            ->content(function (Get $get) {
+                                $q1 = (float) ($get('q1_kuantitas') ?: 1);
+                                $q2 = (float) ($get('q2_frekuensi') ?: 1);
+                                $q3 = (float) ($get('q3_volume') ?: 1);
+                                $harga = (float) ($get('harga_satuan') ?: 0);
+                                $total = $q1 * $q2 * $q3 * $harga;
+                                $check = SuperAdminBudgetInsertionHelper::checkPlafonLimit($this->ownerRecord, $total);
+                                return new HtmlString('<div class="p-3 bg-warning-50 border border-warning-200 text-warning-800 rounded-lg text-sm dark:bg-warning-950 dark:border-warning-800 dark:text-warning-200">⚠️ ' . e($check['message']) . '</div>');
+                            }),
+                        Textarea::make('alasan_penyisipan')
+                            ->label('Alasan / Catatan Penyisipan Pos Anggaran')
+                            ->placeholder('Jelaskan urgensi atau alasan penambahan pos anggaran pasca-approval...')
+                            ->required()
+                            ->rows(3),
+                    ])
+                    ->action(function (array $data): void {
+                        $result = SuperAdminBudgetInsertionHelper::insertBudgetLine($this->ownerRecord, $data, auth()->user());
+                        if ($result['success']) {
+                            Notification::make()
+                                ->title('Pos Anggaran Berhasil Disisipkan')
+                                ->body($result['message'])
+                                ->success()
+                                ->send();
+                            $this->dispatch('linimasaUpdated');
+                        } else {
+                            Notification::make()
+                                ->title('Gagal Menyisipkan Anggaran')
+                                ->body($result['message'] ?? 'Terjadi kesalahan')
+                                ->danger()
+                                ->send();
+                        }
+                    }),
                 Action::make('reset_to_design_budget')
                     ->label('Reset ke Budget Desain')
                     ->icon('heroicon-m-arrow-uturn-left')

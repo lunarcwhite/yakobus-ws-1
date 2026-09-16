@@ -17,6 +17,7 @@ class HonorBinaPrestasiNonAkademik extends Model
         'id_organization',
         'id_employee',
         'pelatih_id',
+        'jenis_pelatih',
         'nama_pelatih',
         'nama_kegiatan',
         'nama_kelas',
@@ -59,10 +60,10 @@ class HonorBinaPrestasiNonAkademik extends Model
     protected static function booted(): void
     {
         static::saved(function (self $m) {
-            $resolvedName = $m->employee?->nama ?? $m->nama_pelatih;
+            $resolvedName = $m->employee?->nama ?? \App\Utils\Honor\CoachNameParser::clean($m->nama_pelatih);
             $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
 
-            $m->pengajuanHonor()->updateOrCreate([], [
+            $payload = [
                 'bulan' => $m->bulan,
                 'id_employee' => $m->id_employee,
                 'nama_employee' => $namaEmployee,
@@ -72,7 +73,13 @@ class HonorBinaPrestasiNonAkademik extends Model
                 'fee' => $m->fee,
                 'source' => 'Bina Prestasi Non-Akademik',
                 'tanggal' => $m->tanggal_pertemuan?->format('d M Y'),
-            ]);
+            ];
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
+                $payload['jenis_pelatih'] = $m->jenis_pelatih;
+            }
+
+            $m->pengajuanHonor()->updateOrCreate([], $payload);
             CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
         });
 

@@ -33,6 +33,7 @@ beforeEach(function () {
         $table->id();
         $table->string('nama');
         $table->string('unit')->nullable();
+        $table->string('employment_status')->nullable();
         $table->timestamps();
     });
 
@@ -258,7 +259,7 @@ test('filter nama respects QueryUtils::applyAccessControl for restricted roles',
 });
 
 test('eager loading pengajuanHonor.employee preloads employee relationship without extra queries', function () {
-    $emp = Employee::create(['nama' => 'GURU EKSTERNAL', 'unit' => 'EKSTERNAL']);
+    $emp = Employee::create(['nama' => 'GURU EKSTERNAL', 'unit' => 'SD', 'employment_status' => 'PKS']);
     $rekap = RekapHonorPerOrang::create([
         'bulan' => 8,
         'nama' => 'GURU EKSTERNAL',
