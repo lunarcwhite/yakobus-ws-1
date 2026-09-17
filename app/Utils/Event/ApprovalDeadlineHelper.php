@@ -17,6 +17,10 @@ class ApprovalDeadlineHelper
     public static function getHolidayDates(): array
     {
         return Cache::remember('holiday_dates_array', 3600, function () {
+            if (!\Illuminate\Support\Facades\Schema::hasTable('pj_holidays')) {
+                return [];
+            }
+
             $holidays = PenjadwalanHariLibur::all();
             $dates = [];
             foreach ($holidays as $holiday) {
