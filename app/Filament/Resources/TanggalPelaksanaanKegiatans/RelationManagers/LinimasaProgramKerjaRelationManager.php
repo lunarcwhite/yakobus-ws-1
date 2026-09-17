@@ -421,11 +421,11 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                             $action->cancel();
                         }
                     })
-                    ->mutateDataUsing(function (array $data): array {
+                    ->mutateDataUsing(function (array $data, LinimasaProgramKerja $record): array {
                         if (!empty($data['url_file'])) {
                             $data['status'] = 1;
                             $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
-                        } else {
+                        } elseif (empty($data['url_file']) && !empty($record->url_file)) {
                             $data['status'] = 0;
                             $data['aktual_selesai'] = null;
                         }
