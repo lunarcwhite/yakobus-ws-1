@@ -41,11 +41,18 @@ class LayoutWithRevisionSection
                                 return 'Data tidak ditemukan.';
                             }
 
-                            $activities = $programKerja->activities()
+                            $activitiesQuery = method_exists($programKerja, 'activities')
+                                ? $programKerja->activities()
+                                : \Spatie\Activitylog\Models\Activity::forSubject($programKerja);
+
+                            $activities = $activitiesQuery
                                 ->whereIn('event', ['updated', 'deleted', 'created'])
                                 ->latest()
                                 ->get()
-                                ->filter(fn($activity) => ($activity->properties['section'] ?? null) == $revisionKey);
+                                ->filter(function ($activity) use ($revisionKey) {
+                                    $section = $activity->properties['section'] ?? null;
+                                    return $section === null || $section == $revisionKey;
+                                });
 
                             return view('filament.components.history-table', [
                                 'activities' => $activities,

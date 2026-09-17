@@ -138,6 +138,15 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             ->striped()
             ->columns([
                 TextColumn::make('input_phase')
+                    ->badge()
+                    ->color(fn(?string $state): string => match ($state) {
+                        'Design' => 'gray',
+                        'Planning' => 'info',
+                        'Preparation' => 'warning',
+                        'Implementation and Monitoring' => 'primary',
+                        'Reporting and Evaluation' => 'success',
+                        default => 'gray',
+                    })
                     ->wrap()
                     ->label('Fase'),
 
@@ -275,6 +284,18 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         $this->syncLinimasa();
                     })
                     ->after(fn() => $this->dispatch('linimasaUpdated')),
+                Action::make('sync_status_from_blueprint')
+                    ->label('Sinkronkan Status dari Perencanaan')
+                    ->icon('heroicon-m-arrow-path')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Sinkronkan Status Linimasa dari Perencanaan?')
+                    ->modalDescription('Sistem akan menyamakan status selesai (ceklis hijau) dan tanggal aktual dari blueprint perencanaan induk ke frekuensi ini.')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->action(function () {
+                        $this->syncStatusFromBlueprint();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 CreateAction::make()
                     ->mutateDataUsing(function (array $data): array {
                         if (!empty($data['url_file'])) {
@@ -325,11 +346,11 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ]),
                 EditAction::make()
                     ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
-                    ->mutateDataUsing(function (array $data): array {
+                    ->mutateDataUsing(function (array $data, LinimasaEventFrekuensi $record): array {
                         if (!empty($data['url_file'])) {
                             $data['status'] = 1;
                             $data['aktual_selesai'] = $data['aktual_selesai'] ?? now()->toDateString();
-                        } else {
+                        } elseif (empty($data['url_file']) && !empty($record->url_file)) {
                             $data['status'] = 0;
                             $data['aktual_selesai'] = null;
                         }
@@ -617,5 +638,64 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
         $deadline = Carbon::parse($record->rencana_selesai)->endOfDay();
 
         return $record->_daysLeft = (int) Carbon::now()->diffInDays($deadline, false);
+    }
+
+    protected function syncStatusFromBlueprint(): void
+    {
+        $frekuensi = $this->getOwnerRecord();
+        $parent = $frekuensi->tanggalPelaksanaanKegiatan;
+
+        if (!$parent) {
+            Notification::make()
+                ->title('Event induk tidak ditemukan')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        $parentTasks = $parent->linimasaProgramKerja()
+            ->where(function ($q) {
+                $q->where('status', 1)
+                    ->orWhereNotNull('aktual_selesai');
+            })
+            ->get();
+
+        if ($parentTasks->isEmpty()) {
+            Notification::make()
+                ->title('Tidak ada tugas perencanaan yang berstatus selesai di event induk.')
+                ->info()
+                ->send();
+            return;
+        }
+
+        $syncedCount = 0;
+        foreach ($parentTasks as $pTask) {
+            $query = $frekuensi->linimasaProgramKerja();
+            if ($pTask->id_aktivitas_kunci) {
+                $match = $query->where('id_aktivitas_kunci', $pTask->id_aktivitas_kunci)->first();
+            } else {
+                $match = $query->where('kegiatan', $pTask->kegiatan)->first();
+            }
+
+            if ($match && ($match->status != 1 || empty($match->aktual_selesai))) {
+                $match->updateQuietly([
+                    'status' => 1,
+                    'aktual_selesai' => $pTask->aktual_selesai ?? now()->toDateString(),
+                ]);
+                $syncedCount++;
+            }
+        }
+
+        if ($syncedCount > 0) {
+            Notification::make()
+                ->title("Berhasil menyinkronkan {$syncedCount} status tugas dari perencanaan.")
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Seluruh status tugas perencanaan di frekuensi ini sudah sesuai dengan induk.')
+                ->info()
+                ->send();
+        }
     }
 }

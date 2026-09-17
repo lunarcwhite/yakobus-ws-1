@@ -6,6 +6,8 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Spatie\Activitylog\Models\Activity;
 use App\Enums\StatusApproval;
 use App\Enums\StatusInputProject;
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
@@ -284,6 +286,11 @@ class ProgramKerja extends Model
     }
 
     // Relationships
+    public function activities(): MorphMany
+    {
+        return $this->morphMany(Activity::class, 'subject');
+    }
+
     public function tahunPelajaran()
     {
         return $this->belongsTo(TahunPelajaran::class, 'id_tahun_pelajaran');

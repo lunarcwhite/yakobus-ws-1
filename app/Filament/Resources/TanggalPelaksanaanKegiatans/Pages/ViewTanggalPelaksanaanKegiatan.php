@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
 use App\Utils\Event\EventPlanningHelper;
 use App\Utils\Event\QuartalEventNotificationHelper;
+use App\Utils\Event\ApprovalDeadlineHelper;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\BiWeeklyDates;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -275,7 +276,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 ->color('warning')
                 ->button()
                 ->visible(function ($record) {
-                    return $record->approvalProposal && auth()->user()->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'PLH', 'YAYASAN']);
+                    return $record->approvalProposal && auth()->user()?->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'PLH', 'YAYASAN']);
                 })
                 ->schema([
                     \Filament\Forms\Components\Textarea::make('catatan')
@@ -350,34 +351,24 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 })
                 ->visible(function ($record) {
                     // 1. Cek Role: Hanya user dengan role 'UNIT' (Deputy Head) yang bisa melihat
-                    if (!auth()->user()->hasRole('UNIT')) {
+                    if (!auth()->user()?->hasRole('UNIT')) {
                         return false;
                     }
 
-                    // 2. Cek Status: Hanya muncul jika statusnya masih DIAJUKAN
-                    // (Mencegah tombol muncul di proposal yang sudah direject atau diapprove)
-                    if ($record->approvalProposal->status_approval !== StatusApprovalProposal::DIAJUKAN) {
+                    // 2. Cek Status: Hanya muncul jika proposal ada dan statusnya masih DIAJUKAN
+                    // (Mencegah tombol muncul di proposal yang sudah direject atau diapprove atau jika belum ada proposal)
+                    if ($record->approvalProposal?->status_approved !== StatusApprovalProposal::DIAJUKAN) {
                         return false;
                     }
 
                     // 3. Cek SLA 5 Hari Kerja: Tombol HANYA muncul jika sudah terlewat batas waktu
-                    if (empty($record->approvalProposal->stamp_diajukan_ke_kepala_unit)) {
+                    $stampDiajukan = $record->approvalProposal?->stamp_diajukan_ke_kepala_unit;
+                    if (empty($stampDiajukan)) {
                         return false; // Jaga-jaga jika stamp kosong
                     }
 
-                    // Ambil data libur dari cache (yang sudah di-set di method table column sebelumnya)
-                    $holidayDates = Cache::get('holiday_dates_array', []);
-
-                    $deadline = Carbon::parse($record->approvalProposal->stamp_diajukan_ke_kepala_unit);
-                    $daysAdded = 0;
-
-                    while ($daysAdded < 5) {
-                        $deadline->addDay();
-                        if (!$deadline->isWeekend() && !in_array($deadline->format('Y-m-d'), $holidayDates)) {
-                            $daysAdded++;
-                        }
-                    }
-                    $deadline->endOfDay();
+                    $holidayDates = ApprovalDeadlineHelper::getHolidayDates();
+                    $deadline = ApprovalDeadlineHelper::calculateDeadline($stampDiajukan, 5, $holidayDates);
 
                     // Mengembalikan nilai true (muncul) HANYA jika waktu sekarang melewati deadline
                     return now()->isAfter($deadline);
