@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
 use App\Models\AktivitasKunci;
+use App\Models\LinimasaEventFrekuensi;
 use App\Models\LinimasaProgramKerja;
 use App\Models\QuartalDate;
 use Filament\Actions\Action;
@@ -572,6 +573,34 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 $minTanggal = $isPlanning ? $planningMinTanggal : $defaultTanggal;
                 $maxTanggal = $isPlanning ? $planningMaxTanggal : $defaultTanggal;
 
+                // Cek apakah tugas ini sudah selesai berdasarkan data fisik event atau status approval proposal
+                $isCompleted = false;
+                try {
+                    if ($task['kegiatan'] === 'Melengkapi data event (lokasi, output kunci, dll)') {
+                        $isCompleted = !empty($record->lokasi_kegiatan);
+                    } elseif ($task['kegiatan'] === 'Sinkronisasi budget event') {
+                        $isCompleted = true;
+                    } elseif ($task['kegiatan'] === 'Membuat tujuan event') {
+                        $isCompleted = \Illuminate\Support\Facades\Schema::hasTable('tujuan_events') && $record->tujuanEvent()->exists();
+                    } elseif ($task['kegiatan'] === 'Membuat daftar materi event') {
+                        $isCompleted = \Illuminate\Support\Facades\Schema::hasTable('daftar_materis') && $record->daftarMateri()->exists();
+                    } elseif ($task['kegiatan'] === 'Membuat daftar panitia') {
+                        $isCompleted = \Illuminate\Support\Facades\Schema::hasTable('panitia_program_kerjas') && $record->panitiaEvent()->exists();
+                    } elseif ($task['kegiatan'] === 'Membuat daftar kebutuhan') {
+                        $isCompleted = \Illuminate\Support\Facades\Schema::hasTable('kebutuhan_events') && $record->kebutuhanEvent()->exists();
+                    } elseif ($task['kegiatan'] === 'Membuat daftar rundown') {
+                        $isCompleted = \Illuminate\Support\Facades\Schema::hasTable('rundown_tanggals') && $record->rundownTanggal()->exists();
+                    } elseif ($task['kegiatan'] === 'Membuat daftar SDM non panitia') {
+                        $isCompleted = \Illuminate\Support\Facades\Schema::hasTable('daftar_sdm_bukan_panitias') && $record->daftarSdmNonPanitia()->exists();
+                    }
+
+                    if (\Illuminate\Support\Facades\Schema::hasTable('approval_proposal') && $record->approvalProposal?->status === 'disetujui') {
+                        $isCompleted = true;
+                    }
+                } catch (\Throwable $e) {
+                    // Fallback aman jika tabel stub belum dimigrasikan pada environment tertentu
+                }
+
                 LinimasaProgramKerja::create([
                     'kegiatan' => $task['kegiatan'],
                     'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
@@ -581,7 +610,8 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                     'rencana_selesai' => $maxTanggal,
                     'output' => $task['output'],
                     'slug' => $task['slug'] ?? null,
-                    'status' => 0,
+                    'status' => $isCompleted ? 1 : 0,
+                    'aktual_selesai' => $isCompleted ? now()->toDateString() : null,
                     'input_phase' => $task['input_phase']
                 ]);
 
@@ -604,5 +634,50 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
 
         // 6. Jalankan pemulihan data aktivitas kunci (jika ada yang terhapus)
         app(\App\Services\SyncLinimasa::class)->execute($record, $employeeId, false);
+
+        // 7. Jika event memiliki child frekuensi, selaraskan status tugas perencanaan/desain yang berstatus selesai ke frekuensi
+        if ($record->hasFrekuensi()) {
+            $parentCompletedTasks = $record->linimasaProgramKerja()
+                ->where('status', 1)
+                ->whereIn('input_phase', ['Planning', 'Design'])
+                ->get();
+
+            if ($parentCompletedTasks->isNotEmpty()) {
+                foreach ($record->tanggalFrekuensiPelaksanaanProject as $frekuensi) {
+                    foreach ($parentCompletedTasks as $pTask) {
+                        $query = $frekuensi->linimasaProgramKerja();
+                        if ($pTask->id_aktivitas_kunci) {
+                            $match = $query->where('id_aktivitas_kunci', $pTask->id_aktivitas_kunci)->first();
+                        } else {
+                            $match = $query->where('kegiatan', $pTask->kegiatan)->first();
+                        }
+
+                        if ($match) {
+                            if ($match->status != 1 || empty($match->aktual_selesai)) {
+                                $match->updateQuietly([
+                                    'status' => 1,
+                                    'aktual_selesai' => $pTask->aktual_selesai ?? now()->toDateString(),
+                                ]);
+                            }
+                        } else {
+                            LinimasaEventFrekuensi::create([
+                                'id_tgl_frekuensi' => $frekuensi->id,
+                                'id_aktivitas_kunci' => $pTask->id_aktivitas_kunci,
+                                'id_employee' => $pTask->id_employee ?? $employeeId ?? $frekuensi->id_employee,
+                                'kegiatan' => $pTask->kegiatan,
+                                'output' => $pTask->output,
+                                'rencana_mulai' => $pTask->rencana_mulai ?? $frekuensi->tanggal_mulai,
+                                'rencana_selesai' => $pTask->rencana_selesai ?? $frekuensi->tanggal_selesai,
+                                'aktual_selesai' => $pTask->aktual_selesai ?? now()->toDateString(),
+                                'url_file' => $pTask->url_file,
+                                'status' => 1,
+                                'input_phase' => $pTask->input_phase ?? 'Planning',
+                                'slug' => $pTask->slug,
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
     }
 }

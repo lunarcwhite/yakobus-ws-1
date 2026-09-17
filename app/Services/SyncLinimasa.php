@@ -9,6 +9,7 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SyncLinimasa
 {
@@ -63,11 +64,44 @@ class SyncLinimasa
         ];
 
         foreach ($additionalTasks as $task) {
+            $isCompleted = false;
+            try {
+                if ($task['kegiatan'] === 'Melengkapi data event (lokasi, output kunci, dll)') {
+                    $isCompleted = !empty($record->lokasi_kegiatan);
+                } elseif ($task['kegiatan'] === 'Sinkronisasi budget event') {
+                    $isCompleted = true;
+                } elseif ($task['kegiatan'] === 'Membuat tujuan event') {
+                    $isCompleted = Schema::hasTable('tujuan_events') && $record->tujuanEvent()->exists();
+                } elseif ($task['kegiatan'] === 'Membuat daftar materi event') {
+                    $isCompleted = Schema::hasTable('daftar_materis') && $record->daftarMateri()->exists();
+                } elseif ($task['kegiatan'] === 'Membuat daftar panitia') {
+                    $isCompleted = Schema::hasTable('panitia_program_kerjas') && $record->panitiaEvent()->exists();
+                } elseif ($task['kegiatan'] === 'Membuat daftar kebutuhan') {
+                    $isCompleted = Schema::hasTable('kebutuhan_events') && $record->kebutuhanEvent()->exists();
+                } elseif ($task['kegiatan'] === 'Membuat daftar rundown') {
+                    $isCompleted = Schema::hasTable('rundown_tanggals') && $record->rundownTanggal()->exists();
+                } elseif ($task['kegiatan'] === 'Membuat daftar SDM non panitia') {
+                    $isCompleted = Schema::hasTable('daftar_sdm_bukan_panitias') && $record->daftarSdmNonPanitia()->exists();
+                }
+
+                if (Schema::hasTable('approval_proposal') && $record->approvalProposal?->status === 'disetujui') {
+                    $isCompleted = true;
+                }
+            } catch (\Throwable $e) {
+                // Fallback aman jika tabel stub belum dimigrasikan pada unit test tertentu
+            }
+
             $existingTask = LinimasaProgramKerja::where('kegiatan', $task['kegiatan'])
                 ->where('id_tanggal_pelaksanaan_kegiatan', $tanggalId)
                 ->first();
 
-            if ($existingTask && ($existingTask->aktual_selesai || $existingTask->status)) {
+            if ($existingTask) {
+                if ($isCompleted && $existingTask->status != 1) {
+                    $existingTask->updateQuietly([
+                        'status' => 1,
+                        'aktual_selesai' => $existingTask->aktual_selesai ?? now()->toDateString(),
+                    ]);
+                }
                 continue;
             }
 
@@ -84,24 +118,19 @@ class SyncLinimasa
                 $maxTanggal = now();
             }
 
-            LinimasaProgramKerja::updateOrCreate(
-                [
-                    'kegiatan' => $task['kegiatan'],
-                    'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
-                ],
-                [
-                    'id_aktivitas_kunci' => null,
-                    'id_employee' => $employeeId,
-                    'rencana_mulai' => $minTanggal,
-                    'rencana_selesai' => $maxTanggal,
-                    'output' => $task['output'],
-                    // Update bagian slug agar mengambil dari array task
-                    'slug' => $task['slug'] ?? null,
-                    'status' => 0,
-                    // Mengambil input_phase dinamis dari array, jangan di-hardcode 'Planning'
-                    'input_phase' => $task['input_phase']
-                ]
-            );
+            LinimasaProgramKerja::create([
+                'kegiatan' => $task['kegiatan'],
+                'id_tanggal_pelaksanaan_kegiatan' => $tanggalId,
+                'id_aktivitas_kunci' => null,
+                'id_employee' => $employeeId,
+                'rencana_mulai' => $minTanggal,
+                'rencana_selesai' => $maxTanggal,
+                'output' => $task['output'],
+                'slug' => $task['slug'] ?? null,
+                'status' => $isCompleted ? 1 : 0,
+                'aktual_selesai' => $isCompleted ? now()->toDateString() : null,
+                'input_phase' => $task['input_phase']
+            ]);
         }
         // --- MODIFIKASI SELESAI ---
 
@@ -144,6 +173,13 @@ class SyncLinimasa
                     ]
                 );
             } else if ($fase == "Planning") {
+                $isPlanningCompleted = false;
+                try {
+                    $isPlanningCompleted = Schema::hasTable('approval_proposal') && $record->approvalProposal?->status === 'disetujui';
+                } catch (\Throwable $e) {
+                    $isPlanningCompleted = false;
+                }
+
                 LinimasaProgramKerja::firstOrCreate(
                     [
                         'id_aktivitas_kunci' => $aktivitas->id,
@@ -154,7 +190,8 @@ class SyncLinimasa
                         'output' => $aktivitas->output_kunci,
                         'rencana_mulai' => Carbon::parse($quartalDate->tanggal_mulai)->subMonth(),
                         'rencana_selesai' => Carbon::parse($quartalDate->tanggal_mulai)->subWeeks(2),
-                        'status' => 0,
+                        'status' => $isPlanningCompleted ? 1 : 0,
+                        'aktual_selesai' => $isPlanningCompleted ? now()->toDateString() : null,
                         'id_employee' => $employeeId,
                         'input_phase' => $fase
                     ]
