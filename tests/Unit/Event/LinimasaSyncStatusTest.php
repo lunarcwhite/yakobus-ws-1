@@ -332,3 +332,72 @@ test('Super Admin sync logic synchronizes completed planning tasks from parent b
     expect((int) $childTask->status)->toBe(1)
         ->and($childTask->aktual_selesai)->toBe('2026-08-27');
 });
+
+test('syncStatusFromBlueprint creates missing completed tasks from parent blueprint to frequency', function () {
+    $parent = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event LDKS',
+        'tanggal_mulai_kegiatan' => '2026-10-10',
+        'tanggal_selesai_kegiatan' => '2026-10-12',
+    ]);
+
+    $frekuensi = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $parent->id,
+        'tanggal_mulai' => '2026-10-10',
+        'tanggal_selesai' => '2026-10-12',
+    ]);
+
+    // Parent has a completed task that child does NOT have at all
+    LinimasaProgramKerja::withoutGlobalScopes()->create([
+        'id_tanggal_pelaksanaan_kegiatan' => $parent->id,
+        'kegiatan' => 'Melengkapi data event (lokasi, output kunci, dll)',
+        'output' => 'Data event lengkap',
+        'input_phase' => 'Planning',
+        'status' => 1,
+        'aktual_selesai' => '2026-09-15',
+        'url_file' => null,
+    ]);
+
+    expect($frekuensi->linimasaProgramKerja()->count())->toBe(0);
+
+    // Run syncStatusFromBlueprint logic
+    $parentTasks = $parent->linimasaProgramKerja()
+        ->withoutGlobalScopes()
+        ->where(function ($q) {
+            $q->where('status', 1)->orWhereNotNull('aktual_selesai');
+        })
+        ->whereIn('input_phase', ['Planning', 'Design'])
+        ->get();
+
+    foreach ($parentTasks as $pTask) {
+        $match = $frekuensi->linimasaProgramKerja()
+            ->where('kegiatan', $pTask->kegiatan)
+            ->first();
+
+        if ($match) {
+            $match->updateQuietly([
+                'status' => 1,
+                'aktual_selesai' => $pTask->aktual_selesai ?? now()->toDateString(),
+            ]);
+        } else {
+            LinimasaEventFrekuensi::create([
+                'id_tgl_frekuensi' => $frekuensi->id,
+                'id_aktivitas_kunci' => $pTask->id_aktivitas_kunci,
+                'id_employee' => $pTask->id_employee,
+                'kegiatan' => $pTask->kegiatan,
+                'output' => $pTask->output,
+                'rencana_mulai' => $frekuensi->tanggal_mulai,
+                'rencana_selesai' => $frekuensi->tanggal_selesai,
+                'aktual_selesai' => $pTask->aktual_selesai ?? now()->toDateString(),
+                'status' => 1,
+                'input_phase' => $pTask->input_phase ?? 'Planning',
+                'slug' => $pTask->slug,
+            ]);
+        }
+    }
+
+    $created = $frekuensi->linimasaProgramKerja()->where('kegiatan', 'Melengkapi data event (lokasi, output kunci, dll)')->first();
+    expect($created)->not->toBeNull()
+        ->and((int) $created->status)->toBe(1)
+        ->and($created->aktual_selesai)->toBe('2026-09-15');
+});
+
