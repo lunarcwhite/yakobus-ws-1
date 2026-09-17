@@ -34,7 +34,7 @@ class LinimasaEventFrekuensi extends Model
                 if (empty($record->aktual_selesai)) {
                     $record->aktual_selesai = now()->toDateString();
                 }
-            } elseif ($record->exists && empty($record->url_file) && !empty($record->getOriginal('url_file'))) {
+            } elseif (empty($record->url_file) && !empty($record->getOriginal('url_file'))) {
                 $record->status = 0;
                 $record->aktual_selesai = null;
             }
