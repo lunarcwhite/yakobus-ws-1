@@ -38,6 +38,11 @@ use App\Services\BinaPrestasi\BinaPrestasiAkademikHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiNonAkademikHonorImporter;
 use App\Services\PendalamanMateri\PendalamanMateriHonorImporter;
 use App\Utils\Honor\RekapHonorMatcher;
+use App\Models\RekapHonorPerOrang;
+use App\Utils\Cache\CacheStd;
+use App\Utils\Budget\SisaBudgetHelper;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use App\Jobs\SyncHonorWs2Job;
 use Filament\Forms\Components\Toggle;
@@ -517,6 +522,50 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 ->send();
                         }
                     }),
+                Action::make('batal_approve')
+                    ->label('Batal Approve')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Batalkan Approval Honor')
+                    ->modalDescription(function (PengajuanHonor $record) {
+                        $siblings = $this->getSessionSiblingNames($record);
+                        if ($siblings->count() > 1) {
+                            return "Sesi pertemuan ini dihadiri oleh {$siblings->count()} pelatih (" . $siblings->join(', ') . "). Pembatalan approval akan berlaku untuk seluruh pelatih pada sesi ini dan mengembalikan status ke Pending (Approval Kepala Unit).";
+                        }
+
+                        return 'Apakah Anda yakin ingin membatalkan persetujuan honor ini? Data akan dikembalikan ke tab Pending (Approval Kepala Unit) dan dilepas dari Rekapitulasi Honor.';
+                    })
+                    ->visible(fn(PengajuanHonor $record) => 
+                        in_array($this->activeTab, ['Approved', 'Belum Ter-Rekap'], true)
+                        && (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
+                        && ((float)($record->rekapHonorPerOrang?->dibayarkan ?? 0) <= 0)
+                    )
+                    ->action(function (PengajuanHonor $record) {
+                        $affectedRekapIds = [];
+                        $syncedWs2 = [];
+
+                        $success = $this->processBatalApproveSingle($record, $affectedRekapIds, $syncedWs2);
+
+                        if (! $success) {
+                            Notification::make()
+                                ->title('Gagal Membatalkan Approval')
+                                ->body('Pengajuan honor tidak dapat dibatalkan karena sudah dicairkan/dibayarkan pada Rekap Honor.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
+                        if (!empty($affectedRekapIds)) {
+                            $this->cleanupAffectedRekaps($affectedRekapIds);
+                        }
+
+                        Notification::make()
+                            ->title('Approval Honor Berhasil Dibatalkan')
+                            ->body('Data telah dikembalikan ke status Pending (Approval Kepala Unit).')
+                            ->success()
+                            ->send();
+                    }),
                 Action::make('hubungkan_rekap')
                     ->label('Hubungkan ke Rekap')
                     ->icon('heroicon-o-link')
@@ -718,8 +767,58 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         })
                         ->deselectRecordsAfterCompletion(),
                 ])
-                    ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
-                    ->visible(fn() => $this->activeTab === 'Pending'),
+                    ->visible(fn() => $this->activeTab === 'Pending' && (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)),
+
+                BulkActionGroup::make([
+                    BulkAction::make('batal_approve_selected')
+                        ->label('Batal Approve Terpilih')
+                        ->icon('heroicon-o-arrow-uturn-left')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Batalkan Approval Pengajuan Honor Terpilih')
+                        ->modalDescription('Apakah Anda yakin ingin membatalkan approval pengajuan honor terpilih? Data yang belum dicairkan akan dikembalikan ke tab Pending (Approval Kepala Unit). Data yang sudah dicairkan akan dilewati.')
+                        ->action(function (\Illuminate\Support\Collection $records) {
+                            $affectedRekapIds = [];
+                            $syncedWs2 = [];
+                            $processedCount = 0;
+                            $skippedCount = 0;
+
+                            $records->each(function (PengajuanHonor $record) use (&$affectedRekapIds, &$syncedWs2, &$processedCount, &$skippedCount) {
+                                if ($record->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                                    $success = $this->processBatalApproveSingle($record, $affectedRekapIds, $syncedWs2);
+                                    if ($success) {
+                                        $processedCount++;
+                                    } else {
+                                        $skippedCount++;
+                                    }
+                                }
+                            });
+
+                            if (!empty($affectedRekapIds)) {
+                                $this->cleanupAffectedRekaps($affectedRekapIds);
+                            }
+
+                            if ($processedCount > 0) {
+                                $msg = "{$processedCount} pengajuan honor berhasil dibatalkan approval-nya dan dikembalikan ke Pending.";
+                                if ($skippedCount > 0) {
+                                    $msg .= " ({$skippedCount} pengajuan dilewati karena sudah dicairkan).";
+                                }
+                                Notification::make()
+                                    ->title('Pembatalan Approval Selesai')
+                                    ->body($msg)
+                                    ->success()
+                                    ->send();
+                            } else {
+                                Notification::make()
+                                    ->title('Tidak Ada Data yang Dibatalkan')
+                                    ->body('Semua data terpilih sudah dicairkan pada Rekap Honor sehingga tidak dapat dibatalkan.')
+                                    ->warning()
+                                    ->send();
+                            }
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ])
+                    ->visible(fn() => in_array($this->activeTab, ['Approved', 'Belum Ter-Rekap'], true) && (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)),
             ])
             ->defaultSort('bulan', 'asc');
     }
@@ -756,6 +855,122 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         } catch (\Exception $e) {
             throw new \Exception('Gagal menyelaraskan status dengan WS-2: ' . $e->getMessage());
         }
+    }
+
+    private function processBatalApproveSingle(PengajuanHonor $record, array &$affectedRekapIds, array &$syncedWs2): bool
+    {
+        // 1. Cek pembayaran pada rekap pengajuan ini
+        if ($record->rekap_honor_per_orang_id) {
+            $rekap = $record->rekapHonorPerOrang ?? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id);
+            if ($rekap && (float) $rekap->dibayarkan > 0) {
+                return false;
+            }
+        }
+
+        $isWs2 = ($record->honorable instanceof HonorEkskur
+            || $record->honorable instanceof HonorBinaPrestasiAkademik
+            || $record->honorable instanceof HonorBinaPrestasiNonAkademik
+            || $record->honorable instanceof HonorPendalamanMateri);
+        $monitoringId = $isWs2 ? ($record->honorable?->monitoring_id ?? null) : null;
+
+        if ($monitoringId) {
+            $honorableClass = get_class($record->honorable);
+            $siblingPengajuans = PengajuanHonor::query()
+                ->where('honorable_type', $honorableClass)
+                ->whereHasMorph('honorable', [$honorableClass], function ($q) use ($monitoringId) {
+                    $q->where('monitoring_id', $monitoringId);
+                })
+                ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)
+                ->with(['honorable', 'rekapHonorPerOrang'])
+                ->get();
+
+            if ($siblingPengajuans->isEmpty()) {
+                $siblingPengajuans = collect([$record]);
+            }
+
+            // Validasi: pastikan tidak ada satupun pelatih pada sesi ini yang rekapnya sudah dibayarkan
+            foreach ($siblingPengajuans as $sibling) {
+                $siblingRekap = $sibling->rekapHonorPerOrang ?? ($sibling->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($sibling->rekap_honor_per_orang_id) : null);
+                if ($siblingRekap && (float) $siblingRekap->dibayarkan > 0) {
+                    return false;
+                }
+            }
+
+            // Sync WS-2 jika ada koneksi
+            $syncKey = $honorableClass . '_' . $monitoringId;
+            if (!isset($syncedWs2[$syncKey])) {
+                try {
+                    $statusBefore = $record->honorable?->api_approval_status ?? 'approve_finance';
+                    $this->syncToWs2($monitoringId, 'pending', statusBefore: $statusBefore, honorable: $record->honorable);
+                } catch (\Exception $e) {
+                    Log::warning('Gagal menyelaraskan pembatalan approval honor ke WS-2: ' . $e->getMessage());
+                }
+                $syncedWs2[$syncKey] = true;
+            }
+
+            foreach ($siblingPengajuans as $sibling) {
+                if ($sibling->rekap_honor_per_orang_id) {
+                    $affectedRekapIds[] = $sibling->rekap_honor_per_orang_id;
+                }
+
+                $sibling->honorable?->update([
+                    'api_approval_status' => 'pending',
+                    'catatan_reject_api' => null,
+                ]);
+
+                $sibling->update([
+                    'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                    'approved_at' => null,
+                    'rekap_honor_per_orang_id' => null,
+                ]);
+            }
+        } else {
+            if ($record->rekap_honor_per_orang_id) {
+                $affectedRekapIds[] = $record->rekap_honor_per_orang_id;
+            }
+
+            if (isset($record->honorable?->api_approval_status)) {
+                $record->honorable->update([
+                    'api_approval_status' => 'pending',
+                    'catatan_reject_api' => null,
+                ]);
+            }
+
+            $record->update([
+                'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                'approved_at' => null,
+                'rekap_honor_per_orang_id' => null,
+            ]);
+        }
+
+        return true;
+    }
+
+    private function cleanupAffectedRekaps(array $affectedRekapIds): void
+    {
+        $affectedRekapIds = array_unique(array_filter($affectedRekapIds));
+        foreach ($affectedRekapIds as $rekapId) {
+            $rekap = RekapHonorPerOrang::find($rekapId);
+            if (! $rekap) {
+                continue;
+            }
+
+            $remainingCount = $rekap->pengajuanHonor()->count();
+            if ($remainingCount === 0 && (float) $rekap->dibayarkan == 0) {
+                $rekap->delete();
+            } else {
+                $rekap->update([
+                    'total_honor' => (float) $rekap->pengajuanHonor()->sum('total_amount'),
+                ]);
+            }
+        }
+
+        CacheStd::incrementEkskurHonorCacheVersion();
+        CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion();
+        CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
+        CacheStd::incrementPendalamanMateriHonorCacheVersion();
+        Cache::forget('badge_approval_honor_keuangan');
+        SisaBudgetHelper::clearRuntimeCache();
     }
 
     protected function getHeaderActions(): array

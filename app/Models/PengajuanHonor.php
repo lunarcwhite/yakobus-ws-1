@@ -179,6 +179,17 @@ class PengajuanHonor extends Model
                     $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
                     $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
                 }
+            } elseif ($model->isDirty('approved_ku_at') && filled($model->approved_ku_at)) {
+                $approvedKuDate = \Carbon\Carbon::parse($model->approved_ku_at);
+                $model->bulan = (string) \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
+                $model->tahun = \App\Enums\Bulan::getTargetYearForDate($approvedKuDate);
+            } elseif (filled($model->bulan)) {
+                if (!$model->tahun) {
+                    $currentTp = \App\Models\TahunPelajaran::current();
+                    $startYear = $currentTp ? $currentTp->getStartYear() : now()->year;
+                    $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
+                    $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
+                }
             } elseif ($model->approved_ku_at) {
                 $approvedKuDate = \Carbon\Carbon::parse($model->approved_ku_at);
                 $model->bulan = (string) \App\Enums\Bulan::getTargetMonthForDate($approvedKuDate);
