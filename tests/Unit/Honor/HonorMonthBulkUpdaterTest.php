@@ -338,8 +338,17 @@ test('HonorMonthBulkUpdater successfully moves pending records across all 5 hono
         ->and($nonEkskur->pengajuanHonor->fresh()->tahun)->toBe(2026);
 });
 
-test('HonorMonthBulkUpdater skips records that are already approved by finance', function () {
+test('HonorMonthBulkUpdater skips records that are already approved by finance and paid on rekap', function () {
     $org = Organization::create(['nama_organization' => 'SMA Yakobus']);
+
+    // Rekap sudah dibayarkan
+    $rekapPaid = RekapHonorPerOrang::create([
+        'bulan' => 8,
+        'nama' => 'Guru Approved',
+        'id_organization' => $org->id,
+        'total_honor' => 150000,
+        'dibayarkan' => 150000,
+    ]);
 
     // Record 1: Belum approve finance (DIAPPROVE_KEPALA_UNIT) -> Harus terupdate
     $pending = HonorPendalamanMateri::create([
@@ -354,7 +363,7 @@ test('HonorMonthBulkUpdater skips records that are already approved by finance',
         'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
     ]);
 
-    // Record 2: Sudah approve finance (DIAPPROVE_FINANCE) -> Harus dilewati
+    // Record 2: Sudah approve finance (DIAPPROVE_FINANCE) dan sudah dibayarkan -> Harus dilewati
     $approved = HonorPendalamanMateri::create([
         'id_organization' => $org->id,
         'nama_pelatih' => 'Guru Approved',
@@ -365,6 +374,7 @@ test('HonorMonthBulkUpdater skips records that are already approved by finance',
     ]);
     $approved->pengajuanHonor->update([
         'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+        'rekap_honor_per_orang_id' => $rekapPaid->id,
     ]);
 
     $records = collect([$pending, $approved]);
@@ -382,6 +392,49 @@ test('HonorMonthBulkUpdater skips records that are already approved by finance',
     // Approved tetap di bulan 8
     expect((int) $approved->fresh()->bulan)->toBe(8)
         ->and((string) $approved->pengajuanHonor->fresh()->bulan)->toBe('8');
+});
+
+test('HonorMonthBulkUpdater allows moving approved finance records if not yet paid and relinks to new rekap', function () {
+    $org = Organization::create(['nama_organization' => 'SMA Yakobus']);
+
+    // Rekap belum dibayarkan
+    $rekapUnpaid = RekapHonorPerOrang::create([
+        'bulan' => 8,
+        'nama' => 'Guru Approved Unpaid',
+        'id_organization' => $org->id,
+        'total_honor' => 150000,
+        'dibayarkan' => 0,
+    ]);
+
+    $approvedUnpaid = HonorPendalamanMateri::create([
+        'id_organization' => $org->id,
+        'nama_pelatih' => 'Guru Approved Unpaid',
+        'nama_kegiatan' => 'PM Biologi',
+        'tanggal_pertemuan' => '2026-08-12',
+        'bulan' => 8,
+        'fee' => 150000,
+    ]);
+    $approvedUnpaid->pengajuanHonor->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+        'rekap_honor_per_orang_id' => $rekapUnpaid->id,
+    ]);
+
+    $result = HonorMonthBulkUpdater::updateMonth(collect([$approvedUnpaid]), 10);
+
+    expect($result['updated_count'])->toBe(1)
+        ->and($result['skipped_count'])->toBe(0);
+
+    $approvedUnpaid->refresh();
+    expect((int) $approvedUnpaid->bulan)->toBe(10)
+        ->and((string) $approvedUnpaid->pengajuanHonor->bulan)->toBe('10');
+
+    // Relinked to new rekap at month 10
+    $newRekap = $approvedUnpaid->pengajuanHonor->rekapHonorPerOrang;
+    expect($newRekap)->not->toBeNull()
+        ->and((int) $newRekap->bulan->value)->toBe(10);
+
+    // Old rekap was deleted because 0 items left and unpaid
+    expect(RekapHonorPerOrang::find($rekapUnpaid->id))->toBeNull();
 });
 
 test('HonorMonthBulkUpdater allows moving unapproved records that are linked to rekap and updates old rekap', function () {
@@ -467,3 +520,47 @@ test('BulkUpdateBulanHonorAction configures action properties correctly', functi
         ->and($action->getColor())->toBe('warning')
         ->and($action->getModalHeading())->toBe('Ubah Periode Bulan Honor Terpilih');
 });
+
+test('HonorMonthBulkUpdater updated record preserves new month when approved by finance and linked to rekap', function () {
+    $org = Organization::create(['nama_organization' => 'SMA Yakobus']);
+
+    $ekskur = HonorEkskur::create([
+        'bulan' => 8,
+        'id_program_kerja' => 1,
+        'id_organization' => $org->id,
+        'unit' => 'SMA',
+        'ekstrakurikuler' => 'Band',
+        'guru_pendukung_api' => 'Coach Musik',
+        'fee' => 150000,
+    ]);
+
+    $pengajuan = $ekskur->pengajuanHonor;
+    // Set approved_ku_at (misal 10 September)
+    $pengajuan->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+        'approved_ku_at' => '2026-09-10 10:00:00',
+    ]);
+    expect($pengajuan->fresh()->bulan)->toBe('8');
+
+    // Ubah bulan secara massal ke bulan 9
+    HonorMonthBulkUpdater::updateMonth(collect([$ekskur]), 9);
+    expect((int) $ekskur->fresh()->bulan)->toBe(9)
+        ->and((string) $pengajuan->fresh()->bulan)->toBe('9');
+
+    // Finance approve pengajuan
+    $freshPengajuan = $pengajuan->fresh();
+    $freshPengajuan->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+        'approved_at' => now(),
+    ]);
+
+    // Pastikan bulan tetap 9 di PengajuanHonor dan HonorEkskur
+    expect($freshPengajuan->fresh()->bulan)->toBe('9')
+        ->and((int) $ekskur->fresh()->bulan)->toBe(9);
+
+    // Link ke rekap
+    $rekap = \App\Utils\Honor\RekapHonorMatcher::findOrCreateForPengajuan($freshPengajuan->fresh());
+    expect($rekap)->not->toBeNull()
+        ->and($rekap->bulan)->toBe(Bulan::September);
+});
+

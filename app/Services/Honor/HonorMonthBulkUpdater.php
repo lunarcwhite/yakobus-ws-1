@@ -7,6 +7,7 @@ use App\Models\RekapHonorPerOrang;
 use App\Models\TahunPelajaran;
 use App\Utils\Budget\SisaBudgetHelper;
 use App\Utils\Cache\CacheStd;
+use App\Utils\Honor\RekapHonorMatcher;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +17,10 @@ class HonorMonthBulkUpdater
 {
     /**
      * Memperbarui bulan pelaksanaan/pengajuan honor secara massal.
-     * Hanya record yang BELUM disetujui Finance (status bukan DIAPPROVE_FINANCE)
-     * yang akan diproses. Record yang sudah terikat rekapitulasi akan dilepas dari rekap lama
-     * dan total rekap lama dihitung ulang.
+     * Record yang belum disetujui atau sudah disetujui Finance tetapi BELUM DIBAYARKAN (dibayarkan == 0)
+     * dapat diproses. Record yang sudah dibayarkan (dibayarkan > 0) akan otomatis dilewati.
+     * Record yang terikat rekapitulasi lama akan dilepas dan rekap lama dihitung ulang.
+     * Untuk record yang sudah disetujui Finance, otomatis ditautkan ke rekapitulasi bulan baru.
      *
      * @param  \Illuminate\Support\Collection|array  $records
      * @param  int  $targetBulan (1-12)
@@ -64,10 +66,16 @@ class HonorMonthBulkUpdater
 
                 $status = $pengajuan?->status_approval;
 
-                // Proteksi: Lewati record yang sudah disetujui Finance
+                // Proteksi: Lewati record yang sudah disetujui Finance dan SUDAH DIBAYARKAN pada rekap
                 if ($status === StatusApprovalProposal::DIAPPROVE_FINANCE) {
-                    $skippedCount++;
-                    continue;
+                    $oldRekap = $pengajuan->rekap_honor_per_orang_id
+                        ? RekapHonorPerOrang::find($pengajuan->rekap_honor_per_orang_id)
+                        : null;
+
+                    if ($oldRekap && (float) $oldRekap->dibayarkan > 0) {
+                        $skippedCount++;
+                        continue;
+                    }
                 }
 
                 // Catat ID rekapitulasi lama jika ada
@@ -85,6 +93,15 @@ class HonorMonthBulkUpdater
                     $pengajuan->tahun = $targetTahun;
                     $pengajuan->rekap_honor_per_orang_id = null;
                     $pengajuan->save();
+
+                    // Jika record sudah DIAPPROVE_FINANCE, segera tautkan ke rekap bulan baru
+                    if ($status === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                        $newRekap = RekapHonorMatcher::findOrCreateForPengajuan($pengajuan);
+                        if ($newRekap) {
+                            $pengajuan->rekap_honor_per_orang_id = $newRekap->id;
+                            $pengajuan->save();
+                        }
+                    }
                 }
 
                 $updatedCount++;

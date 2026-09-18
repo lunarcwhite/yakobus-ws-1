@@ -147,6 +147,20 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::create('rekap_honor_per_orangs', function (Blueprint $table) {
+        $table->id();
+        $table->integer('bulan');
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->string('pelatih_id')->nullable();
+        $table->string('nama')->nullable();
+        $table->unsignedBigInteger('id_organization')->nullable();
+        $table->decimal('total_honor', 15, 2)->default(0);
+        $table->decimal('dibayarkan', 15, 2)->default(0);
+        $table->date('tanggal_dibayarkan')->nullable();
+        $table->text('catatan')->nullable();
+        $table->timestamps();
+    });
+
     TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
 });
 
@@ -257,3 +271,46 @@ test('PengajuanHonor does not override explicitly dirtied bulan during bulk upda
     expect($pengajuan->fresh()->bulan)->toBe('9')
         ->and($pengajuan->fresh()->tahun)->toBe(2026);
 });
+
+test('PengajuanHonor preserves updated bulan when finance approves and links to rekap', function () {
+    $org = Organization::create(['nama_organization' => 'SMP Yakobus']);
+
+    $bpa = HonorBinaPrestasiAkademik::create([
+        'id_organization' => $org->id,
+        'nama_pelatih' => 'Guru Sains',
+        'nama_kegiatan' => 'Bina Prestasi Sains',
+        'tanggal_pertemuan' => '2026-09-01',
+        'bulan' => 8,
+        'fee' => 200000,
+    ]);
+
+    $pengajuan = $bpa->pengajuanHonor;
+    // 1. KU approve sebelum cut-off, menghasilkan bulan 8
+    $pengajuan->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+        'approved_ku_at' => '2026-09-10 10:00:00',
+    ]);
+    expect($pengajuan->fresh()->bulan)->toBe('8');
+
+    // 2. User mengupdate bulan ke bulan 9
+    $pengajuan->bulan = '9';
+    $pengajuan->save();
+    expect($pengajuan->fresh()->bulan)->toBe('9');
+
+    // 3. Finance melakukan approve (update non-bulan: status_approval & approved_at)
+    $pengajuan->fresh()->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+        'approved_at' => now(),
+    ]);
+
+    // Pastikan bulan TIDAK berbalik ke 8, melainkan tetap 9
+    $freshPengajuan = $pengajuan->fresh();
+    expect($freshPengajuan->bulan)->toBe('9')
+        ->and((int) $bpa->fresh()->bulan)->toBe(9);
+
+    // 4. Hubungkan ke RekapHonorPerOrang via Matcher
+    $rekap = \App\Utils\Honor\RekapHonorMatcher::findOrCreateForPengajuan($freshPengajuan);
+    expect($rekap)->not->toBeNull()
+        ->and($rekap->bulan)->toBe(Bulan::September);
+});
+
