@@ -380,3 +380,204 @@ test('RekapHonorPerUnit page table query executes without ambiguous column error
         ->and($results[0]->id)->toBe('2026-7-SMA');
 });
 
+test('RekapHonorPerUnit table has source and status_approval filters configured with valid options', function () {
+    $page = new RekapHonorPerUnit();
+    $table = $page->table(Table::make($page));
+
+    $sourceFilter = $table->getFilter('source');
+    expect($sourceFilter)->not->toBeNull()
+        ->and($sourceFilter->getLabel())->toBe('Tipe / Sumber');
+
+    $sourceOptions = $sourceFilter->getOptions();
+    expect($sourceOptions)->toHaveKey('Ekskur')
+        ->and($sourceOptions)->toHaveKey('Non-Ekskur')
+        ->and($sourceOptions)->toHaveKey('Bina Prestasi Akademik')
+        ->and($sourceOptions)->toHaveKey('Bina Prestasi Non-Akademik')
+        ->and($sourceOptions)->toHaveKey('Pendalaman Materi');
+
+    $statusFilter = $table->getFilter('status_approval');
+    expect($statusFilter)->not->toBeNull()
+        ->and($statusFilter->getLabel())->toBe('Status Approval');
+
+    $statusOptions = $statusFilter->getOptions();
+    expect($statusOptions)->toHaveKey(StatusApprovalProposal::DIAPPROVE_FINANCE->value)
+        ->and($statusOptions)->toHaveKey(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value)
+        ->and($statusOptions)->toHaveKey(StatusApprovalProposal::DIAJUKAN->value)
+        ->and($statusOptions)->toHaveKey(StatusApprovalProposal::DIREJECT_FINANCE->value)
+        ->and($statusOptions)->toHaveKey(StatusApprovalProposal::DIREJECT_KEPALA_UNIT->value)
+        ->and($statusOptions)->toHaveKey('approved')
+        ->and($statusOptions)->toHaveKey('all');
+});
+
+test('getRekapSubquery filters correctly by source (type / sumber)', function () {
+    $emp = \App\Models\Employee::create(['nama' => 'Coach Alpha', 'unit' => 'SMP']);
+
+    // Ekskur honor
+    PengajuanHonor::create([
+        'bulan' => '8',
+        'tahun' => 2026,
+        'unit' => 'SMP',
+        'id_employee' => $emp->id,
+        'fee' => 150000,
+        'transport' => 0,
+        'total_amount' => 150000,
+        'source' => 'Ekskur',
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    // Non-Ekskur honor
+    PengajuanHonor::create([
+        'bulan' => '8',
+        'tahun' => 2026,
+        'unit' => 'SMP',
+        'id_employee' => $emp->id,
+        'fee' => 250000,
+        'transport' => 0,
+        'total_amount' => 250000,
+        'source' => 'Non-Ekskur',
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $page = new RekapHonorPerUnit();
+
+    // 1. Without source filter -> aggregates both (150.000 + 250.000 = 400.000)
+    $allSubquery = $page->getRekapSubquery(source: null);
+    $allResult = $allSubquery->get();
+    expect($allResult)->toHaveCount(1)
+        ->and((float) $allResult[0]->total_amount)->toBe(400000.0);
+
+    // 2. Filter Ekskur only -> 150.000
+    $ekskurSubquery = $page->getRekapSubquery(source: 'Ekskur');
+    $ekskurResult = $ekskurSubquery->get();
+    expect($ekskurResult)->toHaveCount(1)
+        ->and((float) $ekskurResult[0]->total_amount)->toBe(150000.0);
+
+    // 3. Filter Non-Ekskur only -> 250.000
+    $nonEkskurSubquery = $page->getRekapSubquery(source: 'Non-Ekskur');
+    $nonEkskurResult = $nonEkskurSubquery->get();
+    expect($nonEkskurResult)->toHaveCount(1)
+        ->and((float) $nonEkskurResult[0]->total_amount)->toBe(250000.0);
+
+    // 4. Filter empty source (e.g. Bina Prestasi Akademik with no records) -> empty result
+    $emptySubquery = $page->getRekapSubquery(source: 'Bina Prestasi Akademik');
+    $emptyResult = $emptySubquery->get();
+    expect($emptyResult)->toBeEmpty();
+});
+
+test('getRekapSubquery filters correctly by status_approval', function () {
+    $emp = \App\Models\Employee::create(['nama' => 'Teacher Beta', 'unit' => 'SMA']);
+
+    // Record Approved Finance
+    PengajuanHonor::create([
+        'bulan' => '9',
+        'tahun' => 2026,
+        'unit' => 'SMA',
+        'id_employee' => $emp->id,
+        'fee' => 100000,
+        'transport' => 0,
+        'total_amount' => 100000,
+        'source' => 'Ekskur',
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    // Record Approved KU
+    PengajuanHonor::create([
+        'bulan' => '9',
+        'tahun' => 2026,
+        'unit' => 'SMA',
+        'id_employee' => $emp->id,
+        'fee' => 200000,
+        'transport' => 0,
+        'total_amount' => 200000,
+        'source' => 'Ekskur',
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+    ]);
+
+    // Record Diajukan (Belum di-approve)
+    PengajuanHonor::create([
+        'bulan' => '9',
+        'tahun' => 2026,
+        'unit' => 'SMA',
+        'id_employee' => $emp->id,
+        'fee' => 300000,
+        'transport' => 0,
+        'total_amount' => 300000,
+        'source' => 'Ekskur',
+        'status_approval' => StatusApprovalProposal::DIAJUKAN->value,
+    ]);
+
+    $page = new RekapHonorPerUnit();
+
+    // 1. Default (null / approved) -> includes Approved KU + Approved Finance (100.000 + 200.000 = 300.000)
+    $defaultResult = $page->getRekapSubquery(statusApproval: null)->get();
+    expect($defaultResult)->toHaveCount(1)
+        ->and((float) $defaultResult[0]->total_amount)->toBe(300000.0);
+
+    // 2. Explicit 'approved' -> 300.000
+    $approvedResult = $page->getRekapSubquery(statusApproval: 'approved')->get();
+    expect($approvedResult)->toHaveCount(1)
+        ->and((float) $approvedResult[0]->total_amount)->toBe(300000.0);
+
+    // 3. Filter Finance only -> 100.000
+    $financeResult = $page->getRekapSubquery(statusApproval: (string) StatusApprovalProposal::DIAPPROVE_FINANCE->value)->get();
+    expect($financeResult)->toHaveCount(1)
+        ->and((float) $financeResult[0]->total_amount)->toBe(100000.0);
+
+    // 4. Filter Kepala Unit only -> 200.000
+    $kuResult = $page->getRekapSubquery(statusApproval: (string) StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value)->get();
+    expect($kuResult)->toHaveCount(1)
+        ->and((float) $kuResult[0]->total_amount)->toBe(200000.0);
+
+    // 5. Filter Diajukan -> 300.000
+    $diajukanResult = $page->getRekapSubquery(statusApproval: (string) StatusApprovalProposal::DIAJUKAN->value)->get();
+    expect($diajukanResult)->toHaveCount(1)
+        ->and((float) $diajukanResult[0]->total_amount)->toBe(300000.0);
+
+    // 6. Filter 'all' -> all statuses (100.000 + 200.000 + 300.000 = 600.000)
+    $allResult = $page->getRekapSubquery(statusApproval: 'all')->get();
+    expect($allResult)->toHaveCount(1)
+        ->and((float) $allResult[0]->total_amount)->toBe(600000.0);
+});
+
+test('RekapHonorPerUnit table query dynamically adapts to tableFilters state without SQL errors', function () {
+    $emp = \App\Models\Employee::create(['nama' => 'Teacher Gamma', 'unit' => 'SD']);
+
+    PengajuanHonor::create([
+        'bulan' => '10',
+        'tahun' => 2026,
+        'unit' => 'SD',
+        'id_employee' => $emp->id,
+        'fee' => 175000,
+        'transport' => 0,
+        'total_amount' => 175000,
+        'source' => 'Ekskur',
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    PengajuanHonor::create([
+        'bulan' => '10',
+        'tahun' => 2026,
+        'unit' => 'SD',
+        'id_employee' => $emp->id,
+        'fee' => 325000,
+        'transport' => 0,
+        'total_amount' => 325000,
+        'source' => 'Non-Ekskur',
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    $page = new RekapHonorPerUnit();
+    $page->tableFilters = [
+        'source' => ['value' => 'Ekskur'],
+        'status_approval' => ['value' => (string) StatusApprovalProposal::DIAPPROVE_FINANCE->value],
+    ];
+
+    $table = $page->table(Table::make($page));
+    $query = $table->getQuery();
+    $results = $query->get();
+
+    expect($results)->toHaveCount(1)
+        ->and((float) $results[0]->total_amount)->toBe(175000.0)
+        ->and($results[0]->unit)->toBe('SD');
+});
+

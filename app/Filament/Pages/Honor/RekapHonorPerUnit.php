@@ -46,7 +46,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
         return auth()->user()?->hasRole(['KEUANGAN', 'PLH', 'SUPER_ADMIN']) ?? false;
     }
 
-    public function table(Table $table): Table
+    public function getRekapSubquery(?string $source = null, mixed $statusApproval = null): Builder
     {
         $concatExpr = DB::connection()->getDriverName() === 'sqlite'
             ? "COALESCE(pengajuan_honors.tahun, '') || '-' || pengajuan_honors.bulan || '-' || COALESCE(pengajuan_honors.unit, '')"
@@ -82,11 +82,40 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
             END) as out_amount";
 
         $subquery = \App\Models\PengajuanHonor::query()
-            ->leftJoin('employee', 'pengajuan_honors.id_employee', '=', 'employee.id')
-            ->whereIn('pengajuan_honors.status_approval', [
+            ->leftJoin('employee', 'pengajuan_honors.id_employee', '=', 'employee.id');
+
+        // Status Approval Filter
+        if ($statusApproval === null || $statusApproval === '' || $statusApproval === 'approved') {
+            $subquery->whereIn('pengajuan_honors.status_approval', [
                 StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
                 StatusApprovalProposal::DIAPPROVE_FINANCE->value
-            ])
+            ]);
+        } elseif ($statusApproval === 'all') {
+            // Semua status (tanpa filter status approval)
+        } elseif (is_numeric($statusApproval)) {
+            $subquery->where('pengajuan_honors.status_approval', (int) $statusApproval);
+        }
+
+        // Tipe / Sumber Filter
+        if (filled($source)) {
+            $modelClass = match ($source) {
+                'Ekskur' => \App\Models\HonorEkskur::class,
+                'Non-Ekskur' => \App\Models\HonorNonEkskur::class,
+                'Bina Prestasi Akademik' => \App\Models\HonorBinaPrestasiAkademik::class,
+                'Bina Prestasi Non-Akademik' => \App\Models\HonorBinaPrestasiNonAkademik::class,
+                'Pendalaman Materi' => \App\Models\HonorPendalamanMateri::class,
+                default => null,
+            };
+
+            $subquery->where(function ($q) use ($source, $modelClass) {
+                $q->where('pengajuan_honors.source', $source);
+                if ($modelClass) {
+                    $q->orWhere('pengajuan_honors.honorable_type', $modelClass);
+                }
+            });
+        }
+
+        return $subquery
             ->select([
                 'pengajuan_honors.bulan',
                 'pengajuan_honors.tahun',
@@ -97,11 +126,27 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                 DB::raw("{$concatExpr} as id")
             ])
             ->groupBy('pengajuan_honors.bulan', 'pengajuan_honors.tahun', 'pengajuan_honors.unit');
+    }
 
-        $eloquentQuery = \App\Models\RekapHonorPerUnitSub::query()->fromSub($subquery, 'rekap_honor_sub');
+    public function getRekapQuery(?string $source = null, mixed $statusApproval = null): Builder
+    {
+        $source = $source ?? ($this->getTableFilterState('source')['value'] ?? null);
+        $statusApproval = $statusApproval ?? ($this->getTableFilterState('status_approval')['value'] ?? null);
 
+        $subquery = $this->getRekapSubquery($source, $statusApproval);
+
+        return \App\Models\RekapHonorPerUnitSub::query()->fromSub($subquery, 'rekap_honor_sub');
+    }
+
+    protected function getTableQuery(): ?Builder
+    {
+        return $this->getRekapQuery();
+    }
+
+    public function table(Table $table): Table
+    {
         return $table
-            ->query($eloquentQuery)
+            ->query(fn () => $this->getRekapQuery())
             ->striped()
             ->paginated(false)
             ->columns([
@@ -184,6 +229,30 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                 BulanSelectFilter::make(),
                 OrganizationSelectFilter::make('unit')
                     ->matchByName(),
+                SelectFilter::make('source')
+                    ->label('Tipe / Sumber')
+                    ->placeholder('Semua Tipe / Sumber')
+                    ->options([
+                        'Ekskur' => 'Ekskur',
+                        'Non-Ekskur' => 'Non-Ekskur',
+                        'Bina Prestasi Akademik' => 'Bina Prestasi Akademik',
+                        'Bina Prestasi Non-Akademik' => 'Bina Prestasi Non-Akademik',
+                        'Pendalaman Materi' => 'Pendalaman Materi',
+                    ])
+                    ->query(fn (Builder $query) => $query),
+                SelectFilter::make('status_approval')
+                    ->label('Status Approval')
+                    ->placeholder('Semua Disetujui (KU & Finance)')
+                    ->options([
+                        'approved' => 'Semua Disetujui (KU & Finance)',
+                        StatusApprovalProposal::DIAPPROVE_FINANCE->value => 'Disetujui Finance',
+                        StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value => 'Disetujui Kepala Unit',
+                        StatusApprovalProposal::DIAJUKAN->value => 'Diajukan',
+                        StatusApprovalProposal::DIREJECT_FINANCE->value => 'Ditolak Finance',
+                        StatusApprovalProposal::DIREJECT_KEPALA_UNIT->value => 'Ditolak Kepala Unit',
+                        'all' => 'Semua Status (Termasuk Draft/Ditolak)',
+                    ])
+                    ->query(fn (Builder $query) => $query),
             ])
             ->groups([
                 Group::make('unit')
