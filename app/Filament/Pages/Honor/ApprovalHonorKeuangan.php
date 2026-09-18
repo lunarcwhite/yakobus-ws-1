@@ -27,6 +27,8 @@ use Filament\Actions\BulkActionGroup;
 use Illuminate\Support\Facades\Storage;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Tables\Columns\CheckboxColumn;
+use Filament\Tables\Columns\TextInputColumn;
+use Filament\Forms\Components\TextInput;
 use UnitEnum;
 use Illuminate\Support\Facades\Http;
 use App\Models\HonorEkskur;
@@ -313,13 +315,20 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->description(fn(PengajuanHonor $record) => $record->waktu_pertemuan)
                     ->tooltip(fn(PengajuanHonor $record) => $record->waktu_pertemuan ? "Waktu: {$record->waktu_pertemuan}" : null)
                     ->sortable(),
-                TextColumn::make('fee')
+                TextInputColumn::make('fee')
                     ->label('Honor')
-                    ->money('IDR', locale: 'id')
+                    ->moneyInput()
                     ->alignRight()
+                    ->disabled(fn(?PengajuanHonor $record = null) => 
+                        ! (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
+                        || ($record && (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) > 0)
+                    )
                     ->sortable(),
                 CheckboxColumn::make('transport')
-                    ->disabled(fn() => ! (auth()->user()?->hasRole('KEUANGAN') ?? false))
+                    ->disabled(fn(?PengajuanHonor $record = null) => 
+                        ! (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
+                        || ($record && (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) > 0)
+                    )
                     ->label('Transport')
                     ->alignCenter(),
                 TextColumn::make('total_amount')
@@ -439,6 +448,38 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             'record' => $record,
                             'siblings' => $siblings,
                         ]);
+                    }),
+                Action::make('edit_nominal')
+                    ->label('Ubah Nominal')
+                    ->icon('heroicon-o-pencil-square')
+                    ->color('warning')
+                    ->visible(fn(?PengajuanHonor $record = null) => 
+                        (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
+                        && (! $record || (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) <= 0)
+                    )
+                    ->modalHeading(fn(?PengajuanHonor $record = null) => $record ? "Ubah Nominal Honor - {$record->nama_employee}" : 'Ubah Nominal Honor')
+                    ->modalDescription(fn(?PengajuanHonor $record = null) => $record ? "Kegiatan: {$record->kegiatan} | Unit: {$record->unit}" : null)
+                    ->form([
+                        TextInput::make('fee')
+                            ->label('Nominal Honor')
+                            ->moneyInput()
+                            ->required()
+                            ->numeric(false)
+                            ->minValue(0),
+                    ])
+                    ->fillForm(fn(?PengajuanHonor $record = null) => [
+                        'fee' => $record?->fee ?? 0,
+                    ])
+                    ->action(function (PengajuanHonor $record, array $data) {
+                        $cleanFee = (float) str_replace(',', '', (string) ($data['fee'] ?? 0));
+                        $record->update([
+                            'fee' => $cleanFee,
+                        ]);
+
+                        Notification::make()
+                            ->title('Nominal Honor Berhasil Diperbarui')
+                            ->success()
+                            ->send();
                     }),
                 Action::make('approve')
                     ->label('Approve')

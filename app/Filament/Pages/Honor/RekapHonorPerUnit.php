@@ -81,7 +81,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                 ELSE 0 
             END) as out_amount";
 
-        $subquery = DB::table('pengajuan_honors')
+        $subquery = \App\Models\PengajuanHonor::query()
             ->leftJoin('employee', 'pengajuan_honors.id_employee', '=', 'employee.id')
             ->whereIn('pengajuan_honors.status_approval', [
                 StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,

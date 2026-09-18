@@ -167,7 +167,9 @@ class PengajuanHonor extends Model
             if ($model->source === 'Non-Ekskur') {
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
             } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true)) {
-                $model->fee = $model->honorable?->fee ?? ($model->fee ?: 0);
+                if (! $model->isDirty('fee') && $model->honorable) {
+                    $model->fee = $model->honorable->fee ?? ($model->fee ?: 0);
+                }
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
             }
 
@@ -245,6 +247,20 @@ class PengajuanHonor extends Model
                 if ($model->honorable->bulan != $model->bulan) {
                     $model->honorable()->update(['bulan' => $model->bulan]);
                 }
+            }
+
+            // Sync fee to honorable model if changed
+            if ($model->wasChanged('fee') && $model->honorable) {
+                if ($model->source === 'Non-Ekskur') {
+                    if ((float) $model->honorable->jumlah_honor !== (float) $model->fee) {
+                        $model->honorable()->update(['jumlah_honor' => $model->fee]);
+                    }
+                } else {
+                    if ((float) $model->honorable->fee !== (float) $model->fee) {
+                        $model->honorable()->update(['fee' => $model->fee]);
+                    }
+                }
+                \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             }
 
             $model->clearBudgetCache();
