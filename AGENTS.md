@@ -42,7 +42,7 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - Selalu asumsikan relasi berpotensi bernilai `null` (data belum diisi, nullable foreign key, atau soft-deleted).
    - Seluruh pemanggilan `auth()->user()`, `employee`, dan nested Eloquent relation (`$record->relation?->nested`) **WAJIB** dikawal oleh operator nullsafe (`?->`) dan null coalescing (`??`) untuk mencegah fatal error *Attempt to read property on null*.
 
-### C. Post-Check (Verifikasi Pasca Modifikasi)
+### C. Post-Check & Auto-Commit Policy (Verifikasi Pasca Modifikasi)
 1. **Targeted Test Execution**: Jalankan test file yang terdampak langsung:
    ```bash
    php artisan test --filter=<NamaTestAtauClass>
@@ -52,6 +52,12 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    php artisan test
    ```
 3. **Standar Keberhasilan**: Pekerjaan dinyatakan selesai **HANYA JIKA** seluruh test berstatus **100% PASS (0 Failure, 0 Error)**.
+4. **Kewajiban Langsung Commit (Auto-Commit Policy)**:
+   - Setiap kali AI Agent selesai mengerjakan suatu task, fitur baru, perbaikan bug, atau refactoring, dan seluruh pengujian telah berstatus **100% PASS**:
+   - AI **WAJIB LANGSUNG MELAKUKAN COMMIT** ke Git repository tanpa perlu menunggu instruksi tambahan dari user (seperti *"commitkan"*).
+   - Periksa `git status` dan `git diff` terlebih dahulu untuk memastikan hanya file kerja yang relevan yang di-stage (`git add <file-terkait>`).
+   - Gunakan format conventional commit yang deskriptif (contoh: `feat(...)`, `fix(...)`, `refactor(...)`, `test(...)`).
+   - Laporkan commit hash, branch, dan ringkasan perubahan secara transparan kepada pengguna pada respon penutup.
 
 ---
 
@@ -590,3 +596,4 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
 | Jalankan hanya kelompok Feature test | `php artisan test --testsuite=Feature` |
 | Mode auto re-run saat save | `php artisan test --watch` |
 | Jalankan seluruh test suite (Regression Check) | `php artisan test` |
+| Auto-commit pasca test 100% pass | `git add <files> && git commit -m "<conventional: deskripsi>"` |
