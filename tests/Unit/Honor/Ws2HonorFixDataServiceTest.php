@@ -749,7 +749,7 @@ test('ApprovalHonorKeuangan fix_data_ws2_bulk action dispatches FixDataWs2Job wi
     });
 });
 
-test('ApprovalHonorKeuangan checkSyncStatus completes fix_data sync and resets table', function () {
+test('ApprovalHonorKeuangan checkSyncStatus completes fix_data sync and preserves active table filters', function () {
     $user = \App\Models\User::create([
         'name' => 'Finance Sync Tester',
         'email' => 'sync_fix_tester@yakobus.sch.id',
@@ -765,11 +765,61 @@ test('ApprovalHonorKeuangan checkSyncStatus completes fix_data sync and resets t
     ], 600);
 
     $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $page->tableFilters = [
+        'bulan' => ['value' => '9'],
+        'unit' => ['value' => 'SMA'],
+    ];
     $page->isSyncing = true;
     $page->checkSyncStatus();
 
     expect($page->isSyncing)->toBeFalse();
     expect(cache()->has("ws2_sync_status_{$user->id}"))->toBeFalse();
+    expect($page->tableFilters)->toBe([
+        'bulan' => ['value' => '9'],
+        'unit' => ['value' => 'SMA'],
+    ]);
+});
+
+test('ApprovalHonorKeuangan updatedActiveTab preserves active table filters', function () {
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $page->tableFilters = [
+        'bulan' => ['value' => '8'],
+        'unit' => ['value' => 'SMP'],
+    ];
+
+    $page->activeTab = 'Approved';
+    $page->updatedActiveTab();
+
+    expect($page->tableFilters)->toBe([
+        'bulan' => ['value' => '8'],
+        'unit' => ['value' => 'SMP'],
+    ]);
+});
+
+test('ApprovalHonorKeuangan updatedActiveTab with booted table deselects records and flushes cache without resetting filters', function () {
+    $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
+    $user = \App\Models\User::create([
+        'name' => 'Finance Tab Tester',
+        'email' => 'tab_tester@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole($role);
+    test()->actingAs($user);
+
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $page->bootedInteractsWithTable();
+    $page->tableFilters = [
+        'bulan' => ['value' => '8'],
+        'unit' => ['value' => 'SMP'],
+    ];
+
+    $page->activeTab = 'Approved';
+    $page->updatedActiveTab();
+
+    expect($page->tableFilters)->toBe([
+        'bulan' => ['value' => '8'],
+        'unit' => ['value' => 'SMP'],
+    ]);
 });
 
 

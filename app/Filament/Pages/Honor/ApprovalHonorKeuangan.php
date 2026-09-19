@@ -127,9 +127,13 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         $this->hasResubmitted = $this->hasResubmittedData();
     }
 
-    public function updatedActiveTab()
+    public function updatedActiveTab(): void
     {
-        $this->resetTable();
+        if (isset($this->table)) {
+            $this->deselectAllTableRecords();
+            $this->resetPage();
+            $this->flushCachedTableRecords();
+        }
     }
 
     public static function getNavigationBadge(): ?string
@@ -1224,7 +1228,10 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ->success()
                 ->send();
 
-            $this->resetTable();
+            if (isset($this->table)) {
+                $this->deselectAllTableRecords();
+                $this->flushCachedTableRecords();
+            }
         } catch (\Exception $e) {
             Notification::make()
                 ->title('Terjadi kesalahan')
@@ -1323,7 +1330,10 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->send();
             }
 
-            $this->resetTable();
+            if (isset($this->table)) {
+                $this->deselectAllTableRecords();
+                $this->flushCachedTableRecords();
+            }
         } elseif ($status === 'failed') {
             $this->isSyncing = false;
             cache()->forget($cacheKey);
@@ -1334,7 +1344,10 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ->danger()
                 ->send();
 
-            $this->resetTable();
+            if (isset($this->table)) {
+                $this->deselectAllTableRecords();
+                $this->flushCachedTableRecords();
+            }
         }
     }
 
