@@ -1088,8 +1088,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->required(),
                 ])
                 ->action(function (array $data, Ws2HonorFixDataService $service) {
-                    $category = $data['category'] ?? '';
-                    $cleanIds = $service->extractCleanMonitoringIds($data['monitoring_ids_raw'] ?? '');
+                    $category = $data['category'] ?? ($data['data']['category'] ?? '');
+                    $rawIds = $data['monitoring_ids_raw'] ?? ($data['data']['monitoring_ids_raw'] ?? '');
+                    $cleanIds = $service->extractCleanMonitoringIds($rawIds);
 
                     if (empty($cleanIds)) {
                         Notification::make()
