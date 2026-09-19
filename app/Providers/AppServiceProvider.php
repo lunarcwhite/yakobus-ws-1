@@ -23,6 +23,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Opcodes\LogViewer\Facades\LogViewer;
@@ -83,6 +84,14 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Login::class, [LogAuthActivityListener::class, 'handleLogin']);
         Event::listen(Logout::class, [LogAuthActivityListener::class, 'handleLogout']);
         Event::listen(Failed::class, [LogAuthActivityListener::class, 'handleFailed']);
+
+        // Prevent queue workers from dying on Windows when jobs call set_time_limit
+        if ($this->app->runningInConsole()) {
+            Queue::looping(function () {
+                @set_time_limit(0);
+                @ini_set('max_execution_time', '0');
+            });
+        }
 
         // Register Global Activity Observer for universal model CRUD logging
         \App\Observers\GlobalActivityObserver::register();
