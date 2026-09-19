@@ -385,6 +385,7 @@ beforeEach(function () {
             $table->text('catatan')->nullable();
             $table->string('source')->nullable();
             $table->date('tanggal')->nullable();
+            $table->unsignedBigInteger('rekap_honor_per_orang_id')->nullable();
             $table->timestamps();
         });
     }
