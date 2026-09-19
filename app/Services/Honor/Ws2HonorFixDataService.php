@@ -114,10 +114,10 @@ class Ws2HonorFixDataService
 
             $count = DB::transaction(function () use ($category, $rows) {
                 return match ($category) {
-                    self::CATEGORY_EKSKUR => EkskurHonorImporter::import(['rows' => $rows]),
-                    self::CATEGORY_BP_AKADEMIK => BinaPrestasiAkademikHonorImporter::import([], $rows),
-                    self::CATEGORY_BP_NON_AKADEMIK => BinaPrestasiNonAkademikHonorImporter::import([], $rows),
-                    self::CATEGORY_PM => PendalamanMateriHonorImporter::import([], $rows),
+                    self::CATEGORY_EKSKUR => EkskurHonorImporter::import(['rows' => $rows, 'is_fix_data' => true]),
+                    self::CATEGORY_BP_AKADEMIK => BinaPrestasiAkademikHonorImporter::import(['is_fix_data' => true], $rows),
+                    self::CATEGORY_BP_NON_AKADEMIK => BinaPrestasiNonAkademikHonorImporter::import(['is_fix_data' => true], $rows),
+                    self::CATEGORY_PM => PendalamanMateriHonorImporter::import(['is_fix_data' => true], $rows),
                 };
             });
 

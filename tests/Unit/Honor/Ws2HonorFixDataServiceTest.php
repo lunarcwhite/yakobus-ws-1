@@ -658,7 +658,7 @@ test('ApprovalHonorKeuangan table registers fix_data_ws2_row and fix_data_ws2_bu
 
     $rowAction = $table->getAction('fix_data_ws2_row');
     expect($rowAction)->not->toBeNull();
-    expect($rowAction->getLabel())->toBe('Tarik Ulang WS-2');
+    expect($rowAction->getLabel())->toBe('Tarik Ulang Data');
 
     $bulkAction = null;
     foreach ($table->getToolbarActions() as $action) {
@@ -673,7 +673,7 @@ test('ApprovalHonorKeuangan table registers fix_data_ws2_row and fix_data_ws2_bu
     }
 
     expect($bulkAction)->not->toBeNull();
-    expect($bulkAction->getLabel())->toBe('Tarik Ulang Terpilih dari WS-2');
+    expect($bulkAction->getLabel())->toBe('Tarik Ulang Data Terpilih');
 });
 
 

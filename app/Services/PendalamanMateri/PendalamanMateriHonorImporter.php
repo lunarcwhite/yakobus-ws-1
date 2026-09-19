@@ -118,7 +118,9 @@ class PendalamanMateriHonorImporter
             $transportMapPm["{$item->pelatih_id}_{$item->tanggal_pertemuan}"][] = $item->id;
         }
 
-        return DB::transaction(function () use ($rows, $fees, $unitIdsByLabel, $orgMap, $allEmployees, $employeesByEmpId, $employeesByName, $existingHonorGroup, $transportMapOthers, $transportMapPm) {
+        $isFixData = (bool) ($params['is_fix_data'] ?? false);
+
+        return DB::transaction(function () use ($rows, $fees, $unitIdsByLabel, $orgMap, $allEmployees, $employeesByEmpId, $employeesByName, $existingHonorGroup, $transportMapOthers, $transportMapPm, $isFixData) {
             $count = 0;
             $seen = [];
 
@@ -159,9 +161,15 @@ class PendalamanMateriHonorImporter
                         return strcasecmp($q->nama_pelatih ?? '', $namaPelatih ?? '') === 0;
                     });
 
-                    if ($existing?->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
-                        $seen[] = $existing->id;
-                        continue;
+                    $existingStatus = $existing?->pengajuanHonor?->status_approval;
+                    $existingRekap = $existing?->pengajuanHonor?->rekapHonorPerOrang;
+                    $isPaid = $existingRekap && (float) $existingRekap->dibayarkan > 0;
+
+                    if ($existingStatus === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                        if (! $isFixData || $isPaid) {
+                            $seen[] = $existing->id;
+                            continue;
+                        }
                     }
 
                     $hasTransportApi = data_get($row, 'guru.transport') 
@@ -225,33 +233,52 @@ class PendalamanMateriHonorImporter
 
                     $pengajuan = $honor->pengajuanHonor;
                     if ($pengajuan) {
+                        $apiApproval = $detail['approval_status'] ?? 'pending';
+                        $targetStatus = ($apiApproval === 'approve_finance')
+                            ? StatusApprovalProposal::DIAPPROVE_FINANCE
+                            : StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
+
+                        $oldRekap = $existingRekap;
                         $pengajuanPayload = [
                             'bulan' => (string) $meetingTargetMonth,
                             'tahun' => $meetingTargetYear,
                             'transport' => $assignTransport,
-                            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            'status_approval' => $targetStatus,
                             'submitted_at' => $submittedAt,
                             'approved_ku_at' => $approvedKuAt,
-                            'approved_at' => null,
-                            'rejected_at' => null,
-                            'catatan' => null,
                         ];
+
+                        if ($targetStatus === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            $pengajuanPayload['approved_at'] = null;
+                            $pengajuanPayload['rejected_at'] = null;
+                            $pengajuanPayload['catatan'] = null;
+                            $pengajuanPayload['rekap_honor_per_orang_id'] = null;
+                        }
+
                         if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
                             $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
                         }
 
                         $pengajuan->update($pengajuanPayload);
+
+                        if ($oldRekap && $targetStatus === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            $oldRekap->recalculateTotal();
+                        } elseif ($pengajuan->rekap_honor_per_orang_id) {
+                            $pengajuan->rekapHonorPerOrang?->recalculateTotal();
+                        }
                     }
 
                     $count++;
                 }
             }
 
-            HonorPendalamanMateri::whereNotIn('id', $seen)->get()->each(function ($honor) {
-                if ($honor->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
-                    $honor->delete();
-                }
-            });
+            if (! $isFixData) {
+                HonorPendalamanMateri::whereNotIn('id', $seen)->get()->each(function ($honor) {
+                    if ($honor->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                        $honor->delete();
+                    }
+                });
+            }
 
             return $count;
         });

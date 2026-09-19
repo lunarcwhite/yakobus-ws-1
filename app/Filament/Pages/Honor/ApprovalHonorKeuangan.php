@@ -321,15 +321,17 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->label('Honor')
                     ->moneyInput()
                     ->alignRight()
-                    ->disabled(fn(?PengajuanHonor $record = null) => 
+                    ->disabled(
+                        fn(?PengajuanHonor $record = null) =>
                         ! (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
-                        || ($record && (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) > 0)
+                            || ($record && (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) > 0)
                     )
                     ->sortable(),
                 CheckboxColumn::make('transport')
-                    ->disabled(fn(?PengajuanHonor $record = null) => 
+                    ->disabled(
+                        fn(?PengajuanHonor $record = null) =>
                         ! (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
-                        || ($record && (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) > 0)
+                            || ($record && (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) > 0)
                     )
                     ->label('Transport')
                     ->alignCenter(),
@@ -455,9 +457,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->label('Ubah Nominal')
                     ->icon('heroicon-o-pencil-square')
                     ->color('warning')
-                    ->visible(fn(?PengajuanHonor $record = null) => 
-                        (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
-                        && (! $record || (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) <= 0)
+                    ->visible(
+                        fn(?PengajuanHonor $record = null) => (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
+                            && (! $record || (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) <= 0)
                     )
                     ->modalHeading(fn(?PengajuanHonor $record = null) => $record ? "Ubah Nominal Honor - {$record->nama_employee}" : 'Ubah Nominal Honor')
                     ->modalDescription(fn(?PengajuanHonor $record = null) => $record ? "Kegiatan: {$record->kegiatan} | Unit: {$record->unit}" : null)
@@ -484,17 +486,17 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             ->send();
                     }),
                 Action::make('fix_data_ws2_row')
-                    ->label('Tarik Ulang WS-2')
+                    ->label('Tarik Ulang Data')
                     ->tooltip('Tarik ulang dan perbaiki data pertemuan ini langsung dari WS-2 di latar belakang')
                     ->icon('heroicon-o-arrow-path')
                     ->color('warning')
                     ->requiresConfirmation()
                     ->modalHeading('Tarik Ulang Data dari WS-2 (Background Job)')
                     ->modalDescription(fn(?PengajuanHonor $record = null) => $record ? "Apakah Anda yakin ingin menarik ulang data pertemuan ({$record->nama_employee} - {$record->kegiatan}) dari WS-2 di latar belakang?" : null)
-                    ->visible(fn(?PengajuanHonor $record = null) => 
-                        (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
-                        && !empty($record?->honorable?->monitoring_id)
-                        && Ws2HonorFixDataService::resolveCategoryFromModel($record?->honorable) !== null
+                    ->visible(
+                        fn(?PengajuanHonor $record = null) => (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
+                            && !empty($record?->honorable?->monitoring_id)
+                            && Ws2HonorFixDataService::resolveCategoryFromModel($record?->honorable) !== null
                     )
                     ->action(function (PengajuanHonor $record) {
                         $category = Ws2HonorFixDataService::resolveCategoryFromModel($record->honorable);
@@ -615,10 +617,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
                         return 'Apakah Anda yakin ingin membatalkan persetujuan honor ini? Data akan dikembalikan ke tab Pending (Approval Kepala Unit) dan dilepas dari Rekapitulasi Honor.';
                     })
-                    ->visible(fn(PengajuanHonor $record) => 
+                    ->visible(
+                        fn(PengajuanHonor $record) =>
                         in_array($this->activeTab, ['Approved', 'Belum Ter-Rekap'], true)
-                        && (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
-                        && ((float)($record->rekapHonorPerOrang?->dibayarkan ?? 0) <= 0)
+                            && (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
+                            && ((float)($record->rekapHonorPerOrang?->dibayarkan ?? 0) <= 0)
                     )
                     ->action(function (PengajuanHonor $record) {
                         $affectedRekapIds = [];
@@ -901,7 +904,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
                 BulkActionGroup::make([
                     BulkAction::make('fix_data_ws2_bulk')
-                        ->label('Tarik Ulang Terpilih dari WS-2')
+                        ->label('Tarik Ulang Data Terpilih')
                         ->icon('heroicon-o-arrow-path')
                         ->color('warning')
                         ->requiresConfirmation()

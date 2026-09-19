@@ -17,7 +17,7 @@ class FixDataWs2Job implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $timeout = 180;
+    public int $timeout = 600;
 
     public int $tries = 1;
 
@@ -33,8 +33,8 @@ class FixDataWs2Job implements ShouldQueue
     public function handle(Ws2HonorFixDataService $service): void
     {
         if (! app()->runningUnitTests()) {
-            @set_time_limit(180);
-            @ini_set('max_execution_time', '180');
+            @set_time_limit(600);
+            @ini_set('max_execution_time', '600');
         }
 
         $totalUpdated = 0;
