@@ -676,6 +676,79 @@ test('ApprovalHonorKeuangan table registers fix_data_ws2_row and fix_data_ws2_bu
     expect($bulkAction->getLabel())->toBe('Tarik Ulang Data Terpilih');
 });
 
+test('ApprovalHonorKeuangan fix_data_ws2_bulk action dispatches FixDataWs2Job with calculated targets count', function () {
+    \Illuminate\Support\Facades\Queue::fake();
+
+    $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
+    $user = \App\Models\User::create([
+        'name' => 'Finance Bulk Tester',
+        'email' => 'bulk_fix_tester@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole($role);
+    test()->actingAs($user);
+
+    $org = \App\Models\Organization::create(['nama_organization' => 'Unit Test Bulk']);
+    $proker = \App\Models\ProgramKerja::create([
+        'name' => 'Ekskul Test',
+        'id_organization' => $org->id,
+    ]);
+
+    $ekskur1 = \App\Models\HonorEkskur::create([
+        'bulan' => '9',
+        'ekstrakurikuler' => 'Robotik',
+        'guru_pendukung_api' => 'PELATIH 1',
+        'tanggal_pertemuan' => '2026-09-01',
+        'fee' => 150000.0,
+        'id_organization' => $org->id,
+        'id_program_kerja' => $proker->id,
+        'monitoring_id' => 'mon-test-bulk-1',
+        'pelatih_id' => 'PEL-1',
+        'api_approval_status' => 'approved_finance',
+    ]);
+
+    $ekskur2 = \App\Models\HonorEkskur::create([
+        'bulan' => '9',
+        'ekstrakurikuler' => 'Robotik',
+        'guru_pendukung_api' => 'PELATIH 2',
+        'tanggal_pertemuan' => '2026-09-02',
+        'fee' => 150000.0,
+        'id_organization' => $org->id,
+        'id_program_kerja' => $proker->id,
+        'monitoring_id' => 'mon-test-bulk-2',
+        'pelatih_id' => 'PEL-2',
+        'api_approval_status' => 'approved_finance',
+    ]);
+
+    $livewire = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $table = $livewire->table(new \Filament\Tables\Table($livewire));
+
+    $bulkAction = null;
+    foreach ($table->getToolbarActions() as $action) {
+        if ($action instanceof \Filament\Actions\BulkActionGroup) {
+            foreach ($action->getActions() as $subAction) {
+                if ($subAction->getName() === 'fix_data_ws2_bulk') {
+                    $bulkAction = $subAction;
+                    break 2;
+                }
+            }
+        }
+    }
+
+    expect($bulkAction)->not->toBeNull();
+
+    $records = collect([$ekskur1->pengajuanHonor, $ekskur2->pengajuanHonor]);
+    $bulkAction->call(['records' => $records]);
+
+    \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\FixDataWs2Job::class, function ($job) use ($user) {
+        return $job->userId === $user->id
+            && isset($job->targets['ekskur'])
+            && count($job->targets['ekskur']) === 2
+            && in_array('mon-test-bulk-1', $job->targets['ekskur'])
+            && in_array('mon-test-bulk-2', $job->targets['ekskur']);
+    });
+});
+
 test('ApprovalHonorKeuangan checkSyncStatus completes fix_data sync and resets table', function () {
     $user = \App\Models\User::create([
         'name' => 'Finance Sync Tester',

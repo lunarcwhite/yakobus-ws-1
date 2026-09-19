@@ -929,6 +929,8 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 $targets[$category] = array_values(array_unique($ids));
                             }
 
+                            $totalCount = array_sum(array_map('count', $targets));
+
                             $this->dispatchFixDataWs2(
                                 $targets,
                                 "Sebanyak {$totalCount} data pertemuan sedang ditarik ulang dari WS-2 di latar belakang. Halaman akan otomatis memuat data terbaru setelah selesai."
