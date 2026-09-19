@@ -129,11 +129,26 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     public function updatedActiveTab(): void
     {
+        $activeFilters = $this->tableFilters ?? [];
+
         if (isset($this->table)) {
+            $this->bootedInteractsWithTable();
+
+            if (!empty($activeFilters)) {
+                $this->tableFilters = $activeFilters;
+                $this->getTableFiltersForm()->fill($activeFilters);
+            }
+
             $this->deselectAllTableRecords();
             $this->resetPage();
             $this->flushCachedTableRecords();
         }
+    }
+
+    public function selectTab(string $tab): void
+    {
+        $this->activeTab = $tab;
+        $this->updatedActiveTab();
     }
 
     public static function getNavigationBadge(): ?string
@@ -197,18 +212,20 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     public function table(Table $table): Table
     {
-        $query = PengajuanHonor::query()->with(['honorable']);
-
-        match ($this->activeTab) {
-            'Pending' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
-            'Approved' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
-            'Belum Ter-Rekap' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
-            'Rejected' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
-            default => null,
-        };
-
         return $table
-            ->query($query)
+            ->query(function () {
+                $query = PengajuanHonor::query()->with(['honorable']);
+
+                match ($this->activeTab) {
+                    'Pending' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                    'Approved' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
+                    'Belum Ter-Rekap' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
+                    'Rejected' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
+                    default => null,
+                };
+
+                return $query;
+            })
             ->striped()
             ->groups([
                 Group::make('nama_employee')

@@ -219,7 +219,7 @@
         @foreach ($this->getTabs() as $tabKey => $tab)
         <x-filament::tabs.item
             :active="$activeTab === $tabKey"
-            wire:click="$set('activeTab', '{{ $tabKey }}')"
+            wire:click="selectTab('{{ $tabKey }}')"
             :icon="$tab->getIcon()"
             :badge="$tab->getBadge()">
             {{ $tabKey }}
@@ -228,5 +228,7 @@
     </x-filament::tabs>
 
     {{-- Render Tabel Data --}}
-    {{ $this->table }}
+    <div wire:key="approval-honor-table-{{ $activeTab }}">
+        {{ $this->table }}
+    </div>
 </x-filament-panels::page>

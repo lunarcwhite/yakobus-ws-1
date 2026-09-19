@@ -822,5 +822,48 @@ test('ApprovalHonorKeuangan updatedActiveTab with booted table deselects records
     ]);
 });
 
+test('ApprovalHonorKeuangan selectTab and updatedActiveTab dynamically update table query to the selected tab', function () {
+    $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
+    $user = \App\Models\User::create([
+        'name' => 'Finance Tab Query Tester',
+        'email' => 'tab_query_tester@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole($role);
+    test()->actingAs($user);
+
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $page->bootedInteractsWithTable();
+
+    // 1. Initial Pending tab
+    expect($page->activeTab)->toBe('Pending');
+    $queryPending = $page->getTable()->getQuery();
+    expect($queryPending->toSql())->toContain('"status_approval" = ?');
+    expect($queryPending->getBindings())->toContain(\App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value);
+
+    // 2. Switch to Approved tab
+    $page->selectTab('Approved');
+    expect($page->activeTab)->toBe('Approved');
+    $queryApproved = $page->getTable()->getQuery();
+    expect($queryApproved->toSql())->toContain('"status_approval" = ?');
+    expect($queryApproved->toSql())->toContain('"rekap_honor_per_orang_id" is not null');
+    expect($queryApproved->getBindings())->toContain(\App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+
+    // 3. Switch to Belum Ter-Rekap tab
+    $page->selectTab('Belum Ter-Rekap');
+    expect($page->activeTab)->toBe('Belum Ter-Rekap');
+    $queryBelumRekap = $page->getTable()->getQuery();
+    expect($queryBelumRekap->toSql())->toContain('"status_approval" = ?');
+    expect($queryBelumRekap->toSql())->toContain('"rekap_honor_per_orang_id" is null');
+    expect($queryBelumRekap->getBindings())->toContain(\App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+
+    // 4. Switch to Rejected tab
+    $page->selectTab('Rejected');
+    expect($page->activeTab)->toBe('Rejected');
+    $queryRejected = $page->getTable()->getQuery();
+    expect($queryRejected->toSql())->toContain('"status_approval" = ?');
+    expect($queryRejected->getBindings())->toContain(\App\Enums\StatusApprovalProposal::DIREJECT_FINANCE->value);
+});
+
 
 
