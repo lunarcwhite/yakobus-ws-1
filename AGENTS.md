@@ -611,23 +611,90 @@ public function resetTable(): void
 3. **Pasca-Impor Data / Bulk Action**:
    Setelah eksekusi penarikan atau perubahan data massal, data tabel perlu di-*refresh* tanpa mengorbankan filter yang sedang aktif.
 
-### C. Pola Baku: Filter-Safe Table Refresh
-Gantikan pemanggilan `$this->resetTable()` dengan kombinasi pembersihan tabel non-destruktif:
+### C. Pola Baku: Filter-Safe Table Refresh & Dynamic Tab Switching
 
-1. **Pola Standar Perpindahan Tab (`updatedActiveTab`)**:
-   Saat berpindah tab, kita hanya perlu membersihkan centang checkbox lama dan mengembalikan pagination ke halaman 1, **tanpa menyentuh formulir filter**:
+Untuk menjamin data tabel ter-load dengan benar sekaligus menjaga filter pengguna tetap utuh, terapkan tiga pilar arsitektur berikut:
+
+1. **Wajib Menggunakan Closure pada `$table->query(...)` untuk Tab Dinamis**:
+   - **DILARANG** mengoper objek Eloquent Builder statis langsung ke `$table->query($query)` jika kondisi query bergantung pada properti Livewire dinamis seperti `$this->activeTab`.
+   - **Penyebab**: Pada siklus hidup Livewire, metode `table()` dievaluasi saat *booting* sebelum Livewire memperbarui nilai properti publik `$activeTab`. Jika menggunakan objek Builder statis, query akan terkunci secara permanen pada nilai tab sebelumnya.
+   - **WAJIB**: Bungkus pembentukan query di dalam Closure agar selalu dievaluasi dinamis setiap kali Filament mengambil record:
+     ```php
+     public function table(Table $table): Table
+     {
+         return $table
+             ->query(function () {
+                 $query = PengajuanHonor::query()->with(['honorable']);
+
+                 match ($this->activeTab) {
+                     'Pending' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                     'Approved' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
+                     'Belum Ter-Rekap' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
+                     'Rejected' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
+                     default => null,
+                 };
+
+                 return $query;
+             })
+             ->striped()
+             ...;
+     }
+     ```
+
+2. **Pola Standar Perpindahan Tab (`updatedActiveTab` & `selectTab`)**:
+   Saat berpindah tab, re-boot tabel agar seluruh konfigurasi aksi/kolom terbarui, namun **simpan dan pulihkan kembali filter pengguna**:
    ```php
    public function updatedActiveTab(): void
    {
+       $activeFilters = $this->tableFilters ?? [];
+
        if (isset($this->table)) {
-           $this->deselectAllTableRecords(); // Bersihkan centang checkbox dari tab sebelumnya
-           $this->resetPage();               // Kembalikan nomor halaman ke halaman 1
-           $this->flushCachedTableRecords();  // Bersihkan cache model agar query tab baru dievaluasi ulang
+           // 1. Re-boot struktur tabel untuk tab baru
+           $this->bootedInteractsWithTable();
+
+           // 2. Pulihkan filter aktif agar tidak terhapus
+           if (!empty($activeFilters)) {
+               $this->tableFilters = $activeFilters;
+               $this->getTableFiltersForm()->fill($activeFilters);
+           }
+
+           // 3. Bersihkan seleksi centang, kembalikan ke halaman 1, dan flush cache baris
+           $this->deselectAllTableRecords();
+           $this->resetPage();
+           $this->flushCachedTableRecords();
        }
+   }
+
+   public function selectTab(string $tab): void
+   {
+       $this->activeTab = $tab;
+       $this->updatedActiveTab();
    }
    ```
 
-2. **Pola Standar Pasca-Sinkronisasi / Impor Data (`checkSyncStatus` / `importData`)**:
+3. **Pencegahan DOM Morphing Artifacts di Blade (`wire:key`)**:
+   Pada file Blade, selalu gunakan `wire:click="selectTab('{{ $tabKey }}')"` dan bungkus tabel dengan `wire:key` yang terikat ke `$activeTab`:
+   ```blade
+   <x-filament::tabs class="mb-4">
+       @foreach ($this->getTabs() as $tabKey => $tab)
+       <x-filament::tabs.item
+           :active="$activeTab === $tabKey"
+           wire:click="selectTab('{{ $tabKey }}')"
+           :icon="$tab->getIcon()"
+           :badge="$tab->getBadge()">
+           {{ $tabKey }}
+       </x-filament::tabs.item>
+       @endforeach
+   </x-filament::tabs>
+
+   {{-- Render Tabel dengan key terisolasi per tab --}}
+   <div wire:key="approval-honor-table-{{ $activeTab }}">
+       {{ $this->table }}
+   </div>
+   ```
+   *Manfaat:* Livewire 3 akan me-mount tabel secara bersih saat berpindah tab tanpa terjebak artefak diffing DOM (seperti baris lama yang tertinggal atau status collapse grouping yang rusak).
+
+4. **Pola Standar Pasca-Sinkronisasi / Impor Data (`checkSyncStatus` / `importData`)**:
    Ketika data baru selesai diproses di latar belakang, muat ulang data database dengan filter pengguna yang tetap utuh:
    ```php
    if (isset($this->table)) {
