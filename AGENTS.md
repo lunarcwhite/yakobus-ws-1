@@ -582,7 +582,97 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
 
 ---
 
-## 12. Perintah Cepat (Cheatsheet)
+## 12. Standar Preservasi Filter Tabel Filament (Anti-Filter Reset Policy)
+
+Untuk mencegah hilangnya filter tabel yang sedang aktif digunakan pengguna (seperti filter Bulan, Unit, Tipe/Sumber, Status Transport, dsb.) saat berpindah tab status atau saat sistem selesai menarik/menyegarkan data di latar belakang, seluruh halaman tabel Filament kustom **WAJIB** mematuhi aturan berikut:
+
+### A. Bahaya Pemanggilan `resetTable()` Bawaan Filament
+Trait bawaan Filament `Filament\Tables\Concerns\InteractsWithTable` mendefinisikan method `resetTable()` sebagai berikut:
+```php
+public function resetTable(): void
+{
+    $this->bootedInteractsWithTable();
+
+    $this->resetTableFiltersForm(); // <-- DESTRUKTIF: Mereset seluruh formulir filter pengguna ke default/kosong
+
+    $this->resetPage();
+
+    $this->flushCachedTableRecords();
+}
+```
+> [!CAUTION]
+> **DILARANG KERAS** memanggil `$this->resetTable()` jika tujuan Anda hanya menyegarkan baris data tabel (*refresh table*) atau berpindah tab tampilan! Pemanggilan `resetTable()` akan menghapus seluruh isian filter pencarian dan dropdown pengguna di properti `$this->tableFilters`.
+
+### B. Skenario yang Sering Menjadi Korban Bug
+1. **Perpindahan Tab Status (`updatedActiveTab()`)**:
+   Pengguna sedang memfilter data (misal: Unit SMA dan Bulan September), lalu mengklik tab *Approved* atau *Belum Ter-Rekap*. Jika `updatedActiveTab()` memanggil `resetTable()`, seluruh filter yang dipilih pengguna mendadak terhapus.
+2. **Pasca-Sinkronisasi & Background Job (`checkSyncStatus()`)**:
+   Ketika background job penarikan data (seperti WS-2 fix-data/sync) selesai dan polling Livewire (`wire:poll`) mengevaluasi `checkSyncStatus()`, memanggil `resetTable()` akan menghapus filter tepat di hadapan pengguna yang sedang menunggu data dimuat.
+3. **Pasca-Impor Data / Bulk Action**:
+   Setelah eksekusi penarikan atau perubahan data massal, data tabel perlu di-*refresh* tanpa mengorbankan filter yang sedang aktif.
+
+### C. Pola Baku: Filter-Safe Table Refresh
+Gantikan pemanggilan `$this->resetTable()` dengan kombinasi pembersihan tabel non-destruktif:
+
+1. **Pola Standar Perpindahan Tab (`updatedActiveTab`)**:
+   Saat berpindah tab, kita hanya perlu membersihkan centang checkbox lama dan mengembalikan pagination ke halaman 1, **tanpa menyentuh formulir filter**:
+   ```php
+   public function updatedActiveTab(): void
+   {
+       if (isset($this->table)) {
+           $this->deselectAllTableRecords(); // Bersihkan centang checkbox dari tab sebelumnya
+           $this->resetPage();               // Kembalikan nomor halaman ke halaman 1
+           $this->flushCachedTableRecords();  // Bersihkan cache model agar query tab baru dievaluasi ulang
+       }
+   }
+   ```
+
+2. **Pola Standar Pasca-Sinkronisasi / Impor Data (`checkSyncStatus` / `importData`)**:
+   Ketika data baru selesai diproses di latar belakang, muat ulang data database dengan filter pengguna yang tetap utuh:
+   ```php
+   if (isset($this->table)) {
+       $this->deselectAllTableRecords();
+       $this->flushCachedTableRecords();
+   }
+   ```
+
+### D. Wajib Guard `isset($this->table)`
+Properti `$table` pada trait `InteractsWithTable` dideklarasikan sebagai *typed property* (`protected Table $table`).
+- Jika method tabel seperti `deselectAllTableRecords()`, `resetPage()`, atau `flushCachedTableRecords()` dipanggil sebelum Livewire mem-boot tabel (misalnya saat pengujian unit test yang hanya menginisialisasi `$page = new ApprovalHonorKeuangan()`), PHP akan melempar fatal error:
+  `Typed property ...::$table must not be accessed before initialization`.
+- **WAJIB**: Selalu bungkus manipulasi tabel dengan pengecekan `if (isset($this->table))` agar aman dieksekusi di seluruh siklus hidup Livewire maupun Unit Test.
+
+### E. Opsi Persistensi Filter ke Sesi Browser (`persistFiltersInSession`)
+Jika suatu tabel mengharuskan filter pengguna tetap tersimpan bahkan ketika pengguna me-refresh browser (F5) atau bernavigasi ke menu lain lalu kembali:
+```php
+return $table
+    ->persistFiltersInSession()
+    ->filters([ ... ]);
+```
+
+### F. Aturan Wajib Pengujian (Unit Test Requirement)
+Setiap halaman yang mengelola tab atau background sync **WAJIB** memiliki test case yang menguji bahwa filter tidak hilang:
+```php
+test('halaman preserves active table filters on tab change and sync completion', function () {
+    $page = new NamaHalaman();
+    $page->tableFilters = [
+        'bulan' => ['value' => '8'],
+        'unit' => ['value' => 'SMA'],
+    ];
+
+    $page->activeTab = 'Approved';
+    $page->updatedActiveTab();
+
+    expect($page->tableFilters)->toBe([
+        'bulan' => ['value' => '8'],
+        'unit' => ['value' => 'SMA'],
+    ]);
+});
+```
+
+---
+
+## 13. Perintah Cepat (Cheatsheet)
 
 | Kebutuhan | Perintah |
 |---|---|
