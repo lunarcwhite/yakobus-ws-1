@@ -21,6 +21,7 @@ class EkskurHonorImporter
         $tahun = isset($data['tahun']) && !empty($data['tahun']) ? (int) $data['tahun'] : null;
         $startDate = $data['start_date'] ?? null;
         $endDate = $data['end_date'] ?? null;
+        $isFixData = (bool) ($data['is_fix_data'] ?? false);
 
         if (isset($data['rows']) && is_array($data['rows'])) {
             $laporanData = $data['rows'];
@@ -215,7 +216,7 @@ class EkskurHonorImporter
                     })->filter()->unique()->toArray();
                 }
 
-                if (! ($params['is_fix_data'] ?? false)) {
+                if (! $isFixData) {
                     // Delete only pending local records for this coach and month that are NOT in the API payload anymore
                     $staleRecords = HonorEkskur::with('pengajuanHonor')->where([
                         'ekstrakurikuler' => $row['ekstrakurikuler'],
@@ -264,7 +265,6 @@ class EkskurHonorImporter
                         $status = $existingLocal->pengajuanHonor?->status_approval;
                         $existingRekap = $existingLocal->pengajuanHonor?->rekapHonorPerOrang;
                         $isPaid = $existingRekap && (float) $existingRekap->dibayarkan > 0;
-                        $isFixData = (bool) ($params['is_fix_data'] ?? false);
 
                         // If already approved by Finance and not fix data or already paid, do not touch it
                         if ($status === StatusApprovalProposal::DIAPPROVE_FINANCE) {
