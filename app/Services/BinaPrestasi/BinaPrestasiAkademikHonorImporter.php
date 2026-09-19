@@ -47,8 +47,20 @@ class BinaPrestasiAkademikHonorImporter
                 throw new \RuntimeException("Fee Bina Prestasi Akademik belum tersedia/aktif untuk bp_id '{$row['bp_id']}' dan unit_id '{$unitId}'.");
             }
 
-            $namaPelatih = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name', 'Pelatih');
+            $rawGuruAktor = $row['guru_aktor_pendukung'] ?? null;
+            $rawPelatihNama = data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name');
+
+            $namaPelatih = CoachNameParser::isValidCoachName($rawGuruAktor)
+                ? trim($rawGuruAktor)
+                : (CoachNameParser::isValidCoachName($rawPelatihNama) ? trim($rawPelatihNama) : null);
+
             $kegiatan = $row['bina_prestasi'] ?? 'Bina Prestasi Akademik';
+
+            if (blank($namaPelatih)) {
+                $sampleMonitoringId = data_get($row, 'detail_pertemuan.0.monitoring_id', 'unknown');
+                throw new \RuntimeException("Penarikan data kehadiran Bina Prestasi Akademik dibatalkan: Data pelatih dari WS-2 tidak valid (nama pelatih kosong atau '-') pada kegiatan '{$kegiatan}' (monitoring_id: {$sampleMonitoringId}). Silakan periksa data di WS-2.");
+            }
+
             foreach ($row['detail_pertemuan'] ?? [] as $detail) {
                 $monitoringId = $detail['monitoring_id'] ?? null;
                 $tanggal = $detail['tanggal'] ?? null;
@@ -108,7 +120,11 @@ class BinaPrestasiAkademikHonorImporter
                 $unitName = is_array($row['unit'] ?? null) ? data_get($row, 'unit.nama') : ($row['unit'] ?? null);
                 $idOrganization = $unitName ? ($orgMap[$unitName] ?? null) : null;
                 $pelatihId = $row['pelatih_id'] ?? data_get($row, 'pelatih.id');
-                $namaPelatih = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih');
+                $rawGuruAktor = $row['guru_aktor_pendukung'] ?? null;
+                $rawPelatihNama = data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name');
+                $namaPelatih = CoachNameParser::isValidCoachName($rawGuruAktor)
+                    ? trim($rawGuruAktor)
+                    : (CoachNameParser::isValidCoachName($rawPelatihNama) ? trim($rawPelatihNama) : '');
 
                 $employee = CoachNameParser::findEmployee($allEmployees, $namaPelatih, $pelatihId);
 
@@ -264,34 +280,47 @@ class BinaPrestasiAkademikHonorImporter
 
     private static function getUnitIdsByLabel(): array
     {
-        return cache()->remember('ws2_unit_ids_by_label', 3600, function () {
-            try {
-                $response = Http::timeout(10)
-                    ->withHeaders([
-                        'Accept' => 'application/json',
-                        'X-API-Key' => config('app.ws2_api_key'),
-                    ])
-                    ->get(rtrim(config('app.ws2_url'), '/') . '/ws1/units');
+        $fallback = [
+            'tk' => '3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb',
+            'sd' => '37f94332-4f1b-4e57-a1ec-3a1529eb4646',
+            'smp' => '6bbc3367-5a2f-4290-9053-3f0049b21e34',
+            'sma' => 'c8867c56-af7d-4fdd-a6ac-cc0fa081ed95',
+        ];
 
-                if (! $response->successful()) {
-                    return [];
+        try {
+            return cache()->remember('ws2_unit_ids_by_label', 3600, function () use ($fallback) {
+                try {
+                    $response = Http::timeout(10)
+                        ->withHeaders([
+                            'Accept' => 'application/json',
+                            'X-API-Key' => config('app.ws2_api_key'),
+                        ])
+                        ->get(rtrim(config('app.ws2_url'), '/') . '/ws1/units');
+
+                    if (! $response->successful()) {
+                        return $fallback;
+                    }
+
+                    $units = collect($response->json('data') ?? [])
+                        ->flatMap(function (array $unit) {
+                            $id = $unit['id'] ?? null;
+                            return $id ? collect([
+                                strtolower(trim((string) ($unit['name'] ?? ''))) => (string) $id,
+                                strtolower(trim((string) ($unit['nama'] ?? ''))) => (string) $id,
+                                strtolower(trim((string) ($unit['code'] ?? ''))) => (string) $id,
+                                strtolower(trim((string) ($unit['kode'] ?? ''))) => (string) $id,
+                            ]) : collect();
+                        })
+                        ->filter(fn($id, $label) => $label !== '')
+                        ->all();
+
+                    return ! empty($units) ? $units : $fallback;
+                } catch (\Throwable) {
+                    return $fallback;
                 }
-
-                return collect($response->json('data') ?? [])
-                    ->flatMap(function (array $unit) {
-                        $id = $unit['id'] ?? null;
-                        return $id ? collect([
-                            strtolower(trim((string) ($unit['name'] ?? ''))) => (string) $id,
-                            strtolower(trim((string) ($unit['nama'] ?? ''))) => (string) $id,
-                            strtolower(trim((string) ($unit['code'] ?? ''))) => (string) $id,
-                            strtolower(trim((string) ($unit['kode'] ?? ''))) => (string) $id,
-                        ]) : collect();
-                    })
-                    ->filter(fn($id, $label) => $label !== '')
-                    ->all();
-            } catch (\Throwable) {
-                return [];
-            }
-        });
+            });
+        } catch (\Throwable) {
+            return $fallback;
+        }
     }
 }

@@ -94,8 +94,20 @@ class EkskurHonorImporter
                 throw new \Exception("Fee pertemuan untuk Ekskul '{$row['ekstrakurikuler']}' belum diset. Silakan hubungi admin atau set fee terlebih dahulu.");
             }
 
-            $guruNama = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', 'Pelatih');
+            $rawGuruAktor = $row['guru_aktor_pendukung'] ?? null;
+            $rawPelatihNama = data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name');
+
+            $guruNama = CoachNameParser::isValidCoachName($rawGuruAktor)
+                ? trim($rawGuruAktor)
+                : (CoachNameParser::isValidCoachName($rawPelatihNama) ? trim($rawPelatihNama) : null);
+
             $kegiatan = $row['ekstrakurikuler'] ?? 'Ekskul';
+
+            if (blank($guruNama)) {
+                $sampleMonitoringId = data_get($row, 'detail_pertemuan.0.monitoring_id', 'unknown');
+                throw new \RuntimeException("Penarikan data kehadiran Ekskul dibatalkan: Data pelatih dari WS-2 tidak valid (nama pelatih kosong atau '-') pada kegiatan '{$kegiatan}' (monitoring_id: {$sampleMonitoringId}). Silakan periksa data di WS-2.");
+            }
+
             foreach ($row['detail_pertemuan'] ?? [] as $detail) {
                 $tanggal = $detail['tanggal'] ?? null;
                 $monitoringId = $detail['monitoring_id'] ?? null;
@@ -166,7 +178,11 @@ class EkskurHonorImporter
                 }
 
                 $pelatihId = $row['pelatih']['id'] ?? null;
-                $guruNama = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '');
+                $rawGuruAktor = $row['guru_aktor_pendukung'] ?? null;
+                $rawPelatihNama = data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name');
+                $guruNama = CoachNameParser::isValidCoachName($rawGuruAktor)
+                    ? trim($rawGuruAktor)
+                    : (CoachNameParser::isValidCoachName($rawPelatihNama) ? trim($rawPelatihNama) : '');
                 $employee = CoachNameParser::findEmployee($allEmployees, $guruNama, $pelatihId);
                 $idEmployee = $employee ? $employee->id : null;
 
