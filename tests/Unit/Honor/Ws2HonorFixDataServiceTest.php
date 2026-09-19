@@ -676,4 +676,28 @@ test('ApprovalHonorKeuangan table registers fix_data_ws2_row and fix_data_ws2_bu
     expect($bulkAction->getLabel())->toBe('Tarik Ulang Data Terpilih');
 });
 
+test('ApprovalHonorKeuangan checkSyncStatus completes fix_data sync and resets table', function () {
+    $user = \App\Models\User::create([
+        'name' => 'Finance Sync Tester',
+        'email' => 'sync_fix_tester@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    test()->actingAs($user);
+
+    cache()->put("ws2_sync_status_{$user->id}", [
+        'status' => 'completed',
+        'type' => 'fix_data',
+        'total' => 5,
+        'completed_at' => now()->toIso8601String(),
+    ], 600);
+
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $page->isSyncing = true;
+    $page->checkSyncStatus();
+
+    expect($page->isSyncing)->toBeFalse();
+    expect(cache()->has("ws2_sync_status_{$user->id}"))->toBeFalse();
+});
+
+
 

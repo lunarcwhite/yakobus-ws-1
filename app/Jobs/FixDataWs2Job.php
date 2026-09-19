@@ -10,6 +10,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -37,6 +38,7 @@ class FixDataWs2Job implements ShouldQueue
             @ini_set('max_execution_time', '600');
         }
 
+        $cacheKey = "ws2_sync_status_{$this->userId}";
         $totalUpdated = 0;
         $errors = [];
 
@@ -53,6 +55,22 @@ class FixDataWs2Job implements ShouldQueue
                     'trace' => $e->getTraceAsString(),
                 ]);
             }
+        }
+
+        if (! empty($errors)) {
+            Cache::put($cacheKey, [
+                'status' => 'failed',
+                'type' => 'fix_data',
+                'error' => implode("\n", $errors),
+                'failed_at' => now()->toIso8601String(),
+            ], 600);
+        } else {
+            Cache::put($cacheKey, [
+                'status' => 'completed',
+                'type' => 'fix_data',
+                'total' => $totalUpdated,
+                'completed_at' => now()->toIso8601String(),
+            ], 600);
         }
 
         $user = User::find($this->userId);

@@ -511,15 +511,10 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             return;
                         }
 
-                        FixDataWs2Job::dispatch(auth()->id(), [
-                            $category => [$monitoringId],
-                        ]);
-
-                        Notification::make()
-                            ->title('Penarikan Data Berjalan di Latar Belakang')
-                            ->body("Permintaan pembaruan data untuk {$record->nama_employee} sedang diproses di latar belakang.")
-                            ->info()
-                            ->send();
+                        $this->dispatchFixDataWs2(
+                            [$category => [$monitoringId]],
+                            "Permintaan pembaruan data untuk {$record->nama_employee} sedang diproses di latar belakang. Halaman akan otomatis memuat data terbaru setelah selesai."
+                        );
                     }),
                 Action::make('approve')
                     ->label('Approve')
@@ -934,15 +929,10 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                                 $targets[$category] = array_values(array_unique($ids));
                             }
 
-                            FixDataWs2Job::dispatch(auth()->id(), $targets);
-
-                            $totalCount = array_sum(array_map('count', $targets));
-
-                            Notification::make()
-                                ->title('Penarikan Data Berjalan di Latar Belakang')
-                                ->body("Sebanyak {$totalCount} data pertemuan sedang ditarik ulang dari WS-2 di latar belakang. Anda akan menerima notifikasi lonceng ketika proses selesai.")
-                                ->info()
-                                ->send();
+                            $this->dispatchFixDataWs2(
+                                $targets,
+                                "Sebanyak {$totalCount} data pertemuan sedang ditarik ulang dari WS-2 di latar belakang. Halaman akan otomatis memuat data terbaru setelah selesai."
+                            );
                         })
                         ->deselectRecordsAfterCompletion(),
                 ])
@@ -1146,15 +1136,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         return;
                     }
 
-                    FixDataWs2Job::dispatch(auth()->id(), [
-                        $category => $cleanIds,
-                    ]);
-
-                    Notification::make()
-                        ->title('Penarikan Data Berjalan di Latar Belakang')
-                        ->body("Sebanyak " . count($cleanIds) . " Monitoring ID sedang ditarik dari WS-2 di latar belakang. Anda akan menerima notifikasi lonceng ketika proses selesai.")
-                        ->info()
-                        ->send();
+                    $cleanCount = count($cleanIds);
+                    $this->dispatchFixDataWs2(
+                        [$category => $cleanIds],
+                        "Sebanyak {$cleanCount} Monitoring ID sedang ditarik dari WS-2 di latar belakang. Halaman akan otomatis memuat data terbaru setelah selesai."
+                    );
                 }),
             Action::make('tarik_data_ekskur')
                 ->label('Tarik Data Ekskur WS-2')
@@ -1268,6 +1254,29 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             ->send();
     }
 
+    public function dispatchFixDataWs2(array $targets, string $initialMessage): void
+    {
+        $userId = auth()->id();
+        if (! $userId) {
+            return;
+        }
+
+        FixDataWs2Job::dispatch($userId, $targets);
+        $this->isSyncing = true;
+
+        cache()->put("ws2_sync_status_{$userId}", [
+            'status' => 'processing',
+            'type' => 'fix_data',
+            'started_at' => now()->toIso8601String(),
+        ], 600);
+
+        Notification::make()
+            ->title('Penarikan Data Dimulai')
+            ->body($initialMessage)
+            ->info()
+            ->send();
+    }
+
     public function checkSyncStatus(): void
     {
         $userId = auth()->id();
@@ -1285,22 +1294,32 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         }
 
         $status = $statusData['status'] ?? '';
+        $type = $statusData['type'] ?? 'sync';
 
         if ($status === 'completed') {
             $this->isSyncing = false;
             cache()->forget($cacheKey);
 
-            $counts = $statusData['counts'] ?? [];
-            $ekskur = $counts['ekskur'] ?? 0;
-            $akademik = $counts['akademik'] ?? 0;
-            $bpn = $counts['bpn'] ?? 0;
-            $pm = $counts['pm'] ?? 0;
+            if ($type === 'fix_data') {
+                $total = $statusData['total'] ?? 0;
+                Notification::make()
+                    ->title('Penarikan Data WS-2 Selesai')
+                    ->body("Berhasil memperbarui {$total} sesi pertemuan dari WS-2. Data dengan status pending di WS-2 kini berada di tab Pending.")
+                    ->success()
+                    ->send();
+            } else {
+                $counts = $statusData['counts'] ?? [];
+                $ekskur = $counts['ekskur'] ?? 0;
+                $akademik = $counts['akademik'] ?? 0;
+                $bpn = $counts['bpn'] ?? 0;
+                $pm = $counts['pm'] ?? 0;
 
-            Notification::make()
-                ->title('Sinkronisasi Honor WS-2 Selesai')
-                ->body("Ekskur: {$ekskur} pertemuan. Bina Prestasi Akademik: {$akademik} pertemuan. BPN: {$bpn} pertemuan. PM: {$pm} pertemuan.")
-                ->success()
-                ->send();
+                Notification::make()
+                    ->title('Sinkronisasi Honor WS-2 Selesai')
+                    ->body("Ekskur: {$ekskur} pertemuan. Bina Prestasi Akademik: {$akademik} pertemuan. BPN: {$bpn} pertemuan. PM: {$pm} pertemuan.")
+                    ->success()
+                    ->send();
+            }
 
             $this->resetTable();
         } elseif ($status === 'failed') {
@@ -1308,10 +1327,12 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             cache()->forget($cacheKey);
 
             Notification::make()
-                ->title('Sinkronisasi Honor WS-2 Gagal')
-                ->body($statusData['error'] ?? 'Terjadi kesalahan saat sinkronisasi.')
+                ->title($type === 'fix_data' ? 'Penarikan Data WS-2 Gagal' : 'Sinkronisasi Honor WS-2 Gagal')
+                ->body($statusData['error'] ?? 'Terjadi kesalahan saat pemrosesan data.')
                 ->danger()
                 ->send();
+
+            $this->resetTable();
         }
     }
 
