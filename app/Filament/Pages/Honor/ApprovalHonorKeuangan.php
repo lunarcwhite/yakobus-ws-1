@@ -756,10 +756,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             }
                         })
                         ->deselectRecordsAfterCompletion(),
-                ])
-                    ->visible(fn() => (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true) && in_array($this->activeTab, ['Pending', 'Approved', 'Belum Ter-Rekap', 'Rejected'], true)),
 
-                BulkActionGroup::make([
                     BulkAction::make('fix_data_ws2_bulk')
                         ->label('Tarik Ulang Data Terpilih')
                         ->icon('heroicon-o-arrow-path')
@@ -800,7 +797,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         })
                         ->deselectRecordsAfterCompletion(),
                 ])
-                    ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false),
+                    ->visible(fn() => (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true) && in_array($this->activeTab, ['Pending', 'Approved', 'Belum Ter-Rekap', 'Rejected'], true)),
             ])
             ->defaultSort('bulan', 'asc');
     }
