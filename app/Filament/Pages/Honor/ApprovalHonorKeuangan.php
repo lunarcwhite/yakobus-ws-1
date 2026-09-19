@@ -47,6 +47,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use App\Jobs\SyncHonorWs2Job;
+use App\Jobs\FixDataWs2Job;
+use App\Services\Honor\Ws2HonorFixDataService;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 
@@ -481,6 +483,42 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             ->success()
                             ->send();
                     }),
+                Action::make('fix_data_ws2_row')
+                    ->label('Tarik Ulang WS-2')
+                    ->tooltip('Tarik ulang dan perbaiki data pertemuan ini langsung dari WS-2 di latar belakang')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Tarik Ulang Data dari WS-2 (Background Job)')
+                    ->modalDescription(fn(?PengajuanHonor $record = null) => $record ? "Apakah Anda yakin ingin menarik ulang data pertemuan ({$record->nama_employee} - {$record->kegiatan}) dari WS-2 di latar belakang?" : null)
+                    ->visible(fn(?PengajuanHonor $record = null) => 
+                        (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
+                        && !empty($record?->honorable?->monitoring_id)
+                        && Ws2HonorFixDataService::resolveCategoryFromModel($record?->honorable) !== null
+                    )
+                    ->action(function (PengajuanHonor $record) {
+                        $category = Ws2HonorFixDataService::resolveCategoryFromModel($record->honorable);
+                        $monitoringId = $record->honorable?->monitoring_id;
+
+                        if (! $category || ! $monitoringId) {
+                            Notification::make()
+                                ->title('Gagal')
+                                ->body('Data tidak memiliki Monitoring ID atau kategori WS-2 tidak valid.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
+                        FixDataWs2Job::dispatch(auth()->id(), [
+                            $category => [$monitoringId],
+                        ]);
+
+                        Notification::make()
+                            ->title('Penarikan Data Berjalan di Latar Belakang')
+                            ->body("Permintaan pembaruan data untuk {$record->nama_employee} sedang diproses di latar belakang.")
+                            ->info()
+                            ->send();
+                    }),
                 Action::make('approve')
                     ->label('Approve')
                     ->icon('heroicon-o-check-circle')
@@ -860,6 +898,52 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ->deselectRecordsAfterCompletion(),
                 ])
                     ->visible(fn() => in_array($this->activeTab, ['Approved', 'Belum Ter-Rekap'], true) && (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)),
+
+                BulkActionGroup::make([
+                    BulkAction::make('fix_data_ws2_bulk')
+                        ->label('Tarik Ulang Terpilih dari WS-2')
+                        ->icon('heroicon-o-arrow-path')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalHeading('Tarik Ulang Data Terpilih dari WS-2 (Background Job)')
+                        ->modalDescription('Seluruh data terpilih yang memiliki Monitoring ID dari WS-2 akan ditarik ulang dan diperbarui di latar belakang.')
+                        ->action(function (\Illuminate\Support\Collection $records) {
+                            $targets = [];
+
+                            foreach ($records as $record) {
+                                $category = Ws2HonorFixDataService::resolveCategoryFromModel($record->honorable);
+                                $monitoringId = $record->honorable?->monitoring_id;
+                                if ($category && $monitoringId) {
+                                    $targets[$category][] = $monitoringId;
+                                }
+                            }
+
+                            if (empty($targets)) {
+                                Notification::make()
+                                    ->title('Tidak Ada Data WS-2 Terpilih')
+                                    ->body('Tidak ada baris terpilih yang berasal dari integrasi WS-2 atau memiliki Monitoring ID.')
+                                    ->warning()
+                                    ->send();
+                                return;
+                            }
+
+                            foreach ($targets as $category => $ids) {
+                                $targets[$category] = array_values(array_unique($ids));
+                            }
+
+                            FixDataWs2Job::dispatch(auth()->id(), $targets);
+
+                            $totalCount = array_sum(array_map('count', $targets));
+
+                            Notification::make()
+                                ->title('Penarikan Data Berjalan di Latar Belakang')
+                                ->body("Sebanyak {$totalCount} data pertemuan sedang ditarik ulang dari WS-2 di latar belakang. Anda akan menerima notifikasi lonceng ketika proses selesai.")
+                                ->info()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ])
+                    ->visible(fn() => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false),
             ])
             ->defaultSort('bulan', 'asc');
     }
@@ -1026,6 +1110,49 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                 ->modalDescription('Mengambil seluruh data pending dari WS-2 tanpa filter periode di latar belakang (background job).')
                 ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
                 ->action(fn() => $this->startSyncHonorWs2()),
+            Action::make('fix_data_ws2')
+                ->label('Tarik Monitoring ID (Fix Data)')
+                ->icon('heroicon-o-wrench-screwdriver')
+                ->color('warning')
+                ->modalHeading('Tarik & Perbaiki Data Pertemuan WS-2 (Fix Data)')
+                ->modalDescription('Gunakan fitur ini untuk menarik data sesi kehadiran tertentu dari WS-2 berdasarkan Monitoring ID di latar belakang (background job).')
+                ->visible(auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
+                ->schema([
+                    Select::make('category')
+                        ->label('Kategori Honor')
+                        ->options(Ws2HonorFixDataService::getCategoryOptions())
+                        ->default(Ws2HonorFixDataService::CATEGORY_EKSKUR)
+                        ->required(),
+                    Textarea::make('monitoring_ids_raw')
+                        ->label('Daftar Monitoring ID (UUID)')
+                        ->placeholder("Tempelkan satu atau beberapa monitoring_id di sini...\nContoh:\n3c6c9c7a-0dc3-4628-a0e4-6019b54d708e\n8a6d2e3a-d915-474f-a153-43a139db4109")
+                        ->helperText('Bisa memasukkan satu atau beberapa UUID yang dipisahkan baris baru (enter), spasi, atau koma.')
+                        ->rows(4)
+                        ->required(),
+                ])
+                ->action(function (array $data, Ws2HonorFixDataService $service) {
+                    $category = $data['category'] ?? '';
+                    $cleanIds = $service->extractCleanMonitoringIds($data['monitoring_ids_raw'] ?? '');
+
+                    if (empty($cleanIds)) {
+                        Notification::make()
+                            ->title('Gagal')
+                            ->body('Monitoring ID tidak boleh kosong atau tidak valid.')
+                            ->danger()
+                            ->send();
+                        return;
+                    }
+
+                    FixDataWs2Job::dispatch(auth()->id(), [
+                        $category => $cleanIds,
+                    ]);
+
+                    Notification::make()
+                        ->title('Penarikan Data Berjalan di Latar Belakang')
+                        ->body("Sebanyak " . count($cleanIds) . " Monitoring ID sedang ditarik dari WS-2 di latar belakang. Anda akan menerima notifikasi lonceng ketika proses selesai.")
+                        ->info()
+                        ->send();
+                }),
             Action::make('tarik_data_ekskur')
                 ->label('Tarik Data Ekskur WS-2')
                 ->icon('heroicon-o-arrow-path')
