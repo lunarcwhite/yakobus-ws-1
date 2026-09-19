@@ -215,9 +215,11 @@ class BinaPrestasiAkademikHonorImporter
                     }
 
                     $apiApproval = $detail['approval_status'] ?? 'pending';
-                    $targetStatus = ($apiApproval === 'approve_finance')
-                        ? StatusApprovalProposal::DIAPPROVE_FINANCE
-                        : StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
+                    $targetStatus = match ($apiApproval) {
+                        'approve_finance' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                        'reject_finance' => StatusApprovalProposal::DIREJECT_FINANCE,
+                        default => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                    };
 
                     $oldRekap = $existingRekap;
                     $pengajuanPayload = [
@@ -234,6 +236,18 @@ class BinaPrestasiAkademikHonorImporter
                         $pengajuanPayload['rejected_at'] = null;
                         $pengajuanPayload['catatan'] = null;
                         $pengajuanPayload['rekap_honor_per_orang_id'] = null;
+                    } elseif ($targetStatus === StatusApprovalProposal::DIREJECT_FINANCE) {
+                        $pengajuanPayload['approved_at'] = null;
+                        $pengajuanPayload['rejected_at'] = $detail['rejected_at'] ?? $honor->pengajuanHonor?->rejected_at ?? now();
+                        $pengajuanPayload['catatan'] = $detail['catatan_reject'] ?? $honor->pengajuanHonor?->catatan ?? null;
+                        $pengajuanPayload['rekap_honor_per_orang_id'] = null;
+                    } elseif ($targetStatus === StatusApprovalProposal::DIAPPROVE_FINANCE && ! $honor->pengajuanHonor?->rekap_honor_per_orang_id) {
+                        if ($honor->pengajuanHonor) {
+                            $rekap = \App\Utils\Honor\RekapHonorMatcher::findOrCreateForPengajuan($honor->pengajuanHonor);
+                            if ($rekap) {
+                                $pengajuanPayload['rekap_honor_per_orang_id'] = $rekap->id;
+                            }
+                        }
                     }
 
                     if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
@@ -242,7 +256,7 @@ class BinaPrestasiAkademikHonorImporter
 
                     $honor->pengajuanHonor()->update($pengajuanPayload);
 
-                    if ($oldRekap && $targetStatus === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                    if ($oldRekap && in_array($targetStatus, [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIREJECT_FINANCE], true)) {
                         $oldRekap->recalculateTotal();
                     } elseif ($honor->pengajuanHonor?->rekap_honor_per_orang_id) {
                         $honor->pengajuanHonor?->rekapHonorPerOrang?->recalculateTotal();

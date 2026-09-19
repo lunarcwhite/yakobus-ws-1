@@ -123,6 +123,7 @@ beforeEach(function () {
         $table->id();
         $table->string('nama');
         $table->string('employee_id')->nullable();
+        $table->string('pelatih_id')->nullable();
         $table->string('unit')->nullable();
         $table->boolean('is_active')->default(true);
         $table->timestamps();
@@ -279,10 +280,12 @@ beforeEach(function () {
         $table->id();
         $table->string('monitoring_id')->nullable()->index();
         $table->string('pm_id');
+        $table->string('pm_kelas_id')->nullable();
         $table->string('unit_api_id')->nullable();
         $table->unsignedBigInteger('id_organization')->nullable();
         $table->unsignedBigInteger('id_employee')->nullable();
         $table->string('nama_pelatih')->nullable();
+        $table->string('nama_kegiatan')->nullable();
         $table->string('nama_kelas')->nullable();
         $table->date('tanggal_pertemuan');
         $table->integer('bulan');
@@ -290,6 +293,7 @@ beforeEach(function () {
         $table->string('link_absensi')->nullable();
         $table->string('api_approval_status')->nullable();
         $table->text('catatan_reject_api')->nullable();
+        $table->string('pelatih_id')->nullable();
         $table->time('jam_mulai')->nullable();
         $table->time('jam_selesai')->nullable();
         $table->timestamps();
@@ -690,3 +694,89 @@ test('Tarik Ulang Data header action parses textarea input and dispatches FixDat
             && in_array('mon-header-3', $job->targets[Ws2HonorFixDataService::CATEGORY_EKSKUR], true);
     });
 });
+
+test('Consistency: Tarik Ulang Data preserves DIREJECT_FINANCE status when WS-2 is reject_finance and restores to DIAPPROVE_KEPALA_UNIT only if resubmitted', function () {
+    $org = Organization::create(['nama_organization' => 'SMP']);
+    MasterFeePendalamanMateri::create([
+        'pm_id' => 'pm-consist-1',
+        'unit_id' => 'unit-consist-1',
+        'id_organization' => $org->id,
+        'nama_kegiatan' => 'PM Fisika',
+        'fee_pertemuan' => 100000,
+        'is_active' => true,
+    ]);
+
+    Employee::create(['nama' => 'Guru Konsisten', 'pelatih_id' => 'coach-consist-1']);
+
+    $callIndex = 0;
+    Http::fake([
+        '*/ws1/laporan-kehadiran/approve-pm*' => Http::response(['success' => true], 200),
+        '*/laporan-kehadiran-guru-pm/fix-data*' => function () use (&$callIndex) {
+            $callIndex++;
+            $approvalStatus = match ($callIndex) {
+                1 => 'pending',
+                2 => 'reject_finance',
+                default => 'resubmitted',
+            };
+            $catatanReject = ($approvalStatus === 'reject_finance') ? 'Presensi tidak lengkap' : null;
+
+            return Http::response([
+                'data' => [
+                    [
+                        'unit_id' => 'unit-consist-1',
+                        'unit' => ['id' => 'unit-consist-1', 'nama' => 'SMP'],
+                        'bulan' => 'Agustus',
+                        'pm_id' => 'pm-consist-1',
+                        'pendalaman_materi' => 'PM Fisika',
+                        'guru_aktor_pendukung' => 'Guru Konsisten',
+                        'pelatih_id' => 'coach-consist-1',
+                        'detail_pertemuan' => [
+                            [
+                                'monitoring_id' => 'mon-consist-101',
+                                'tanggal' => '2026-08-20',
+                                'approved_kepala_unit_at' => '2026-08-21 10:00:00',
+                                'approval_status' => $approvalStatus,
+                                'catatan_reject' => $catatanReject,
+                                'jam_mulai' => '08:00:00',
+                                'jam_selesai' => '09:30:00',
+                            ],
+                        ],
+                    ],
+                ],
+                'summary' => ['total_pertemuan' => 1],
+            ], 200);
+        },
+    ]);
+
+    // 1. Initial Import as pending
+    $service = new Ws2HonorFixDataService();
+    $service->importByMonitoringIds(Ws2HonorFixDataService::CATEGORY_PM, 'mon-consist-101');
+
+    $honor = HonorPendalamanMateri::where('monitoring_id', 'mon-consist-101')->first();
+    $pengajuan = $honor->pengajuanHonor;
+    expect($pengajuan->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT);
+
+    // 2. Reject by finance
+    $page = new ApprovalHonorKeuangan();
+    $page->bootedInteractsWithTable();
+    $page->getTable()->getAction('reject')->record($pengajuan)->call([
+        'catatan' => 'Presensi tidak lengkap',
+    ]);
+
+    $pengajuan->refresh();
+    expect($pengajuan->status_approval)->toBe(StatusApprovalProposal::DIREJECT_FINANCE);
+    expect($pengajuan->catatan)->toBe('Presensi tidak lengkap');
+
+    // 3. Tarik ulang data when WS-2 still returns reject_finance (must remain DIREJECT_FINANCE)
+    $service->importByMonitoringIds(Ws2HonorFixDataService::CATEGORY_PM, 'mon-consist-101');
+    $pengajuan->refresh();
+    expect($pengajuan->status_approval)->toBe(StatusApprovalProposal::DIREJECT_FINANCE);
+    expect($pengajuan->catatan)->toBe('Presensi tidak lengkap');
+
+    // 4. Tarik ulang data when WS-2 has been resubmitted (returns resubmitted) -> moves to Pending
+    $service->importByMonitoringIds(Ws2HonorFixDataService::CATEGORY_PM, 'mon-consist-101');
+    $pengajuan->refresh();
+    expect($pengajuan->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT);
+    expect($pengajuan->catatan)->toBeNull();
+});
+
