@@ -630,8 +630,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         return 'Apakah Anda yakin ingin menolak pengajuan honor ini?';
                     })
                     ->visible(
-                        fn(?PengajuanHonor $record = null) =>
-                        (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
+                        fn(?PengajuanHonor $record = null) => (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? true)
                             && (
                                 $this->activeTab === 'Pending'
                                 || (
