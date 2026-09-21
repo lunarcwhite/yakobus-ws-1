@@ -12,6 +12,7 @@ use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Components\Group;
@@ -69,11 +70,12 @@ class TanggalPelaksanaanKegiatanForm
                                     ->collapsed()
                                     ->relationship('kegiatanOutputKunci')
                                     ->itemLabel(function (array $state): ?string {
-                                        if (empty($state['id_output_outcome'])) {
-                                            return null;
+                                        if (!empty($state['id_output_outcome'])) {
+                                            $id = (int) $state['id_output_outcome'];
+                                            return static::$outputOutcomeFindCache[$id] ??= OutputOutcome::find($id)?->outputKunci;
                                         }
-                                        $id = (int) $state['id_output_outcome'];
-                                        return static::$outputOutcomeFindCache[$id] ??= OutputOutcome::find($id)?->outputKunci;
+                                        $target = !empty($state['target']) ? "{$state['target']} - " : '';
+                                        return !empty($state['output_kunci']) ? "{$target}{$state['output_kunci']} (Kustom)" : null;
                                     })
                                     ->schema([
                                         Select::make('id_output_outcome')
@@ -86,7 +88,27 @@ class TanggalPelaksanaanKegiatanForm
                                                     $query->where('id_program_kerja', $idProgramKerja);
                                                 })->get()->pluck('outputKunci', 'id')->toArray();
                                             })
-                                            ->label('Output kunci')
+                                            ->label('Output kunci dari Program Kerja')
+                                            ->placeholder('Pilih dari daftar (kosongkan jika ingin input kustom)')
+                                            ->searchable()
+                                            ->live(true)
+                                            ->afterStateUpdated(function (Set $set, $state) {
+                                                if (!empty($state)) {
+                                                    $set('target', null);
+                                                    $set('output_kunci', null);
+                                                }
+                                            }),
+                                        TextInput::make('target')
+                                            ->label('Target Output Kunci (Kustom)')
+                                            ->placeholder('Contoh: 1 Dokumen / 100 Siswa')
+                                            ->visible(fn(Get $get) => empty($get('id_output_outcome')))
+                                            ->live(true),
+                                        Textarea::make('output_kunci')
+                                            ->label('Output Kunci (Kustom)')
+                                            ->rows(2)
+                                            ->placeholder('Tuliskan output kunci yang diharapkan...')
+                                            ->visible(fn(Get $get) => empty($get('id_output_outcome')))
+                                            ->required(fn(Get $get) => empty($get('id_output_outcome')))
                                             ->live(true),
                                     ])
                                     ->itemNumbers(),

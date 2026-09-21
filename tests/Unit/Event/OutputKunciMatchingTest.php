@@ -27,6 +27,8 @@ beforeEach(function () {
         $table->id();
         $table->unsignedBigInteger('id_tgl_event')->nullable();
         $table->unsignedBigInteger('id_output_outcome')->nullable();
+        $table->string('target')->nullable();
+        $table->text('output_kunci')->nullable();
         $table->timestamps();
     });
 

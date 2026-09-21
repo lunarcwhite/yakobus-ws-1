@@ -493,7 +493,7 @@ class ProgramKerjaTabs
                                         TableColumn::make('Output kunci'),
                                     ])
                                     ->schema([
-                                        TextEntry::make('outputOutcome.output_kunci')->label('Output kunci'),
+                                        TextEntry::make('output_kunci_label')->label('Output kunci'),
                                     ])
                                     ->placeholder('Event tidak memiliki output kunci'),
                                 RepeatableEntry::make('sasaranPeserta')

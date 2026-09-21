@@ -1114,7 +1114,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                                                                 TableColumn::make('Output kunci'),
                                                             ])
                                                             ->schema([
-                                                                TextEntry::make('outputOutcome.output_kunci')->label('Output kunci'),
+                                                                TextEntry::make('output_kunci_label')->label('Output kunci'),
                                                             ]),
                                                         RepeatableEntry::make('sasaranPeserta')
                                                             ->hiddenLabel()

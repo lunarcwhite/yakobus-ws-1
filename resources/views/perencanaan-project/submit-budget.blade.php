@@ -206,7 +206,7 @@
                 @php
                     $outputList = [];
                     foreach($event->kegiatanOutputKunci as $output) {
-                        $outputList[] = $output->outputOutcome->output_kunci ?? '-';
+                        $outputList[] = $output->outputOutcome?->output_kunci ?? $output->output_kunci_label ?? '-';
                     }
                 @endphp
                 {{ !empty($outputList) ? implode(', ', $outputList) : '-' }}

@@ -577,7 +577,7 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
                 $isCompleted = false;
                 try {
                     if ($task['kegiatan'] === 'Melengkapi data event (lokasi, output kunci, dll)') {
-                        $isCompleted = !empty($record->lokasi_kegiatan);
+                        $isCompleted = !empty($record->lokasi_kegiatan) || $record->kegiatanOutputKunci()->exists();
                     } elseif ($task['kegiatan'] === 'Sinkronisasi budget event') {
                         $isCompleted = true;
                     } elseif ($task['kegiatan'] === 'Membuat tujuan event') {
