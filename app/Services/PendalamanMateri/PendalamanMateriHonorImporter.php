@@ -50,8 +50,34 @@ class PendalamanMateriHonorImporter
                 throw new \RuntimeException("Fee Pendalaman Materi belum tersedia/aktif untuk pm_id '{$row['pm_id']}' dan unit_id '{$unitId}'.");
             }
 
-            $namaPelatih = data_get($row, 'guru.nama_guru') ?? data_get($row, 'guru.0.nama_pelatih') ?? data_get($row, 'guru.0.nama_guru') ?? data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'guru_aktor_pendukung', 'Guru/Pelatih');
+            $candidates = [
+                data_get($row, 'guru.nama_guru'),
+                data_get($row, 'guru.nama'),
+                data_get($row, 'guru.name'),
+                $row['guru_aktor_pendukung'] ?? null,
+                data_get($row, 'pelatih.nama_pelatih'),
+                data_get($row, 'pelatih.nama'),
+                data_get($row, 'pelatih.name'),
+                data_get($row, 'guru.0.nama_guru'),
+                data_get($row, 'guru.0.nama_pelatih'),
+                data_get($row, 'guru.0.nama'),
+            ];
+
+            $namaPelatih = null;
+            foreach ($candidates as $c) {
+                if (CoachNameParser::isValidCoachName($c)) {
+                    $namaPelatih = trim((string) $c);
+                    break;
+                }
+            }
+
             $kegiatan = $row['pendalaman_materi'] ?? $row['nama_program'] ?? 'Pendalaman Materi';
+
+            if (blank($namaPelatih)) {
+                $sampleMonitoringId = data_get($row, 'detail_pertemuan.0.monitoring_id', 'unknown');
+                throw new \RuntimeException("Penarikan data kehadiran Pendalaman Materi dibatalkan: Data guru/pelatih dari WS-2 tidak valid (nama kosong atau '-') pada kegiatan '{$kegiatan}' (monitoring_id: {$sampleMonitoringId}). Silakan periksa data di WS-2.");
+            }
+
             foreach ($row['detail_pertemuan'] ?? [] as $detail) {
                 $monitoringId = $detail['monitoring_id'] ?? null;
                 $tanggal = $detail['tanggal'] ?? null;
@@ -118,7 +144,9 @@ class PendalamanMateriHonorImporter
             $transportMapPm["{$item->pelatih_id}_{$item->tanggal_pertemuan}"][] = $item->id;
         }
 
-        return DB::transaction(function () use ($rows, $fees, $unitIdsByLabel, $orgMap, $allEmployees, $employeesByEmpId, $employeesByName, $existingHonorGroup, $transportMapOthers, $transportMapPm) {
+        $isFixData = (bool) ($params['is_fix_data'] ?? false);
+
+        return DB::transaction(function () use ($rows, $fees, $unitIdsByLabel, $orgMap, $allEmployees, $employeesByEmpId, $employeesByName, $existingHonorGroup, $transportMapOthers, $transportMapPm, $isFixData) {
             $count = 0;
             $seen = [];
 
@@ -130,9 +158,26 @@ class PendalamanMateriHonorImporter
                 $pelatihId = $row['guru_id'] ?? $row['pelatih_id'] 
                     ?? data_get($row, 'guru.id') ?? data_get($row, 'pelatih.id')
                     ?? data_get($row, 'guru.0.id') ?? data_get($row, 'guru.0.pelatih_id');
-                $namaPelatih = $row['guru_aktor_pendukung'] 
-                    ?? data_get($row, 'guru.nama_guru') ?? data_get($row, 'pelatih.nama_pelatih')
-                    ?? data_get($row, 'guru.0.nama_guru') ?? data_get($row, 'guru.0.nama_pelatih') ?? data_get($row, 'guru.0.nama');
+                $candidates = [
+                    data_get($row, 'guru.nama_guru'),
+                    data_get($row, 'guru.nama'),
+                    data_get($row, 'guru.name'),
+                    $row['guru_aktor_pendukung'] ?? null,
+                    data_get($row, 'pelatih.nama_pelatih'),
+                    data_get($row, 'pelatih.nama'),
+                    data_get($row, 'pelatih.name'),
+                    data_get($row, 'guru.0.nama_guru'),
+                    data_get($row, 'guru.0.nama_pelatih'),
+                    data_get($row, 'guru.0.nama'),
+                ];
+
+                $namaPelatih = '';
+                foreach ($candidates as $c) {
+                    if (CoachNameParser::isValidCoachName($c)) {
+                        $namaPelatih = trim((string) $c);
+                        break;
+                    }
+                }
 
                 $employee = CoachNameParser::findEmployee($allEmployees, $namaPelatih, $pelatihId);
 
@@ -159,9 +204,15 @@ class PendalamanMateriHonorImporter
                         return strcasecmp($q->nama_pelatih ?? '', $namaPelatih ?? '') === 0;
                     });
 
-                    if ($existing?->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
-                        $seen[] = $existing->id;
-                        continue;
+                    $existingStatus = $existing?->pengajuanHonor?->status_approval;
+                    $existingRekap = $existing?->pengajuanHonor?->rekapHonorPerOrang;
+                    $isPaid = $existingRekap && (float) $existingRekap->dibayarkan > 0;
+
+                    if ($existingStatus === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                        if (! $isFixData || $isPaid) {
+                            $seen[] = $existing->id;
+                            continue;
+                        }
                     }
 
                     $hasTransportApi = data_get($row, 'guru.transport') 
@@ -225,33 +276,64 @@ class PendalamanMateriHonorImporter
 
                     $pengajuan = $honor->pengajuanHonor;
                     if ($pengajuan) {
+                        $apiApproval = $detail['approval_status'] ?? 'pending';
+                        $targetStatus = match ($apiApproval) {
+                            'approve_finance' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                            'reject_finance' => StatusApprovalProposal::DIREJECT_FINANCE,
+                            default => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                        };
+
+                        $oldRekap = $existingRekap;
                         $pengajuanPayload = [
                             'bulan' => (string) $meetingTargetMonth,
                             'tahun' => $meetingTargetYear,
                             'transport' => $assignTransport,
-                            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            'status_approval' => $targetStatus,
                             'submitted_at' => $submittedAt,
                             'approved_ku_at' => $approvedKuAt,
-                            'approved_at' => null,
-                            'rejected_at' => null,
-                            'catatan' => null,
                         ];
+
+                        if ($targetStatus === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            $pengajuanPayload['approved_at'] = null;
+                            $pengajuanPayload['rejected_at'] = null;
+                            $pengajuanPayload['catatan'] = null;
+                            $pengajuanPayload['rekap_honor_per_orang_id'] = null;
+                        } elseif ($targetStatus === StatusApprovalProposal::DIREJECT_FINANCE) {
+                            $pengajuanPayload['approved_at'] = null;
+                            $pengajuanPayload['rejected_at'] = $detail['rejected_at'] ?? $pengajuan->rejected_at ?? now();
+                            $pengajuanPayload['catatan'] = $detail['catatan_reject'] ?? $pengajuan->catatan ?? null;
+                            $pengajuanPayload['rekap_honor_per_orang_id'] = null;
+                        } elseif ($targetStatus === StatusApprovalProposal::DIAPPROVE_FINANCE && ! $pengajuan->rekap_honor_per_orang_id) {
+                            $rekap = \App\Utils\Honor\RekapHonorMatcher::findOrCreateForPengajuan($pengajuan);
+                            if ($rekap) {
+                                $pengajuanPayload['rekap_honor_per_orang_id'] = $rekap->id;
+                            }
+                        }
+
                         if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
                             $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
                         }
 
                         $pengajuan->update($pengajuanPayload);
+
+                        if ($oldRekap && in_array($targetStatus, [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIREJECT_FINANCE], true)) {
+                            $oldRekap->recalculateTotal();
+                        } elseif ($pengajuan->rekap_honor_per_orang_id) {
+                            $pengajuan->rekapHonorPerOrang?->recalculateTotal();
+                        }
                     }
 
                     $count++;
                 }
             }
 
-            HonorPendalamanMateri::whereNotIn('id', $seen)->get()->each(function ($honor) {
-                if ($honor->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
-                    $honor->delete();
-                }
-            });
+            if (! $isFixData) {
+                HonorPendalamanMateri::whereNotIn('id', $seen)->get()->each(function ($honor) {
+                    if ($honor->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                        $honor->delete();
+                    }
+                });
+            }
 
             return $count;
         });
@@ -275,34 +357,47 @@ class PendalamanMateriHonorImporter
 
     private static function getUnitIdsByLabel(): array
     {
-        return cache()->remember('ws2_unit_ids_by_label', 3600, function () {
-            try {
-                $response = Http::timeout(10)
-                    ->withHeaders([
-                        'Accept' => 'application/json',
-                        'X-API-Key' => config('app.ws2_api_key'),
-                    ])
-                    ->get(rtrim(config('app.ws2_url'), '/') . '/ws1/units');
+        $fallback = [
+            'tk' => '3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb',
+            'sd' => '37f94332-4f1b-4e57-a1ec-3a1529eb4646',
+            'smp' => '6bbc3367-5a2f-4290-9053-3f0049b21e34',
+            'sma' => 'c8867c56-af7d-4fdd-a6ac-cc0fa081ed95',
+        ];
 
-                if (! $response->successful()) {
-                    return [];
+        try {
+            return cache()->remember('ws2_unit_ids_by_label', 3600, function () use ($fallback) {
+                try {
+                    $response = Http::timeout(10)
+                        ->withHeaders([
+                            'Accept' => 'application/json',
+                            'X-API-Key' => config('app.ws2_api_key'),
+                        ])
+                        ->get(rtrim(config('app.ws2_url'), '/') . '/ws1/units');
+
+                    if (! $response->successful()) {
+                        return $fallback;
+                    }
+
+                    $units = collect($response->json('data') ?? [])
+                        ->flatMap(function (array $unit) {
+                            $id = $unit['id'] ?? null;
+                            return $id ? collect([
+                                strtolower(trim((string) ($unit['name'] ?? ''))) => (string) $id,
+                                strtolower(trim((string) ($unit['nama'] ?? ''))) => (string) $id,
+                                strtolower(trim((string) ($unit['code'] ?? ''))) => (string) $id,
+                                strtolower(trim((string) ($unit['kode'] ?? ''))) => (string) $id,
+                            ]) : collect();
+                        })
+                        ->filter(fn($id, $label) => $label !== '')
+                        ->all();
+
+                    return ! empty($units) ? $units : $fallback;
+                } catch (\Throwable) {
+                    return $fallback;
                 }
-
-                return collect($response->json('data') ?? [])
-                    ->flatMap(function (array $unit) {
-                        $id = $unit['id'] ?? null;
-                        return $id ? collect([
-                            strtolower(trim((string) ($unit['name'] ?? ''))) => (string) $id,
-                            strtolower(trim((string) ($unit['nama'] ?? ''))) => (string) $id,
-                            strtolower(trim((string) ($unit['code'] ?? ''))) => (string) $id,
-                            strtolower(trim((string) ($unit['kode'] ?? ''))) => (string) $id,
-                        ]) : collect();
-                    })
-                    ->filter(fn($id, $label) => $label !== '')
-                    ->all();
-            } catch (\Throwable) {
-                return [];
-            }
-        });
+            });
+        } catch (\Throwable) {
+            return $fallback;
+        }
     }
 }

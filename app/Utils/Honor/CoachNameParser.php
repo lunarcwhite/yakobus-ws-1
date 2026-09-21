@@ -27,7 +27,28 @@ class CoachNameParser
 
         $clean = trim($parts[0] ?? $trimmed);
 
-        return $clean !== '' ? $clean : $trimmed;
+        if ($clean === '-' || $clean === '–' || $clean === '—' || strcasecmp($clean, 'Pelatih') === 0) {
+            return '';
+        }
+
+        return $clean !== '' ? $clean : '';
+    }
+
+    /**
+     * Periksa apakah nama pelatih valid (bukan null, kosong, strip '-', atau placeholder generik).
+     */
+    public static function isValidCoachName(?string $rawName): bool
+    {
+        if (blank($rawName)) {
+            return false;
+        }
+
+        $trimmed = trim($rawName);
+        if ($trimmed === '' || $trimmed === '-' || $trimmed === '–' || $trimmed === '—' || strcasecmp($trimmed, 'Pelatih') === 0 || strcasecmp($trimmed, 'Guru/Pelatih') === 0) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     @if ($isSyncing)
-        <div wire:poll.3s="checkSyncStatus" class="sync-banner-container">
+        <div wire:poll.2s="checkSyncStatus" class="sync-banner-container">
             <div class="sync-banner-content">
                 <span class="sync-spinner-wrapper">
                     <svg class="sync-spinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -9,8 +9,8 @@
                     </svg>
                 </span>
                 <div>
-                    <h4 class="sync-banner-title">Sedang Menyinkronkan Data Honor WS-2</h4>
-                    <p class="sync-banner-desc">Proses impor sedang berlangsung di latar belakang. Halaman akan otomatis memuat data terbaru setelah selesai.</p>
+                    <h4 class="sync-banner-title">Sedang Memproses Data Honor WS-2</h4>
+                    <p class="sync-banner-desc">Proses sedang berlangsung di latar belakang. Halaman dan tabel akan otomatis memuat data terbaru setelah selesai.</p>
                 </div>
             </div>
             <div class="sync-badge">
@@ -219,7 +219,7 @@
         @foreach ($this->getTabs() as $tabKey => $tab)
         <x-filament::tabs.item
             :active="$activeTab === $tabKey"
-            wire:click="$set('activeTab', '{{ $tabKey }}')"
+            wire:click="selectTab('{{ $tabKey }}')"
             :icon="$tab->getIcon()"
             :badge="$tab->getBadge()">
             {{ $tabKey }}
@@ -228,5 +228,7 @@
     </x-filament::tabs>
 
     {{-- Render Tabel Data --}}
-    {{ $this->table }}
+    <div wire:key="approval-honor-table-{{ $activeTab }}">
+        {{ $this->table }}
+    </div>
 </x-filament-panels::page>

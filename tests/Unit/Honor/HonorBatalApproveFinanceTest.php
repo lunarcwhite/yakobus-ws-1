@@ -25,7 +25,7 @@ beforeEach(function () {
     Schema::dropIfExists('pengajuan_honors');
     Schema::dropIfExists('rekap_honor_per_orangs');
     Schema::dropIfExists('rincian_honor');
-    Schema::dropIfExists('catatan_rincian_honor');
+    Schema::dropIfExists('catatan_rincian_honors');
     Schema::dropIfExists('activity_log');
     Schema::dropIfExists('honor');
     Schema::dropIfExists('honor_bina_prestasi_akademik');
@@ -100,7 +100,7 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    Schema::create('catatan_rincian_honor', function ($table) {
+    Schema::create('catatan_rincian_honors', function ($table) {
         $table->id();
         $table->unsignedBigInteger('id_rincian_honor');
         $table->text('catatan');
@@ -247,7 +247,7 @@ beforeEach(function () {
     ]);
 });
 
-test('single record batal_approve resets status to DIAPPROVE_KEPALA_UNIT and unlinks rekap', function () {
+test('single record reject resets status to DIREJECT_FINANCE and unlinks rekap', function () {
     Http::fake();
 
     $tp = TahunPelajaran::first();
@@ -291,25 +291,84 @@ test('single record batal_approve resets status to DIAPPROVE_KEPALA_UNIT and unl
     $page = new ApprovalHonorKeuangan();
     $page->activeTab = 'Approved';
     $table = $page->table(new Table($page));
-    $batalAction = $table->getAction('batal_approve');
+    $rejectAction = $table->getAction('reject');
 
-    expect($batalAction->record($pengajuan)->isVisible())->toBeTrue();
+    expect($rejectAction->record($pengajuan)->isVisible())->toBeTrue();
 
-    // Call batal_approve
-    $batalAction->record($pengajuan)->call();
+    // Call reject with reason
+    $rejectAction->record($pengajuan)->call(['catatan' => 'Salah nominal kegiatan']);
 
     $pengajuan->refresh();
 
-    // Status is back to DIAPPROVE_KEPALA_UNIT, approved_at is null, rekap is unlinked
-    expect($pengajuan->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+    // Status is now DIREJECT_FINANCE, approved_at is null, rejected_at is set, rekap is unlinked
+    expect($pengajuan->status_approval)->toBe(StatusApprovalProposal::DIREJECT_FINANCE)
         ->and($pengajuan->approved_at)->toBeNull()
+        ->and($pengajuan->rejected_at)->not->toBeNull()
+        ->and($pengajuan->catatan)->toBe('Salah nominal kegiatan')
         ->and($pengajuan->rekap_honor_per_orang_id)->toBeNull();
 
     // Empty unpaid rekap should be deleted
     expect(RekapHonorPerOrang::find($rekap->id))->toBeNull();
 });
 
-test('batal_approve recalculates remaining total_honor when rekap still has other pengajuan', function () {
+test('single record approve from Rejected tab sets status to DIAPPROVE_FINANCE and links rekap', function () {
+    Http::fake();
+
+    $tp = TahunPelajaran::first();
+    $org = Organization::create(['nama_organization' => 'SMP', 'is_active' => true]);
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Panitia Ujian',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+    ]);
+    $tglKegiatan = \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+    ]);
+
+    $emp = Employee::create(['nama' => 'Guru Ditolak', 'unit' => 'SMP']);
+
+    $rincian = HonorNonEkskur::create([
+        'bulan' => 8,
+        'kegiatan' => 'Panitia Ujian',
+        'id_tanggal_pelaksanaan_kegiatan' => $tglKegiatan->id,
+        'id_employee' => $emp->id,
+        'tanggal' => '2026-08-15',
+        'jumlah_honor' => 200000,
+    ]);
+
+    $pengajuan = $rincian->pengajuanHonor;
+    $pengajuan->update([
+        'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
+        'rejected_at' => now(),
+        'catatan' => 'Sebelumnya ditolak',
+        'rekap_honor_per_orang_id' => null,
+    ]);
+
+    $page = new ApprovalHonorKeuangan();
+    $page->activeTab = 'Rejected';
+    $table = $page->table(new Table($page));
+    $approveAction = $table->getAction('approve');
+
+    expect($approveAction->record($pengajuan)->isVisible())->toBeTrue();
+
+    // Call approve from Rejected tab
+    $approveAction->record($pengajuan)->call();
+
+    $pengajuan->refresh();
+
+    // Status is now DIAPPROVE_FINANCE, approved_at is set, rejected_at is null, rekap is linked
+    expect($pengajuan->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
+        ->and($pengajuan->approved_at)->not->toBeNull()
+        ->and($pengajuan->rejected_at)->toBeNull()
+        ->and($pengajuan->catatan)->toBeNull()
+        ->and($pengajuan->rekap_honor_per_orang_id)->not->toBeNull();
+
+    $rekap = RekapHonorPerOrang::find($pengajuan->rekap_honor_per_orang_id);
+    expect($rekap)->not->toBeNull()
+        ->and((float) $rekap->total_honor)->toBe(200000.0);
+});
+
+test('reject recalculates remaining total_honor when rekap still has other pengajuan', function () {
     Http::fake();
 
     $tp = TahunPelajaran::first();
@@ -367,17 +426,17 @@ test('batal_approve recalculates remaining total_honor when rekap still has othe
     $page = new ApprovalHonorKeuangan();
     $page->activeTab = 'Approved';
     $table = $page->table(new Table($page));
-    $batalAction = $table->getAction('batal_approve');
+    $rejectAction = $table->getAction('reject');
 
-    // Unapprove p1 only
-    $batalAction->record($p1)->call();
+    // Reject p1 only
+    $rejectAction->record($p1)->call(['catatan' => 'Kegiatan 1 salah']);
 
     $p1->refresh();
     $p2->refresh();
     $rekap->refresh();
 
-    // p1 unlinked and pending
-    expect($p1->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+    // p1 unlinked and rejected
+    expect($p1->status_approval)->toBe(StatusApprovalProposal::DIREJECT_FINANCE)
         ->and($p1->rekap_honor_per_orang_id)->toBeNull();
 
     // p2 untouched
@@ -388,7 +447,7 @@ test('batal_approve recalculates remaining total_honor when rekap still has othe
     expect((float) $rekap->total_honor)->toBe(200000.0);
 });
 
-test('batal_approve cascades across multi-coach session with monitoring_id', function () {
+test('reject cascades across multi-coach session with monitoring_id', function () {
     config([
         'app.ws2_url' => 'http://localhost:4000/api',
         'app.ws2_api_key' => 'secret-ws2-key',
@@ -397,7 +456,7 @@ test('batal_approve cascades across multi-coach session with monitoring_id', fun
     Http::fake([
         '*/ws1/laporan-kehadiran/approve*' => Http::response([
             'success' => true,
-            'monitoring_id' => 'mon-unapprove-1',
+            'monitoring_id' => 'mon-reject-1',
             'message' => 'Status berhasil diselaraskan',
         ], 200),
     ]);
@@ -418,7 +477,7 @@ test('batal_approve cascades across multi-coach session with monitoring_id', fun
         'fee' => 150000.0,
         'id_organization' => $org->id,
         'id_program_kerja' => $proker->id,
-        'monitoring_id' => 'mon-unapprove-1',
+        'monitoring_id' => 'mon-reject-1',
         'pelatih_id' => 'PEL-FUT-1',
         'api_approval_status' => 'approve_finance',
     ]);
@@ -435,7 +494,7 @@ test('batal_approve cascades across multi-coach session with monitoring_id', fun
         'fee' => 150000.0,
         'id_organization' => $org->id,
         'id_program_kerja' => $proker->id,
-        'monitoring_id' => 'mon-unapprove-1',
+        'monitoring_id' => 'mon-reject-1',
         'pelatih_id' => 'PEL-FUT-2',
         'api_approval_status' => 'approve_finance',
     ]);
@@ -447,30 +506,122 @@ test('batal_approve cascades across multi-coach session with monitoring_id', fun
     $page = new ApprovalHonorKeuangan();
     $page->activeTab = 'Approved';
     $table = $page->table(new Table($page));
-    $batalAction = $table->getAction('batal_approve');
+    $rejectAction = $table->getAction('reject');
 
-    // Call batal_approve on futsal1 only
-    $batalAction->record($futsal1->pengajuanHonor)->call();
+    // Call reject on futsal1 only
+    $rejectAction->record($futsal1->pengajuanHonor)->call(['catatan' => 'Sesi dibatalkan sekolah']);
 
     $futsal1->refresh();
     $futsal2->refresh();
 
-    // Both should be reset to DIAPPROVE_KEPALA_UNIT
-    expect($futsal1->pengajuanHonor->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+    // Both should be reset to DIREJECT_FINANCE
+    expect($futsal1->pengajuanHonor->status_approval)->toBe(StatusApprovalProposal::DIREJECT_FINANCE)
         ->and($futsal1->pengajuanHonor->approved_at)->toBeNull()
-        ->and($futsal1->api_approval_status)->toBe('pending')
-        ->and($futsal2->pengajuanHonor->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+        ->and($futsal1->pengajuanHonor->rejected_at)->not->toBeNull()
+        ->and($futsal1->api_approval_status)->toBe('reject_finance')
+        ->and($futsal1->catatan_reject_api)->toBe('Sesi dibatalkan sekolah')
+        ->and($futsal2->pengajuanHonor->status_approval)->toBe(StatusApprovalProposal::DIREJECT_FINANCE)
         ->and($futsal2->pengajuanHonor->approved_at)->toBeNull()
-        ->and($futsal2->api_approval_status)->toBe('pending');
+        ->and($futsal2->pengajuanHonor->rejected_at)->not->toBeNull()
+        ->and($futsal2->api_approval_status)->toBe('reject_finance')
+        ->and($futsal2->catatan_reject_api)->toBe('Sesi dibatalkan sekolah');
 
-    // WS-2 notified
+    // WS-2 notified with reject_finance
     Http::assertSent(function ($request) {
-        return $request['monitoring_id'] === 'mon-unapprove-1'
-            && $request['status'] === 'pending';
+        return $request['monitoring_id'] === 'mon-reject-1'
+            && $request['status'] === 'reject_finance'
+            && $request['catatan_reject'] === 'Sesi dibatalkan sekolah';
     });
 });
 
-test('batal_approve is prevented and hidden if rekap already has dibayarkan > 0', function () {
+test('approve cascades across multi-coach session with monitoring_id from Rejected tab', function () {
+    config([
+        'app.ws2_url' => 'http://localhost:4000/api',
+        'app.ws2_api_key' => 'secret-ws2-key',
+    ]);
+
+    Http::fake([
+        '*/ws1/laporan-kehadiran/approve*' => Http::response([
+            'success' => true,
+            'monitoring_id' => 'mon-approve-rej-1',
+            'message' => 'Status berhasil diselaraskan',
+        ], 200),
+    ]);
+
+    $tp = TahunPelajaran::first();
+    $org = Organization::create(['nama_organization' => 'SMA', 'is_active' => true]);
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Ekskul Futsal',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+    ]);
+
+    $futsal1 = HonorEkskur::create([
+        'bulan' => '8',
+        'ekstrakurikuler' => 'Futsal',
+        'guru_pendukung_api' => 'COACH 1',
+        'tanggal_pertemuan' => '2026-08-20',
+        'fee' => 150000.0,
+        'id_organization' => $org->id,
+        'id_program_kerja' => $proker->id,
+        'monitoring_id' => 'mon-approve-rej-1',
+        'pelatih_id' => 'PEL-FUT-1',
+        'api_approval_status' => 'reject_finance',
+    ]);
+    $futsal1->pengajuanHonor->update([
+        'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
+        'rejected_at' => now(),
+        'catatan' => 'Sebelumnya ditolak',
+    ]);
+
+    $futsal2 = HonorEkskur::create([
+        'bulan' => '8',
+        'ekstrakurikuler' => 'Futsal',
+        'guru_pendukung_api' => 'COACH 2',
+        'tanggal_pertemuan' => '2026-08-20',
+        'fee' => 150000.0,
+        'id_organization' => $org->id,
+        'id_program_kerja' => $proker->id,
+        'monitoring_id' => 'mon-approve-rej-1',
+        'pelatih_id' => 'PEL-FUT-2',
+        'api_approval_status' => 'reject_finance',
+    ]);
+    $futsal2->pengajuanHonor->update([
+        'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
+        'rejected_at' => now(),
+        'catatan' => 'Sebelumnya ditolak',
+    ]);
+
+    $page = new ApprovalHonorKeuangan();
+    $page->activeTab = 'Rejected';
+    $table = $page->table(new Table($page));
+    $approveAction = $table->getAction('approve');
+
+    // Call approve on futsal1
+    $approveAction->record($futsal1->pengajuanHonor)->call();
+
+    $futsal1->refresh();
+    $futsal2->refresh();
+
+    // Both should be approved
+    expect($futsal1->pengajuanHonor->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
+        ->and($futsal1->pengajuanHonor->approved_at)->not->toBeNull()
+        ->and($futsal1->pengajuanHonor->rejected_at)->toBeNull()
+        ->and($futsal1->api_approval_status)->toBe('approve_finance')
+        ->and($futsal2->pengajuanHonor->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
+        ->and($futsal2->pengajuanHonor->approved_at)->not->toBeNull()
+        ->and($futsal2->pengajuanHonor->rejected_at)->toBeNull()
+        ->and($futsal2->api_approval_status)->toBe('approve_finance');
+
+    // WS-2 notified with approve_finance
+    Http::assertSent(function ($request) {
+        return $request['monitoring_id'] === 'mon-approve-rej-1'
+            && $request['status'] === 'approve_finance'
+            && $request['status_before'] === 'reject_finance';
+    });
+});
+
+test('reject is prevented and hidden if rekap already has dibayarkan > 0', function () {
     Http::fake();
 
     $tp = TahunPelajaran::first();
@@ -515,20 +666,20 @@ test('batal_approve is prevented and hidden if rekap already has dibayarkan > 0'
     $page = new ApprovalHonorKeuangan();
     $page->activeTab = 'Approved';
     $table = $page->table(new Table($page));
-    $batalAction = $table->getAction('batal_approve');
+    $rejectAction = $table->getAction('reject');
 
-    // batal_approve action should NOT be visible because dibayarkan > 0
-    expect($batalAction->record($pengajuan)->isVisible())->toBeFalse();
+    // reject action should NOT be visible because dibayarkan > 0
+    expect($rejectAction->record($pengajuan)->isVisible())->toBeFalse();
 
-    // Even if called directly, it should not unapprove
-    $batalAction->record($pengajuan)->call();
+    // Even if called directly, it should not reject
+    $rejectAction->record($pengajuan)->call(['catatan' => 'Coba tolak']);
 
     $pengajuan->refresh();
     expect($pengajuan->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
         ->and($pengajuan->rekap_honor_per_orang_id)->toBe($rekap->id);
 });
 
-test('batal_approve_selected bulk action processes unpaid and skips paid records', function () {
+test('reject_selected bulk action processes unpaid and skips paid records', function () {
     Http::fake();
 
     $tp = TahunPelajaran::first();
@@ -596,15 +747,15 @@ test('batal_approve_selected bulk action processes unpaid and skips paid records
     $page = new ApprovalHonorKeuangan();
     $page->activeTab = 'Approved';
     $table = $page->table(new Table($page));
-    $bulkGroup = $table->getBulkAction('batal_approve_selected');
+    $bulkAction = $table->getBulkAction('reject_selected');
 
-    $bulkGroup->call(['records' => collect([$pUnpaid, $pPaid])]);
+    $bulkAction->call(['records' => collect([$pUnpaid, $pPaid]), 'data' => ['catatan' => 'Penolakan massal']]);
 
     $pUnpaid->refresh();
     $pPaid->refresh();
 
-    // Unpaid record should be reverted to Pending
-    expect($pUnpaid->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
+    // Unpaid record should be rejected
+    expect($pUnpaid->status_approval)->toBe(StatusApprovalProposal::DIREJECT_FINANCE)
         ->and($pUnpaid->rekap_honor_per_orang_id)->toBeNull();
 
     // Paid record should be skipped and remain Approved
@@ -612,7 +763,69 @@ test('batal_approve_selected bulk action processes unpaid and skips paid records
         ->and($pPaid->rekap_honor_per_orang_id)->toBe($rekapPaid->id);
 });
 
-test('batal_approve action visibility is correct per tab and paid status', function () {
+test('approve_selected bulk action approves records from Rejected tab', function () {
+    Http::fake();
+
+    $tp = TahunPelajaran::first();
+    $org = Organization::create(['nama_organization' => 'SMP', 'is_active' => true]);
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Panitia Ujian',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+    ]);
+    $tglKegiatan = \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+    ]);
+
+    $emp1 = Employee::create(['nama' => 'Guru Ditolak 1', 'unit' => 'SMP']);
+    $emp2 = Employee::create(['nama' => 'Guru Ditolak 2', 'unit' => 'SMP']);
+
+    $r1 = HonorNonEkskur::create([
+        'bulan' => 8,
+        'kegiatan' => 'Event 1',
+        'id_tanggal_pelaksanaan_kegiatan' => $tglKegiatan->id,
+        'id_employee' => $emp1->id,
+        'tanggal' => '2026-08-10',
+        'jumlah_honor' => 150000,
+    ]);
+    $p1 = $r1->pengajuanHonor;
+    $p1->update([
+        'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
+        'rejected_at' => now(),
+    ]);
+
+    $r2 = HonorNonEkskur::create([
+        'bulan' => 8,
+        'kegiatan' => 'Event 2',
+        'id_tanggal_pelaksanaan_kegiatan' => $tglKegiatan->id,
+        'id_employee' => $emp2->id,
+        'tanggal' => '2026-08-10',
+        'jumlah_honor' => 200000,
+    ]);
+    $p2 = $r2->pengajuanHonor;
+    $p2->update([
+        'status_approval' => StatusApprovalProposal::DIREJECT_FINANCE,
+        'rejected_at' => now(),
+    ]);
+
+    $page = new ApprovalHonorKeuangan();
+    $page->activeTab = 'Rejected';
+    $table = $page->table(new Table($page));
+    $bulkAction = $table->getBulkAction('approve_selected');
+
+    $bulkAction->call(['records' => collect([$p1, $p2])]);
+
+    $p1->refresh();
+    $p2->refresh();
+
+    // Both records should now be approved
+    expect($p1->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
+        ->and($p1->rekap_honor_per_orang_id)->not->toBeNull()
+        ->and($p2->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
+        ->and($p2->rekap_honor_per_orang_id)->not->toBeNull();
+});
+
+test('action visibility is correct per tab and paid status', function () {
     $tp = TahunPelajaran::first();
     $org = Organization::create(['nama_organization' => 'SMP', 'is_active' => true]);
     $proker = ProgramKerja::create([
@@ -652,23 +865,34 @@ test('batal_approve action visibility is correct per tab and paid status', funct
 
     $page = new ApprovalHonorKeuangan();
 
-    // 1. Pending tab: batal_approve should be hidden
-    $page->activeTab = 'Pending';
+    // Legacy batal_approve action must not exist
     $table = $page->table(new Table($page));
-    expect($table->getAction('batal_approve')->record($pengajuan)->isVisible())->toBeFalse();
+    expect($table->getAction('batal_approve'))->toBeNull();
 
-    // 2. Approved tab with unpaid rekap: batal_approve should be visible
+    // 1. Pending tab: approve and reject visible
+    $page->activeTab = 'Pending';
+    expect($table->getAction('approve')->record($pengajuan)->isVisible())->toBeTrue()
+        ->and($table->getAction('reject')->record($pengajuan)->isVisible())->toBeTrue();
+
+    // 2. Approved tab with unpaid rekap: approve hidden, reject visible
     $page->activeTab = 'Approved';
-    expect($table->getAction('batal_approve')->record($pengajuan)->isVisible())->toBeTrue();
+    expect($table->getAction('approve')->record($pengajuan)->isVisible())->toBeFalse()
+        ->and($table->getAction('reject')->record($pengajuan)->isVisible())->toBeTrue();
 
-    // 3. Belum Ter-Rekap tab: batal_approve should be visible
+    // 3. Belum Ter-Rekap tab: approve hidden, reject visible
     $page->activeTab = 'Belum Ter-Rekap';
-    expect($table->getAction('batal_approve')->record($pengajuan)->isVisible())->toBeTrue();
+    expect($table->getAction('approve')->record($pengajuan)->isVisible())->toBeFalse()
+        ->and($table->getAction('reject')->record($pengajuan)->isVisible())->toBeTrue();
 
-    // 4. If rekap becomes paid, on Approved tab it should become hidden
+    // 4. If rekap becomes paid, on Approved tab reject should become hidden
     $rekap->update(['dibayarkan' => 150000]);
     $pengajuan->refresh();
     $page->activeTab = 'Approved';
-    expect($table->getAction('batal_approve')->record($pengajuan)->isVisible())->toBeFalse();
+    expect($table->getAction('reject')->record($pengajuan)->isVisible())->toBeFalse();
+
+    // 5. Rejected tab: approve visible, reject hidden
+    $page->activeTab = 'Rejected';
+    expect($table->getAction('approve')->record($pengajuan)->isVisible())->toBeTrue()
+        ->and($table->getAction('reject')->record($pengajuan)->isVisible())->toBeFalse();
 });
 

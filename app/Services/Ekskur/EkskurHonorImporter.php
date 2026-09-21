@@ -21,6 +21,7 @@ class EkskurHonorImporter
         $tahun = isset($data['tahun']) && !empty($data['tahun']) ? (int) $data['tahun'] : null;
         $startDate = $data['start_date'] ?? null;
         $endDate = $data['end_date'] ?? null;
+        $isFixData = (bool) ($data['is_fix_data'] ?? false);
 
         if (isset($data['rows']) && is_array($data['rows'])) {
             $laporanData = $data['rows'];
@@ -94,8 +95,20 @@ class EkskurHonorImporter
                 throw new \Exception("Fee pertemuan untuk Ekskul '{$row['ekstrakurikuler']}' belum diset. Silakan hubungi admin atau set fee terlebih dahulu.");
             }
 
-            $guruNama = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', 'Pelatih');
+            $rawGuruAktor = $row['guru_aktor_pendukung'] ?? null;
+            $rawPelatihNama = data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name');
+
+            $guruNama = CoachNameParser::isValidCoachName($rawGuruAktor)
+                ? trim($rawGuruAktor)
+                : (CoachNameParser::isValidCoachName($rawPelatihNama) ? trim($rawPelatihNama) : null);
+
             $kegiatan = $row['ekstrakurikuler'] ?? 'Ekskul';
+
+            if (blank($guruNama)) {
+                $sampleMonitoringId = data_get($row, 'detail_pertemuan.0.monitoring_id', 'unknown');
+                throw new \RuntimeException("Penarikan data kehadiran Ekskul dibatalkan: Data pelatih dari WS-2 tidak valid (nama pelatih kosong atau '-') pada kegiatan '{$kegiatan}' (monitoring_id: {$sampleMonitoringId}). Silakan periksa data di WS-2.");
+            }
+
             foreach ($row['detail_pertemuan'] ?? [] as $detail) {
                 $tanggal = $detail['tanggal'] ?? null;
                 $monitoringId = $detail['monitoring_id'] ?? null;
@@ -166,7 +179,11 @@ class EkskurHonorImporter
                 }
 
                 $pelatihId = $row['pelatih']['id'] ?? null;
-                $guruNama = $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '');
+                $rawGuruAktor = $row['guru_aktor_pendukung'] ?? null;
+                $rawPelatihNama = data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name');
+                $guruNama = CoachNameParser::isValidCoachName($rawGuruAktor)
+                    ? trim($rawGuruAktor)
+                    : (CoachNameParser::isValidCoachName($rawPelatihNama) ? trim($rawPelatihNama) : '');
                 $employee = CoachNameParser::findEmployee($allEmployees, $guruNama, $pelatihId);
                 $idEmployee = $employee ? $employee->id : null;
 
@@ -199,18 +216,20 @@ class EkskurHonorImporter
                     })->filter()->unique()->toArray();
                 }
 
-                // Delete only pending local records for this coach and month that are NOT in the API payload anymore
-                $staleRecords = HonorEkskur::with('pengajuanHonor')->where([
-                    'ekstrakurikuler' => $row['ekstrakurikuler'],
-                    'guru_pendukung_api' => $row['guru_aktor_pendukung'],
-                ])
-                    ->whereIn('bulan', $targetMonths)
-                    ->whereNotIn('monitoring_id', $apiMonitoringIds)
-                    ->get();
+                if (! $isFixData) {
+                    // Delete only pending local records for this coach and month that are NOT in the API payload anymore
+                    $staleRecords = HonorEkskur::with('pengajuanHonor')->where([
+                        'ekstrakurikuler' => $row['ekstrakurikuler'],
+                        'guru_pendukung_api' => $row['guru_aktor_pendukung'],
+                    ])
+                        ->whereIn('bulan', $targetMonths)
+                        ->whereNotIn('monitoring_id', $apiMonitoringIds)
+                        ->get();
 
-                foreach ($staleRecords as $stale) {
-                    if ($stale->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
-                        $stale->delete();
+                    foreach ($staleRecords as $stale) {
+                        if ($stale->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            $stale->delete();
+                        }
                     }
                 }
 
@@ -244,10 +263,14 @@ class EkskurHonorImporter
 
                     if ($existingLocal) {
                         $status = $existingLocal->pengajuanHonor?->status_approval;
+                        $existingRekap = $existingLocal->pengajuanHonor?->rekapHonorPerOrang;
+                        $isPaid = $existingRekap && (float) $existingRekap->dibayarkan > 0;
 
-                        // If already approved by Finance, do not touch it
+                        // If already approved by Finance and not fix data or already paid, do not touch it
                         if ($status === StatusApprovalProposal::DIAPPROVE_FINANCE) {
-                            continue;
+                            if (! $isFixData || $isPaid) {
+                                continue;
+                            }
                         }
 
                         // Cek apakah di database sudah ada transport untuk pelatih ini pada tanggal tersebut (in-memory)
@@ -300,18 +323,48 @@ class EkskurHonorImporter
 
                         $pengajuanHonor = $existingLocal->pengajuanHonor;
                         if ($pengajuanHonor) {
+                            $apiApproval = $detail['approval_status'] ?? 'pending';
+                            $targetStatus = match ($apiApproval) {
+                                'approve_finance' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                'reject_finance' => StatusApprovalProposal::DIREJECT_FINANCE,
+                                default => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            };
+
+                            $oldRekap = $existingRekap;
                             $pengajuanPayload = [
                                 'transport' => $assignTransport,
-                                'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, // Reset back to pending for Finance review
+                                'status_approval' => $targetStatus,
                                 'submitted_at' => $submittedAt,
                                 'approved_ku_at' => $approvedKuAt,
-                                'approved_at' => null,
-                                'rejected_at' => null,
                             ];
+
+                            if ($targetStatus === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                                $pengajuanPayload['approved_at'] = null;
+                                $pengajuanPayload['rejected_at'] = null;
+                                $pengajuanPayload['catatan'] = null;
+                                $pengajuanPayload['rekap_honor_per_orang_id'] = null;
+                            } elseif ($targetStatus === StatusApprovalProposal::DIREJECT_FINANCE) {
+                                $pengajuanPayload['approved_at'] = null;
+                                $pengajuanPayload['rejected_at'] = $detail['rejected_at'] ?? $pengajuanHonor->rejected_at ?? now();
+                                $pengajuanPayload['catatan'] = $detail['catatan_reject'] ?? $pengajuanHonor->catatan ?? null;
+                                $pengajuanPayload['rekap_honor_per_orang_id'] = null;
+                            } elseif ($targetStatus === StatusApprovalProposal::DIAPPROVE_FINANCE && ! $pengajuanHonor->rekap_honor_per_orang_id) {
+                                $rekap = \App\Utils\Honor\RekapHonorMatcher::findOrCreateForPengajuan($pengajuanHonor);
+                                if ($rekap) {
+                                    $pengajuanPayload['rekap_honor_per_orang_id'] = $rekap->id;
+                                }
+                            }
+
                             if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
                                 $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
                             }
                             $pengajuanHonor->update($pengajuanPayload);
+
+                            if ($oldRekap && in_array($targetStatus, [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIREJECT_FINANCE], true)) {
+                                $oldRekap->recalculateTotal();
+                            } elseif ($pengajuanHonor->rekap_honor_per_orang_id) {
+                                $pengajuanHonor->rekapHonorPerOrang?->recalculateTotal();
+                            }
                         }
 
                         $syncedCount++;
@@ -372,16 +425,30 @@ class EkskurHonorImporter
 
                     $pengajuanHonor = $honor->pengajuanHonor;
                     if ($pengajuanHonor) {
+                        $apiApproval = $detail['approval_status'] ?? 'pending';
+                        $targetStatus = match ($apiApproval) {
+                            'approve_finance' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                            'reject_finance' => StatusApprovalProposal::DIREJECT_FINANCE,
+                            default => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                        };
+
                         $pengajuanPayload = [
                             'transport' => $assignTransport,
-                            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                            'status_approval' => $targetStatus,
                             'submitted_at' => $submittedAt,
                             'approved_ku_at' => $approvedKuAt,
-                            'approved_at' => null,
-                            'rejected_at' => null,
+                            'approved_at' => $targetStatus === StatusApprovalProposal::DIAPPROVE_FINANCE ? ($detail['approved_at'] ?? now()) : null,
+                            'rejected_at' => $targetStatus === StatusApprovalProposal::DIREJECT_FINANCE ? ($detail['rejected_at'] ?? now()) : null,
+                            'catatan' => $targetStatus === StatusApprovalProposal::DIREJECT_FINANCE ? ($detail['catatan_reject'] ?? null) : null,
                         ];
                         if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
                             $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
+                        }
+                        if ($targetStatus === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                            $rekap = \App\Utils\Honor\RekapHonorMatcher::findOrCreateForPengajuan($pengajuanHonor);
+                            if ($rekap) {
+                                $pengajuanPayload['rekap_honor_per_orang_id'] = $rekap->id;
+                            }
                         }
                         $pengajuanHonor->update($pengajuanPayload);
                     }

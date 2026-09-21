@@ -42,7 +42,7 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - Selalu asumsikan relasi berpotensi bernilai `null` (data belum diisi, nullable foreign key, atau soft-deleted).
    - Seluruh pemanggilan `auth()->user()`, `employee`, dan nested Eloquent relation (`$record->relation?->nested`) **WAJIB** dikawal oleh operator nullsafe (`?->`) dan null coalescing (`??`) untuk mencegah fatal error *Attempt to read property on null*.
 
-### C. Post-Check (Verifikasi Pasca Modifikasi)
+### C. Post-Check & Auto-Commit Policy (Verifikasi Pasca Modifikasi)
 1. **Targeted Test Execution**: Jalankan test file yang terdampak langsung:
    ```bash
    php artisan test --filter=<NamaTestAtauClass>
@@ -52,6 +52,12 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    php artisan test
    ```
 3. **Standar Keberhasilan**: Pekerjaan dinyatakan selesai **HANYA JIKA** seluruh test berstatus **100% PASS (0 Failure, 0 Error)**.
+4. **Kewajiban Langsung Commit (Auto-Commit Policy)**:
+   - Setiap kali AI Agent selesai mengerjakan suatu task, fitur baru, perbaikan bug, atau refactoring, dan seluruh pengujian telah berstatus **100% PASS**:
+   - AI **WAJIB LANGSUNG MELAKUKAN COMMIT** ke Git repository tanpa perlu menunggu instruksi tambahan dari user (seperti *"commitkan"*).
+   - Periksa `git status` dan `git diff` terlebih dahulu untuk memastikan hanya file kerja yang relevan yang di-stage (`git add <file-terkait>`).
+   - Gunakan format conventional commit yang deskriptif (contoh: `feat(...)`, `fix(...)`, `refactor(...)`, `test(...)`).
+   - Laporkan commit hash, branch, dan ringkasan perubahan secara transparan kepada pengguna pada respon penutup.
 
 ---
 
@@ -576,7 +582,164 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
 
 ---
 
-## 12. Perintah Cepat (Cheatsheet)
+## 12. Standar Preservasi Filter Tabel Filament (Anti-Filter Reset Policy)
+
+Untuk mencegah hilangnya filter tabel yang sedang aktif digunakan pengguna (seperti filter Bulan, Unit, Tipe/Sumber, Status Transport, dsb.) saat berpindah tab status atau saat sistem selesai menarik/menyegarkan data di latar belakang, seluruh halaman tabel Filament kustom **WAJIB** mematuhi aturan berikut:
+
+### A. Bahaya Pemanggilan `resetTable()` Bawaan Filament
+Trait bawaan Filament `Filament\Tables\Concerns\InteractsWithTable` mendefinisikan method `resetTable()` sebagai berikut:
+```php
+public function resetTable(): void
+{
+    $this->bootedInteractsWithTable();
+
+    $this->resetTableFiltersForm(); // <-- DESTRUKTIF: Mereset seluruh formulir filter pengguna ke default/kosong
+
+    $this->resetPage();
+
+    $this->flushCachedTableRecords();
+}
+```
+> [!CAUTION]
+> **DILARANG KERAS** memanggil `$this->resetTable()` jika tujuan Anda hanya menyegarkan baris data tabel (*refresh table*) atau berpindah tab tampilan! Pemanggilan `resetTable()` akan menghapus seluruh isian filter pencarian dan dropdown pengguna di properti `$this->tableFilters`.
+
+### B. Skenario yang Sering Menjadi Korban Bug
+1. **Perpindahan Tab Status (`updatedActiveTab()`)**:
+   Pengguna sedang memfilter data (misal: Unit SMA dan Bulan September), lalu mengklik tab *Approved* atau *Belum Ter-Rekap*. Jika `updatedActiveTab()` memanggil `resetTable()`, seluruh filter yang dipilih pengguna mendadak terhapus.
+2. **Pasca-Sinkronisasi & Background Job (`checkSyncStatus()`)**:
+   Ketika background job penarikan data (seperti WS-2 fix-data/sync) selesai dan polling Livewire (`wire:poll`) mengevaluasi `checkSyncStatus()`, memanggil `resetTable()` akan menghapus filter tepat di hadapan pengguna yang sedang menunggu data dimuat.
+3. **Pasca-Impor Data / Bulk Action**:
+   Setelah eksekusi penarikan atau perubahan data massal, data tabel perlu di-*refresh* tanpa mengorbankan filter yang sedang aktif.
+
+### C. Pola Baku: Filter-Safe Table Refresh & Dynamic Tab Switching
+
+Untuk menjamin data tabel ter-load dengan benar sekaligus menjaga filter pengguna tetap utuh, terapkan tiga pilar arsitektur berikut:
+
+1. **Wajib Menggunakan Closure pada `$table->query(...)` untuk Tab Dinamis**:
+   - **DILARANG** mengoper objek Eloquent Builder statis langsung ke `$table->query($query)` jika kondisi query bergantung pada properti Livewire dinamis seperti `$this->activeTab`.
+   - **Penyebab**: Pada siklus hidup Livewire, metode `table()` dievaluasi saat *booting* sebelum Livewire memperbarui nilai properti publik `$activeTab`. Jika menggunakan objek Builder statis, query akan terkunci secara permanen pada nilai tab sebelumnya.
+   - **WAJIB**: Bungkus pembentukan query di dalam Closure agar selalu dievaluasi dinamis setiap kali Filament mengambil record:
+     ```php
+     public function table(Table $table): Table
+     {
+         return $table
+             ->query(function () {
+                 $query = PengajuanHonor::query()->with(['honorable']);
+
+                 match ($this->activeTab) {
+                     'Pending' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                     'Approved' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
+                     'Belum Ter-Rekap' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
+                     'Rejected' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
+                     default => null,
+                 };
+
+                 return $query;
+             })
+             ->striped()
+             ...;
+     }
+     ```
+
+2. **Pola Standar Perpindahan Tab (`updatedActiveTab` & `selectTab`)**:
+   Saat berpindah tab, re-boot tabel agar seluruh konfigurasi aksi/kolom terbarui, namun **simpan dan pulihkan kembali filter pengguna**:
+   ```php
+   public function updatedActiveTab(): void
+   {
+       $activeFilters = $this->tableFilters ?? [];
+
+       if (isset($this->table)) {
+           // 1. Re-boot struktur tabel untuk tab baru
+           $this->bootedInteractsWithTable();
+
+           // 2. Pulihkan filter aktif agar tidak terhapus
+           if (!empty($activeFilters)) {
+               $this->tableFilters = $activeFilters;
+               $this->getTableFiltersForm()->fill($activeFilters);
+           }
+
+           // 3. Bersihkan seleksi centang, kembalikan ke halaman 1, dan flush cache baris
+           $this->deselectAllTableRecords();
+           $this->resetPage();
+           $this->flushCachedTableRecords();
+       }
+   }
+
+   public function selectTab(string $tab): void
+   {
+       $this->activeTab = $tab;
+       $this->updatedActiveTab();
+   }
+   ```
+
+3. **Pencegahan DOM Morphing Artifacts di Blade (`wire:key`)**:
+   Pada file Blade, selalu gunakan `wire:click="selectTab('{{ $tabKey }}')"` dan bungkus tabel dengan `wire:key` yang terikat ke `$activeTab`:
+   ```blade
+   <x-filament::tabs class="mb-4">
+       @foreach ($this->getTabs() as $tabKey => $tab)
+       <x-filament::tabs.item
+           :active="$activeTab === $tabKey"
+           wire:click="selectTab('{{ $tabKey }}')"
+           :icon="$tab->getIcon()"
+           :badge="$tab->getBadge()">
+           {{ $tabKey }}
+       </x-filament::tabs.item>
+       @endforeach
+   </x-filament::tabs>
+
+   {{-- Render Tabel dengan key terisolasi per tab --}}
+   <div wire:key="approval-honor-table-{{ $activeTab }}">
+       {{ $this->table }}
+   </div>
+   ```
+   *Manfaat:* Livewire 3 akan me-mount tabel secara bersih saat berpindah tab tanpa terjebak artefak diffing DOM (seperti baris lama yang tertinggal atau status collapse grouping yang rusak).
+
+4. **Pola Standar Pasca-Sinkronisasi / Impor Data (`checkSyncStatus` / `importData`)**:
+   Ketika data baru selesai diproses di latar belakang, muat ulang data database dengan filter pengguna yang tetap utuh:
+   ```php
+   if (isset($this->table)) {
+       $this->deselectAllTableRecords();
+       $this->flushCachedTableRecords();
+   }
+   ```
+
+### D. Wajib Guard `isset($this->table)`
+Properti `$table` pada trait `InteractsWithTable` dideklarasikan sebagai *typed property* (`protected Table $table`).
+- Jika method tabel seperti `deselectAllTableRecords()`, `resetPage()`, atau `flushCachedTableRecords()` dipanggil sebelum Livewire mem-boot tabel (misalnya saat pengujian unit test yang hanya menginisialisasi `$page = new ApprovalHonorKeuangan()`), PHP akan melempar fatal error:
+  `Typed property ...::$table must not be accessed before initialization`.
+- **WAJIB**: Selalu bungkus manipulasi tabel dengan pengecekan `if (isset($this->table))` agar aman dieksekusi di seluruh siklus hidup Livewire maupun Unit Test.
+
+### E. Opsi Persistensi Filter ke Sesi Browser (`persistFiltersInSession`)
+Jika suatu tabel mengharuskan filter pengguna tetap tersimpan bahkan ketika pengguna me-refresh browser (F5) atau bernavigasi ke menu lain lalu kembali:
+```php
+return $table
+    ->persistFiltersInSession()
+    ->filters([ ... ]);
+```
+
+### F. Aturan Wajib Pengujian (Unit Test Requirement)
+Setiap halaman yang mengelola tab atau background sync **WAJIB** memiliki test case yang menguji bahwa filter tidak hilang:
+```php
+test('halaman preserves active table filters on tab change and sync completion', function () {
+    $page = new NamaHalaman();
+    $page->tableFilters = [
+        'bulan' => ['value' => '8'],
+        'unit' => ['value' => 'SMA'],
+    ];
+
+    $page->activeTab = 'Approved';
+    $page->updatedActiveTab();
+
+    expect($page->tableFilters)->toBe([
+        'bulan' => ['value' => '8'],
+        'unit' => ['value' => 'SMA'],
+    ]);
+});
+```
+
+---
+
+## 13. Perintah Cepat (Cheatsheet)
 
 | Kebutuhan | Perintah |
 |---|---|
@@ -590,3 +753,4 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
 | Jalankan hanya kelompok Feature test | `php artisan test --testsuite=Feature` |
 | Mode auto re-run saat save | `php artisan test --watch` |
 | Jalankan seluruh test suite (Regression Check) | `php artisan test` |
+| Auto-commit pasca test 100% pass | `git add <files> && git commit -m "<conventional: deskripsi>"` |

@@ -179,6 +179,21 @@ class RekapHonorPerOrang extends Model
         }
     }
 
+    /**
+     * Hitung ulang total honor berdasarkan pengajuan yang terhubung.
+     */
+    public function recalculateTotal(): void
+    {
+        $remainingCount = $this->pengajuanHonor()->count();
+        if ($remainingCount === 0 && (float) $this->dibayarkan == 0) {
+            $this->delete();
+        } else {
+            $this->update([
+                'total_honor' => (float) $this->pengajuanHonor()->sum('total_amount'),
+            ]);
+        }
+    }
+
     protected static function booted()
     {
         static::saving(function ($model) {
