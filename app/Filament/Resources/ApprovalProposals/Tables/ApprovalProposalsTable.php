@@ -16,6 +16,7 @@ use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Utilities\Get;
 use App\Utils\Database\QueryUtils;
+use App\Utils\Event\SuperAdminEventProposalRollbackHelper;
 use Illuminate\Support\HtmlString;
 
 class ApprovalProposalsTable
@@ -298,6 +299,38 @@ class ApprovalProposalsTable
                             ->success()
                             ->send();
                     }),
+                Action::make('kembalikan_ke_perencanaan_super_admin')
+                    ->label('Kembalikan ke Perencanaan (Super Admin)')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('warning')
+                    ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan && SuperAdminEventProposalRollbackHelper::canRollbackToPerencanaan($record->tanggalPelaksanaanKegiatan, auth()->user()))
+                    ->modalHeading('Kembalikan Event ke Fase Perencanaan')
+                    ->modalDescription('Tindakan khusus Super Admin. Mengembalikan event yang sudah disetujui (Persiapan) kembali ke fase Perencanaan agar PIC dapat menambahkan atau merevisi pos anggaran. Proposal akan berstatus revisi dan dapat diajukan kembali.')
+                    ->modalWidth('2xl')
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('alasan')
+                            ->label('Alasan / Catatan Pengembalian ke Perencanaan')
+                            ->placeholder('Contoh: Penambahan pos anggaran baru untuk kegiatan yang sebelumnya tanpa anggaran...')
+                            ->required()
+                            ->rows(3),
+                    ])
+                    ->action(function (array $data, $record) {
+                        $result = SuperAdminEventProposalRollbackHelper::rollbackToPerencanaan($record->tanggalPelaksanaanKegiatan, $data['alasan'], auth()->user());
+                        if ($result['success']) {
+                            Notification::make()
+                                ->title('Berhasil Dikembalikan ke Perencanaan')
+                                ->body($result['message'])
+                                ->success()
+                                ->send();
+                        } else {
+                            Notification::make()
+                                ->title('Gagal Mengembalikan ke Perencanaan')
+                                ->body($result['message'] ?? 'Terjadi kesalahan.')
+                                ->danger()
+                                ->send();
+                        }
+                    })
+                    ->closeModalByClickingAway(false),
             ])
             ->defaultSort('tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan', 'asc');
     }

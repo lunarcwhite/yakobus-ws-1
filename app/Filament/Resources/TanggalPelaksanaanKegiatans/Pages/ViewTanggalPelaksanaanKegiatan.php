@@ -37,6 +37,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Formater\EmployeeSelectWithUnitFilter;
+use App\Utils\Event\SuperAdminEventProposalRollbackHelper;
 use App\Enums\FasePerencanaan;
 
 class ViewTanggalPelaksanaanKegiatan extends ViewRecord
@@ -607,6 +608,40 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         ->send();
                     $record->refresh();
                 }),
+            Action::make('kembalikan_ke_perencanaan_super_admin')
+                ->label('Kembalikan ke Perencanaan (Super Admin)')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->color('warning')
+                ->button()
+                ->visible(fn(TanggalPelaksanaanKegiatan $record) => SuperAdminEventProposalRollbackHelper::canRollbackToPerencanaan($record, auth()->user()))
+                ->modalHeading('Kembalikan Event ke Fase Perencanaan')
+                ->modalDescription('Tindakan khusus Super Admin. Mengembalikan event yang sudah disetujui (Persiapan) kembali ke fase Perencanaan agar PIC dapat menambahkan atau merevisi pos anggaran. Proposal akan berstatus revisi dan dapat diajukan kembali.')
+                ->modalWidth('2xl')
+                ->schema([
+                    \Filament\Forms\Components\Textarea::make('alasan')
+                        ->label('Alasan / Catatan Pengembalian ke Perencanaan')
+                        ->placeholder('Contoh: Penambahan pos anggaran baru untuk kegiatan yang sebelumnya tanpa anggaran...')
+                        ->required()
+                        ->rows(3),
+                ])
+                ->action(function (array $data, TanggalPelaksanaanKegiatan $record) {
+                    $result = SuperAdminEventProposalRollbackHelper::rollbackToPerencanaan($record, $data['alasan'], auth()->user());
+                    if ($result['success']) {
+                        Notification::make()
+                            ->title('Berhasil Dikembalikan ke Perencanaan')
+                            ->body($result['message'])
+                            ->success()
+                            ->send();
+                        $record->refresh();
+                    } else {
+                        Notification::make()
+                            ->title('Gagal Mengembalikan ke Perencanaan')
+                            ->body($result['message'] ?? 'Terjadi kesalahan.')
+                            ->danger()
+                            ->send();
+                    }
+                })
+                ->closeModalByClickingAway(false),
             Action::make('lihat_project')
                 ->label('Lihat project')
                 ->color('gray')
