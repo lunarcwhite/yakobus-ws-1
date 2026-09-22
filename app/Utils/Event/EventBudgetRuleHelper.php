@@ -57,6 +57,17 @@ class EventBudgetRuleHelper
                     }
                     return $res;
                 }
+            } elseif ($currentBudget > 0) {
+                $res = [
+                    'status' => true,
+                    'message' => 'Budget line baru (Design: Rp 0)',
+                    'color' => 'warning',
+                    'icon' => 'heroicon-m-exclamation-triangle'
+                ];
+                if ($eventId) {
+                    self::$memoizedRules[$eventId] = $res;
+                }
+                return $res;
             }
         }
 

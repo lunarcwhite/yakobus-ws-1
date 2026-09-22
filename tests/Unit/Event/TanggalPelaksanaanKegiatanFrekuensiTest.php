@@ -51,6 +51,17 @@ beforeEach(function () {
             $table->timestamps();
         });
     }
+
+    if (! DbSchema::hasTable('kegiatan_output_kuncis')) {
+        DbSchema::create('kegiatan_output_kuncis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_event')->nullable();
+            $table->unsignedBigInteger('id_output_outcome')->nullable();
+            $table->string('target')->nullable();
+            $table->text('output_kunci')->nullable();
+            $table->timestamps();
+        });
+    }
 });
 
 class TestLivewireComponent extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas
@@ -66,7 +77,12 @@ class TestLivewireComponent extends \Livewire\Component implements \Filament\Sch
 function getFrekuensiField(?TanggalPelaksanaanKegiatan $record = null)
 {
     $livewire = new TestLivewireComponent();
-    $schema = Schema::make($livewire)->record($record);
+    $schema = Schema::make($livewire);
+    if ($record) {
+        $schema->record($record);
+    } else {
+        $schema->model(TanggalPelaksanaanKegiatan::class);
+    }
     $configured = TanggalPelaksanaanKegiatanForm::configure($schema);
     
     // Cari komponen 'frekuensi' di dalam struktur komponen Form

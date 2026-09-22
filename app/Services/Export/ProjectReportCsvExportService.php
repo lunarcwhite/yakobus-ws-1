@@ -255,6 +255,8 @@ class ProjectReportCsvExportService
             foreach ($event->kegiatanOutputKunci ?? [] as $to) {
                 if ($to->outputOutcome) {
                     $targetOutputList[] = trim(($to->outputOutcome->target ?? '') . ' ' . ($to->outputOutcome->output_outcome ?? ''));
+                } else {
+                    $targetOutputList[] = trim(($to->target ?? '') . ' ' . ($to->output_kunci ?? ''));
                 }
             }
             $targetOutputStr = !empty($targetOutputList) ? implode('; ', $targetOutputList) : '-';

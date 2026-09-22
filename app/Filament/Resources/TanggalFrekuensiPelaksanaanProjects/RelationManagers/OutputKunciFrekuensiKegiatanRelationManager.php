@@ -87,12 +87,15 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                                 ->get();
 
                             foreach ($currentOutputs as $current) {
-                                if ($current->outputOutcome) {
+                                $targetVal = $current->outputOutcome?->target ?? $current->target;
+                                $outputVal = $current->outputOutcome?->output_outcome ?? $current->output_kunci;
+
+                                if (!empty($targetVal) || !empty($outputVal)) {
                                     OutputKunciFrekuensiKegiatan::create([
                                         'id_tgl_frekuensi' => $record->id,
                                         'id_output_outcome' => $current->id_output_outcome,
-                                        'target' => $current->outputOutcome->target,
-                                        'output_kunci' => $current->outputOutcome->output_outcome,
+                                        'target' => $targetVal,
+                                        'output_kunci' => $outputVal,
                                     ]);
                                 }
                             }
@@ -146,7 +149,10 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
 
                         DB::transaction(function () use ($record, $targetOutputs) {
                             foreach ($targetOutputs as $target) {
-                                if (!$target->outputOutcome) {
+                                $targetVal = $target->outputOutcome?->target ?? $target->target;
+                                $outputVal = $target->outputOutcome?->output_outcome ?? $target->output_kunci;
+
+                                if (empty($targetVal) && empty($outputVal)) {
                                     continue;
                                 }
 
@@ -157,15 +163,15 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                                 if ($existing) {
                                     $existing->update([
                                         'id_output_outcome' => $target->id_output_outcome,
-                                        'target' => $target->outputOutcome->target,
-                                        'output_kunci' => $target->outputOutcome->output_outcome,
+                                        'target' => $targetVal,
+                                        'output_kunci' => $outputVal,
                                     ]);
                                 } else {
                                     OutputKunciFrekuensiKegiatan::create([
                                         'id_tgl_frekuensi' => $record->id,
                                         'id_output_outcome' => $target->id_output_outcome,
-                                        'target' => $target->outputOutcome->target,
-                                        'output_kunci' => $target->outputOutcome->output_outcome,
+                                        'target' => $targetVal,
+                                        'output_kunci' => $outputVal,
                                     ]);
                                 }
                             }

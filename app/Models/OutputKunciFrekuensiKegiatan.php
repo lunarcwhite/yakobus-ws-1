@@ -40,6 +40,6 @@ class OutputKunciFrekuensiKegiatan extends Model
 
     public function outputOutcome()
     {
-        return $this->belongsTo(OutputOutcome::class, 'id_output_outcome');
+        return $this->belongsTo(OutputOutcome::class, 'id_output_outcome')->withoutGlobalScopes();
     }
 }
