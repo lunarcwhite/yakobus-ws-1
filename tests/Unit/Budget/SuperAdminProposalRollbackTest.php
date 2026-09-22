@@ -117,8 +117,19 @@ beforeEach(function () {
         Schema::create('tanggal_frekuensi_pelaksanaan_projects', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('lokasi_kegiatan')->nullable();
+            $table->string('nama_sub_kegiatan')->nullable();
             $table->integer('status_perencanaan')->nullable();
             $table->integer('status_persiapan')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('sasaran_peserta_program_kerja')) {
+        Schema::create('sasaran_peserta_program_kerja', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_event')->nullable();
             $table->timestamps();
         });
     }
@@ -437,3 +448,79 @@ test('rollbackToPerencanaan successfully resets status, creates revision record,
     expect($proposal->status_approved)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
         ->and($proposal->status_approved->isReadyForPersiapan())->toBeTrue();
 });
+
+test('rollbackToPerencanaan cleans up preparation data and reverts organization baseline if escalated', function () {
+    $org = Organization::create([
+        'nama_organization' => 'Unit Test Clean',
+        'anggaran_organization' => 10000000,
+    ]);
+
+    $proker = ProgramKerja::create([
+        'id_organization' => $org->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Dengan Linimasa & Baseline',
+    ]);
+
+    $freq = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'status_perencanaan' => StatusPerencanaan::APPROVED,
+        'status_persiapan' => 1,
+        'lokasi_kegiatan' => 'Gedung Serbaguna',
+        'nama_sub_kegiatan' => 'Sesi 1',
+    ]);
+
+    // Tambahkan anggaran 2.000.000
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 2000000,
+    ]);
+
+    // Simulasi proposal yang sempat dieskalasi ke Yayasan (stamp_waktu_under_review ada dan baseline bertambah)
+    $org->anggaran_organization += 2000000;
+    $org->save();
+
+    $proposal = ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+        'stamp_waktu_under_review' => now()->subDay(),
+        'stamp_waktu_approved' => now(),
+    ]);
+
+    $superAdmin = User::create(['name' => 'Admin 4', 'email' => 'admin4@test.com']);
+    $superAdmin->assignRole('SUPER_ADMIN');
+
+    $result = SuperAdminEventProposalRollbackHelper::rollbackToPerencanaan(
+        $event,
+        'Batalkan approval dan bersihkan data persiapan',
+        $superAdmin
+    );
+
+    expect($result['success'])->toBeTrue();
+
+    $org->refresh();
+    $freq->refresh();
+    $proposal->refresh();
+
+    // Plafon organisasi kembali berkurang 2.000.000 (dari 12.000.000 ke 10.000.000)
+    expect((float) $org->anggaran_organization)->toBe(10000000.0);
+
+    // Status proposal menjadi DIREJECT_KEPALA_UNIT dan stamp_waktu_approved direset ke null
+    expect($proposal->status_approved)->toBe(StatusApprovalProposal::DIREJECT_KEPALA_UNIT)
+        ->and($proposal->stamp_waktu_approved)->toBeNull();
+
+    // Frekuensi direset
+    expect($freq->status_perencanaan)->toBe(StatusPerencanaan::REJECTED)
+        ->and($freq->status_persiapan)->toBeNull()
+        ->and($freq->lokasi_kegiatan)->toBeNull()
+        ->and($freq->nama_sub_kegiatan)->toBeNull();
+});
+
