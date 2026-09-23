@@ -56,7 +56,7 @@ Catatan: Transisi ini khusus untuk pengajuan **Pencairan Anggaran** (bukan *appr
 
 Helper:
 - `canEdit()` → `[PENDING, DIREJECT_FINANCE]` (Status di mana PIC masih bisa mengedit *draft* pencairan).
-- `getBatasWaktuSubmit($jenisPencairan)` → `Transfer=1` hari, `Cash=3` hari kerja. Digunakan untuk peringatan batas waktu submit sebelum tanggal dibutuhkan.
+- `getBatasWaktuSubmit($jenisOrRecord, $nominal = null)` → `Transfer=1` hari kerja; `Cash/Ambil Tunai`: `> Rp 1.000.000` = `7` hari kerja, `≤ Rp 1.000.000` = `3` hari kerja. Digunakan untuk peringatan dan validasi batas waktu submit sebelum tanggal dibutuhkan.
 
 ## 4. Mekanisme Penyelesaian Fase Persiapan (Progress Score)
 

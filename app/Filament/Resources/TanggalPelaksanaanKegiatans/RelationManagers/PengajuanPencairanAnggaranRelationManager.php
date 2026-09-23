@@ -45,23 +45,24 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
     public function isReadOnly(): bool
     {
         $user = auth()->user();
-        $employee = $user?->employee;
+        if (!$user) {
+            return true;
+        }
+
+        $employee = $user->employee;
         $employeeId = $employee?->id;
-        $userOrgIds = $user?->organizationIds() ?? [];
+        $userOrgIds = $user->organizationIds() ?? [];
 
         $isPic = $user->hasRole(['PIC', 'PIC_EVENT']);
-        $isPicForThisEvent = $this->ownerRecord->id_employee && $employeeId && ((int) $this->ownerRecord->id_employee === (int) $employeeId);
+        $isPicForThisEvent = $this->ownerRecord?->id_employee && $employeeId && ((int) $this->ownerRecord->id_employee === (int) $employeeId);
 
         $isManajemen = $user->hasRole('MANAJEMEN');
-        $prokerOrgId = $this->ownerRecord->programKerja?->id_organization;
+        $prokerOrgId = $this->ownerRecord?->programKerja?->id_organization;
         $isSameOrganization = $prokerOrgId && in_array($prokerOrgId, $userOrgIds);
 
         $canEdit = ($isPic && $isPicForThisEvent) || ($isManajemen && $isSameOrganization);
 
-        if (!$canEdit) {
-            return true;
-        }
-        return false;
+        return !$canEdit;
     }
 
     public function form(Schema $schema): Schema
@@ -103,7 +104,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->label('Tanggal Dibutuhkan')
                             ->displayFormat('d M Y')
                             ->native(false)
-                            ->helperText('Perhatian: Tanggal kebutuhan Cash minimal 3 hari kerja, dan Transfer minimal 1 hari kerja dari hari ini saat disubmit.')
+                            ->helperText('Perhatian: Tanggal kebutuhan Ambil Tunai (Cash) minimal 3 hari kerja (≤ Rp 1.000.000) atau 7 hari kerja (> Rp 1.000.000), dan Transfer minimal 1 hari kerja dari hari ini saat disubmit.')
                             ->required(),
                         Textarea::make('keterangan_kebutuhan_anggaran')
                             ->label('Keterangan')
@@ -580,17 +581,27 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->hidden(fn() => $this->isReadOnly())
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->disabled(function ($record) {
-                        $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record->jenis_pencairan_anggaran);
+                        $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record);
                         return $this->getWorkingDaysCountForRecord($record) < $batasHari;
                     })
                     ->tooltip(function ($record) {
-                        $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record->jenis_pencairan_anggaran);
+                        $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record);
                         if ($this->getWorkingDaysCountForRecord($record) < $batasHari) {
                             return "Tanggal kebutuhan paling cepat {$batasHari} hari kerja dari hari ini";
                         }
                         return null;
                     })
                     ->action(function ($record, $livewire) {
+                        $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record);
+                        if ($this->getWorkingDaysCountForRecord($record) < $batasHari) {
+                            Notification::make()
+                                ->title('Batas Waktu Pengajuan Belum Terpenuhi')
+                                ->body("Tanggal kebutuhan pengajuan ini paling cepat {$batasHari} hari kerja dari hari ini.")
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
                         $record->offsetUnset('_workingDaysCount');
                         $record->update([
                             'submitted_at' => now(),
