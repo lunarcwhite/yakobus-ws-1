@@ -35,7 +35,22 @@ class KelasResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->defaultOrganization()?->kategori === KategoriOrganization::Pendidikan || auth()->user()?->hasRole('SUPER_ADMIN');
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->hasRole('SUPER_ADMIN')) {
+            return true;
+        }
+
+        if ($user->defaultOrganization()?->kategori === KategoriOrganization::Pendidikan) {
+            return true;
+        }
+
+        return $user->organizations()
+            ->where('kategori', KategoriOrganization::Pendidikan->value)
+            ->exists();
     }
 
     public static function form(Schema $schema): Schema

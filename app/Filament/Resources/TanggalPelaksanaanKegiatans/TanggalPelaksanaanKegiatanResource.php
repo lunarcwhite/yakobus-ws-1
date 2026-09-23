@@ -52,7 +52,15 @@ class TanggalPelaksanaanKegiatanResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()->hasRole(['PIC', 'MANAJEMEN', 'SUPER_ADMIN', 'PIC_EVENT']);
+        return auth()->user()?->hasRole([
+            'PIC',
+            'PIC_EVENT',
+            'MANAJEMEN',
+            'SUPER_ADMIN',
+            'PLH',
+            'KEPALA_UNIT',
+            'UNIT',
+        ]) ?? false;
     }
 
     public static function form(Schema $schema): Schema

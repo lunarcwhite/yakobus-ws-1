@@ -37,11 +37,19 @@ class AnggaranProgramKerjaResource extends Resource
     protected static ?string $pluralLabel = 'Budget Project';
     public static function shouldRegisterNavigation(): bool
     {
-        if (auth()->user()->hasRole('MANAJEMEN')) {
+        $user = auth()->user();
+        if (! $user) {
             return false;
         }
 
-        return true;
+        return $user->hasRole([
+            'SUPER_ADMIN',
+            'PLH',
+            'KEPALA_UNIT',
+            'UNIT',
+            'PIC',
+            'PIC_EVENT',
+        ]);
     }
 
     public static function form(Schema $schema): Schema
