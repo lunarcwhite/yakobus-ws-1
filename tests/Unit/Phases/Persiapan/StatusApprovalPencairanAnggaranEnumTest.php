@@ -51,12 +51,47 @@ test('StatusApprovalPencairanAnggaran getOptions and values helper return mapped
 });
 
 test('StatusApprovalPencairanAnggaran getBatasWaktuSubmit calculates working day gates', function () {
-    // Transfer methods require at least 1 working day
+    // Transfer methods require at least 1 working day regardless of amount
     expect(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Transfer Langsung'))->toBe(1)
-        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Transfer PIC'))->toBe(1);
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Transfer Langsung', 50000000))->toBe(1)
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Transfer PIC'))->toBe(1)
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Transfer PIC', 15000000))->toBe(1);
 
-    // Cash and default require 3 working days
+    // Cash and default <= 1 juta require 3 working days
     expect(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Cash'))->toBe(3)
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Cash', 0))->toBe(3)
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Cash', 500000))->toBe(3)
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Cash', 1000000))->toBe(3)
         ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit(null))->toBe(3)
-        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Lainnya'))->toBe(3);
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Lainnya', 750000))->toBe(3);
+
+    // Cash > 1 juta requires 7 working days
+    expect(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Cash', 1000001))->toBe(7)
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Cash', 2500000))->toBe(7)
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Cash', 10000000))->toBe(7);
+
+    // Test with PengajuanPencairanAnggaran model instances
+    $cashSmall = new \App\Models\PengajuanPencairanAnggaran([
+        'jenis_pencairan_anggaran' => 'Cash',
+        'total_pencairan' => 900000,
+    ]);
+    expect(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($cashSmall))->toBe(3);
+
+    $cashExact1M = new \App\Models\PengajuanPencairanAnggaran([
+        'jenis_pencairan_anggaran' => 'Cash',
+        'total_pencairan' => 1000000,
+    ]);
+    expect(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($cashExact1M))->toBe(3);
+
+    $cashLarge = new \App\Models\PengajuanPencairanAnggaran([
+        'jenis_pencairan_anggaran' => 'Cash',
+        'total_pencairan' => 3500000,
+    ]);
+    expect(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($cashLarge))->toBe(7);
+
+    $transferLarge = new \App\Models\PengajuanPencairanAnggaran([
+        'jenis_pencairan_anggaran' => 'Transfer Langsung',
+        'total_pencairan' => 50000000,
+    ]);
+    expect(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($transferLarge))->toBe(1);
 });

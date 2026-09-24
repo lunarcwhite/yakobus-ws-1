@@ -61,7 +61,7 @@ stateDiagram-v2
 |---|---|---|
 | `canEdit()` | `[PENDING, DIREJECT_FINANCE]` | Status yang boleh diedit/submit |
 | `isCanEdit()` | `bool` | Instance check |
-| `getBatasWaktuSubmit($jenisPencairan)` | `int` | Batas hari kerja minimal: Transfer = **1 hari**, Cash = **3 hari** |
+| `getBatasWaktuSubmit($jenisOrRecord, $nominal = null)` | `int` | Batas hari kerja minimal: Transfer = **1 hari**, Cash: **> 1 jt = 7 hari**, **≤ 1 jt = 3 hari** |
 
 ---
 
@@ -77,7 +77,7 @@ flowchart TD
     
     YES_EDIT --> GATE{"Gate Submit:<br/>Batas waktu<br/>tanggal_dibutuhkan?"}
     
-    GATE -->|"Cash: < 3 hari kerja"| BLOCKED["⛔ Submit disabled<br/>Tanggal terlalu dekat"]
+    GATE -->|"Cash > 1jt: < 7 hari kerja<br/>Cash ≤ 1jt: < 3 hari kerja"| BLOCKED["⛔ Submit disabled<br/>Tanggal terlalu dekat"]
     GATE -->|"Transfer: < 1 hari kerja"| BLOCKED
     GATE -->|"✅ Cukup"| SUBMIT["PIC submit<br/>PENDING → DIAJUKAN_KE_FINANCE<br/>📌 submitted_at = now()"]
     
@@ -127,7 +127,7 @@ flowchart TD
 | **Role** | PIC / PIC_EVENT (bukan readonly) |
 | **Trigger** | `PengajuanPencairanAnggaranRelationManager.php:513-543` (`submit` action) |
 | **Guard** | Status ∈ `canEdit()` **DAN** hari kerja sampai `tanggal_dibutuhkan` ≥ batas waktu |
-| **Batas waktu** | Cash: ≥ 3 hari kerja; Transfer: ≥ 1 hari kerja (dari today) |
+| **Batas waktu** | Cash: ≥ 7 hari kerja (> 1 jt) atau ≥ 3 hari kerja (≤ 1 jt); Transfer: ≥ 1 hari kerja (dari today) |
 | **Stamp** | `submitted_at = now()` |
 
 ### 4.3 Keuangan Approve — `DIAJUKAN_KE_FINANCE → DIAPPROVE_FINANCE`
@@ -348,7 +348,7 @@ BudgetPhaseCalculator::getPersiapanBudget($event):
 
 - **`Transfer PIC`** ada sebagai opsi di kode tapi **di-comment out** di form — hanya `Cash` dan `Transfer Langsung` aktif
 - **SLA 7 hari kerja** di tabel Keuangan adalah **kosmetik** — tidak ada auto-reject atau auto-escalate
-- **Batas waktu submit** (3 hari Cash / 1 hari Transfer) menggunakan `getWorkingDaysCount()` — hitung hari kerja dari `now()` ke `tanggal_dibutuhkan`, bukan dari `submitted_at`
+- **Batas waktu submit** (Cash: 7 hari kerja jika > 1 juta, 3 hari kerja jika ≤ 1 juta; Transfer: 1 hari kerja) menggunakan `getWorkingDaysCount()` — hitung hari kerja dari `now()` ke `tanggal_dibutuhkan`, bukan dari `submitted_at`
 - **Bulk approve/reject** hanya tersedia di tab Cash pada `PengajuanPencairanAnggaransTable`
 - **Group Cek** hanya untuk Cash — Transfer tidak punya konsep group
 - `status_under_review` **tidak ada** di model pencairan (berbeda dari `ApprovalProposal`)

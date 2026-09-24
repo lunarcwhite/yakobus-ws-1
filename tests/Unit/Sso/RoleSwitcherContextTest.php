@@ -81,7 +81,12 @@ beforeEach(function () {
             $table->id();
             $table->string('nama_organization')->nullable();
             $table->string('deskripsi')->nullable();
+            $table->string('kategori')->nullable();
             $table->timestamps();
+        });
+    } elseif (!Schema::hasColumn('organization', 'kategori')) {
+        Schema::table('organization', function (Blueprint $table) {
+            $table->string('kategori')->nullable();
         });
     }
 
@@ -517,6 +522,110 @@ it('grants global gate bypass to super admin in default mode but respects simula
     // 4. Resetting simulation restores Super Admin gate bypass
     session()->forget('simulated_role');
     expect(\Illuminate\Support\Facades\Gate::forUser($admin)->allows('ViewAny:RealisasiAnggaran'))->toBeTrue();
+});
+
+it('ensures menus do not disappear in mode ALL (Semua Peran) when user has multi-role combining MANAJEMEN and KEPALA_UNIT', function () {
+    Role::firstOrCreate(['name' => 'MANAJEMEN', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'PURCHASING', 'guard_name' => 'web']);
+
+    $user = User::create([
+        'name' => 'Kepala Unit and Manajemen User',
+        'email' => 'multi_role_mgr@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole(['KEPALA_UNIT', 'MANAJEMEN']);
+
+    Auth::login($user);
+
+    // 1. Default (Mode ALL / Semua Peran)
+    session()->forget('active_role');
+    expect($user->currentActiveRole())->toBeNull();
+    expect($user->hasRole('KEPALA_UNIT'))->toBeTrue();
+    expect($user->hasRole('MANAJEMEN'))->toBeTrue();
+
+    // Menu Budget Project (AnggaranProgramKerja) & Project (ProgramKerja) MUST NOT DISAPPEAR in mode ALL
+    expect(\App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource::shouldRegisterNavigation())->toBeTrue();
+    expect(\App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::shouldRegisterNavigation())->toBeTrue();
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::shouldRegisterNavigation())->toBeTrue();
+    expect(\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::shouldRegisterNavigation())->toBeTrue();
+
+    // 2. User switches to MANAJEMEN role focus
+    session(['active_role' => 'MANAJEMEN']);
+    expect($user->currentActiveRole())->toBe('MANAJEMEN');
+    expect($user->hasRole('MANAJEMEN'))->toBeTrue();
+    expect($user->hasRole('KEPALA_UNIT'))->toBeFalse();
+
+    // In MANAJEMEN focus, RKT design & budget menus are hidden according to management bypass workflow
+    expect(\App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource::shouldRegisterNavigation())->toBeFalse();
+    expect(\App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::shouldRegisterNavigation())->toBeFalse();
+    // But Perencanaan Event is accessible by MANAJEMEN
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::shouldRegisterNavigation())->toBeTrue();
+
+    // 3. User switches to KEPALA_UNIT role focus
+    session(['active_role' => 'KEPALA_UNIT']);
+    expect($user->currentActiveRole())->toBe('KEPALA_UNIT');
+    expect($user->hasRole('KEPALA_UNIT'))->toBeTrue();
+    expect($user->hasRole('MANAJEMEN'))->toBeFalse();
+
+    // In KEPALA_UNIT focus, RKT design & budget menus appear
+    expect(\App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource::shouldRegisterNavigation())->toBeTrue();
+    expect(\App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::shouldRegisterNavigation())->toBeTrue();
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::shouldRegisterNavigation())->toBeTrue();
+
+    // 4. Pure MANAJEMEN user has RKT menus hidden even in default mode
+    $pureManajemen = User::create([
+        'name' => 'Pure Manajemen',
+        'email' => 'pure_mgr@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $pureManajemen->assignRole('MANAJEMEN');
+    Auth::login($pureManajemen);
+    session()->forget('active_role');
+
+    expect(\App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource::shouldRegisterNavigation())->toBeFalse();
+    expect(\App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::shouldRegisterNavigation())->toBeFalse();
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::shouldRegisterNavigation())->toBeTrue();
+
+    // 5. Super Admin in default mode can see ApprovalHonorKepalaUnit
+    $superAdmin = User::create([
+        'name' => 'Super Admin Test',
+        'email' => 'super_admin_test@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $superAdmin->assignRole('SUPER_ADMIN');
+    Auth::login($superAdmin);
+    session()->forget(['active_role', 'simulated_role']);
+
+    expect(\App\Filament\Pages\Honor\ApprovalHonorKepalaUnit::shouldRegisterNavigation())->toBeTrue();
+
+    // 6. Multi-unit test on KelasResource
+    $pendidikanOrg = \App\Models\Organization::create([
+        'nama_organization' => 'SMP Yakobus',
+        'kategori' => \App\Enums\KategoriOrganization::Pendidikan->value,
+    ]);
+    $nonPendidikanOrg = \App\Models\Organization::create([
+        'nama_organization' => 'Yayasan Yakobus',
+        'kategori' => \App\Enums\KategoriOrganization::NonPendidikan->value,
+    ]);
+
+    $guru = User::create([
+        'name' => 'Guru Multi Unit',
+        'email' => 'guru_multi@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $guru->assignRole('KEPALA_UNIT');
+
+    // Attach non-pendidikan first, then pendidikan second
+    $guru->organizations()->attach($nonPendidikanOrg->id);
+    $guru->organizations()->attach($pendidikanOrg->id);
+
+    Auth::login($guru);
+    session()->forget('active_role');
+
+    // Must be true because guru belongs to a Pendidikan organization
+    expect(\App\Filament\Resources\Kelas\KelasResource::shouldRegisterNavigation())->toBeTrue();
 });
 
 

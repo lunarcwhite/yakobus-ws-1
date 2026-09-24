@@ -2,6 +2,7 @@
 
 namespace App\Enums;
 
+use App\Models\PengajuanPencairanAnggaran;
 use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
@@ -97,11 +98,29 @@ enum StatusApprovalPencairanAnggaran: int implements HasColor, HasLabel
         //->whereIn('status_approval', StatusApproval::values(StatusApproval::conflictBlockers()))
     }
 
-    public static function getBatasWaktuSubmit(?string $jenisPencairan): int
+    /**
+     * Menghitung batas waktu minimal (hari kerja) sebelum tanggal dibutuhkan untuk submit pengajuan.
+     * - Transfer (Transfer Langsung / Transfer PIC): 1 hari kerja
+     * - Ambil Tunai (Cash):
+     *   - Lebih dari Rp 1.000.000: 7 hari kerja
+     *   - Kurang dari atau sama dengan Rp 1.000.000: 3 hari kerja
+     */
+    public static function getBatasWaktuSubmit(string|PengajuanPencairanAnggaran|null $jenisOrRecord, float|int|null $nominal = null): int
     {
-        return match ($jenisPencairan) {
-            'Transfer Langsung', 'Transfer PIC' => 1,
-            default => 3, // Cash
-        };
+        if ($jenisOrRecord instanceof PengajuanPencairanAnggaran || (is_object($jenisOrRecord) && isset($jenisOrRecord->jenis_pencairan_anggaran))) {
+            $jenisPencairan = $jenisOrRecord->jenis_pencairan_anggaran ?? null;
+            if ($nominal === null) {
+                $nominal = (float) ($jenisOrRecord->total_pencairan ?? (method_exists($jenisOrRecord, 'rincianItemPencairanAnggaran') ? $jenisOrRecord->rincianItemPencairanAnggaran?->sum('jumlah_pengajuan') : 0) ?? 0);
+            }
+        } else {
+            $jenisPencairan = is_string($jenisOrRecord) ? $jenisOrRecord : null;
+            $nominal = (float) ($nominal ?? 0);
+        }
+
+        if (in_array($jenisPencairan, ['Transfer Langsung', 'Transfer PIC'], true)) {
+            return 1;
+        }
+
+        return $nominal > 1_000_000 ? 7 : 3;
     }
 }

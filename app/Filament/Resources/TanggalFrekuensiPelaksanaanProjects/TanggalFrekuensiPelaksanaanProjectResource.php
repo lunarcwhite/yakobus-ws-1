@@ -52,7 +52,15 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN', 'KEPALA_UNIT']);
+        return auth()->user()?->hasRole([
+            'PIC',
+            'PIC_EVENT',
+            'MANAJEMEN',
+            'SUPER_ADMIN',
+            'PLH',
+            'KEPALA_UNIT',
+            'UNIT',
+        ]) ?? false;
     }
 
     protected static ?string $recordTitleAttribute = null;

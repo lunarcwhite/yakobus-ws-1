@@ -125,7 +125,7 @@ class ApprovalProgramKerjaPLHSTable
     {
         return [
             Action::make('lihatProker')
-                ->label('Lihat unit/division projects')
+                ->label('Lihat projects need approve')
                 ->icon('heroicon-m-arrow-right-circle')
                 ->button()
                 ->outlined()

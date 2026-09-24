@@ -22,9 +22,10 @@ test('happy path 1: cash disbursement moves from PENDING to DIAJUKAN_KE_FINANCE 
         ->and($pencairan->submitted_at)->toBeNull()
         ->and($pencairan->approved_at)->toBeNull();
 
-    // 2. PIC submits to Finance (gate: ≥ 3 working days for Cash)
-    $batasWaktu = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($pencairan->jenis_pencairan_anggaran);
-    expect($batasWaktu)->toBe(3);
+    // 2. PIC submits to Finance (gate: ≥ 7 working days for Cash > 1M, ≥ 3 working days for Cash <= 1M)
+    $batasWaktu = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($pencairan);
+    expect($batasWaktu)->toBe(7)
+        ->and(StatusApprovalPencairanAnggaran::getBatasWaktuSubmit('Cash', 500000))->toBe(3);
 
     Carbon::setTestNow('2026-08-14 08:30:00');
     $pencairan->status_approval = StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE;
