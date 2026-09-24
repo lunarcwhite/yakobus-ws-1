@@ -361,10 +361,10 @@ class BudgetStat
             $eventSub = $eventSubqueryTotals[$eventId] ?? null;
             $eventHasBackup = isset($eventIdsWithBackup[$eventId]);
 
-            // Desain: dari SQL backup_total + logika eventHasBackup
+            // Desain: dari SQL backup_total + logika eventHasBackup (jika tanpa backup fisik, baris 'Planning' tidak dihitung sebagai Desain)
             $design = $eventHasBackup
                 ? (float) ($line->backup_total ?? 0)
-                : (float) $line->total_budget_line;
+                : (($line->input_phase === 'Planning') ? 0.0 : (float) $line->total_budget_line);
 
             // Perencanaan: dari SQL total_budget_line + logika strictPlanning
             $planning = $strictPlanning

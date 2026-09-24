@@ -341,6 +341,7 @@ test('EventBudgetDetailsHelper getDesignBudgetDetailsSchema returns empty Design
         'q3_volume' => 1,
         'harga_satuan' => 2000000,
         'total_budget_line' => 2000000,
+        'input_phase' => 'Planning',
     ]);
 
     $event->load('programKerja', 'anggaranProgramKerja', 'updateAnggaranProgramKerja');
@@ -372,6 +373,7 @@ test('EventBudgetDetailsHelper getBudgetDetailsAction displays Baru badge and Bu
         'q3_volume' => 1,
         'harga_satuan' => 3500000,
         'total_budget_line' => 3500000,
+        'input_phase' => 'Planning',
     ]);
 
     $event->load('programKerja', 'anggaranProgramKerja', 'updateAnggaranProgramKerja');
@@ -408,6 +410,7 @@ test('BudgetPhaseCalculator SQL subqueries accurately return 0.0 for design budg
         'q3_volume' => 1,
         'harga_satuan' => 4500000,
         'total_budget_line' => 4500000,
+        'input_phase' => 'Planning',
     ]);
 
     $result = TanggalPelaksanaanKegiatan::where('id', $event->id)
@@ -418,4 +421,39 @@ test('BudgetPhaseCalculator SQL subqueries accurately return 0.0 for design budg
 
     expect((float) $result->design_budget)->toBe(0.0)
         ->and((float) $result->planning_budget)->toBe(4500000.0);
+});
+
+test('event with budget in Design phase without physical update_anggaran_program_kerja retains Design budget', function () {
+    $proker = ProgramKerja::create([
+        'status_approval' => StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Desain Tanpa Snapshot Linimasa',
+    ]);
+
+    // Budget baris diinput saat fase Desain
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 3000000,
+        'total_budget_line' => 3000000,
+        'input_phase' => 'Desain',
+    ]);
+
+    $event->load('programKerja', 'anggaranProgramKerja');
+
+    // Method PHP dan Subquery SQL wajib mengakui 3000000 sebagai budget Desain
+    expect(BudgetPhaseCalculator::getDesignBudget($event))->toBe(3000000.0);
+
+    $result = TanggalPelaksanaanKegiatan::where('id', $event->id)
+        ->select('id')
+        ->selectSub(BudgetPhaseCalculator::getDesignBudgetSubquery(), 'design_budget')
+        ->first();
+
+    expect((float) $result->design_budget)->toBe(3000000.0);
 });
