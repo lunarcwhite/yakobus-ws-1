@@ -117,6 +117,7 @@ class SuperAdminBudgetInsertionHelper
                 'harga_satuan' => $harga,
                 'id_sumber_dana' => $data['id_sumber_dana'] ?? null,
                 'total_budget_line' => $totalBudgetLine,
+                'input_phase' => 'Planning',
             ]);
 
             // Bersihkan runtime cache anggaran dan memoized calculation

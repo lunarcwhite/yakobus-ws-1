@@ -642,6 +642,10 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->modalCancelActionLabel('Tutup')
                     ->schema(fn() => \App\Utils\Event\EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($this->ownerRecord)),
                 CreateAction::make()
+                    ->mutateFormDataUsing(function (array $data): array {
+                        $data['input_phase'] = 'Planning';
+                        return $data;
+                    })
                     ->after(
                         fn() => $this->updateLinimasa()
                     ),
