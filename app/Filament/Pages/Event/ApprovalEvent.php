@@ -443,16 +443,24 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-x-circle')
                     ->tooltip('Batalkan Approval')
                     ->requiresConfirmation()
-                    ->modalDescription('Apakah Anda yakin ingin membatalkan status approval proposal ini? Status akan diubah menjadi DIREJECT_FINANCE.')
+                    ->modalHeading('Batalkan Approval Proposal')
+                    ->modalDescription('Apakah Anda yakin ingin membatalkan status approval proposal ini? Status akan diubah menjadi DIREJECT_FINANCE dan data persiapan akan dibersihkan.')
                     ->visible(
                         fn($record) => auth()->user()->hasRole('SUPER_ADMIN') &&
                             $record->status_approved === StatusApprovalProposal::DIAPPROVE_FINANCE
                     )
-                    ->action(function ($record) {
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Pembatalan Approval')
+                            ->placeholder('Masukkan catatan / alasan pembatalan approval proposal...')
+                            ->required()
+                            ->rows(3),
+                    ])
+                    ->action(function (array $data, $record) {
                         $totalBudget = (float) $record->tanggalPelaksanaanKegiatan?->anggaranProgramKerja()->sum('total_budget_line') ?? 0;
                         $org = $record->programKerja?->organization;
 
-                        DB::transaction(function () use ($record, $org, $totalBudget) {
+                        DB::transaction(function () use ($record, $org, $totalBudget, $data) {
                             // Revert organization budget if it was approved by Yayasan (escalated)
                             if ($record->stamp_waktu_under_review !== null && $org) {
                                 $org->anggaran_organization -= $totalBudget;
@@ -463,6 +471,13 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             $record->update([
                                 'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
                                 'stamp_waktu_approved' => null,
+                            ]);
+
+                            // Simpan catatan ke riwayat revisi event
+                            $record->revisiEvent()->create([
+                                'keterangan_revisi' => $data['catatan'],
+                                'id_user' => auth()->id(),
+                                'status_revisi' => 0,
                             ]);
 
                             // Clean up frequency level planning & preparation data
@@ -512,7 +527,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
                         Notification::make()
                             ->title('Berhasil!')
-                            ->body('Status approval berhasil dibatalkan, data frekuensi terkait telah dibersihkan, dan diubah menjadi DIREJECT_FINANCE.')
+                            ->body('Status approval berhasil dibatalkan dengan catatan revisi, data frekuensi terkait telah dibersihkan, dan status diubah menjadi DIREJECT_FINANCE.')
                             ->warning()
                             ->send();
                     }),
