@@ -98,7 +98,7 @@ class EventBudgetDetailsHelper
                     if ($original) {
                         $originalTotal = $original->total_budget_line;
                     } elseif (!$hasOriginals) {
-                        $originalTotal = $isEventPastDesign ? 0 : $currentTotal;
+                        $originalTotal = ($item->input_phase === 'Planning') ? 0 : $currentTotal;
                     }
 
                     $grandTotalCurrent += $currentTotal;
@@ -116,7 +116,7 @@ class EventBudgetDetailsHelper
                     $sumber = $item->sumberDana?->sumber_dana ?? '-';
 
                     // Detect if this is a newly added budget line during/after design phase
-                    $isNewItem = ($hasOriginals && !$original) || (!$hasOriginals && $isEventPastDesign);
+                    $isNewItem = ($hasOriginals && !$original) || (!$hasOriginals && $item->input_phase === 'Planning');
                     $badgeBaru = '';
                     if ($isNewItem) {
                         $badgeBaru = " <span style='font-size: 0.7rem; color: #ffffff; background-color: #10b981; padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-left: 4px; vertical-align: middle;'>Baru</span>";
@@ -508,14 +508,6 @@ class EventBudgetDetailsHelper
             : $record->tanggalPelaksanaanKegiatan;
 
         $hasOriginals = $event->updateAnggaranProgramKerja()->exists();
-        $isEventPastDesign = false;
-        if ($event instanceof TanggalPelaksanaanKegiatan && $event->relationLoaded('programKerja') && $event->programKerja) {
-            $isEventPastDesign = $event->programKerja->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH
-                || (is_numeric($event->programKerja->status_approval) && (int) $event->programKerja->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH->value);
-        } elseif ($event instanceof TanggalPelaksanaanKegiatan) {
-            $isEventPastDesign = $event->programKerja?->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH
-                || (is_numeric($event->programKerja?->status_approval) && (int) $event->programKerja?->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH->value);
-        }
 
         if ($hasOriginals) {
             $budgetItems = $event->updateAnggaranProgramKerja()
@@ -528,29 +520,26 @@ class EventBudgetDetailsHelper
                 ])
                 ->get();
         } else {
-            if ($isEventPastDesign) {
-                $budgetItems = collect();
-            } else {
-                $budgetItems = $event->anggaranProgramKerja()
-                    ->with([
-                        'itemAnggaran.kategoriItemAnggaran',
-                        'sumberDana',
-                        'satuanKuantitas',
-                        'satuanFrekuensi',
-                        'satuanVolume'
-                    ])
-                    ->get();
-            }
+            $budgetItems = $event->anggaranProgramKerja()
+                ->where(function ($q) {
+                    $q->whereNull('input_phase')
+                        ->orWhere('input_phase', '!=', 'Planning');
+                })
+                ->with([
+                    'itemAnggaran.kategoriItemAnggaran',
+                    'sumberDana',
+                    'satuanKuantitas',
+                    'satuanFrekuensi',
+                    'satuanVolume'
+                ])
+                ->get();
         }
 
         if ($budgetItems->isEmpty()) {
-            $emptyMsg = $isEventPastDesign
-                ? 'Event ini tidak memiliki detail alokasi anggaran pada fase Desain (Anggaran Desain: Rp 0).'
-                : 'Event ini tidak memiliki detail anggaran desain.';
             return [
                 \Filament\Forms\Components\Placeholder::make('no_budget')
                     ->hiddenLabel()
-                    ->content($emptyMsg),
+                    ->content('Event ini tidak memiliki detail alokasi anggaran pada fase Desain (Anggaran Desain: Rp 0).'),
             ];
         }
 

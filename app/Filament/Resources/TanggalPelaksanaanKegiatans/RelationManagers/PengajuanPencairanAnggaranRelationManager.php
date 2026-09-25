@@ -23,6 +23,7 @@ use App\Models\AnggaranProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\RincianItemPencairanAnggaran;
 use App\Utils\Budget\SisaBudgetHelper;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -73,13 +74,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->schema([
                         Select::make('id_tgl_frekuensi')
                             ->label('Tanggal pelaksanaan')
-                            ->options(
-                                function () {
-                                    return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
-                                        ->get()
-                                        ->mapWithKeys(fn($item) => [$item->id => $item->nama_sub_kegiatan . " (" . Carbon::parse($item->tanggal_mulai)->format('d M Y') . ")" ?: $item->tanggal_mulai]);
-                                }
-                            )
+                            ->options(fn() => DisplayJadwalPelaksanaan::getDropdownOptionsForEvent($this->ownerRecord?->id))
                             ->preload()
                             ->required()
                             ->dehydrated()

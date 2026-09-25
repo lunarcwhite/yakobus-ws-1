@@ -316,6 +316,10 @@ class LpjBudgetHelper
             return;
         }
 
+        $existingRealisasis = RealisasiAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->where('id_pencairan_anggaran', $pengajuan->id)
+            ->get();
+
         $processedRealisasiIds = [];
 
         foreach ($rincianItems as $rincian) {
@@ -333,14 +337,43 @@ class LpjBudgetHelper
             $hargaSatuan = $totalAmount / $totalQty;
             $keterangan = $rincian->keterangan ?: ($apk->keterangan ?: $pengajuan->keterangan_kebutuhan_anggaran);
 
-            // Cari atau buat RealisasiAnggaran untuk item & pencairan ini
-            $realisasi = RealisasiAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->firstOrNew([
-                'id_pencairan_anggaran' => $pengajuan->id,
-                'id_item_anggaran' => $apk->id_item_anggaran,
-            ]);
+            // Cari RealisasiAnggaran yang sudah ada (jangan sampai menimpa rincian lain yang punya id_item_anggaran sama)
+            // 1. Coba cocokkan berdasarkan id_anggaran_program_kerja yang belum terpakai di siklus sync ini
+            $realisasi = $existingRealisasis
+                ->whereNotIn('id', $processedRealisasiIds)
+                ->first(function ($r) use ($apk) {
+                    return isset($r->id_anggaran_program_kerja) && $r->id_anggaran_program_kerja == $apk->id;
+                });
+
+            // 2. Jika tidak ditemukan, coba cocokkan berdasarkan id_item_anggaran dan keterangan yang sama
+            if (!$realisasi) {
+                $realisasi = $existingRealisasis
+                    ->whereNotIn('id', $processedRealisasiIds)
+                    ->first(function ($r) use ($apk, $keterangan) {
+                        return $r->id_item_anggaran == $apk->id_item_anggaran && $r->keterangan === $keterangan;
+                    });
+            }
+
+            // 3. Fallback jika masih belum ketemu: ambil realisasi dengan id_item_anggaran sama yang belum terpakai
+            if (!$realisasi) {
+                $realisasi = $existingRealisasis
+                    ->whereNotIn('id', $processedRealisasiIds)
+                    ->first(function ($r) use ($apk) {
+                        return $r->id_item_anggaran == $apk->id_item_anggaran;
+                    });
+            }
+
+            // 4. Jika tetap belum ada, buat record baru
+            if (!$realisasi) {
+                $realisasi = new RealisasiAnggaran();
+                $realisasi->id_pencairan_anggaran = $pengajuan->id;
+            }
 
             $realisasi->fill([
                 'id_tgl_frekuensi' => $tglFrekuensiId,
+                'id_pencairan_anggaran' => $pengajuan->id,
+                'id_item_anggaran' => $apk->id_item_anggaran,
+                'id_anggaran_program_kerja' => $apk->id,
                 'keterangan' => $keterangan,
                 'q1_kuantitas' => $q1,
                 'id_satuan_kuantitas' => $apk->id_satuan_kuantitas,
@@ -357,7 +390,8 @@ class LpjBudgetHelper
         }
 
         // Hapus data realisasi dari pengajuan ini yang sudah tidak ada di rincian items
-        RealisasiAnggaran::where('id_pencairan_anggaran', $pengajuan->id)
+        RealisasiAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->where('id_pencairan_anggaran', $pengajuan->id)
             ->whereNotIn('id', $processedRealisasiIds)
             ->delete();
     }

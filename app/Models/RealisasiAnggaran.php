@@ -10,6 +10,7 @@ class RealisasiAnggaran extends Model
         'id_item_anggaran',
         'id_tgl_frekuensi',
         'id_pencairan_anggaran',
+        'id_anggaran_program_kerja',
         'id_nota_realisasi_anggaran',
         'keterangan',
         'q1_kuantitas',
@@ -57,6 +58,11 @@ class RealisasiAnggaran extends Model
     public function pengajuanPencairanAnggaran()
     {
         return $this->belongsTo(PengajuanPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
+    }
+
+    public function anggaranProgramKerja()
+    {
+        return $this->belongsTo(AnggaranProgramKerja::class, 'id_anggaran_program_kerja', 'id');
     }
 
     public function notaRealisasiAnggaran()

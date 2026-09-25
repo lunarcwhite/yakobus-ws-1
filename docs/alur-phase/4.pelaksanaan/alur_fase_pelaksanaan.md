@@ -94,6 +94,13 @@ Model utama yang digunakan: `App\Models\TanggalFrekuensiPelaksanaanProject`.
 | `aktual_tanggal`, `aktual_mulai`, `aktual_selesai` | Date / Time | (Tabel Rundown) Kolom pelaporan dari jadwal yang sebenarnya terjadi. |
 | `aktual` | String / Text | (Tabel Output & Tujuan) Keterangan deskriptif pelaporan pencapaian target. |
 
+### Fitur Pengisian Realisasi Rundown (UX Harian)
+
+Untuk mengatasi kelelahan pengisian tanggal per baris pada rundown harian:
+1. **Penyederhanaan Tabel (Opsi A)**: Input datepicker inline per baris dihilangkan; tabel hanya fokus pada jam aktual dan checklist materi. Indikator pergeseran tanggal otomatis muncul di kolom Aktivitas jika tanggal aktual berbeda dari rencana. Kolom `aktual_tanggal` tetap dapat diaktifkan melalui fitur toggle kolom tabel. Jika PIC mengedit jam atau checklist materi, tanggal aktual otomatis terisi sesuai tanggal rencana bila masih kosong.
+2. **Batch Tanggal per Hari (Opsi B)**: Tersedia Header Action *"Set Tanggal Aktual per Hari"* untuk memindahkan seluruh sesi pada suatu hari rencana ke tanggal aktual baru hanya dengan sekali klik.
+3. **Smart Autofill Target ke Realisasi (Opsi C)**: Tersedia Header Action *"Salin Target ke Realisasi"* dan Bulk Action *"Salin Target ke Aktual"* untuk menyalin jam dan tanggal target ke realisasi aktual bagi seluruh sesi atau hari tertentu secara instan.
+
 ## 7. Matriks Role / Level
 
 | Role / Akses | Navigasi / Tindakan |

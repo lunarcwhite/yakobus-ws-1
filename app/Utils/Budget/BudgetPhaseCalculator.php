@@ -28,30 +28,13 @@ class BudgetPhaseCalculator
             return (float) $backupQuery->sum('total_budget_line');
         }
 
-        // Cek apakah event sudah melewati fase Desain (program kerja berstatus DIAPPROVE_PLH)
-        $isEventPastDesign = false;
-        if ($event instanceof TanggalPelaksanaanKegiatan && $event->relationLoaded('programKerja') && $event->programKerja) {
-            $isEventPastDesign = $event->programKerja->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH
-                || (is_numeric($event->programKerja->status_approval) && (int) $event->programKerja->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH->value);
-        } elseif ($eventId) {
-            $prokerStatus = \App\Models\ProgramKerja::withoutGlobalScopes()
-                ->where('id', function ($sq) use ($eventId) {
-                    $sq->select('id_program_kerja')
-                        ->from('tanggal_pelaksanaan_kegiatan')
-                        ->where('id', $eventId);
-                })
-                ->value('status_approval');
+        $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+            ->where(function ($q) {
+                $q->whereNull('input_phase')
+                    ->orWhere('input_phase', '!=', 'Planning');
+            });
 
-            $isEventPastDesign = $prokerStatus === \App\Enums\StatusApproval::DIAPPROVE_PLH 
-                || (is_numeric($prokerStatus) && (int) $prokerStatus === \App\Enums\StatusApproval::DIAPPROVE_PLH->value);
-        }
-
-        // Jika event sudah melewati fase Desain tanpa backup, berarti di Desain anggarannya adalah Rp 0
-        if ($isEventPastDesign) {
-            return 0.0;
-        }
-
-        $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
         self::applyBosFilter($activeQuery, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         return (float) $activeQuery->sum('total_budget_line');
@@ -102,13 +85,10 @@ class BudgetPhaseCalculator
         } else {
             $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : "";
         }
-        $diapprovePlhValue = \App\Enums\StatusApproval::DIAPPROVE_PLH->value;
         return DB::query()->selectRaw("CASE 
             WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
             THEN COALESCE((SELECT SUM(total_budget_line) FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
-            WHEN EXISTS (SELECT 1 FROM program_kerja WHERE program_kerja.id = tanggal_pelaksanaan_kegiatan.id_program_kerja AND program_kerja.status_approval = {$diapprovePlhValue})
-            THEN 0
-            ELSE COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
+            ELSE COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id AND (input_phase IS NULL OR input_phase != 'Planning') {$bosCondition}), 0)
         END");
     }
 
@@ -144,8 +124,12 @@ class BudgetPhaseCalculator
         self::applyInvestasiFilter($query, $excludeInvestasi, $onlyInvestasi);
 
         if ($onlyBudgeted) {
-            $query->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
-                self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+            $query->where(function ($q) use ($excludeBos, $onlyBos) {
+                $q->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                    self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+                })->orWhereHas('updateAnggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                    self::applyBosFilter($sq, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+                });
             });
         } else {
             if ($onlyBos) {
