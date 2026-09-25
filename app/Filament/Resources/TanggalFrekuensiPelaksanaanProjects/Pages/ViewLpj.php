@@ -25,6 +25,7 @@ use Filament\Forms\Components\TextInput;
 use App\Enums\StatusApprovalProposal;
 use App\Models\NotaPenggunaanAnggaran;
 use App\Utils\Event\SuperAdminLpjStatusHelper;
+use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -333,7 +334,7 @@ class ViewLpj extends ViewRecord
                             return $record?->approvalLpj?->catatan;
                         })
                         ->rows(3)
-                        ->required(fn(\Filament\Forms\Get $get) => SuperAdminLpjStatusHelper::isRejectStatus($get('target_status')))
+                        ->required(fn(Get $get) => SuperAdminLpjStatusHelper::isRejectStatus($get('target_status')))
                         ->helperText('Catatan wajib diisi jika status yang dipilih adalah Reject.'),
                 ])
                 ->action(function (array $data, ?Model $record = null) {

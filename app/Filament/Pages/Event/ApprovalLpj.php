@@ -22,6 +22,7 @@ use App\Filament\Filters\OrganizationSelectFilter;
 use App\Filament\Filters\QuartalSelectFilter;
 use Illuminate\Database\Eloquent\Model;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\HtmlString;
 use UnitEnum;
 
@@ -488,15 +489,15 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-adjustments-horizontal')
                     ->color('warning')
                     ->button()
-                    ->visible(fn() => \App\Utils\Event\SuperAdminLpjStatusHelper::canManageStatus())
+                    ->visible(fn() => SuperAdminLpjStatusHelper::canManageStatus())
                     ->modalHeading('Ubah Status LPJ Event (Super Admin)')
                     ->modalDescription('Fitur khusus Super Admin untuk mengubah status persetujuan LPJ, mengembalikan ke draft/pending, atau melakukan reject dengan catatan revisi.')
                     ->modalWidth('2xl')
                     ->schema([
                         \Filament\Forms\Components\Select::make('target_status')
                             ->label('Pilih Status Target LPJ')
-                            ->options(\App\Utils\Event\SuperAdminLpjStatusHelper::getStatusOptions())
-                            ->default(fn($record) => \App\Utils\Event\SuperAdminLpjStatusHelper::getCurrentStatusValue($record->tanggalFrekuensi))
+                            ->options(SuperAdminLpjStatusHelper::getStatusOptions())
+                            ->default(fn($record) => SuperAdminLpjStatusHelper::getCurrentStatusValue($record->tanggalFrekuensi))
                             ->required()
                             ->live(),
                         \Filament\Forms\Components\Textarea::make('catatan')
@@ -504,7 +505,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             ->placeholder('Masukkan catatan (wajib diisi jika status reject)...')
                             ->default(fn($record) => $record->catatan)
                             ->rows(3)
-                            ->required(fn(\Filament\Forms\Get $get) => \App\Utils\Event\SuperAdminLpjStatusHelper::isRejectStatus($get('target_status')))
+                            ->required(fn(Get $get) => SuperAdminLpjStatusHelper::isRejectStatus($get('target_status')))
                             ->helperText('Catatan wajib diisi jika status yang dipilih adalah Reject.'),
                     ])
                     ->action(function (array $data, $record) {
@@ -518,7 +519,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             return;
                         }
 
-                        $result = \App\Utils\Event\SuperAdminLpjStatusHelper::updateStatus(
+                        $result = SuperAdminLpjStatusHelper::updateStatus(
                             $frekuensi,
                             $data['target_status'],
                             $data['catatan'] ?? null,
