@@ -282,4 +282,51 @@ class DisplayJadwalPelaksanaan
 
         return "Jadwal dalam {$selisihHari} hari ({$tglFormat})";
     }
+
+    /**
+     * Mendapatkan opsi dropdown tanggal frekuensi untuk formulir pengajuan pencairan / event.
+     * Menampilkan label deskriptif rentang tanggal lengkap (contoh: "Kuartal 1: 28 Aug 2026 - 30 Sep 2026").
+     */
+    public static function getDropdownOptionsForEvent(?int $idEvent): array
+    {
+        if (!$idEvent) {
+            return [];
+        }
+
+        $allFrekuensi = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
+            ->with('tanggalPelaksanaanKegiatan')
+            ->orderBy('tanggal_mulai', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($allFrekuensi->isEmpty()) {
+            return [];
+        }
+
+        $frekuensiKegiatan = StatusFrekuensi::fromValue($allFrekuensi->first()?->tanggalPelaksanaanKegiatan?->frekuensi);
+
+        return $allFrekuensi->values()->mapWithKeys(function ($item, $index) use ($frekuensiKegiatan) {
+            $dateRange = self::getDetailState($item);
+
+            $prefix = '';
+            if (!empty($item->nama_sub_kegiatan)) {
+                $prefix = $item->nama_sub_kegiatan . ': ';
+            } elseif ($frekuensiKegiatan) {
+                if ($frekuensiKegiatan === StatusFrekuensi::Kuartal) {
+                    $prefix = 'Kuartal ' . ($index + 1) . ': ';
+                } elseif ($frekuensiKegiatan === StatusFrekuensi::Bulanan) {
+                    $bulanNama = Carbon::parse($item->tanggal_mulai)->translatedFormat('F Y');
+                    $prefix = "Bulan " . ($index + 1) . " ({$bulanNama}): ";
+                } elseif ($frekuensiKegiatan === StatusFrekuensi::Bulan2) {
+                    $prefix = 'Periode 2-Bulanan ' . ($index + 1) . ': ';
+                } elseif ($frekuensiKegiatan->isMultiTanggal()) {
+                    $prefix = 'Periode ' . ($index + 1) . ': ';
+                }
+            }
+
+            $label = $prefix ? ($prefix . $dateRange) : $dateRange;
+
+            return [$item->id => $label];
+        })->toArray();
+    }
 }

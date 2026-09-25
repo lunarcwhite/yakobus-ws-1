@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PengajuanPencairanAnggarans\Schemas;
 use App\Models\AnggaranProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -43,13 +44,7 @@ class PengajuanPencairanAnggaranForm
                             ->schema([
                                 Select::make('id_tgl_frekuensi')
                                     ->label('Tanggal pelaksanaan')
-                                    ->options(
-                                        function () use ($idEvent) {
-                                            return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
-                                                ->get()
-                                                ->mapWithKeys(fn($item) => [$item->id => $item->nama_sub_kegiatan . " (" . Carbon::parse($item->tanggal_mulai)->format('d M Y') . ")" ?: $item->tanggal_mulai]);
-                                        }
-                                    )
+                                    ->options(fn() => DisplayJadwalPelaksanaan::getDropdownOptionsForEvent($idEvent ? (int) $idEvent : null))
                                     ->preload()
                                     ->required()
                                     ->default(function () use ($idEvent) {
