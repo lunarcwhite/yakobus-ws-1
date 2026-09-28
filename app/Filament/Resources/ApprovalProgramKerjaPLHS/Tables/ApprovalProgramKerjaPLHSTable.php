@@ -39,7 +39,10 @@ class ApprovalProgramKerjaPLHSTable
             ->columns(self::columns())
             ->defaultPaginationPageOption(25)
             ->recordActions(self::recordActions())
-            ->defaultSort('belum_diapprove_count', 'desc');
+            ->defaultSort('belum_diapprove_count', 'desc')
+            ->emptyStateHeading('Tidak Ada Data Unit')
+            ->emptyStateDescription('Tidak ditemukan unit atau divisi yang sesuai.')
+            ->emptyStateIcon('heroicon-o-building-office-2');
     }
 
     private static function baseQuery(): Builder
@@ -129,6 +132,7 @@ class ApprovalProgramKerjaPLHSTable
                 ->icon('heroicon-m-arrow-right-circle')
                 ->button()
                 ->outlined()
+                ->tooltip(fn(Organization $record) => ($record->belum_diapprove_count ?? 0) == 0 ? 'Semua project unit ini telah diulas' : 'Lihat project yang menunggu persetujuan')
                 ->url(fn(Organization $record) => route(
                     'filament.admin.resources.approval-program-kerjas.index',
                     ['filters' => ['id_organization' => ['value' => $record->id]]]

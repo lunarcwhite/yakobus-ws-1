@@ -438,6 +438,17 @@ class ApprovalProgramKerjasTable
                         ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
                 ]),
             ])
-            ->defaultSort('batas_waktu_diapprove', 'asc');
+            ->defaultSort('batas_waktu_diapprove', 'asc')
+            ->emptyStateHeading('Tidak Ada Project yang Perlu Direview')
+            ->emptyStateDescription('Anda sudah mengulas semua project atau belum ada pengajuan baru yang membutuhkan persetujuan.')
+            ->emptyStateIcon('heroicon-o-check-circle')
+            ->emptyStateActions([
+                Action::make('kembaliKePlh')
+                    ->label('Kembali ke Unit Approval')
+                    ->icon('heroicon-m-arrow-left')
+                    ->button()
+                    ->visible(fn() => auth()->user()?->hasRole('PLH'))
+                    ->url(fn() => route('filament.admin.resources.approval-program-kerja-p-l-h-s.index')),
+            ]);
     }
 }
