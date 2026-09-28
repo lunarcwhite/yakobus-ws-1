@@ -163,32 +163,51 @@ class AppServiceProvider extends ServiceProvider
             return $this;
         });
 
-        TextInput::macro('moneyInput', function () {
+        TextInput::macro('moneyInput', function (int $precision = 5) {
             /** @var TextInput $this */
             $this->prefix('Rp ')
-                ->mask(RawJs::make('$money($input)'))
+                ->mask(RawJs::make("\$money(\$input, '.', ',', {$precision})"))
                 ->stripCharacters(',')
-                ->dehydrateStateUsing(function ($state) {
+                ->dehydrateStateUsing(function ($state) use ($precision) {
                     if (blank($state)) {
                         return null;
                     }
 
-                    return (int) str_replace(',', '', $state);
+                    $clean = str_replace(',', '', (string) $state);
+
+                    if (! is_numeric($clean)) {
+                        return null;
+                    }
+
+                    $val = (float) $clean;
+
+                    return $precision > 0 ? round($val, $precision) : (int) round($val);
                 })
-                ->step(10000)
-                ->numeric(false);
+                ->numeric(false)
+                ->step('any');
 
             return $this;
         });
 
-        TextInputColumn::macro('moneyInput', function () {
+        TextInputColumn::macro('moneyInput', function (int $precision = 5) {
             /** @var TextInputColumn $this */
             $this->prefix('Rp ')
-                ->mask(RawJs::make('$money($input)'))
+                ->mask(RawJs::make("\$money(\$input, '.', ',', {$precision})"))
                 ->inputMode('decimal')
-                ->updateStateUsing(function ($record, $state) {
-                    $value = blank($state) ? null : (int) str_replace(',', '', $state);
-                    $record->update([
+                ->updateStateUsing(function ($record, $state) use ($precision) {
+                    if (blank($state)) {
+                        $value = null;
+                    } else {
+                        $clean = str_replace(',', '', (string) $state);
+                        if (! is_numeric($clean)) {
+                            $value = null;
+                        } else {
+                            $val = (float) $clean;
+                            $value = $precision > 0 ? round($val, $precision) : (int) round($val);
+                        }
+                    }
+
+                    $record?->update([
                         $this->getName() => $value,
                     ]);
 
