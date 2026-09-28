@@ -47,9 +47,63 @@ class PengajuanPencairanAnggaranForm
                                     ->options(fn() => DisplayJadwalPelaksanaan::getDropdownOptionsForEvent($idEvent ? (int) $idEvent : null))
                                     ->preload()
                                     ->required()
+                                    ->dehydrated()
+                                    ->disabled(function () use ($idEvent) {
+                                        if (!$idEvent) return false;
+                                        $event = TanggalPelaksanaanKegiatan::find($idEvent);
+                                        return \App\Enums\StatusFrekuensi::isSingleTanggalValue($event?->frekuensi);
+                                    })
+                                    ->disableOptionWhen(function (string $value, $record = null) {
+                                        if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
+                                            return false;
+                                        }
+
+                                        $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
+                                        return $tf?->isLpjSubmittedOrApproved() ?? false;
+                                    })
+                                    ->rules([
+                                        fn($record = null): \Closure => function (string $attribute, $value, \Closure $fail) use ($record) {
+                                            if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
+                                                return;
+                                            }
+
+                                            $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
+                                            if ($tf?->isLpjSubmittedOrApproved()) {
+                                                $fail('Tanggal/periode pelaksanaan ini tidak dapat dipilih karena LPJ telah disubmit atau selesai.');
+                                            }
+                                        },
+                                    ])
+                                    ->helperText(function () use ($idEvent) {
+                                        if ($idEvent) {
+                                            $event = TanggalPelaksanaanKegiatan::find($idEvent);
+                                            if (\App\Enums\StatusFrekuensi::isSingleTanggalValue($event?->frekuensi)) {
+                                                return 'Kegiatan satu kesatuan (single-tanggal): seluruh pencairan otomatis terhubung ke 1 LPJ kegiatan ini.';
+                                            }
+                                        }
+                                        return 'Pencairan dana terhubung langsung dengan LPJ periode ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.';
+                                    })
                                     ->default(function () use ($idEvent) {
                                         if ($idEvent) {
-                                            return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)->first()->id;
+                                            $event = TanggalPelaksanaanKegiatan::find($idEvent);
+                                            if (\App\Enums\StatusFrekuensi::isSingleTanggalValue($event?->frekuensi)) {
+                                                return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
+                                                    ->orderBy('tanggal_mulai', 'asc')
+                                                    ->orderBy('id', 'asc')
+                                                    ->first()
+                                                    ?->id;
+                                            }
+
+                                            $today = Carbon::today();
+                                            $allTf = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
+                                                ->with('approvalLpj')
+                                                ->get();
+
+                                            $available = $allTf->reject(fn($item) => $item->isLpjSubmittedOrApproved());
+                                            $pool = $available->isNotEmpty() ? $available : $allTf;
+
+                                            return $pool->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
+                                                ->first()
+                                                ?->id;
                                         }
                                         return null;
                                     }),
@@ -99,8 +153,8 @@ class PengajuanPencairanAnggaranForm
                                 $selectedOtherIds = collect($allRepeaterItems)
                                     ->pluck('id_anggaran')
                                     ->filter()
-                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
-                                    ->map(fn ($id) => (int) $id)
+                                    ->reject(fn($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn($id) => (int) $id)
                                     ->all();
 
                                 $batch = \App\Utils\Budget\SisaBudgetHelper::getSisaBudgetUmumBatch($idEvent, $currentDetailId);
@@ -127,8 +181,8 @@ class PengajuanPencairanAnggaranForm
                                 $selectedOtherIds = collect($allRepeaterItems)
                                     ->pluck('id_anggaran')
                                     ->filter()
-                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
-                                    ->map(fn ($id) => (int) $id)
+                                    ->reject(fn($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn($id) => (int) $id)
                                     ->all();
 
                                 return in_array((int) $value, $selectedOtherIds, true);

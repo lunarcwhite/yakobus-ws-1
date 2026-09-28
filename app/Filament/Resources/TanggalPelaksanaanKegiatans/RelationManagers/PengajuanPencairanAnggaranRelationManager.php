@@ -78,18 +78,54 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->preload()
                             ->required()
                             ->dehydrated()
+                            ->disabled(fn() => StatusFrekuensi::isSingleTanggalValue($this->ownerRecord?->frekuensi))
+                            ->disableOptionWhen(function (string $value, $record = null) {
+                                if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
+                                    return false;
+                                }
+
+                                $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
+                                return $tf?->isLpjSubmittedOrApproved() ?? false;
+                            })
+                            ->rules([
+                                fn($record = null): \Closure => function (string $attribute, $value, \Closure $fail) use ($record) {
+                                    if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
+                                        return;
+                                    }
+
+                                    $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
+                                    if ($tf?->isLpjSubmittedOrApproved()) {
+                                        $fail('Tanggal/periode pelaksanaan ini tidak dapat dipilih karena LPJ telah disubmit atau selesai.');
+                                    }
+                                },
+                            ])
+                            ->helperText(function () {
+                                $isSingle = StatusFrekuensi::isSingleTanggalValue($this->ownerRecord?->frekuensi);
+                                if ($isSingle) {
+                                    return 'Kegiatan satu kesatuan (single-tanggal): seluruh pencairan otomatis terhubung ke 1 LPJ kegiatan ini.';
+                                }
+
+                                return 'Pencairan dana terhubung langsung dengan LPJ periode ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.';
+                            })
                             ->default(function () {
-                                if ($this->ownerRecord->id) {
+                                if ($this->ownerRecord?->id) {
                                     if (StatusFrekuensi::isSingleTanggalValue($this->ownerRecord->frekuensi)) {
                                         return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
+                                            ->orderBy('tanggal_mulai', 'asc')
+                                            ->orderBy('id', 'asc')
                                             ->first()
                                             ?->id;
                                     }
 
                                     $today = Carbon::today();
-                                    $closest = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
-                                        ->get()
-                                        ->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
+                                    $allTf = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
+                                        ->with('approvalLpj')
+                                        ->get();
+
+                                    $available = $allTf->reject(fn($item) => $item->isLpjSubmittedOrApproved());
+                                    $pool = $available->isNotEmpty() ? $available : $allTf;
+
+                                    $closest = $pool->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
                                         ->first();
                                     return $closest?->id;
                                 }

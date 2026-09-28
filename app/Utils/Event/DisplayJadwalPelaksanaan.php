@@ -294,7 +294,7 @@ class DisplayJadwalPelaksanaan
         }
 
         $allFrekuensi = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
-            ->with('tanggalPelaksanaanKegiatan')
+            ->with(['tanggalPelaksanaanKegiatan', 'approvalLpj'])
             ->orderBy('tanggal_mulai', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -304,6 +304,14 @@ class DisplayJadwalPelaksanaan
         }
 
         $frekuensiKegiatan = StatusFrekuensi::fromValue($allFrekuensi->first()?->tanggalPelaksanaanKegiatan?->frekuensi);
+
+        // Jika Single-Tanggal, kelompokkan hanya ke record pertama (LIMIT 1) sesuai Rule 6.A & 6.E
+        if ($frekuensiKegiatan && $frekuensiKegiatan->isSingleTanggal()) {
+            $first = $allFrekuensi->first();
+            $dateRange = self::getDetailState($first);
+            $suffix = $first->isLpjSubmittedOrApproved() ? ' (LPJ Telah Disubmit)' : '';
+            return [$first->id => $dateRange . $suffix];
+        }
 
         return $allFrekuensi->values()->mapWithKeys(function ($item, $index) use ($frekuensiKegiatan) {
             $dateRange = self::getDetailState($item);
@@ -324,7 +332,8 @@ class DisplayJadwalPelaksanaan
                 }
             }
 
-            $label = $prefix ? ($prefix . $dateRange) : $dateRange;
+            $suffix = $item->isLpjSubmittedOrApproved() ? ' (LPJ Telah Disubmit)' : '';
+            $label = ($prefix ? ($prefix . $dateRange) : $dateRange) . $suffix;
 
             return [$item->id => $label];
         })->toArray();

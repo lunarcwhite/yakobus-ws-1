@@ -305,6 +305,20 @@ class LpjBudgetHelper
                 ->value('id');
         }
 
+        // Jika single-tanggal, pastikan selalu terikat ke record frekuensi pertama (entitas LPJ tunggal)
+        $parent = $pengajuan->tanggalPelaksanaanKegiatan ?? $pengajuan->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
+        $frekuensi = StatusFrekuensi::fromValue($parent?->frekuensi);
+        if ($frekuensi?->isSingleTanggal() && $parent?->id) {
+            $firstRecordId = TanggalFrekuensiPelaksanaanProject::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->where('id_tanggal_pelaksanaan_kegiatan', $parent->id)
+                ->orderBy('tanggal_mulai', 'asc')
+                ->orderBy('id', 'asc')
+                ->value('id');
+            if ($firstRecordId) {
+                $tglFrekuensiId = $firstRecordId;
+            }
+        }
+
         if (!$tglFrekuensiId) {
             return;
         }

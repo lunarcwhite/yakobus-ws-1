@@ -353,6 +353,20 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         return $this->hasOne(ApprovalLpj::class, 'id_tgl_frekuensi');
     }
 
+    public function isLpjSubmittedOrApproved(): bool
+    {
+        if ($this->lpj_submitted_at === null) {
+            return false;
+        }
+
+        $approval = $this->relationLoaded('approvalLpj') ? $this->approvalLpj : $this->approvalLpj()->first();
+        if ($approval && $approval->status_approved?->isRejected()) {
+            return false;
+        }
+
+        return true;
+    }
+
     public function penggunaanAnggaran()
     {
         return $this->hasMany(PenggunaanAnggaran::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
