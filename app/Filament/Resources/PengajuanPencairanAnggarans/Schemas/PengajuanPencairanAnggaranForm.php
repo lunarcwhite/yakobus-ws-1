@@ -159,6 +159,7 @@ class PengajuanPencairanAnggaranForm
                         TextInput::make('jumlah_pengajuan')
                             ->moneyInput()
                             ->live(onBlur: true)
+                            ->helperText('Ajukan nominal sesuai kebutuhan yang akan diambil (tidak harus mengambil seluruh sisa budget).')
                             ->afterStateUpdated(function (?string $state, Set $set, Get $get) {
                                 if (blank($state)) {
                                     return;

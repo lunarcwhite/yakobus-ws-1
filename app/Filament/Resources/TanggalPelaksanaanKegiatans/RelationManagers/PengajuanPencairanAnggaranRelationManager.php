@@ -212,6 +212,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->moneyInput()
                             ->minValue(1)
                             ->required()
+                            ->helperText('Ajukan nominal sesuai kebutuhan yang akan diambil (tidak harus mengambil seluruh sisa budget).')
                             ->rules([
                                 fn(Get $get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get) {
                                     $idAnggaran = $get('id_anggaran');

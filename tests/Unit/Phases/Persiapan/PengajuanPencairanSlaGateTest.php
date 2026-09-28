@@ -167,4 +167,65 @@ class PengajuanPencairanSlaGateTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_form_jumlah_pengajuan_contains_kebutuhan_helper_text()
+    {
+        $relationManager = $this->createEditableRelationManager();
+        $schema = Schema::make($relationManager);
+
+        $formSchema = $relationManager->form($schema);
+        $components = $formSchema->getComponents();
+
+        $repeater = collect($components)->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'rincianItemPencairanAnggaran');
+        $this->assertNotNull($repeater, 'Repeater rincianItemPencairanAnggaran harus ditemukan pada form');
+
+        $repeaterChildren = $repeater->getChildComponents();
+        $jumlahPengajuanInput = collect($repeaterChildren)->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'jumlah_pengajuan');
+        $this->assertNotNull($jumlahPengajuanInput, 'TextInput jumlah_pengajuan harus ditemukan di dalam repeater');
+
+        $belowContentSchema = $jumlahPengajuanInput->getChildSchema($jumlahPengajuanInput::BELOW_CONTENT_SCHEMA_KEY);
+        $this->assertNotNull($belowContentSchema, 'belowContent schema untuk helperText harus ada');
+
+        $textComponents = $belowContentSchema->getComponents();
+        $this->assertNotEmpty($textComponents);
+
+        $helperContent = $textComponents[0] instanceof Text ? $textComponents[0]->getContent() : '';
+        $this->assertStringContainsString('Ajukan nominal sesuai kebutuhan yang akan diambil', (string) $helperContent);
+        $this->assertStringContainsString('tidak harus mengambil seluruh sisa budget', (string) $helperContent);
+    }
+
+    public function test_standalone_form_jumlah_pengajuan_contains_kebutuhan_helper_text()
+    {
+        $dummyLivewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas {
+            use \Filament\Schemas\Concerns\InteractsWithSchemas;
+
+            public function render()
+            {
+                return '<div></div>';
+            }
+        };
+
+        $schema = Schema::make($dummyLivewire);
+
+        $formSchema = \App\Filament\Resources\PengajuanPencairanAnggarans\Schemas\PengajuanPencairanAnggaranForm::configure($schema);
+        $components = $formSchema->getComponents();
+
+        $repeater = collect($components)->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'rincianItemPencairanAnggaran');
+        $this->assertNotNull($repeater, 'Repeater rincianItemPencairanAnggaran harus ditemukan pada standalone form');
+
+        $repeaterChildren = $repeater->getChildComponents();
+        $jumlahPengajuanInput = collect($repeaterChildren)->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'jumlah_pengajuan');
+        $this->assertNotNull($jumlahPengajuanInput, 'TextInput jumlah_pengajuan harus ditemukan di dalam repeater');
+
+        $belowContentSchema = $jumlahPengajuanInput->getChildSchema($jumlahPengajuanInput::BELOW_CONTENT_SCHEMA_KEY);
+        $this->assertNotNull($belowContentSchema, 'belowContent schema untuk helperText harus ada');
+
+        $textComponents = $belowContentSchema->getComponents();
+        $this->assertNotEmpty($textComponents);
+
+        $helperContent = $textComponents[0] instanceof Text ? $textComponents[0]->getContent() : '';
+        $this->assertStringContainsString('Ajukan nominal sesuai kebutuhan yang akan diambil', (string) $helperContent);
+        $this->assertStringContainsString('tidak harus mengambil seluruh sisa budget', (string) $helperContent);
+    }
 }
+
