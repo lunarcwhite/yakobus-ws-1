@@ -8,7 +8,6 @@ use App\Filament\Widgets\Anggaran\AnggaranPerKategoriChart;
 use App\Filament\Widgets\Anggaran\MonitoringBudget;
 use App\Filament\Widgets\Anggaran\BudgetStatsOverview;
 use App\Filament\Widgets\Anggaran\SumberDanaDonutChart;
-use App\Filament\Widgets\Anggaran\BudgetHealthAlerts;
 use App\Enums\StatusApproval;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -169,7 +168,6 @@ class DashboardAnggaran extends Page
             AnggaranPerBulanChart::class,
             AnggaranPerKategoriChart::class,
             SumberDanaDonutChart::class,
-            BudgetHealthAlerts::class,
             MonitoringBudget::class
         ];
     }

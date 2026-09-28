@@ -41,6 +41,11 @@ class BudgetHealthAlerts extends TableWidget
     protected string $view = 'filament.widgets.custom-table-widget';
     protected static ?string $heading = 'Peringatan Kesehatan Budget (Penyerapan Tinggi >= 90%)';
 
+    public static function canView(): bool
+    {
+        return false;
+    }
+
     public function table(Table $table): Table
     {
         return $table

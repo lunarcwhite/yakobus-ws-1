@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Pages\Anggaran\DashboardAnggaran;
+use App\Filament\Widgets\Anggaran\BudgetHealthAlerts;
 use App\Filament\Widgets\Anggaran\TopProjectsChart;
 use Tests\TestCase;
 
@@ -17,6 +18,19 @@ test('DashboardAnggaran does not display or include TopProjectsChart widget', fu
 
 test('TopProjectsChart is disabled and cannot be viewed', function () {
     expect(TopProjectsChart::canView())->toBeFalse();
+});
+
+test('DashboardAnggaran does not display or include BudgetHealthAlerts widget', function () {
+    $page = new DashboardAnggaran();
+    $reflection = new \ReflectionMethod(DashboardAnggaran::class, 'getFooterWidgets');
+    $reflection->setAccessible(true);
+    $widgets = $reflection->invoke($page);
+
+    expect($widgets)->not->toContain(BudgetHealthAlerts::class);
+});
+
+test('BudgetHealthAlerts is disabled and cannot be viewed', function () {
+    expect(BudgetHealthAlerts::canView())->toBeFalse();
 });
 
 test('budget scorecard detail modal view does not contain largest event sections', function () {
