@@ -207,7 +207,7 @@ Query untuk `UpdateAnggaranProgramKerja` yang "orphaned" (FK `id_anggaran_progra
 | **AnggaranPerKategoriChart** | ✅ determineExclusions | ✅ getBudgetPhasesPerCategory | — | |
 | **BudgetStatsOverview** | ✅ determineExclusions | ✅ getBudgetPhasesPerCategory | — | Stat tile Pelaksanaan dihapus |
 | **SumberDanaDonutChart** | ✅ determineExclusions | — | ✅ Query AnggaranProgramKerja + join sumber_danas | |
-| **TopProjectsChart** | ✅ determineExclusions | — | ✅ Query AnggaranProgramKerja + join proker | |
+| **TopProjectsChart** | ✅ determineExclusions | — | ✅ Query AnggaranProgramKerja + join proker | *(Dinonaktifkan / disembunyikan via `canView(): false`)* |
 | **MonitoringBudget** | ✅ applyFilters + subqueries (tanpa pelaksanaan) + EventBudgetDetailsHelper (4 modal) | — | Query event + join + addSelect subqueries | Kolom Execution Budget dihapus |
 
 ### 4.2 Fase per Widget
@@ -220,7 +220,7 @@ Query untuk `UpdateAnggaranProgramKerja` yang "orphaned" (FK `id_anggaran_progra
 | **MonitoringBudget** | ✅ subquery (modal) | ✅ subquery (modal) | ✅ subquery + honor (modal) | ❌ (dihapus) | ✅ subquery + honor (modal) |
 | **BudgetStatsOverview** | ✅ | ✅ | ✅ (via persiapan) | ❌ (dihapus) | ✅ |
 | **SumberDanaDonutChart** | ✅/✅ (toggle) | ✅/✅ (toggle) | ❌ | ❌ | ❌ |
-| **TopProjectsChart** | ✅/✅ (toggle) | ✅/✅ (toggle) | ❌ | ❌ | ❌ |
+| **TopProjectsChart** | ✅/✅ (toggle) | ✅/✅ (toggle) | ❌ | ❌ | ❌ *(Widget dinonaktifkan)* |
 | **BudgetHealthAlerts** | ❌ | ✅ subquery | ✅ subquery + honor | ❌ | ❌ |
 
 ---
