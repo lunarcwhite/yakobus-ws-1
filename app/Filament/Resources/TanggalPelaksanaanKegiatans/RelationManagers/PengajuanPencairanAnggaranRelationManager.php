@@ -228,7 +228,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 if (blank($state))
                                     return;
 
-                                $inputValue = (int) preg_replace('/[^0-9]/', '', $state);
+                                $inputValue = (float) str_replace(',', '', (string) $state);
                                 $idAnggaran = $get('id_anggaran');
 
                                 if ($idAnggaran) {
@@ -236,7 +236,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     $sisaBudget = SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $idAnggaran);
 
                                     if ($inputValue > $sisaBudget) {
-                                        $set('jumlah_pengajuan', max(0, (int) $sisaBudget));
+                                        $set('jumlah_pengajuan', max(0, $sisaBudget));
 
                                         Notification::make()
                                             ->warning()
@@ -245,8 +245,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                             ->send();
                                     }
                                 }
-                            })
-                            ->step(10000),
+                            }),
                     ])
                     ->columns(3)
                     ->addActionLabel('Tambah Item')

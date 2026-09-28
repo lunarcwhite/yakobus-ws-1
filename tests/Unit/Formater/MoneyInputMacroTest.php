@@ -100,3 +100,28 @@ test('TextInputColumn moneyInput updates record with decimal values up to 5 digi
     expect($ret2)->toBeNull()
         ->and($record->updatedAttributes)->toBe(['harga_satuan' => null]);
 });
+
+test('database monetary columns persist 5-digit decimal without truncation', function () {
+    Model::unguard();
+
+    if (!Schema::hasTable('realisasi_anggarans')) {
+        Schema::create('realisasi_anggarans', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->id();
+            $table->decimal('harga_satuan', 18, 5)->nullable();
+            $table->decimal('total', 18, 5)->nullable();
+            $table->timestamps();
+        });
+    }
+
+    $id = \Illuminate\Support\Facades\DB::table('realisasi_anggarans')->insertGetId([
+        'harga_satuan' => 1234.56789,
+        'total' => 9876.54321,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $fresh = \Illuminate\Support\Facades\DB::table('realisasi_anggarans')->where('id', $id)->first();
+    expect((float) $fresh->harga_satuan)->toBe(1234.56789)
+        ->and((float) $fresh->total)->toBe(9876.54321);
+});
+

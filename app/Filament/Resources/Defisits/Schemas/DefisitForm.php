@@ -55,10 +55,7 @@ class DefisitForm
 
                         TextInput::make('jumlah_defisit')
                             ->label('Jumlah Defisit')
-                            ->prefix('Rp ')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
-                            ->numeric()
+                            ->moneyInput()
                             ->required()
                             ->live(onBlur: true),
 

@@ -157,17 +157,15 @@ class PengajuanPencairanAnggaranForm
                         TextInput::make('keterangan')
                             ->label('Keterangan Item'),
                         TextInput::make('jumlah_pengajuan')
-                            ->prefix('Rp ')
+                            ->moneyInput()
                             ->live(onBlur: true)
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
                             ->afterStateUpdated(function (?string $state, Set $set, Get $get) {
                                 if (blank($state)) {
                                     return;
                                 }
 
                                 // 1. Ubah inputan user menjadi angka asli (hapus koma)
-                                $inputValue = (int) str_replace(',', '', $state);
+                                $inputValue = (float) str_replace(',', '', (string) $state);
 
                                 // 2. Ambil ID Anggaran yang sedang dipilih di baris (repeater) ini
                                 $idAnggaran = $get('id_anggaran');
@@ -189,14 +187,7 @@ class PengajuanPencairanAnggaranForm
                                             ->send();
                                     }
                                 }
-                            })
-                            ->dehydrateStateUsing(function ($state) {
-                                if (blank($state)) {
-                                    return null;
-                                }
-                                return (int) str_replace(',', '', $state);
-                            })
-                            ->step(10000),
+                            }),
                     ])
                     ->columns(3)
                     ->addActionLabel('Tambah Item Rincian')
