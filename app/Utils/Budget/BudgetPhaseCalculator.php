@@ -465,7 +465,7 @@ class BudgetPhaseCalculator
      */
     public static function getTotalCashInForEvents(array $eventIds): array
     {
-        if (empty($eventIds)) {
+        if (empty($eventIds) || !\Illuminate\Support\Facades\Schema::hasTable('cash_ins')) {
             return [
                 'total' => 0.0,
                 'cash' => 0.0,
@@ -528,7 +528,7 @@ class BudgetPhaseCalculator
      */
     public static function getTotalDefisitForEvents(array $eventIds): array
     {
-        if (empty($eventIds)) {
+        if (empty($eventIds) || !\Illuminate\Support\Facades\Schema::hasTable('defisits')) {
             return [
                 'total' => 0.0,
                 'cash' => 0.0,
@@ -594,6 +594,10 @@ class BudgetPhaseCalculator
      */
     public static function applyInvestasiFilter($query, bool $excludeInvestasi, bool $onlyInvestasi, ?string $relationPath = 'programKerja')
     {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('program_kerja_investasis')) {
+            return $query;
+        }
+
         if ($onlyInvestasi) {
             return $relationPath ? $query->whereHas($relationPath, fn($q) => $q->has('programKerjaInvestasi')) : $query->has('programKerjaInvestasi');
         }

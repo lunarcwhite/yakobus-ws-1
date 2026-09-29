@@ -321,6 +321,17 @@
                     </select>
                 </div>
                 <div class="form-group">
+                    <label for="budget_filter">Filter Sumber / Tipe Budget</label>
+                    <select name="budget_filter" id="budget_filter">
+                        <option value="exclude_all" {{ ($filterBudgetFilter ?? 'exclude_all') == 'exclude_all' ? 'selected' : '' }}>Hanya SPP (Default Scorecard)</option>
+                        <option value="exclude_bos" {{ ($filterBudgetFilter ?? '') == 'exclude_bos' ? 'selected' : '' }}>Kecualikan Dana BOS</option>
+                        <option value="exclude_investasi" {{ ($filterBudgetFilter ?? '') == 'exclude_investasi' ? 'selected' : '' }}>Kecualikan Project Investasi</option>
+                        <option value="show_all" {{ ($filterBudgetFilter ?? '') == 'show_all' ? 'selected' : '' }}>Tampilkan Semua (SPP, BOS & Investasi)</option>
+                        <option value="only_bos" {{ ($filterBudgetFilter ?? '') == 'only_bos' ? 'selected' : '' }}>Hanya Dana BOS</option>
+                        <option value="only_investasi" {{ ($filterBudgetFilter ?? '') == 'only_investasi' ? 'selected' : '' }}>Hanya Project Investasi</option>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label for="investasi">Tampilkan Investasi?</label>
                     <select name="investasi" id="investasi">
                         <option value="all" {{ $filterInvestasi == 'all' ? 'selected' : '' }}>Semua Project</option>
@@ -330,12 +341,12 @@
                 <div class="form-group">
                     <label for="budget_phase">Fase Budget</label>
                     <select name="budget_phase" id="budget_phase">
-                        <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget</option>
+                        <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget (Planning)</option>
                         <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Desain (Design)</option>
                         <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Perencanaan (Planning)</option>
                         <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Persiapan (Preparation)</option>
                         <option value="execution" {{ $filterBudgetPhase == 'execution' ? 'selected' : '' }}>Pelaksanaan (Execution)</option>
-                        <option value="realisasi" {{ $filterBudgetPhase == 'realisasi' ? 'selected' : '' }}>Realisasi (Reporting)</option>
+                        <option value="realisasi" {{ in_array($filterBudgetPhase, ['realisasi', 'reporting']) ? 'selected' : '' }}>Realisasi (Reporting)</option>
                     </select>
                 </div>
         </div>
