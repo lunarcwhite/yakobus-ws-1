@@ -999,6 +999,30 @@ it('super-admin can access records and previews across all organizations', funct
     // Super Admin can access Submit Perencanaan
     $this->actingAs($superAdmin)->get("/submit/perencanaan?idProject={$proker->id}&idEvent={$kegiatan->id}")->assertOk();
 
-    // Super Admin can access Cetak Rekap
-    $this->actingAs($superAdmin)->get("/program-kerja/cetak-rekap")->assertOk();
+    // Super Admin can access Cetak Rekap and see total budget summary
+    $response = $this->actingAs($superAdmin)->get("/program-kerja/cetak-rekap");
+    $response->assertOk();
+    $response->assertSee('Preview Data');
+    $response->assertSee('Total Budget Project');
+    $response->assertSee('SPP / Uang Kegiatan');
+    $response->assertSee('Dana BOS');
+});
+
+it('displays total budget information below preview data heading on cetak rekap', function () {
+    $role = Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $user = User::create([
+        'name' => 'Admin Budget',
+        'email' => 'admin-budget@example.com',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole($role);
+
+    $response = $this->actingAs($user)->get('/program-kerja/cetak-rekap');
+    $response->assertOk();
+    $response->assertSee('Preview Data');
+    $response->assertSee('Total Budget Project');
+    $response->assertSee('SPP / Uang Kegiatan');
+    $response->assertSee('Dana BOS');
+    $response->assertSee('budget-summary-container');
+    $response->assertSee('card-total');
 });

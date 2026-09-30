@@ -205,6 +205,8 @@ class CetakProgramKerjaController extends Controller
         }
 
         $subTotalSemuaProject = (float) $programKerjas->sum('custom_total_budget');
+        $totalSppSemuaProject = (float) $programKerjas->sum('custom_val_spp');
+        $totalBosSemuaProject = (float) $programKerjas->sum('custom_val_bos');
         $danaKeluarBersih = max(0.0, $subTotalSemuaProject + $unitHonors - $totalCashIn + $totalDefisit);
 
         // Data yang dikirim ke view PDF, Excel, dan Preview Web
@@ -226,6 +228,8 @@ class CetakProgramKerjaController extends Controller
             'totalDefisit' => $totalDefisit,
             'unitHonors' => $unitHonors,
             'subTotalSemuaProject' => $subTotalSemuaProject,
+            'totalSppSemuaProject' => $totalSppSemuaProject,
+            'totalBosSemuaProject' => $totalBosSemuaProject,
             'danaKeluarBersih' => $danaKeluarBersih,
         ];
 
