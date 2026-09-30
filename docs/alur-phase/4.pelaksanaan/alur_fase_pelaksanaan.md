@@ -55,6 +55,20 @@ Fungsi `updateLinimasa()` yang tertanam di setiap *Relation Manager* pelaporan a
 
 Pola ini **berbeda** dengan fase Perencanaan (di mana task di-seed di awal dan PIC harus mencentangnya), fase Pelaksanaan secara reaktif melengkapi *task* linimasa *on-the-fly* berdasarkan data form yang di-submit.
 
+### Tombol Aksi: "Generate Linimasa Default Fase Pelaksanaan"
+
+Untuk memandu PIC yang bingung mencari menu-menu fase pelaksanaan di tab atas karena acuan kerja mereka selalu berpusat pada tabel **Linimasa**, tersedia tombol aksi manual di header tabel `LinimasaEventFrekuensiRelationManager`:
+- **Label**: *"Generate Linimasa Default Fase Pelaksanaan"* (`generate_pelaksanaan_tasks`).
+- **Visibilitas**: Hanya muncul ketika PIC berada pada halaman `ViewPelaksanaan` (atau `ViewLpj`).
+- **Perilaku Cerdas**:
+  1. Meng-generate baris *task* default pelaksanaan yang belum dibuat dengan `status = 0` (belum selesai) dan URL `slug` navigasi yang langsung mengarahkan PIC ke tab/relation manager yang bersangkutan (contoh: `?relation=kehadiranPeserta`).
+  2. Menyaring modul kondisional:
+     - *"Presensi Peserta Event"* hanya dibuat jika kegiatan memiliki sasaran peserta atau rincian peserta.
+     - *"Presensi Panitia Event"* hanya dibuat jika kegiatan memiliki panitia di fase persiapan atau pelaksanaan.
+     - *"Presensi SDM Non-Panitia Event"* hanya dibuat jika kegiatan memiliki SDM eksternal/pengisi acara.
+  3. **Idempoten & Auto-Detect**: Tidak menimpa tugas yang sudah pernah diselesaikan. Apabila data aktual di modul tersebut ternyata sudah diisi sebelumnya, task langsung ditandai `status = 1` dengan `aktual_selesai` yang sesuai.
+
+
 ## 4. Gate Pengajuan (Submit Pelaksanaan)
 
 Tombol **"Submit Pelaksanaan Event"** (pada `ViewPelaksanaan.php:81-130`) diatur oleh *gate block reason* khusus:
