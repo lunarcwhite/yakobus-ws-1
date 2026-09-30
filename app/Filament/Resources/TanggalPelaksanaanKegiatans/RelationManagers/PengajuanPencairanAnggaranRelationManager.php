@@ -78,7 +78,6 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->preload()
                             ->required()
                             ->dehydrated()
-                            ->disabled(fn() => StatusFrekuensi::isSingleTanggalValue($this->ownerRecord?->frekuensi))
                             ->disableOptionWhen(function (string $value, $record = null) {
                                 if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
                                     return false;
@@ -99,27 +98,14 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     }
                                 },
                             ])
-                            ->helperText(function () {
-                                $isSingle = StatusFrekuensi::isSingleTanggalValue($this->ownerRecord?->frekuensi);
-                                if ($isSingle) {
-                                    return 'Kegiatan satu kesatuan (single-tanggal): seluruh pencairan otomatis terhubung ke 1 LPJ kegiatan ini.';
-                                }
-
-                                return 'Pencairan dana terhubung langsung dengan LPJ periode ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.';
-                            })
+                            ->helperText('Pilih tanggal/sesi pelaksanaan target pencairan ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.')
                             ->default(function () {
                                 if ($this->ownerRecord?->id) {
-                                    if (StatusFrekuensi::isSingleTanggalValue($this->ownerRecord->frekuensi)) {
-                                        return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
-                                            ->orderBy('tanggal_mulai', 'asc')
-                                            ->orderBy('id', 'asc')
-                                            ->first()
-                                            ?->id;
-                                    }
-
                                     $today = Carbon::today();
                                     $allTf = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
                                         ->with('approvalLpj')
+                                        ->orderBy('tanggal_mulai', 'asc')
+                                        ->orderBy('id', 'asc')
                                         ->get();
 
                                     $available = $allTf->reject(fn($item) => $item->isLpjSubmittedOrApproved());

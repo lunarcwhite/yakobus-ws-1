@@ -355,8 +355,37 @@ class TanggalFrekuensiPelaksanaanProject extends Model
 
     public function isLpjSubmittedOrApproved(): bool
     {
+        $hasApprovalLpjTable = \Illuminate\Support\Facades\Schema::hasTable('approval_lpj');
+
+        $parent = $this->relationLoaded('tanggalPelaksanaanKegiatan') ? $this->tanggalPelaksanaanKegiatan : $this->tanggalPelaksanaanKegiatan()->first();
+        $frekuensi = \App\Enums\StatusFrekuensi::fromValue($parent?->frekuensi);
+        if ($frekuensi?->isSingleTanggal() && $parent?->id) {
+            $submittedSibling = $parent->relationLoaded('tanggalFrekuensiPelaksanaanProject')
+                ? $parent->tanggalFrekuensiPelaksanaanProject->first(fn($f) => $f->lpj_submitted_at !== null)
+                : TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $parent->id)
+                    ->whereNotNull('lpj_submitted_at')
+                    ->first();
+
+            if ($submittedSibling) {
+                if (!$hasApprovalLpjTable) {
+                    return true;
+                }
+                $approval = $submittedSibling->relationLoaded('approvalLpj') ? $submittedSibling->approvalLpj : $submittedSibling->approvalLpj()->first();
+                if ($approval && $approval->status_approved?->isRejected()) {
+                    return false;
+                }
+                return true;
+            }
+
+            return false;
+        }
+
         if ($this->lpj_submitted_at === null) {
             return false;
+        }
+
+        if (!$hasApprovalLpjTable) {
+            return true;
         }
 
         $approval = $this->relationLoaded('approvalLpj') ? $this->approvalLpj : $this->approvalLpj()->first();

@@ -293,8 +293,13 @@ class DisplayJadwalPelaksanaan
             return [];
         }
 
+        $relations = ['tanggalPelaksanaanKegiatan'];
+        if (\Illuminate\Support\Facades\Schema::hasTable('approval_lpj')) {
+            $relations[] = 'approvalLpj';
+        }
+
         $allFrekuensi = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
-            ->with(['tanggalPelaksanaanKegiatan', 'approvalLpj'])
+            ->with($relations)
             ->orderBy('tanggal_mulai', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -305,16 +310,11 @@ class DisplayJadwalPelaksanaan
 
         $frekuensiKegiatan = StatusFrekuensi::fromValue($allFrekuensi->first()?->tanggalPelaksanaanKegiatan?->frekuensi);
 
-        // Jika Single-Tanggal, kelompokkan hanya ke record pertama (LIMIT 1) sesuai Rule 6.A & 6.E
-        if ($frekuensiKegiatan && $frekuensiKegiatan->isSingleTanggal()) {
-            $first = $allFrekuensi->first();
-            $dateRange = self::getDetailState($first);
-            $suffix = $first->isLpjSubmittedOrApproved() ? ' (LPJ Telah Disubmit)' : '';
-            return [$first->id => $dateRange . $suffix];
-        }
-
-        return $allFrekuensi->values()->mapWithKeys(function ($item, $index) use ($frekuensiKegiatan) {
-            $dateRange = self::getDetailState($item);
+        return $allFrekuensi->values()->mapWithKeys(function ($item, $index) use ($frekuensiKegiatan, $allFrekuensi) {
+            $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
+            $dateRange = ($item->tanggal_mulai && $item->tanggal_selesai && Carbon::parse($item->tanggal_mulai)->isSameDay(Carbon::parse($item->tanggal_selesai)))
+                ? $formatDate($item->tanggal_mulai)
+                : ($formatDate($item->tanggal_mulai) . ' - ' . $formatDate($item->tanggal_selesai));
 
             $prefix = '';
             if (!empty($item->nama_sub_kegiatan)) {
@@ -329,6 +329,12 @@ class DisplayJadwalPelaksanaan
                     $prefix = 'Periode 2-Bulanan ' . ($index + 1) . ': ';
                 } elseif ($frekuensiKegiatan->isMultiTanggal()) {
                     $prefix = 'Periode ' . ($index + 1) . ': ';
+                } elseif ($frekuensiKegiatan === StatusFrekuensi::Mingguan || $frekuensiKegiatan === StatusFrekuensi::BiWeekly || $frekuensiKegiatan === StatusFrekuensi::DuaMingguan) {
+                    $prefix = 'Pertemuan ' . ($index + 1) . ': ';
+                } elseif ($frekuensiKegiatan === StatusFrekuensi::Harian) {
+                    $prefix = 'Hari ' . ($index + 1) . ': ';
+                } elseif ($allFrekuensi->count() > 1) {
+                    $prefix = 'Sesi ' . ($index + 1) . ': ';
                 }
             }
 

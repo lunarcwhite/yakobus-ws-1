@@ -48,11 +48,6 @@ class PengajuanPencairanAnggaranForm
                                     ->preload()
                                     ->required()
                                     ->dehydrated()
-                                    ->disabled(function () use ($idEvent) {
-                                        if (!$idEvent) return false;
-                                        $event = TanggalPelaksanaanKegiatan::find($idEvent);
-                                        return \App\Enums\StatusFrekuensi::isSingleTanggalValue($event?->frekuensi);
-                                    })
                                     ->disableOptionWhen(function (string $value, $record = null) {
                                         if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
                                             return false;
@@ -73,29 +68,14 @@ class PengajuanPencairanAnggaranForm
                                             }
                                         },
                                     ])
-                                    ->helperText(function () use ($idEvent) {
-                                        if ($idEvent) {
-                                            $event = TanggalPelaksanaanKegiatan::find($idEvent);
-                                            if (\App\Enums\StatusFrekuensi::isSingleTanggalValue($event?->frekuensi)) {
-                                                return 'Kegiatan satu kesatuan (single-tanggal): seluruh pencairan otomatis terhubung ke 1 LPJ kegiatan ini.';
-                                            }
-                                        }
-                                        return 'Pencairan dana terhubung langsung dengan LPJ periode ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.';
-                                    })
+                                    ->helperText('Pilih tanggal/sesi pelaksanaan target pencairan ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.')
                                     ->default(function () use ($idEvent) {
                                         if ($idEvent) {
-                                            $event = TanggalPelaksanaanKegiatan::find($idEvent);
-                                            if (\App\Enums\StatusFrekuensi::isSingleTanggalValue($event?->frekuensi)) {
-                                                return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
-                                                    ->orderBy('tanggal_mulai', 'asc')
-                                                    ->orderBy('id', 'asc')
-                                                    ->first()
-                                                    ?->id;
-                                            }
-
                                             $today = Carbon::today();
                                             $allTf = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
                                                 ->with('approvalLpj')
+                                                ->orderBy('tanggal_mulai', 'asc')
+                                                ->orderBy('id', 'asc')
                                                 ->get();
 
                                             $available = $allTf->reject(fn($item) => $item->isLpjSubmittedOrApproved());

@@ -89,7 +89,7 @@ class PengajuanPencairanTanggalPelaksanaanProtectionTest extends TestCase
         $this->assertFalse($tf->isLpjSubmittedOrApproved());
     }
 
-    public function test_dropdown_options_groups_single_tanggal_to_single_lpj()
+    public function test_dropdown_options_single_tanggal_shows_all_sessions()
     {
         $event = TanggalPelaksanaanKegiatan::create([
             'nama_kegiatan' => 'Ekskul Basket Rutin',
@@ -111,10 +111,11 @@ class PengajuanPencairanTanggalPelaksanaanProtectionTest extends TestCase
 
         $options = DisplayJadwalPelaksanaan::getDropdownOptionsForEvent($event->id);
 
-        // Hanya boleh mengembalikan 1 option (record pertama) sesuai Rule 6
-        $this->assertCount(1, $options);
+        $this->assertCount(2, $options);
         $this->assertArrayHasKey($tf1->id, $options);
-        $this->assertArrayNotHasKey($tf2->id, $options);
+        $this->assertArrayHasKey($tf2->id, $options);
+        $this->assertStringContainsString('Pertemuan 1', $options[$tf1->id]);
+        $this->assertStringContainsString('Pertemuan 2', $options[$tf2->id]);
     }
 
     public function test_dropdown_options_multi_tanggal_shows_all_and_marks_submitted_lpj()
@@ -146,9 +147,9 @@ class PengajuanPencairanTanggalPelaksanaanProtectionTest extends TestCase
         $this->assertStringNotContainsString('(LPJ Telah Disubmit)', $options[$tf2->id]);
     }
 
-    public function test_form_id_tgl_frekuensi_disabled_state_for_single_vs_multi_tanggal()
+    public function test_form_id_tgl_frekuensi_is_enabled_for_all_frequencies()
     {
-        // 1. Single tanggal: disabled = true
+        // 1. Single tanggal: disabled = false
         $singleEvent = new TanggalPelaksanaanKegiatan([
             'id' => 1,
             'frekuensi' => StatusFrekuensi::Mingguan->value,
@@ -162,7 +163,7 @@ class PengajuanPencairanTanggalPelaksanaanProtectionTest extends TestCase
             ->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'id_tgl_frekuensi');
 
         $this->assertNotNull($fieldSingle);
-        $this->assertTrue($fieldSingle->isDisabled());
+        $this->assertFalse($fieldSingle->isDisabled());
 
         // 2. Multi tanggal: disabled = false
         $multiEvent = new TanggalPelaksanaanKegiatan([
@@ -179,6 +180,35 @@ class PengajuanPencairanTanggalPelaksanaanProtectionTest extends TestCase
 
         $this->assertNotNull($fieldMulti);
         $this->assertFalse($fieldMulti->isDisabled());
+    }
+
+    public function test_single_tanggal_blocks_all_sessions_when_event_lpj_submitted()
+    {
+        $event = TanggalPelaksanaanKegiatan::create([
+            'nama_kegiatan' => 'Ekskul Basket Rutin',
+            'frekuensi' => StatusFrekuensi::Mingguan->value,
+            'is_rombongan_belajar' => false,
+        ]);
+
+        $tf1 = TanggalFrekuensiPelaksanaanProject::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+            'tanggal_mulai' => '2026-08-01',
+            'tanggal_selesai' => '2026-08-01',
+            'lpj_submitted_at' => now(),
+        ]);
+
+        $tf2 = TanggalFrekuensiPelaksanaanProject::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+            'tanggal_mulai' => '2026-08-08',
+            'tanggal_selesai' => '2026-08-08',
+            'lpj_submitted_at' => null,
+        ]);
+
+        $this->assertTrue($tf2->isLpjSubmittedOrApproved());
+
+        $options = DisplayJadwalPelaksanaan::getDropdownOptionsForEvent($event->id);
+        $this->assertStringContainsString('(LPJ Telah Disubmit)', $options[$tf1->id]);
+        $this->assertStringContainsString('(LPJ Telah Disubmit)', $options[$tf2->id]);
     }
 
     public function test_form_id_tgl_frekuensi_disable_option_when_and_validation_rules()
