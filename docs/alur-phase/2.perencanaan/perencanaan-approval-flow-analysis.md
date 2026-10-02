@@ -414,6 +414,27 @@ flowchart TD
 
 ## B4. Detail Per Transisi
 
+### B4.0 Penarikan & Pengubahan Data Perencanaan Berulang (Draft State)
+
+Untuk event multi-tanggal berulang (seperti bulanan MGMP, rapat rutin, dsb.), sesi ke-2, ke-3, dst. diawali dalam kondisi draft (`status_perencanaan === null`).
+
+1. **Penarikan Data Berulang (`Tarik Semua Data Event`)**:
+   - PIC dapat memanfaatkan aksi `Tarik Semua Data Event` (`getLoadAllDataAction`) untuk menyalin data perencanaan dari periode sebelumnya (misal menyalin rundown, panitia, sarpras, materi dari Agustus ke September).
+   - **Prinsip Utama**: Data yang ditarik adalah **DRAFT** dan **TETAP BISA DIUBAH / DIEDIT**. Pengguna **TIDAK DIKUNCI** dan memiliki kebebasan penuh untuk menyesuaikan materi, jam, PIC, rundown, atau sarpras sebelum mengajukan ke Kepala Unit.
+2. **Titik Akses Opsi Ubah (`ActionGroup: Ubah Perencanaan`)**:
+   - **Di Halaman Detail (`ViewTanggalFrekuensiPelaksanaanProject`)**: Terdapat header button `Ubah Perencanaan` berwarna kuning (*warning*) tepat sebelum tombol `Submit Perencanaan`. Menu dropdown ini mencakup:
+     - *Ubah Tanggal & Waktu Pelaksanaan*
+     - *Ubah Panitia*
+     - *Ubah Daftar Materi*
+     - *Ubah SDM Non Panitia*
+     - *Ubah Kebutuhan / Sarpras*
+     - *Ubah Rundown Acara*
+   - **Di Tabel Monitoring (`TanggalFrekuensiPelaksanaanProjectsTable`)**: Tersedia tombol action baris `Ubah` (*ActionGroup*) di samping tombol `Lihat` saat data berstatus draft (`null`) atau `REJECTED`.
+   - **Di Setiap Tab Infolist**: Masing-masing tab menyertakan tombol edit kontekstual (misal `edit_panitia`, `edit_materi`) yang reaktif secara live terhadap ketersediaan relasi record.
+3. **Penyelesaian Jika Terlanjur Disubmit**:
+   - Jika PIC terlanjur menekan `Submit Perencanaan` tanpa mengubah data yang ditarik, sistem mengunci form karena berpindah ke antrean Kepala Unit (`SUBMITTED`).
+   - **Solusi**: Kepala Unit cukup melakukan **Reject** di menu `Approval Perencanaan` dengan catatan revisi. Status otomatis kembali menjadi `REJECTED`, dan tombol `Ubah Perencanaan` aktif kembali bagi PIC untuk melakukan perbaikan sebelum disubmit ulang.
+
 ### B4.1 Submit Perencanaan — `null/REJECTED → SUBMITTED`
 
 | Aspek | Detail |

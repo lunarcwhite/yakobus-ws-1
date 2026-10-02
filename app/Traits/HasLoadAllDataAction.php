@@ -151,9 +151,13 @@ trait HasLoadAllDataAction
                     }
                 });
 
-                $livewire->refreshFormData(array_keys($relationsConfig));
+                if (method_exists($livewire, 'refreshFormData')) {
+                    $livewire->refreshFormData(array_keys($relationsConfig));
+                }
 
                 Notification::make()->title('Semua Data Event Berhasil Ditarik!')->success()->send();
+
+                $livewire->redirect(request()->header('Referer') ?? url()->current());
             })
             ->after(function () {
                 $this->dispatch('dataUpdated');

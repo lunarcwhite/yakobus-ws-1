@@ -171,8 +171,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 $selectedOtherIds = collect($allRepeaterItems)
                                     ->pluck('id_anggaran')
                                     ->filter()
-                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
-                                    ->map(fn ($id) => (int) $id)
+                                    ->reject(fn($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn($id) => (int) $id)
                                     ->all();
 
                                 $batch = SisaBudgetHelper::getSisaBudgetUmumBatch($ownerId, $currentDetailId);
@@ -199,8 +199,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 $selectedOtherIds = collect($allRepeaterItems)
                                     ->pluck('id_anggaran')
                                     ->filter()
-                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
-                                    ->map(fn ($id) => (int) $id)
+                                    ->reject(fn($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn($id) => (int) $id)
                                     ->all();
 
                                 return in_array((int) $value, $selectedOtherIds, true);
@@ -497,6 +497,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
+                    ->wrap()
                     ->multiLineFormat()
                     ->label('Kebutuhan budget')
                     ->searchable(),

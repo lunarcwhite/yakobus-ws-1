@@ -358,13 +358,13 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         $hasApprovalLpjTable = \Illuminate\Support\Facades\Schema::hasTable('approval_lpj');
 
         $parent = $this->relationLoaded('tanggalPelaksanaanKegiatan') ? $this->tanggalPelaksanaanKegiatan : $this->tanggalPelaksanaanKegiatan()->first();
-        $frekuensi = \App\Enums\StatusFrekuensi::fromValue($parent?->frekuensi);
+        $frekuensi = StatusFrekuensi::fromValue($parent?->frekuensi);
         if ($frekuensi?->isSingleTanggal() && $parent?->id) {
             $submittedSibling = $parent->relationLoaded('tanggalFrekuensiPelaksanaanProject')
                 ? $parent->tanggalFrekuensiPelaksanaanProject->first(fn($f) => $f->lpj_submitted_at !== null)
                 : TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $parent->id)
-                    ->whereNotNull('lpj_submitted_at')
-                    ->first();
+                ->whereNotNull('lpj_submitted_at')
+                ->first();
 
             if ($submittedSibling) {
                 if (!$hasApprovalLpjTable) {
@@ -482,4 +482,3 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         return !$this->isFirstFrequency();
     }
 }
-

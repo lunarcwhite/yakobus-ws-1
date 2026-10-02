@@ -147,8 +147,8 @@ class EventPlanningHelper
      */
     public static function canEdit(TanggalPelaksanaanKegiatan $record): bool
     {
-        // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
-        if (! auth()->user()->hasRole('PIC')) {
+        // 1. Cek Role: PIC, PIC_EVENT, atau SUPER_ADMIN
+        if (! auth()->user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN'])) {
             return false;
         }
 
