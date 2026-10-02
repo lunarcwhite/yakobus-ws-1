@@ -13,7 +13,54 @@ beforeEach(function () {
     if (!\Illuminate\Support\Facades\Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
         \Illuminate\Support\Facades\Schema::create('tanggal_pelaksanaan_kegiatan', function (\Illuminate\Database\Schema\Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
             $table->string('nama_kegiatan')->nullable();
+            $table->date('tanggal_mulai_kegiatan')->nullable();
+            $table->date('tanggal_selesai_kegiatan')->nullable();
+            $table->integer('frekuensi')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!\Illuminate\Support\Facades\Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+        \Illuminate\Support\Facades\Schema::create('tanggal_frekuensi_pelaksanaan_projects', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->date('tanggal_mulai')->nullable();
+            $table->date('tanggal_selesai')->nullable();
+            $table->integer('status_perencanaan')->nullable();
+            $table->timestamp('lpj_submitted_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!\Illuminate\Support\Facades\Schema::hasTable('bidang')) {
+        \Illuminate\Support\Facades\Schema::create('bidang', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->id();
+            $table->string('bidang')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!\Illuminate\Support\Facades\Schema::hasTable('program_kerja')) {
+        \Illuminate\Support\Facades\Schema::create('program_kerja', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->id();
+            $table->string('program_kerja')->nullable();
+            $table->string('kode_program_kerja')->nullable();
+            $table->integer('status_input_project')->nullable();
+            $table->unsignedBigInteger('id_bidang')->nullable();
+            $table->unsignedBigInteger('id_tahun_pelajaran')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+    }
+
+    if (!\Illuminate\Support\Facades\Schema::hasTable('tahun_pelajaran')) {
+        \Illuminate\Support\Facades\Schema::create('tahun_pelajaran', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->id();
+            $table->string('tahun_pelajaran')->nullable();
+            $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
     }
@@ -152,6 +199,76 @@ test('ViewTanggalFrekuensiPelaksanaanProject header action closures evaluate saf
         $isVisible = $action->isVisible();
         expect($isVisible)->toBeBool();
     }
+});
+
+test('EventPlanningHelper::getSourceEventOptions filters to only APPROVED planning and formats label with date and status', function () {
+    \Illuminate\Support\Facades\DB::table('tahun_pelajaran')->insertOrIgnore(['id' => 1, 'tahun_pelajaran' => '2026/2027', 'is_active' => 1]);
+    \Illuminate\Support\Facades\DB::table('program_kerja')->insertOrIgnore(['id' => 99999, 'program_kerja' => 'PK Testing', 'id_tahun_pelajaran' => 1]);
+
+    $parentEvent = \App\Models\TanggalPelaksanaanKegiatan::firstOrCreate(
+        ['nama_kegiatan' => 'Event Testing Tarik Data'],
+        [
+            'id_program_kerja' => 99999,
+            'tanggal_mulai_kegiatan' => '2026-08-01',
+            'tanggal_selesai_kegiatan' => '2026-08-05',
+        ]
+    );
+
+    // Frekuensi Approved + LPJ Selesai
+    $freqApprovedLpj = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $parentEvent->id,
+        'tanggal_mulai' => '2026-08-01',
+        'tanggal_selesai' => '2026-08-05',
+        'status_perencanaan' => StatusPerencanaan::APPROVED,
+        'lpj_submitted_at' => now(),
+    ]);
+
+    // Parent Event lain yang masih DRAFT (tidak boleh muncul)
+    $parentDraft = \App\Models\TanggalPelaksanaanKegiatan::firstOrCreate(
+        ['nama_kegiatan' => 'Event Draft Tidak Boleh Muncul'],
+        [
+            'id_program_kerja' => 99999,
+            'tanggal_mulai_kegiatan' => '2026-09-01',
+            'tanggal_selesai_kegiatan' => '2026-09-05',
+        ]
+    );
+    \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $parentDraft->id,
+        'tanggal_mulai' => '2026-09-01',
+        'tanggal_selesai' => '2026-09-05',
+        'status_perencanaan' => StatusPerencanaan::SUBMITTED, // Bukan approved!
+    ]);
+
+    // Context record frekuensi baru yang sedang direncanakan
+    $currentFreq = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $parentEvent->id,
+        'tanggal_mulai' => '2026-10-01',
+        'tanggal_selesai' => '2026-10-05',
+        'status_perencanaan' => null,
+    ]);
+
+    $options = \App\Utils\Event\EventPlanningHelper::getSourceEventOptions(
+        record: $currentFreq,
+        sourceModel: \App\Models\TanggalPelaksanaanKegiatan::class,
+        labelField: 'nama_kegiatan',
+        programField: 'id_program_kerja',
+        relasi: null,
+        doesntHaveIdProgramKerja: true
+    );
+
+    // Harus memuat Event Testing Tarik Data
+    expect($options)->toHaveKey($parentEvent->id);
+    expect($options[$parentEvent->id])->toContain('Event Testing Tarik Data');
+    expect($options[$parentEvent->id])->toContain('Approved / Selesai LPJ');
+
+    // Tidak boleh memuat parent draft
+    expect($options)->not()->toHaveKey($parentDraft->id);
+
+    // Bersihkan data testing
+    $currentFreq->delete();
+    $freqApprovedLpj->delete();
+    $parentEvent->delete();
+    $parentDraft->delete();
 });
 
 
