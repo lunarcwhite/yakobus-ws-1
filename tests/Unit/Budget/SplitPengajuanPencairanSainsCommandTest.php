@@ -140,7 +140,7 @@ class SplitPengajuanPencairanSainsCommandTest extends TestCase
             'jumlah_pengajuan' => 5000000,
         ]);
 
-        // Seed Pengambilan 21 & 54
+        // Seed Pengambilan 21, 54, dan 105
         PengajuanAnggaranDiambil::create([
             'id' => 21,
             'id_pengajuan_pencairan_anggaran' => 46,
@@ -160,6 +160,16 @@ class SplitPengajuanPencairanSainsCommandTest extends TestCase
             'jumlah_anggaran_yang_diambil' => 500000,
             'keterangan' => '',
         ]);
+
+        PengajuanAnggaranDiambil::create([
+            'id' => 105,
+            'id_pengajuan_pencairan_anggaran' => 46,
+            'tanggal_diambil' => '2026-10-02',
+            'nama_yang_mengambil' => 'ALTHEA CALLISTA',
+            'no_kwitansi' => '009/TK/2627/X/2026',
+            'jumlah_anggaran_yang_diambil' => 500000,
+            'keterangan' => 'diambil ibu yanti',
+        ]);
     }
 
     public function test_dry_run_does_not_modify_database(): void
@@ -175,9 +185,11 @@ class SplitPengajuanPencairanSainsCommandTest extends TestCase
         $pencairan46 = PengajuanPencairanAnggaran::withoutGlobalScopes()->find(46);
         $this->assertEquals(5000000.0, (float) $pencairan46->total_pencairan);
 
-        // Pastikan Kwitansi 54 masih di ID 46
+        // Pastikan Kwitansi 54 & 105 masih di ID 46
         $diambil54 = PengajuanAnggaranDiambil::withoutGlobalScopes()->find(54);
         $this->assertEquals(46, $diambil54->id_pengajuan_pencairan_anggaran);
+        $diambil105 = PengajuanAnggaranDiambil::withoutGlobalScopes()->find(105);
+        $this->assertEquals(46, $diambil105->id_pengajuan_pencairan_anggaran);
     }
 
     public function test_real_execution_splits_into_10_periods_and_preserves_kwitansi(): void
@@ -214,7 +226,16 @@ class SplitPengajuanPencairanSainsCommandTest extends TestCase
         $this->assertEquals(25838, $pencairanSeptember->id_tgl_frekuensi);
         $this->assertEquals(500000.0, (float) $pencairanSeptember->total_pencairan);
 
-        // 5. Uji Idempotensi: jika command dijalankan ulang, tidak terjadi duplikasi
+        // 5. Verifikasi Pengajuan Periode 3 (Oktober 2026)
+        $diambil105 = PengajuanAnggaranDiambil::withoutGlobalScopes()->find(105);
+        $this->assertNotEquals(46, $diambil105->id_pengajuan_pencairan_anggaran);
+
+        $pencairanOktober = PengajuanPencairanAnggaran::withoutGlobalScopes()->find($diambil105->id_pengajuan_pencairan_anggaran);
+        $this->assertNotNull($pencairanOktober);
+        $this->assertEquals(25839, $pencairanOktober->id_tgl_frekuensi);
+        $this->assertEquals(500000.0, (float) $pencairanOktober->total_pencairan);
+
+        // 6. Uji Idempotensi: jika command dijalankan ulang, tidak terjadi duplikasi
         $reExitCode = Artisan::call('budget:split-sains-pencairan');
         $this->assertEquals(0, $reExitCode);
         $this->assertCount(10, PengajuanPencairanAnggaran::withoutGlobalScopes()->where('id_tanggal_pelaksanaan_kegiatan', 518)->get());

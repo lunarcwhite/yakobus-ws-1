@@ -18,7 +18,7 @@ class SplitPengajuanPencairanSainsCommand extends Command
 {
     protected $signature = 'budget:split-sains-pencairan {--dry-run : Jalankan simulasi tanpa mengubah database}';
 
-    protected $description = 'Memecah pengajuan pencairan anggaran event Sains dan keterampilan menjadi Rp 500.000 per periode frekuensi dan menautkan data kwitansi pengambilan dana secara presisi';
+    protected $description = 'Memecah pengajuan pencairan anggaran event Sains dan keterampilan menjadi Rp 500.000 per periode frekuensi dan menautkan seluruh data kwitansi pengambilan dana secara presisi';
 
     public function handle(): int
     {
@@ -75,20 +75,25 @@ class SplitPengajuanPencairanSainsCommand extends Command
 
         $idAnggaran = $rincian77 ? $rincian77->id_anggaran : 3964;
 
-        // Validasi pengambilan dana yang ada
-        $diambil21 = PengajuanAnggaranDiambil::withoutGlobalScopes()->find(21);
-        $diambil54 = PengajuanAnggaranDiambil::withoutGlobalScopes()->find(54);
+        // Ambil seluruh pengambilan dana yang saat ini terhubung ke ID 46
+        $existingDiambils = PengajuanAnggaranDiambil::withoutGlobalScopes()
+            ->where('id_pengajuan_pencairan_anggaran', 46)
+            ->orderBy('tanggal_diambil', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
 
         $this->line("Ditemukan:");
         $this->line("- Pencairan Induk ID 46 (Total: Rp " . number_format($pencairan46->total_pencairan, 0, ',', '.') . ")");
-        $this->line("- Pengambilan ID 21: " . ($diambil21 ? "Kwitansi {$diambil21->no_kwitansi}, Rp " . number_format($diambil21->jumlah_anggaran_yang_diambil, 0, ',', '.') : "TIDAK DITEMUKAN"));
-        $this->line("- Pengambilan ID 54: " . ($diambil54 ? "Kwitansi {$diambil54->no_kwitansi}, Rp " . number_format($diambil54->jumlah_anggaran_yang_diambil, 0, ',', '.') : "TIDAK DITEMUKAN"));
+        $this->line("- Jumlah Pengambilan Dana Aktif Terhubung: " . $existingDiambils->count() . " kwitansi");
+        foreach ($existingDiambils as $idx => $d) {
+            $this->line("  * [" . ($idx + 1) . "] ID {$d->id} | Kwitansi: {$d->no_kwitansi} | Tgl: {$d->tanggal_diambil} | Rp " . number_format($d->jumlah_anggaran_yang_diambil, 0, ',', '.') . " | Pengambil: {$d->nama_yang_mengambil}");
+        }
 
         // Konfigurasi 10 Bulan Pelaksanaan
         $periodeConfigs = [
             0 => ['nama_bulan' => 'Agustus 2026',    'tgl_butuh' => '2026-07-20'], // Periode 1 (Existing ID 46)
             1 => ['nama_bulan' => 'September 2026',  'tgl_butuh' => '2026-08-28'], // Periode 2 (Target Kwitansi 006)
-            2 => ['nama_bulan' => 'Oktober 2026',    'tgl_butuh' => '2026-10-01'], // Periode 3
+            2 => ['nama_bulan' => 'Oktober 2026',    'tgl_butuh' => '2026-10-01'], // Periode 3 (Target Kwitansi 009)
             3 => ['nama_bulan' => 'November 2026',   'tgl_butuh' => '2026-11-01'], // Periode 4
             4 => ['nama_bulan' => 'Desember 2026',   'tgl_butuh' => '2026-12-01'], // Periode 5
             5 => ['nama_bulan' => 'Januari 2027',    'tgl_butuh' => '2027-01-02'], // Periode 6
@@ -113,54 +118,24 @@ class SplitPengajuanPencairanSainsCommand extends Command
                     $rincian77->save();
                 }
             }
-            $this->line("  ✓ Pengajuan ID 46 diset Rp 500.000 (Pengambilan ID 21 Rp 500.000 tetap terhubung -> Lunas)");
-
-            // STEP 2: Buat Pengajuan untuk Periode 2 (September 2026) & Tautkan Pengambilan ID 54
-            $this->info("\n[2/3] Membuat Pengajuan Periode 2 (September 2026) & Mengalihkan Kwitansi 006...");
-            $tfppPeriode2 = $tfpps[1];
-            $newPencairanPeriod2Id = null;
-
-            if (!$isDryRun) {
-                $pencairanSept = PengajuanPencairanAnggaran::create([
-                    'id_group_cek' => 10,
-                    'id_tgl_frekuensi' => $tfppPeriode2->id,
-                    'id_tanggal_pelaksanaan_kegiatan' => 518,
-                    'keterangan_kebutuhan_anggaran' => 'Perlengkapan eksperimen kegiatan belajar mengajar',
-                    'tanggal_dibutuhkan' => $periodeConfigs[1]['tgl_butuh'],
-                    'jenis_pencairan_anggaran' => 'Cash',
-                    'total_pencairan' => 500000,
-                    'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
-                    'submitted_at' => Carbon::parse('2026-07-14 10:37:50'),
-                    'approved_at' => Carbon::parse('2026-07-14 13:57:17'),
-                    'created_at' => Carbon::parse('2026-07-14 10:35:34'),
-                    'updated_at' => now(),
-                ]);
-
-                $newPencairanPeriod2Id = $pencairanSept->id;
-
-                RincianItemPencairanAnggaran::create([
-                    'id_pencairan_anggaran' => $newPencairanPeriod2Id,
-                    'id_anggaran' => $idAnggaran,
-                    'keterangan' => 'Perlengkapan untuk 5 kelas (September 2026)',
-                    'jumlah_pengajuan' => 500000,
-                ]);
-
-                // Tautkan Pengambilan ID 54
-                if ($diambil54) {
-                    $diambil54->id_pengajuan_pencairan_anggaran = $newPencairanPeriod2Id;
-                    $diambil54->save();
-                }
-                $this->line("  ✓ Pengajuan Baru ID {$newPencairanPeriod2Id} dibuat untuk TFPP {$tfppPeriode2->id} (September 2026)");
-                $this->line("  ✓ Pengambilan ID 54 (Kwitansi {$diambil54->no_kwitansi}) berhasil dialihkan ke Pengajuan ID {$newPencairanPeriod2Id} -> Lunas");
-            } else {
-                $this->line("  [Simulasi] Pengajuan Baru akan dibuat untuk TFPP {$tfppPeriode2->id} dan Pengambilan ID 54 akan dialihkan.");
+            $diambilPertama = $existingDiambils->first();
+            $this->line("  ✓ Pengajuan ID 46 diset Rp 500.000");
+            if ($diambilPertama) {
+                $this->line("  ✓ Pengambilan pertama (ID {$diambilPertama->id} - {$diambilPertama->no_kwitansi}, Rp " . number_format($diambilPertama->jumlah_anggaran_yang_diambil, 0, ',', '.') . ") tetap tertaut di ID 46 -> Status: Lunas");
             }
 
-            // STEP 3: Buat Pengajuan untuk Periode 3 s/d 10 (Oktober 2026 s/d Mei 2027)
-            $this->info("\n[3/3] Membuat Pengajuan Periode 3 s/d 10 (Masing-masing Rp 500.000)...");
-            for ($i = 2; $i < 10; $i++) {
+            // STEP 2 & 3: Buat Pengajuan Periode 2 s/d 10 & Tautkan Pengambilan Dana Secara Urut
+            $this->info("\n[2/3] Membuat Pengajuan Periode 2 s/d 10 & Menautkan Kwitansi Pengambilan Dana...");
+
+            for ($i = 1; $i < 10; $i++) {
                 $tfpp = $tfpps[$i];
                 $cfg = $periodeConfigs[$i];
+                $diambilTerkait = $existingDiambils->get($i);
+
+                $tglButuh = $cfg['tgl_butuh'];
+                if ($diambilTerkait && Carbon::parse($diambilTerkait->tanggal_diambil)->isBefore(Carbon::parse($tglButuh))) {
+                    $tglButuh = $diambilTerkait->tanggal_diambil;
+                }
 
                 if (!$isDryRun) {
                     $newPencairan = PengajuanPencairanAnggaran::create([
@@ -168,7 +143,7 @@ class SplitPengajuanPencairanSainsCommand extends Command
                         'id_tgl_frekuensi' => $tfpp->id,
                         'id_tanggal_pelaksanaan_kegiatan' => 518,
                         'keterangan_kebutuhan_anggaran' => 'Perlengkapan eksperimen kegiatan belajar mengajar',
-                        'tanggal_dibutuhkan' => $cfg['tgl_butuh'],
+                        'tanggal_dibutuhkan' => $tglButuh,
                         'jenis_pencairan_anggaran' => 'Cash',
                         'total_pencairan' => 500000,
                         'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
@@ -185,9 +160,17 @@ class SplitPengajuanPencairanSainsCommand extends Command
                         'jumlah_pengajuan' => 500000,
                     ]);
 
-                    $this->line("  ✓ Periode " . ($i + 1) . " ({$cfg['nama_bulan']}) -> Pencairan ID {$newPencairan->id} (TFPP {$tfpp->id}) Rp 500.000");
+                    $statusMsg = "Belum Diambil (Sisa Rp 500.000)";
+                    if ($diambilTerkait) {
+                        $diambilTerkait->id_pengajuan_pencairan_anggaran = $newPencairan->id;
+                        $diambilTerkait->save();
+                        $statusMsg = "Ditautkan Kwitansi {$diambilTerkait->no_kwitansi} (Rp " . number_format($diambilTerkait->jumlah_anggaran_yang_diambil, 0, ',', '.') . ") -> Lunas";
+                    }
+
+                    $this->line("  ✓ Periode " . ($i + 1) . " ({$cfg['nama_bulan']}) -> Pencairan ID {$newPencairan->id} (TFPP {$tfpp->id}) Rp 500.000 | {$statusMsg}");
                 } else {
-                    $this->line("  [Simulasi] Periode " . ($i + 1) . " ({$cfg['nama_bulan']}) -> TFPP {$tfpp->id} Rp 500.000");
+                    $simMsg = $diambilTerkait ? "Kwitansi {$diambilTerkait->no_kwitansi} akan dialihkan ke periode ini (Lunas)" : "Belum Diambil (Sisa Rp 500.000)";
+                    $this->line("  [Simulasi] Periode " . ($i + 1) . " ({$cfg['nama_bulan']}) -> TFPP {$tfpp->id} Rp 500.000 | {$simMsg}");
                 }
             }
 
@@ -196,7 +179,7 @@ class SplitPengajuanPencairanSainsCommand extends Command
                 $this->warn("\n[DRY-RUN] Simulasi selesai. Transaksi di-rollback, database tidak berubah.");
             } else {
                 DB::commit();
-                $this->info("\n BERHASIL! Seluruh perubahan telah disimpan ke database.");
+                $this->info("\n BERHASIL! Seluruh 10 periode telah dibuat dan kwitansi telah ditautkan presisi ke database.");
             }
 
             return 0;
