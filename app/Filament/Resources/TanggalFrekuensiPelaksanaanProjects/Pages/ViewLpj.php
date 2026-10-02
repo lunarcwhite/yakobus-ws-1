@@ -587,20 +587,20 @@ class ViewLpj extends ViewRecord
                 Section::make('Event')
                     ->heading(fn($record) => $record->tanggalPelaksanaanKegiatan->nama_kegiatan)
                     ->description(function ($record) {
-                        $warnings = [];
+                        $notices = [];
 
                         if (\App\Utils\Event\OutputKunciHelper::hasDiscrepancy($record)) {
-                            $warnings[] = '<span style="color: #e3a90aff; font-weight: bold;">⚠️ Warning: Data Output Kunci saat ini berbeda dengan output kunci pada fase perencanaan.</span>';
+                            $notices[] = '<span style="color: #0284c7; font-weight: 500;">ℹ️ Catatan: Terdapat penyesuaian Data Output Kunci dari perencanaan awal (bersifat informasi, tidak perlu diubah bila sudah sesuai pelaksanaan).</span>';
                         }
 
                         if ($record->tanggal_selesai && $record->lpj_submitted_at === null) {
                             $tanggalSelesai = \Illuminate\Support\Carbon::parse($record->tanggal_selesai)->endOfDay();
                             if (now()->isAfter($tanggalSelesai->addDays(30))) {
-                                $warnings[] = '<span style="color: #ef4444; font-weight: bold;">⚠️ Warning: Batas waktu submit LPJ (30 hari setelah event selesai) telah terlewati.</span>';
+                                $notices[] = '<span style="color: #ef4444; font-weight: bold;">⚠️ Warning: Batas waktu submit LPJ (30 hari setelah event selesai) telah terlewati.</span>';
                             }
                         }
 
-                        return !empty($warnings) ? new HtmlString(implode('<br>', $warnings)) : null;
+                        return !empty($notices) ? new HtmlString(implode('<br>', $notices)) : null;
                     })
                     ->collapsible()
                     ->schema([
