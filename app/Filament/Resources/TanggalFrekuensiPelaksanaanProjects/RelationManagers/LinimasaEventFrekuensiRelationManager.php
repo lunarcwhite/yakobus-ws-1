@@ -8,6 +8,7 @@ use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPelaksanaan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiapan;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -284,18 +285,18 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Generate Linimasa Default Fase Persiapan yang Terhapus?')
                     ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
-                    ->visible(fn() => (blank($this->pageClass) || $this->pageClass === ViewPersiapan::class) && $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                    ->visible(fn() => (blank($this->pageClass) || in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) && $this->getOwnerRecord()->linimasaProgramKerja()->exists())
                     ->action(function () {
                         $this->restoreDefaultLinimasa();
                     })
                     ->after(fn() => $this->dispatch('linimasaUpdated')),
                 Action::make('sync')
-                    ->label('Tarik data linimasa event fase persiapan')
+                    ->label('Tarik data linimasa event')
                     ->icon('heroicon-o-arrow-path')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->modalHeading('Tarik data linimasa project fase persiapan?')
-                    ->hidden(fn() => (!blank($this->pageClass) && $this->pageClass !== ViewPersiapan::class) || $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                    ->modalHeading('Tarik data linimasa event?')
+                    ->hidden(fn() => (!blank($this->pageClass) && !in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) || $this->getOwnerRecord()->linimasaProgramKerja()->exists())
                     ->action(function () {
                         $this->syncLinimasa();
                     })

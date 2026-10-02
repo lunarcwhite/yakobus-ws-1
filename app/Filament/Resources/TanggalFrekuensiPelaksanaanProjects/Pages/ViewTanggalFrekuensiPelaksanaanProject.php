@@ -25,21 +25,47 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use App\Traits\HasLoadAllDataAction;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\LinimasaEventFrekuensiRelationManager;
 
 class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
 {
     use HasLoadAllDataAction;
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
+    public ?string $activeRelationManager = null;
     protected ?int $idEvent = null;
     protected ?int $id = null;
 
     protected $listeners = [
         'dataUpdated' => 'refreshData',
+        'linimasaUpdated' => 'refreshData',
     ];
 
     public function refreshData()
     {
         $this->record->refresh();
+        $this->record->load('linimasaProgramKerja');
+    }
+
+    public function getAllRelationManagers(): array
+    {
+        return [
+            'linimasa' => LinimasaEventFrekuensiRelationManager::class,
+        ];
+    }
+
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Perencanaan Event';
+    }
+
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-m-document-text';
     }
 
     public function getBreadcrumbs(): array

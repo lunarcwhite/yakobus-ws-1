@@ -215,7 +215,7 @@ test('EventPlanningHelper::getSourceEventOptions filters to only APPROVED planni
     );
 
     // Frekuensi Approved + LPJ Selesai
-    $freqApprovedLpj = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+    $freqApprovedLpj = TanggalFrekuensiPelaksanaanProject::create([
         'id_tanggal_pelaksanaan_kegiatan' => $parentEvent->id,
         'tanggal_mulai' => '2026-08-01',
         'tanggal_selesai' => '2026-08-05',
@@ -232,7 +232,7 @@ test('EventPlanningHelper::getSourceEventOptions filters to only APPROVED planni
             'tanggal_selesai_kegiatan' => '2026-09-05',
         ]
     );
-    \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+    TanggalFrekuensiPelaksanaanProject::create([
         'id_tanggal_pelaksanaan_kegiatan' => $parentDraft->id,
         'tanggal_mulai' => '2026-09-01',
         'tanggal_selesai' => '2026-09-05',
@@ -240,7 +240,7 @@ test('EventPlanningHelper::getSourceEventOptions filters to only APPROVED planni
     ]);
 
     // Context record frekuensi baru yang sedang direncanakan
-    $currentFreq = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+    $currentFreq = TanggalFrekuensiPelaksanaanProject::create([
         'id_tanggal_pelaksanaan_kegiatan' => $parentEvent->id,
         'tanggal_mulai' => '2026-10-01',
         'tanggal_selesai' => '2026-10-05',
@@ -271,4 +271,15 @@ test('EventPlanningHelper::getSourceEventOptions filters to only APPROVED planni
     $parentDraft->delete();
 });
 
+test('ViewTanggalFrekuensiPelaksanaanProject combines content with linimasa relation manager tab', function () {
+    $page = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject();
+
+    expect($page->hasCombinedRelationManagerTabsWithContent())->toBeTrue();
+    expect($page->getContentTabLabel())->toBe('Perencanaan Event');
+    expect($page->getContentTabIcon())->toBe('heroicon-m-document-text');
+
+    $relationManagers = $page->getAllRelationManagers();
+    expect($relationManagers)->toHaveKey('linimasa')
+        ->and($relationManagers['linimasa'])->toBe(\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\LinimasaEventFrekuensiRelationManager::class);
+});
 
