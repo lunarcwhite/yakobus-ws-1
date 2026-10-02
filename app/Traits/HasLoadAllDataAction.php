@@ -21,7 +21,7 @@ trait HasLoadAllDataAction
         return Action::make('loadAllEventData')
             ->label('Tarik Semua Data Event')
             ->icon('heroicon-m-document-duplicate')
-            ->hidden(!auth()->user()->hasRole(['PIC', 'PIC_EVENT']))
+            ->hidden(fn() => ! (auth()->user()?->hasRole(['PIC', 'PIC_EVENT']) ?? false))
             ->color('warning')
             ->requiresConfirmation()
             ->modalHeading('Tarik Semua Data dari Event Sebelumnya?')
@@ -57,17 +57,105 @@ trait HasLoadAllDataAction
 
                 if (!$event) return;
 
-                if ($event->id === $record->id) {
+                if (get_class($event) === get_class($record) && $event->id === $record->id) {
                     Notification::make()->title('Tidak bisa menarik dari data yang sama')->danger()->send();
                     return;
                 }
 
                 DB::transaction(function () use ($record, $event, $relationsConfig, $foreignKeyMappings) {
+                    $sourceDate = $event->tanggal_mulai_kegiatan ?? $event->tanggal_mulai ?? null;
+                    $targetDate = $record->tanggal_mulai ?? null;
+                    $diffDays = 0;
+                    if ($sourceDate && $targetDate) {
+                        try {
+                            $diffDays = (int) \Illuminate\Support\Carbon::parse($sourceDate)->diffInDays(\Illuminate\Support\Carbon::parse($targetDate), false);
+                        } catch (\Throwable $e) {
+                            $diffDays = 0;
+                        }
+                    }
 
                     // Array untuk menyimpan history "ID Lama => ID Baru"
                     $idMapping = [];
 
                     foreach ($relationsConfig as $relation => $config) {
+                        // Khusus penanganan linimasa
+                        if ($relation === 'linimasaProgramKerja') {
+                            $sourceLinimasa = $event->linimasaProgramKerja ?? collect();
+                            if ($sourceLinimasa->isEmpty() && method_exists($event, 'tanggalFrekuensiPelaksanaanProject')) {
+                                $freqWithLinimasa = $event->tanggalFrekuensiPelaksanaanProject()
+                                    ->whereHas('linimasaProgramKerja')
+                                    ->first();
+                                if ($freqWithLinimasa) {
+                                    $sourceLinimasa = $freqWithLinimasa->linimasaProgramKerja;
+                                }
+                            }
+
+                            if ($sourceLinimasa->isEmpty()) {
+                                continue;
+                            }
+
+                            $record->linimasaProgramKerja()->delete();
+
+                            foreach ($sourceLinimasa as $item) {
+                                $isPlanning = in_array(strtolower($item->input_phase ?? ''), ['planning', 'design'])
+                                    || in_array($item->kegiatan, [
+                                        'Membuat daftar panitia',
+                                        'Membuat daftar materi event',
+                                        'Membuat daftar kebutuhan',
+                                        'Membuat daftar rundown',
+                                        'Membuat daftar SDM non panitia',
+                                        'Membuat sasaran peserta',
+                                        'Membuat rancangan anggaran',
+                                        'Membuat proposal event',
+                                    ]);
+
+                                // Date shifting untuk rencana_mulai & rencana_selesai
+                                $rencanaMulai = null;
+                                if ($item->rencana_mulai) {
+                                    $rencanaMulai = \Illuminate\Support\Carbon::parse($item->rencana_mulai)->addDays($diffDays)->toDateString();
+                                } elseif ($targetDate) {
+                                    $rencanaMulai = \Illuminate\Support\Carbon::parse($targetDate)->subMonth()->toDateString();
+                                }
+
+                                $rencanaSelesai = null;
+                                if ($item->rencana_selesai) {
+                                    $rencanaSelesai = \Illuminate\Support\Carbon::parse($item->rencana_selesai)->addDays($diffDays)->toDateString();
+                                } elseif ($targetDate) {
+                                    $rencanaSelesai = \Illuminate\Support\Carbon::parse($targetDate)->subWeek()->toDateString();
+                                }
+
+                                // Status & Aktual Selesai:
+                                // Planning otomatis selesai (status=1, aktual=hari ini), lainnya di-reset (status=0, aktual=null)
+                                if ($isPlanning) {
+                                    $status = 1;
+                                    $aktualSelesai = now()->toDateString();
+                                } else {
+                                    $status = 0;
+                                    $aktualSelesai = null;
+                                }
+
+                                // Sesuaikan slug ke ID frekuensi baru jika ada
+                                $slug = $item->slug;
+                                if ($slug && isset($record->id)) {
+                                    $slug = preg_replace('/^\d+\//', "{$record->id}/", $slug);
+                                }
+
+                                $record->linimasaProgramKerja()->create([
+                                    'id_aktivitas_kunci' => $item->id_aktivitas_kunci,
+                                    'id_employee' => $item->id_employee ?? $record->id_employee ?? auth()->user()?->employee?->id,
+                                    'rencana_mulai' => $rencanaMulai,
+                                    'rencana_selesai' => $rencanaSelesai,
+                                    'kegiatan' => $item->kegiatan,
+                                    'output' => $item->output,
+                                    'aktual_selesai' => $aktualSelesai,
+                                    'status' => $status,
+                                    'input_phase' => $item->input_phase,
+                                    'slug' => $slug,
+                                ]);
+                            }
+
+                            continue;
+                        }
 
                         if ($event->{$relation}->isEmpty()) {
                             continue;
@@ -102,6 +190,20 @@ trait HasLoadAllDataAction
 
                             foreach ($event->{$relation} as $item) {
                                 $parentData = collect($item->toArray())->only($fields)->toArray();
+
+                                // Date shifting untuk kolom tanggal di parent jika ada
+                                if ($diffDays !== 0) {
+                                    if (isset($parentData['tanggal'])) {
+                                        try {
+                                            $parentData['tanggal'] = \Illuminate\Support\Carbon::parse($parentData['tanggal'])->addDays($diffDays)->toDateString();
+                                        } catch (\Throwable $e) {}
+                                    }
+                                    if (isset($parentData['tanggal_mulai_dibutuhkan'])) {
+                                        try {
+                                            $parentData['tanggal_mulai_dibutuhkan'] = \Illuminate\Support\Carbon::parse($parentData['tanggal_mulai_dibutuhkan'])->addDays($diffDays)->toDateString();
+                                        } catch (\Throwable $e) {}
+                                    }
+                                }
 
                                 // Mapping Foreign Key Parent
                                 foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
@@ -145,12 +247,16 @@ trait HasLoadAllDataAction
                     $livewire->refreshFormData(array_keys($relationsConfig));
                 }
 
+                $livewire->dispatch('dataUpdated');
+                $livewire->dispatch('linimasaUpdated');
+
                 Notification::make()->title('Semua Data Event Berhasil Ditarik!')->success()->send();
 
                 $livewire->redirect(request()->header('Referer') ?? url()->current());
             })
             ->after(function () {
                 $this->dispatch('dataUpdated');
+                $this->dispatch('linimasaUpdated');
             });
     }
 }

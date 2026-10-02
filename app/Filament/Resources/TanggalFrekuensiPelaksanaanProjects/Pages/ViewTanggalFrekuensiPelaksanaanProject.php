@@ -166,6 +166,18 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             'aktorSdmBukanPanitia' => ['nama'],
                         ],
                     ],
+                    // 6. Linimasa Event Relation
+                    'linimasaProgramKerja' => [
+                        'id_aktivitas_kunci',
+                        'id_employee',
+                        'rencana_mulai',
+                        'rencana_selesai',
+                        'kegiatan',
+                        'output',
+                        'status',
+                        'input_phase',
+                        'slug',
+                    ],
                 ],
                 relasi: null, // Boleh diisi null atau string/array relasi jika ingin memfilter opsi dropdown source event
                 doesntHaveIdProgramKerja: true,
