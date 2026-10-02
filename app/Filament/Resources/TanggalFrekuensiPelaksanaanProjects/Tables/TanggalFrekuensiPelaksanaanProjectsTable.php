@@ -115,43 +115,43 @@ class TanggalFrekuensiPelaksanaanProjectsTable
                     Action::make('ubah_tanggal')
                         ->label('Ubah Tanggal & Waktu')
                         ->icon('heroicon-m-calendar')
-                        ->url(fn(TanggalFrekuensiPelaksanaanProject $record) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('edit', ['record' => $record])),
+                        ->url(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record ? TanggalFrekuensiPelaksanaanProjectResource::getUrl('edit', ['record' => $record]) : '#'),
 
                     Action::make('ubah_panitia')
                         ->label('Ubah Panitia')
                         ->icon('heroicon-m-user-group')
-                        ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists() ?? false)
-                        ->url(fn(TanggalFrekuensiPelaksanaanProject $record) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editPanitia', ['record' => $record->id])),
+                        ->visible(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record?->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists() ?? false)
+                        ->url(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record ? route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editPanitia', ['record' => $record->id]) : '#'),
 
                     Action::make('ubah_materi')
                         ->label('Ubah Daftar Materi')
                         ->icon('heroicon-m-document-text')
-                        ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists() ?? false)
-                        ->url(fn(TanggalFrekuensiPelaksanaanProject $record) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarMateri', ['record' => $record->id])),
+                        ->visible(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record?->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists() ?? false)
+                        ->url(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record ? route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarMateri', ['record' => $record->id]) : '#'),
 
                     Action::make('ubah_sdm')
                         ->label('Ubah SDM Non Panitia')
                         ->icon('heroicon-m-users')
-                        ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists() ?? false)
-                        ->url(fn(TanggalFrekuensiPelaksanaanProject $record) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editSdmNonPanitia', ['record' => $record->id])),
+                        ->visible(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record?->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists() ?? false)
+                        ->url(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record ? route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editSdmNonPanitia', ['record' => $record->id]) : '#'),
 
                     Action::make('ubah_kebutuhan')
                         ->label('Ubah Kebutuhan / Sarpras')
                         ->icon('heroicon-m-cube')
-                        ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists() ?? false)
-                        ->url(fn(TanggalFrekuensiPelaksanaanProject $record) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarKebutuhan', ['record' => $record->id])),
+                        ->visible(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record?->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists() ?? false)
+                        ->url(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record ? route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarKebutuhan', ['record' => $record->id]) : '#'),
 
                     Action::make('ubah_rundown')
                         ->label('Ubah Rundown Acara')
                         ->icon('heroicon-m-clock')
-                        ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists() ?? false)
-                        ->url(fn(TanggalFrekuensiPelaksanaanProject $record) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editRundown', ['record' => $record->id])),
+                        ->visible(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record?->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists() ?? false)
+                        ->url(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => $record ? route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editRundown', ['record' => $record->id]) : '#'),
                 ])
                     ->label('Ubah')
                     ->icon('heroicon-m-pencil-square')
                     ->color('warning')
                     ->button()
-                    ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === StatusPerencanaan::REJECTED)),
+                    ->visible(fn(?TanggalFrekuensiPelaksanaanProject $record = null) => auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record?->status_perencanaan === null || $record?->status_perencanaan === StatusPerencanaan::REJECTED)),
             ]);
     }
 }

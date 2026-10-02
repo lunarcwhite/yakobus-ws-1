@@ -130,3 +130,28 @@ test('recurring frequency edit and pull actions are visible only on draft or rej
         ->and($isEditable($approvedFreq))->toBeFalse();
 });
 
+test('ViewTanggalFrekuensiPelaksanaanProject header action closures evaluate safely without null record TypeError', function () {
+    $user = Mockery::mock(\App\Models\User::class)->makePartial();
+    $user->shouldReceive('hasRole')->andReturn(true);
+    $this->actingAs($user);
+
+    $page = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject();
+
+    $freq = new TanggalFrekuensiPelaksanaanProject([
+        'id' => 1,
+        'status_perencanaan' => null,
+    ]);
+
+    $refProp = new ReflectionProperty($page, 'record');
+    $refProp->setValue($page, $freq);
+
+    $refMethod = new ReflectionMethod($page, 'getHeaderActions');
+    $actions = $refMethod->invoke($page);
+
+    foreach ($actions as $action) {
+        $isVisible = $action->isVisible();
+        expect($isVisible)->toBeBool();
+    }
+});
+
+
