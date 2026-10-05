@@ -280,8 +280,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->hiddenLabel()
                             ->options([
                                 'Cash' => 'Cash',
-                                'Transfer Langsung' => 'Transfer Langsung',
-                                // 'Transfer PIC' => 'Transfer PIC',
+                                'Transfer Langsung' => 'Transfer',
                             ])
                             ->live()
                             ->afterStateUpdated(function ($state, $record) {
@@ -385,7 +384,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->schema([
                         TextEntry::make('jenis_pencairan_anggaran')
                             ->hiddenLabel()
-                            ->badge(),
+                            ->badge()
+                            ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                         Fieldset::make('Informasi transfer')
                             ->schema([
                                 TextEntry::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
@@ -503,7 +503,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->searchable(),
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->alignCenter()
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
                     ->label('Informasi Transfer')
                     ->description(function ($record) {

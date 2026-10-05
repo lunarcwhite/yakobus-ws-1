@@ -219,6 +219,9 @@ class RealisasiRundownRelationManager extends RelationManager
                 Group::make('tanggal_rundown')
                     ->label('Tanggal')
                     ->getTitleFromRecordUsing(fn($record) => \Carbon\Carbon::parse($record->tanggal_rundown)->format('l, d F Y') . ($record->keterangan_rundown ? " ({$record->keterangan_rundown})" : ""))
+                    ->scopeQueryByKeyUsing(fn($query, ?string $key) => blank($key) ? $query->whereNull('rundown_tanggal_frekuensi_persiapans.tanggal') : $query->where('rundown_tanggal_frekuensi_persiapans.tanggal', $key))
+                    ->orderQueryUsing(fn($query, string $direction) => $query->orderBy('rundown_tanggal_frekuensi_persiapans.tanggal', $direction))
+                    ->groupQueryUsing(fn($query) => $query->groupBy('rundown_tanggal_frekuensi_persiapans.tanggal'))
                     ->collapsible(),
             ])
             ->defaultGroup('tanggal_rundown')

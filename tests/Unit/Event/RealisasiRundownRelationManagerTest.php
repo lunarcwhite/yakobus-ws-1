@@ -420,5 +420,106 @@ test('form and action reactive closures execute without SQL runtime errors', fun
     expect($stateContainer->called)->toBeTrue();
 });
 
+test('RealisasiRundownRelationManager group scopes query using physical table column avoiding SQL 1054 error', function () {
+    $owner = TanggalFrekuensiPelaksanaanProject::create([
+        'tanggal_mulai' => '2026-09-24',
+        'tanggal_selesai' => '2026-09-25',
+    ]);
+
+    $tgl1 = RundownTanggalFrekuensiPersiapan::create([
+        'id_tgl_frekuensi' => $owner->id,
+        'tanggal' => '2026-09-24',
+        'keterangan' => 'Hari 1',
+    ]);
+
+    $tgl2 = RundownTanggalFrekuensiPersiapan::create([
+        'id_tgl_frekuensi' => $owner->id,
+        'tanggal' => '2026-09-25',
+        'keterangan' => 'Hari 2',
+    ]);
+
+    $item1 = RundownEventFrekuensiPersiapan::create([
+        'id_tanggal_rundown_persiapan' => $tgl1->id,
+        'aktivitas' => 'Sesi 1',
+        'jam_mulai' => '08:00:00',
+        'jam_selesai' => '09:30:00',
+    ]);
+
+    $item2 = RundownEventFrekuensiPersiapan::create([
+        'id_tanggal_rundown_persiapan' => $tgl2->id,
+        'aktivitas' => 'Sesi 2',
+        'jam_mulai' => '10:00:00',
+        'jam_selesai' => '11:30:00',
+    ]);
+
+    $manager = new RealisasiRundownRelationManager();
+    $manager->ownerRecord = $owner;
+
+    $table = $manager->table(Table::make($manager));
+    $group = $table->getGroup('tanggal_rundown');
+    expect($group)->not->toBeNull();
+
+    // Base query as configured in Filament
+    $query = $owner->rundownEventPersiapan()->getQuery();
+    $reflection = new \ReflectionMethod($table, 'applyQueryScopes');
+    $reflection->setAccessible(true);
+    $query = $reflection->invoke($table, $query);
+
+    // Call scopeQueryByKey
+    $group->scopeQueryByKey($query, '2026-09-24');
+
+    $sql = $query->toSql();
+    // Must use qualified column name, NOT alias
+    expect($sql)->toContain('rundown_tanggal_frekuensi_persiapans.tanggal');
+    expect($sql)->not->toContain('`tanggal_rundown` =');
+
+    // Executing the query should return only item1
+    $results = $query->get();
+    expect($results->count())->toBe(1);
+    expect($results->first()->id)->toBe($item1->id);
+});
+
+test('RundownTanggalFrekuensiRelationManager group scopes query using physical table column avoiding SQL 1054 error', function () {
+    $owner = TanggalFrekuensiPelaksanaanProject::create([
+        'tanggal_mulai' => '2026-09-24',
+        'tanggal_selesai' => '2026-09-25',
+    ]);
+
+    $tgl1 = RundownTanggalFrekuensiPersiapan::create([
+        'id_tgl_frekuensi' => $owner->id,
+        'tanggal' => '2026-09-24',
+        'keterangan' => 'Hari 1',
+    ]);
+
+    $item1 = RundownEventFrekuensiPersiapan::create([
+        'id_tanggal_rundown_persiapan' => $tgl1->id,
+        'aktivitas' => 'Sesi Perencanaan 1',
+        'jam_mulai' => '08:00:00',
+        'jam_selesai' => '09:30:00',
+    ]);
+
+    $manager = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RundownTanggalFrekuensiRelationManager();
+    $manager->ownerRecord = $owner;
+
+    $table = $manager->table(Table::make($manager));
+    $group = $table->getGroup('tanggal_rundown');
+    expect($group)->not->toBeNull();
+
+    $query = $owner->rundownEventPersiapan()->getQuery();
+    $reflection = new \ReflectionMethod($table, 'applyQueryScopes');
+    $reflection->setAccessible(true);
+    $query = $reflection->invoke($table, $query);
+
+    $group->scopeQueryByKey($query, '2026-09-24');
+
+    $sql = $query->toSql();
+    expect($sql)->toContain('rundown_tanggal_frekuensi_persiapans.tanggal');
+    expect($sql)->not->toContain('`tanggal_rundown` =');
+
+    $results = $query->get();
+    expect($results->count())->toBe(1);
+    expect($results->first()->id)->toBe($item1->id);
+});
+
 
 

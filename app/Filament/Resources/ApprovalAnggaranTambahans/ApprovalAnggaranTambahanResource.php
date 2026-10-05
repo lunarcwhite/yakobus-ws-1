@@ -148,7 +148,8 @@ class ApprovalAnggaranTambahanResource extends Resource
                     ->schema([
                         TextEntry::make('jenis_pencairan_anggaran')
                             ->label('Metode Pencairan')
-                            ->badge(),
+                            ->badge()
+                            ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                         TextEntry::make('total_nominal')
                             ->label('Total Nominal Disetujui')
                             ->money('IDR', locale: 'id')
@@ -223,7 +224,8 @@ class ApprovalAnggaranTambahanResource extends Resource
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->label('Jenis')
                     ->badge()
-                    ->alignCenter(),
+                    ->alignCenter()
+                    ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                 TextColumn::make('rincianItems.itemAnggaran.nama_item_anggaran')
                     ->label('Item Rincian')
                     ->listWithLineBreaks()

@@ -150,8 +150,7 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                             ->label('Metode Pencairan')
                             ->options([
                                 'Cash' => 'Cash (Ambil Tunai)',
-                                'Transfer Langsung' => 'Transfer Langsung',
-                                'Transfer PIC' => 'Transfer PIC',
+                                'Transfer Langsung' => 'Transfer',
                             ])
                             ->default('Cash')
                             ->live()
@@ -240,7 +239,8 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                     ->schema([
                         TextEntry::make('jenis_pencairan_anggaran')
                             ->label('Metode Pencairan')
-                            ->badge(),
+                            ->badge()
+                            ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                         TextEntry::make('total_nominal')
                             ->label('Total Nominal')
                             ->money('IDR', locale: 'id')
@@ -314,7 +314,8 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->label('Jenis')
                     ->alignCenter()
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                 TextColumn::make('transferInfo.nama_bank')
                     ->label('Informasi Transfer')
                     ->description(function ($record) {

@@ -84,7 +84,8 @@ class PengajuanPencairanAnggaransTable
                     ->label('Jenis pencairan budget')
                     ->alignCenter()
                     ->wrapHeader()
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                 TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
                     ->alignStart()
                     ->listWithLineBreaks()
