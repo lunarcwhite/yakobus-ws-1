@@ -258,6 +258,11 @@ class TanggalPelaksanaanKegiatan extends Model
         return $this->hasMany(PengajuanPencairanAnggaran::class, 'id_tanggal_pelaksanaan_kegiatan');
     }
 
+    public function pengajuanAnggaranTambahan()
+    {
+        return $this->hasMany(PengajuanAnggaranTambahan::class, 'id_tanggal_pelaksanaan_kegiatan');
+    }
+
     public function rincianHonor()
     {
         return $this->hasMany(HonorNonEkskur::class, 'id_tanggal_pelaksanaan_kegiatan');

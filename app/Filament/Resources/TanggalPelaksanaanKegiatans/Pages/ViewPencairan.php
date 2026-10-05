@@ -174,6 +174,7 @@ class ViewPencairan extends ViewRecord
     {
         return [
             'pencairan-anggaran' => PengajuanPencairanAnggaranRelationManager::class,
+            'anggaran-tambahan' => \App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::class,
         ];
     }
 
