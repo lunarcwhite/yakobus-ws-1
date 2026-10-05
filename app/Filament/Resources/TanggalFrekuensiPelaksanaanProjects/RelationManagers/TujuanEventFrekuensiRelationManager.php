@@ -56,11 +56,12 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                 Textarea::make('tujuan_event')
                     ->label('Tujuan Event')
                     ->rows(3),
-                TextInput::make('target')
+                Textarea::make('target')
                     ->label('Target')
-                    ->maxLength(255),
-                TextInput::make('aktual')
-                    ->label('Aktual'),
+                    ->rows(3),
+                Textarea::make('aktual')
+                    ->label('Aktual')
+                    ->rows(3),
                 FileUpload::make('attachment')
                     ->label('Attachment')
                     ->directory('tujuan-event-attachments')
