@@ -78,3 +78,25 @@ Mengikuti aturan Section 5 `AGENTS.md` (Vanilla CSS Policy):
 - Menggunakan CSS Custom Properties (`--ps-bg`, `--ps-card-bg`, `--ps-text-main`, `--ps-primary`, `--ps-card-border`, dll.).
 - Selector `.dark` terpasang penuh untuk sinkronisasi warna gelap bawaan tema panel Filament.
 - Responsive layout 2-kolom: Sidebar daftar topik di kiri (sticky) dan panel pembaca artikel di kanan.
+
+---
+
+## 5. Panduan bagi Pengguna Akhir (Cara Menggunakan Fitur Bantuan)
+
+Pengguna sistem dapat memanfaatkan fitur bantuan ini melalui dua cara:
+
+### A. Melalui Halaman Pusat Panduan (Menu "Dokumen > Panduan Sistem")
+1. **Mencari Topik Cepat**:
+   - Ketik kata kunci pada kotak pencarian (contoh: `"pencairan"`, `"anggaran tambahan"`, `"lpj"`, `"honor"`, `"jadwal"`).
+   - Daftar panduan di bilah samping kiri akan langsung tersaring secara *real-time*.
+2. **Menyaring Berdasarkan Peran Kerja**:
+   - Klik pil peran (misal: **PIC / Pengusul**, **Kepala Unit**, atau **Keuangan**) untuk menampilkan panduan yang sesuai dengan wewenang Anda.
+3. **Menavigasi Dokumen**:
+   - Klik judul pada kotak **Daftar Isi Bagian Dokumen** untuk melompat langsung ke sub-bab yang dituju.
+   - Gunakan tombol **Topik Sebelumnya** dan **Topik Selanjutnya** di bagian bawah halaman untuk membaca alur secara berurutan.
+
+### B. Melalui Bantuan Kontekstual di Halaman Modul
+- Di halaman-halaman utama (seperti *Antrean Pencairan Anggaran*), terdapat tombol **"Panduan Pencairan & Anggaran"** di pojok kanan atas.
+- Klik tombol tersebut untuk membuka lembar informasi (*slide-over drawer*) yang merangkum poin-poin penting, syarat berkas, dan tahapan persetujuan tanpa perlu meninggalkan pekerjaan Anda.
+- Jika membutuhkan penjelasan lebih detail, klik tombol **"Buka Panduan Lengkap di Pusat Bantuan ↗"** di dalam modal tersebut.
+
