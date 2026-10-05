@@ -62,11 +62,10 @@ graph TD
 ### C. Helper Bantuan Kontekstual: `App\Utils\Help\ContextualHelpAction`
 Menyediakan aksi reusable untuk disematkan pada Header Action halaman list atau form:
 ```php
-// Pada Page Header Actions:
-ContextualHelpAction::make('fase-persiapan', 'Panduan Pencairan & Anggaran');
+use App\Utils\Help\ContextualHelpAction;
 
-// Pada Table Header Actions:
-ContextualHelpAction::forTable('fase-persiapan', 'Panduan Pencairan & Anggaran');
+// Pada Page Header Actions (getHeaderActions):
+ContextualHelpAction::make('fase-persiapan', 'Panduan Pencairan & Anggaran');
 ```
 
 Menampilkan slide-over modal berisi poin-poin penting (*quick takeaways*), peran yang terlibat, dan tautan langsung untuk membuka artikel lengkap di Pusat Panduan.
