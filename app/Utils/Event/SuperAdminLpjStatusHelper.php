@@ -117,18 +117,8 @@ class SuperAdminLpjStatusHelper
                 LpjBudgetHelper::rollbackSisaCashInOnReject($frekuensi);
                 LpjBudgetHelper::rollbackDefisitOnReject($frekuensi);
 
-                // Update approval LPJ menjadi non-aktif / draft
-                $approval = $frekuensi->approvalLpj;
-                if ($approval) {
-                    $approval->update([
-                        'status_lpj' => 0,
-                        'status_approved' => null,
-                        'catatan' => ! empty($trimmedCatatan) ? $trimmedCatatan : null,
-                        'stamp_waktu_under_review' => null,
-                        'stamp_waktu_approved' => null,
-                        'stamp_waktu_executive_director' => null,
-                    ]);
-                }
+                // Hapus record approval LPJ agar keluar dari antrean approval dan menghindari constraint violation status_approved
+                ApprovalLpj::where('id_tgl_frekuensi', $frekuensi->id)->delete();
 
                 // Reset tugas linimasa Submit LPJ Event ke belum selesai
                 LinimasaEventFrekuensi::where([

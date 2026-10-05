@@ -415,9 +415,7 @@ test('update status successfully resets lpj to draft and resets linimasa', funct
     expect($this->frekuensi->lpj_submitted_at)->toBeNull();
 
     $approval = ApprovalLpj::where('id_tgl_frekuensi', $this->frekuensi->id)->first();
-    expect($approval)->not->toBeNull()
-        ->and($approval->status_lpj)->toBe(0)
-        ->and($approval->status_approved)->toBeNull();
+    expect($approval)->toBeNull();
 
     $linimasa = LinimasaEventFrekuensi::where([
         'id_tgl_frekuensi' => $this->frekuensi->id,

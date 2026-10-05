@@ -140,7 +140,8 @@ Tambahan SUPER_ADMIN: `cleansing_data` (`ApprovalEvent.php:480`) — bukan trans
 | `SUBMITTED` → `APPROVED` | KEPALA_UNIT | `ViewTanggalFrekuensiPelaksanaanProject.php:189` (`approve_perencanaan`) | `copyPlanningToPreparation` |
 | `SUBMITTED` → `REJECTED` | KEPALA_UNIT | `ViewTanggalFrekuensiPelaksanaanProject.php:213` (`reject_perencanaan`) | `revisiPerencanaan()->create(keterangan_revisi, id_user)` |
 
-Gate `submit_perencanaan`: disabled bila `approvalProposal` null atau `status_approved.isReadyForPersiapan()` false. Edit perencanaan (PIC) hanya saat `status_perencanaan === null || REJECTED`.
+Gate `submit_perencanaan`: disabled bila `approvalProposal` null atau `status_approved.isReadyForPersiapan()` false. 
+Data perencanaan berulang (termasuk yang disalin via `Tarik Semua Data Event`) berstatus draft (`null`) dan **tetap bisa diedit** sebelum disubmit, baik via tombol header `Ubah Perencanaan`, tombol baris tabel `Ubah`, maupun tombol edit per-tab. Jika terlanjur disubmit, form terkunci dan Kepala Unit dapat melakukan `reject_perencanaan` agar status kembali ke `REJECTED` dan dapat diedit kembali oleh PIC.
 
 ## 7. Kolom stamp & model `ApprovalProposal`
 

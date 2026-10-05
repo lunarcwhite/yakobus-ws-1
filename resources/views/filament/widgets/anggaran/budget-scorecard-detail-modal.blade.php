@@ -391,41 +391,6 @@
             </div>
         @endif
 
-        @if(!empty($data['items']))
-            <div>
-                <div class="bsc-section-title">Top 10 Event dengan Pengajuan Desain Terbesar</div>
-                <div class="bsc-table-wrapper">
-                    <table class="bsc-table">
-                        <thead>
-                            <tr>
-                                <th>Nama Kegiatan</th>
-                                <th>Project Induk</th>
-                                <th>Unit</th>
-                                <th>Jadwal Kegiatan</th>
-                                <th>Budget Desain</th>
-                                <th>Budget Planning</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($data['items'] as $item)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['proker'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
-                                    <td>
-                                        <span class="bsc-badge bsc-badge-{{ $item['jadwal_color'] ?? 'gray' }}" style="font-size: 11px; padding: 2px 6px;">
-                                            {{ $item['jadwal'] }}
-                                        </span>
-                                    </td>
-                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-info-text);">{{ $item['desain'] }}</td>
-                                    <td class="bsc-mono">{{ $item['planning'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        @endif
 
     <!-- Content: 2. Total Rencana Budget (Planning) -->
     @elseif($key === 'planning')
@@ -466,41 +431,6 @@
             </div>
         @endif
 
-        @if(!empty($data['items']))
-            <div>
-                <div class="bsc-section-title">Top 10 Event dengan Alokasi Planning Terbesar</div>
-                <div class="bsc-table-wrapper">
-                    <table class="bsc-table">
-                        <thead>
-                            <tr>
-                                <th>Nama Kegiatan</th>
-                                <th>Project Induk</th>
-                                <th>Unit</th>
-                                <th>Jadwal Pelaksanaan</th>
-                                <th>Budget Planning</th>
-                                <th>Dana Dicairkan</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($data['items'] as $item)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['proker'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
-                                    <td>
-                                        <span class="bsc-badge bsc-badge-{{ $item['jadwal_color'] ?? 'gray' }}" style="font-size: 11px; padding: 2px 6px;">
-                                            {{ $item['jadwal'] }}
-                                        </span>
-                                    </td>
-                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-primary-text);">{{ $item['planning'] }}</td>
-                                    <td class="bsc-mono" style="color: var(--bsc-warning-text);">{{ $item['persiapan'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        @endif
 
     <!-- Content: 3. Total Dana Dicairkan (Preparation) -->
     @elseif($key === 'preparation')

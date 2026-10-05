@@ -78,18 +78,40 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->preload()
                             ->required()
                             ->dehydrated()
-                            ->default(function () {
-                                if ($this->ownerRecord->id) {
-                                    if (StatusFrekuensi::isSingleTanggalValue($this->ownerRecord->frekuensi)) {
-                                        return TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
-                                            ->first()
-                                            ?->id;
+                            ->disableOptionWhen(function (string $value, $record = null) {
+                                if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
+                                    return false;
+                                }
+
+                                $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
+                                return $tf?->isLpjSubmittedOrApproved() ?? false;
+                            })
+                            ->rules([
+                                fn($record = null): \Closure => function (string $attribute, $value, \Closure $fail) use ($record) {
+                                    if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
+                                        return;
                                     }
 
+                                    $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
+                                    if ($tf?->isLpjSubmittedOrApproved()) {
+                                        $fail('Tanggal/periode pelaksanaan ini tidak dapat dipilih karena LPJ telah disubmit atau selesai.');
+                                    }
+                                },
+                            ])
+                            ->helperText('Pilih tanggal/sesi pelaksanaan target pencairan ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.')
+                            ->default(function () {
+                                if ($this->ownerRecord?->id) {
                                     $today = Carbon::today();
-                                    $closest = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
-                                        ->get()
-                                        ->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
+                                    $allTf = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
+                                        ->with('approvalLpj')
+                                        ->orderBy('tanggal_mulai', 'asc')
+                                        ->orderBy('id', 'asc')
+                                        ->get();
+
+                                    $available = $allTf->reject(fn($item) => $item->isLpjSubmittedOrApproved());
+                                    $pool = $available->isNotEmpty() ? $available : $allTf;
+
+                                    $closest = $pool->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
                                         ->first();
                                     return $closest?->id;
                                 }
@@ -149,8 +171,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 $selectedOtherIds = collect($allRepeaterItems)
                                     ->pluck('id_anggaran')
                                     ->filter()
-                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
-                                    ->map(fn ($id) => (int) $id)
+                                    ->reject(fn($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn($id) => (int) $id)
                                     ->all();
 
                                 $batch = SisaBudgetHelper::getSisaBudgetUmumBatch($ownerId, $currentDetailId);
@@ -177,8 +199,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 $selectedOtherIds = collect($allRepeaterItems)
                                     ->pluck('id_anggaran')
                                     ->filter()
-                                    ->reject(fn ($id) => (string) $id === (string) $currentAnggaranId)
-                                    ->map(fn ($id) => (int) $id)
+                                    ->reject(fn($id) => (string) $id === (string) $currentAnggaranId)
+                                    ->map(fn($id) => (int) $id)
                                     ->all();
 
                                 return in_array((int) $value, $selectedOtherIds, true);
@@ -212,6 +234,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->moneyInput()
                             ->minValue(1)
                             ->required()
+                            ->helperText('Ajukan nominal sesuai kebutuhan yang akan diambil (tidak harus mengambil seluruh sisa budget).')
                             ->rules([
                                 fn(Get $get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get) {
                                     $idAnggaran = $get('id_anggaran');
@@ -228,7 +251,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 if (blank($state))
                                     return;
 
-                                $inputValue = (int) preg_replace('/[^0-9]/', '', $state);
+                                $inputValue = (float) str_replace(',', '', (string) $state);
                                 $idAnggaran = $get('id_anggaran');
 
                                 if ($idAnggaran) {
@@ -236,7 +259,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     $sisaBudget = SisaBudgetHelper::getSisaBudgetUmum($currentDetailId, $idAnggaran);
 
                                     if ($inputValue > $sisaBudget) {
-                                        $set('jumlah_pengajuan', max(0, (int) $sisaBudget));
+                                        $set('jumlah_pengajuan', max(0, $sisaBudget));
 
                                         Notification::make()
                                             ->warning()
@@ -245,8 +268,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                             ->send();
                                     }
                                 }
-                            })
-                            ->step(10000),
+                            }),
                     ])
                     ->columns(3)
                     ->addActionLabel('Tambah Item')
@@ -475,6 +497,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('keterangan_kebutuhan_anggaran')
+                    ->wrap()
                     ->multiLineFormat()
                     ->label('Kebutuhan budget')
                     ->searchable(),

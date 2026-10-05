@@ -184,6 +184,130 @@
             font-weight: 600;
         }
 
+        /* Budget Summary Cards */
+        .budget-summary-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .budget-summary-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 18px 20px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .budget-summary-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+        }
+
+        .budget-summary-card.card-total {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            border: none;
+            color: #ffffff;
+            box-shadow: 0 4px 15px rgba(79, 70, 229, 0.25);
+        }
+
+        .budget-summary-card.card-total:hover {
+            box-shadow: 0 8px 24px rgba(79, 70, 229, 0.35);
+        }
+
+        .budget-summary-card.card-spp {
+            background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+            border-left: 4px solid #10b981;
+        }
+
+        .budget-summary-card.card-bos {
+            background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);
+            border-left: 4px solid #f59e0b;
+        }
+
+        .budget-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .budget-card-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
+        }
+
+        .card-total .budget-card-title {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .budget-card-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            white-space: nowrap;
+        }
+
+        .budget-card-icon-pill {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        .card-spp .budget-card-icon-pill {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .card-bos .budget-card-icon-pill {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .budget-card-value {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 6px;
+            line-height: 1.2;
+        }
+
+        .card-total .budget-card-value {
+            color: #ffffff;
+            font-size: 24px;
+        }
+
+        .card-spp .budget-card-value {
+            color: #047857;
+        }
+
+        .card-bos .budget-card-value {
+            color: #b45309;
+        }
+
+        .budget-card-subtext {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .card-total .budget-card-subtext {
+            color: rgba(255, 255, 255, 0.85);
+        }
+
         /* Table Styles */
         .table-container {
             overflow-x: auto;
@@ -254,6 +378,10 @@
             .btn {
                 width: 100%;
             }
+
+            .budget-summary-container {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
@@ -321,6 +449,17 @@
                     </select>
                 </div>
                 <div class="form-group">
+                    <label for="budget_filter">Filter Sumber / Tipe Budget</label>
+                    <select name="budget_filter" id="budget_filter">
+                        <option value="exclude_all" {{ ($filterBudgetFilter ?? 'exclude_all') == 'exclude_all' ? 'selected' : '' }}>Hanya SPP (Default Scorecard)</option>
+                        <option value="exclude_bos" {{ ($filterBudgetFilter ?? '') == 'exclude_bos' ? 'selected' : '' }}>Kecualikan Dana BOS</option>
+                        <option value="exclude_investasi" {{ ($filterBudgetFilter ?? '') == 'exclude_investasi' ? 'selected' : '' }}>Kecualikan Project Investasi</option>
+                        <option value="show_all" {{ ($filterBudgetFilter ?? '') == 'show_all' ? 'selected' : '' }}>Tampilkan Semua (SPP, BOS & Investasi)</option>
+                        <option value="only_bos" {{ ($filterBudgetFilter ?? '') == 'only_bos' ? 'selected' : '' }}>Hanya Dana BOS</option>
+                        <option value="only_investasi" {{ ($filterBudgetFilter ?? '') == 'only_investasi' ? 'selected' : '' }}>Hanya Project Investasi</option>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label for="investasi">Tampilkan Investasi?</label>
                     <select name="investasi" id="investasi">
                         <option value="all" {{ $filterInvestasi == 'all' ? 'selected' : '' }}>Semua Project</option>
@@ -330,12 +469,12 @@
                 <div class="form-group">
                     <label for="budget_phase">Fase Budget</label>
                     <select name="budget_phase" id="budget_phase">
-                        <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget</option>
+                        <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget (Planning)</option>
                         <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Desain (Design)</option>
                         <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Perencanaan (Planning)</option>
                         <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Persiapan (Preparation)</option>
                         <option value="execution" {{ $filterBudgetPhase == 'execution' ? 'selected' : '' }}>Pelaksanaan (Execution)</option>
-                        <option value="realisasi" {{ $filterBudgetPhase == 'realisasi' ? 'selected' : '' }}>Realisasi (Reporting)</option>
+                        <option value="realisasi" {{ in_array($filterBudgetPhase, ['realisasi', 'reporting']) ? 'selected' : '' }}>Realisasi (Reporting)</option>
                     </select>
                 </div>
         </div>
@@ -376,15 +515,76 @@
         </form>
     </div>
 
+    @php
+    $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
+    $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id');
+
+    $userOrgIds = Auth::user()->organizationIds();
+    $filteredPrograms = !Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT'])
+        ? $programKerjas
+        : (!empty($userOrgIds) ? $programKerjas->whereIn('id_organization', $userOrgIds) : $programKerjas->where('id_organization', Auth::user()->id_organization));
+
+    $totalBudget = 0;
+    $totalSpp = 0;
+    $totalBos = 0;
+
+    foreach ($filteredPrograms as $item) {
+        if (isset($item->has_custom_budget) && $item->has_custom_budget) {
+            $totalAnggaranBaris = $item->custom_total_budget;
+            $valSpp = $item->custom_val_spp;
+            $valBos = $item->custom_val_bos;
+        } else {
+            $anggaran = $item->anggaranProgramKerja;
+            $totalAnggaranBaris = $anggaran ? $anggaran->sum('total_budget_line') : 0;
+            $valSpp = $anggaran ? $anggaran->filter(fn($a) => $a->id_sumber_dana == $idSpp || is_null($a->id_sumber_dana))->sum('total_budget_line') : 0;
+            $valBos = $anggaran ? $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line') : 0;
+        }
+
+        $totalBudget += $totalAnggaranBaris;
+        $totalSpp += $valSpp;
+        $totalBos += $valBos;
+    }
+
+    $displayUnit = !Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT'])
+        ? 'Semua Unit/Divisi'
+        : (Auth::user()->organization->nama_organization ?? 'Unit Terkait');
+    @endphp
+
     <!-- Preview Section -->
     <div class="preview-section">
         <div class="preview-header">
             <div class="preview-title">Preview Data</div>
-            @if (!Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT']))
-            <div class="data-count">{{ $programKerjas->count() }} Data</div>
-            @else
-            <div class="data-count">{{ $programKerjas->where('id_organization', Auth::user()->id_organization)->count() }} Data</div>
-            @endif
+            <div class="data-count">{{ $filteredPrograms->count() }} Data</div>
+        </div>
+
+        <!-- Informasi Total Budget (Dibawah Kalimat Preview Data) -->
+        <div class="budget-summary-container">
+            <div class="budget-summary-card card-total">
+                <div class="budget-card-header">
+                    <span class="budget-card-title">Total Budget Project</span>
+                    <span class="budget-card-badge">{{ $displayUnit }}</span>
+                </div>
+                <div class="budget-card-value">Rp {{ number_format($totalBudget, 0, ',', '.') }}</div>
+                <div class="budget-card-subtext">{{ $filteredPrograms->count() }} Project Terdata</div>
+            </div>
+
+            <div class="budget-summary-card card-spp">
+                <div class="budget-card-header">
+                    <span class="budget-card-title">SPP / Uang Kegiatan</span>
+                    <span class="budget-card-icon-pill">SPP</span>
+                </div>
+                <div class="budget-card-value">Rp {{ number_format($totalSpp, 0, ',', '.') }}</div>
+                <div class="budget-card-subtext">Alokasi SPP & Yayasan</div>
+            </div>
+
+            <div class="budget-summary-card card-bos">
+                <div class="budget-card-header">
+                    <span class="budget-card-title">Dana BOS</span>
+                    <span class="budget-card-icon-pill">BOS</span>
+                </div>
+                <div class="budget-card-value">Rp {{ number_format($totalBos, 0, ',', '.') }}</div>
+                <div class="budget-card-subtext">Alokasi Dana BOS Pemerintah</div>
+            </div>
         </div>
 
         <div class="table-container">
@@ -405,17 +605,6 @@
                 </thead>
                 <tbody>
                     @php
-                    $totalBudget = 0;
-                    $totalSpp = 0;
-                    $totalBos = 0;
-                    // Ambil ID sumber dana sekali saja di luar loop untuk efisiensi
-                    $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
-                    $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id'); // Sesuaikan stringnya
-
-                    $filteredPrograms = !Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT'])
-                    ? $programKerjas
-                    : $programKerjas->where('id_organization', Auth::user()->id_organization);
-
                     $no = 1;
                     @endphp
 
@@ -442,10 +631,6 @@
                             $valSpp = $anggaran->filter(fn($item) => $item->id_sumber_dana == $idSpp || is_null($item->id_sumber_dana))->sum('total_budget_line');
                             $valBos = $anggaran->where('id_sumber_dana', $idBos)->sum('total_budget_line');
                         }
-
-                        $totalBudget += $totalAnggaranBaris;
-                        $totalSpp += $valSpp;
-                        $totalBos += $valBos;
                         @endphp
 
                         <td>Rp {{ number_format($totalAnggaranBaris, 0, ',', '.') }}</td>

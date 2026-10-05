@@ -14,7 +14,9 @@
             <th colspan="9" style="text-align: center; font-style: italic;">FASE BUDGET: {{ strtoupper($filterBudgetPhase) }}</th>
         </tr>
         @endif
-        <tr></tr>
+        <tr>
+            <td colspan="9"></td>
+        </tr>
         <tr>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">No</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Unit / Divisi</th>
@@ -71,9 +73,11 @@
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $totalBos }}</td>
             <td colspan="3" style="border: 1px solid #000000;"></td>
         </tr>
-        <tr></tr>
         <tr>
-            <td colspan="9" style="font-weight: bold; font-size: 10pt;">Keterangan Sumber & Pengecualian Anggaran:</td>
+            <td colspan="9"></td>
+        </tr>
+        <tr>
+            <td colspan="9" style="font-weight: bold; font-size: 10pt;">Keterangan Sumber &amp; Pengecualian Anggaran:</td>
         </tr>
         <tr>
             <td colspan="9" style="font-size: 9pt;">- Fase Budget: {{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}</td>

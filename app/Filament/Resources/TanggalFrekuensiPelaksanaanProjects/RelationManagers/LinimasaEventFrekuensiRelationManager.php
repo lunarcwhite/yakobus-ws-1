@@ -4,6 +4,11 @@ namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationMan
 
 use App\Models\LinimasaEventFrekuensi;
 use App\Models\LinimasaProgramKerja;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPelaksanaan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiapan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -261,6 +266,18 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             ])
             ->recordUrl(null)
             ->headerActions([
+                Action::make('generate_pelaksanaan_tasks')
+                    ->label('Generate Linimasa Default Fase Pelaksanaan')
+                    ->icon('heroicon-m-clipboard-document-check')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Generate Linimasa Default Fase Pelaksanaan?')
+                    ->modalDescription('Sistem akan mengecek dan membuat tugas default pelaksanaan (Output Kunci, Rundown, Absensi, Tujuan) yang belum ada. Tugas yang sudah ada atau sudah selesai TIDAK akan diubah.')
+                    ->visible(fn() => blank($this->pageClass) || $this->pageClass === ViewPelaksanaan::class || $this->pageClass === ViewLpj::class)
+                    ->action(function () {
+                        $this->generateDefaultPelaksanaanLinimasa();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 Action::make('restore_additional_tasks')
                     ->label('Generate Linimasa Default Fase Persiapan')
                     ->icon('heroicon-m-arrow-path-rounded-square')
@@ -268,18 +285,18 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Generate Linimasa Default Fase Persiapan yang Terhapus?')
                     ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
-                    ->visible(fn() => $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                    ->visible(fn() => (blank($this->pageClass) || in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) && $this->getOwnerRecord()->linimasaProgramKerja()->exists())
                     ->action(function () {
                         $this->restoreDefaultLinimasa();
                     })
                     ->after(fn() => $this->dispatch('linimasaUpdated')),
                 Action::make('sync')
-                    ->label('Tarik data linimasa event fase persiapan')
+                    ->label('Tarik data linimasa event')
                     ->icon('heroicon-o-arrow-path')
                     ->color('info')
                     ->requiresConfirmation()
-                    ->modalHeading('Tarik data linimasa project fase persiapan?')
-                    ->hidden(fn() => $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                    ->modalHeading('Tarik data linimasa event?')
+                    ->hidden(fn() => (!blank($this->pageClass) && !in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) || $this->getOwnerRecord()->linimasaProgramKerja()->exists())
                     ->action(function () {
                         $this->syncLinimasa();
                     })
@@ -634,6 +651,150 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                 'slug' => "{$tanggalId}/persiapan?relation=rundown",
             ],
         ];
+    }
+
+    public function getDefaultPelaksanaanTasks(int $tanggalId, ?TanggalFrekuensiPelaksanaanProject $record = null): array
+    {
+        $tasks = [
+            [
+                'kegiatan' => 'Update Output Kunci',
+                'output' => 'Output kunci terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=output_kunci",
+            ],
+            [
+                'kegiatan' => 'Update Hasil Tujuan Event',
+                'output' => 'Hasil tujuan event terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=tujuan_event",
+            ],
+            [
+                'kegiatan' => 'Update realisasi rundown',
+                'output' => 'Realisasi rundown terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=realisasi_rundown",
+            ],
+        ];
+
+        // 1. Kehadiran Peserta
+        if (!$record || $record->sasaranPeserta()->exists() || $record->rincianPeserta()->exists()) {
+            $tasks[] = [
+                'kegiatan' => 'Update kehadiran peserta',
+                'output' => 'Daftar kehadiran peserta terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_peserta",
+            ];
+        }
+
+        // 2. Kehadiran Panitia
+        if (!$record || $record->aktorPanitia()->exists() || $record->panitiaEventPersiapan()->exists() || $record->panitiaEvent()->exists()) {
+            $tasks[] = [
+                'kegiatan' => 'Update kehadiran panitia',
+                'output' => 'Daftar kehadiran panitia terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_panitia",
+            ];
+        }
+
+        // 3. Kehadiran SDM
+        if (!$record || $record->aktorSdm()->exists() || $record->daftarSdmPersiapan()->exists() || $record->daftarSdmNonPanitia()->exists()) {
+            $tasks[] = [
+                'kegiatan' => 'Update kehadiran sdm',
+                'output' => 'Daftar kehadiran sdm terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_sdm",
+            ];
+        }
+
+        return $tasks;
+    }
+
+    public function generateDefaultPelaksanaanLinimasa(): int
+    {
+        $record = $this->getOwnerRecord();
+        $tanggalId = $record->id;
+        $employeeId = auth()->user()?->employee?->id ?? $record->id_employee;
+
+        if (!$employeeId) {
+            Notification::make()
+                ->title('Gagal: Data Employee tidak ditemukan')
+                ->danger()
+                ->send();
+            return 0;
+        }
+
+        if (auth()->user()?->employee?->id) {
+            app(\App\Services\CreateUserForEmployee::class)->execute(auth()->user()->employee->id, picLinimasa: true);
+        }
+
+        $pelaksanaanTasks = $this->getDefaultPelaksanaanTasks($tanggalId, $record);
+
+        $existingTasks = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+            ->where('input_phase', 'Implementation and Monitoring')
+            ->pluck('kegiatan')
+            ->toArray();
+
+        $tanggalMulai = $record->tanggal_mulai;
+        $tanggalSelesai = $record->tanggal_selesai;
+
+        $createdCount = 0;
+
+        foreach ($pelaksanaanTasks as $task) {
+            if (!in_array($task['kegiatan'], $existingTasks)) {
+                $status = 0;
+                $aktualSelesai = null;
+
+                // Deteksi otomatis jika data faktual ternyata sudah terisi sebelumnya
+                if ($task['kegiatan'] === 'Update Output Kunci') {
+                    $outputs = $record->outputKunciFrekuensiKegiatan()->get();
+                    if ($outputs->isNotEmpty() && $outputs->every(fn($item) => !empty($item->aktual))) {
+                        $status = 1;
+                        $aktualSelesai = now()->toDateString();
+                    }
+                } elseif ($task['kegiatan'] === 'Update Hasil Tujuan Event') {
+                    $tujuans = $record->tujuanEventFrekuensi()->get();
+                    if ($tujuans->isNotEmpty() && $tujuans->every(fn($item) => !empty($item->attachment))) {
+                        $status = 1;
+                        $aktualSelesai = now()->toDateString();
+                    }
+                } elseif ($task['kegiatan'] === 'Update kehadiran peserta') {
+                    if (!empty($record->bukti_kehadiran)) {
+                        $status = 1;
+                        $aktualSelesai = now()->toDateString();
+                    }
+                }
+
+                LinimasaEventFrekuensi::create([
+                    'kegiatan' => $task['kegiatan'],
+                    'id_tgl_frekuensi' => $tanggalId,
+                    'id_aktivitas_kunci' => null,
+                    'id_employee' => $record->id_employee ?? $employeeId,
+                    'rencana_mulai' => $tanggalMulai,
+                    'rencana_selesai' => $tanggalSelesai,
+                    'output' => $task['output'],
+                    'status' => $status,
+                    'aktual_selesai' => $aktualSelesai,
+                    'input_phase' => 'Implementation and Monitoring',
+                    'slug' => $task['slug'],
+                ]);
+
+                $createdCount++;
+            }
+        }
+
+        if ($createdCount > 0) {
+            Notification::make()
+                ->title("Berhasil meng-generate {$createdCount} linimasa default pelaksanaan.")
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Semua linimasa default pelaksanaan sudah ada.')
+                ->info()
+                ->send();
+        }
+
+        return $createdCount;
     }
 
     private function getDaysLeftForRecord($record): ?int

@@ -8,6 +8,7 @@ use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiP
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\BiWeeklyDates;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -24,21 +25,47 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use App\Traits\HasLoadAllDataAction;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\LinimasaEventFrekuensiRelationManager;
 
 class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
 {
     use HasLoadAllDataAction;
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
-    protected int $idEvent;
-    protected int $id;
+    public ?string $activeRelationManager = null;
+    protected ?int $idEvent = null;
+    protected ?int $id = null;
 
     protected $listeners = [
         'dataUpdated' => 'refreshData',
+        'linimasaUpdated' => 'refreshData',
     ];
 
     public function refreshData()
     {
         $this->record->refresh();
+        $this->record->load('linimasaProgramKerja');
+    }
+
+    public function getAllRelationManagers(): array
+    {
+        return [
+            'linimasa' => LinimasaEventFrekuensiRelationManager::class,
+        ];
+    }
+
+    public function hasCombinedRelationManagerTabsWithContent(): bool
+    {
+        return true;
+    }
+
+    public function getContentTabLabel(): ?string
+    {
+        return 'Perencanaan Event';
+    }
+
+    public function getContentTabIcon(): ?string
+    {
+        return 'heroicon-m-document-text';
     }
 
     public function getBreadcrumbs(): array
@@ -50,8 +77,8 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
     {
         $record = parent::getRecord();
 
-        $this->idEvent = $record->id_tanggal_pelaksanaan_kegiatan;
-        $this->id = $record->id;
+        $this->idEvent = $record->id_tanggal_pelaksanaan_kegiatan ? (int) $record->id_tanggal_pelaksanaan_kegiatan : null;
+        $this->id = $record->id ? (int) $record->id : null;
 
         $record->syncOriginal();
 
@@ -69,21 +96,24 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 }),
 
             Action::make('status_indicator')
-                ->label(function (Model $record) {
+                ->label(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
                     $status = $record->status_perencanaan;
                     if ($status instanceof \App\Enums\StatusPerencanaan) {
                         return 'Status Perencanaan: ' . $status->getLabel();
                     }
                     return 'Status Perencanaan: Belum Diajukan';
                 })
-                ->color(function (Model $record) {
+                ->color(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
                     $status = $record->status_perencanaan;
                     if ($status instanceof \App\Enums\StatusPerencanaan) {
                         return $status->getColor();
                     }
                     return 'gray';
                 })
-                ->icon(function (Model $record) {
+                ->icon(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
                     $status = $record->status_perencanaan;
                     if ($status === \App\Enums\StatusPerencanaan::APPROVED) {
                         return 'heroicon-m-check-circle';
@@ -136,13 +166,74 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             'aktorSdmBukanPanitia' => ['nama'],
                         ],
                     ],
+                    // 6. Linimasa Event Relation
+                    'linimasaProgramKerja' => [
+                        'id_aktivitas_kunci',
+                        'id_employee',
+                        'rencana_mulai',
+                        'rencana_selesai',
+                        'kegiatan',
+                        'output',
+                        'status',
+                        'input_phase',
+                        'slug',
+                    ],
                 ],
                 relasi: null, // Boleh diisi null atau string/array relasi jika ingin memfilter opsi dropdown source event
                 doesntHaveIdProgramKerja: true,
                 foreignKeyMappings: [
                     'id_daftar_materi' => 'daftarMateri'
                 ]
-            )->visible(fn(Model $record) => ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible()),
+            )->visible(function (?Model $record = null) {
+                $record = $record ?? $this->getRecord();
+                return ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible();
+            }),
+
+            ActionGroup::make([
+                Action::make('ubah_tanggal')
+                    ->label('Ubah Tanggal & Waktu')
+                    ->icon('heroicon-m-calendar')
+                    ->url(fn(?Model $record = null) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('edit', ['record' => $record ?? $this->getRecord()])),
+
+                Action::make('ubah_panitia')
+                    ->label('Ubah Panitia')
+                    ->icon('heroicon-m-user-group')
+                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists() ?? false)
+                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editPanitia', ['record' => ($record ?? $this->getRecord())->id])),
+
+                Action::make('ubah_materi')
+                    ->label('Ubah Daftar Materi')
+                    ->icon('heroicon-m-document-text')
+                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists() ?? false)
+                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarMateri', ['record' => ($record ?? $this->getRecord())->id])),
+
+                Action::make('ubah_sdm')
+                    ->label('Ubah SDM Non Panitia')
+                    ->icon('heroicon-m-users')
+                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists() ?? false)
+                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editSdmNonPanitia', ['record' => ($record ?? $this->getRecord())->id])),
+
+                Action::make('ubah_kebutuhan')
+                    ->label('Ubah Kebutuhan / Sarpras')
+                    ->icon('heroicon-m-cube')
+                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists() ?? false)
+                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarKebutuhan', ['record' => ($record ?? $this->getRecord())->id])),
+
+                Action::make('ubah_rundown')
+                    ->label('Ubah Rundown Acara')
+                    ->icon('heroicon-m-clock')
+                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists() ?? false)
+                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editRundown', ['record' => ($record ?? $this->getRecord())->id])),
+            ])
+                ->label('Ubah Perencanaan')
+                ->icon('heroicon-m-pencil-square')
+                ->color('warning')
+                ->button()
+                ->visible(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    return auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED);
+                }),
+
             Action::make('submit_perencanaan')
                 ->label('Submit Perencanaan')
                 ->color('success')
@@ -150,7 +241,8 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 ->requiresConfirmation()
                 ->modalHeading('Submit Perencanaan Event?')
                 ->modalDescription('Pastikan semua data perencanaan (Panitia, Materi, Kebutuhan, Rundown) sudah lengkap sebelum melakukan submit.')
-                ->action(function (Model $record) {
+                ->action(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
                     $record->update([
                         'status_perencanaan' => \App\Enums\StatusPerencanaan::SUBMITTED,
                         'submitted_at' => now(),
@@ -161,14 +253,16 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                         ->success()
                         ->send();
                 })
-                ->disabled(function (Model $record) {
+                ->disabled(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
                     $proposal = $record->tanggalPelaksanaanKegiatan?->approvalProposal;
                     if (!$proposal) {
                         return true;
                     }
                     return !$proposal->status_approved?->isReadyForPersiapan();
                 })
-                ->tooltip(function (Model $record) {
+                ->tooltip(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
                     $proposal = $record->tanggalPelaksanaanKegiatan?->approvalProposal;
                     if (!$proposal) {
                         return 'Proposal event belum dibuat / diajukan.';
@@ -179,14 +273,18 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                     return 'Submit Perencanaan';
                 })
                 ->hidden(fn() => !auth()->user()->hasRole(['PIC', 'PIC_EVENT']))
-                ->visible(fn(Model $record) => ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible()),
+                ->visible(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    return ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible();
+                }),
 
             Action::make('approve_perencanaan')
                 ->label('Approve Perencanaan')
                 ->color('success')
                 ->icon('heroicon-m-check-circle')
                 ->requiresConfirmation()
-                ->action(function (Model $record) {
+                ->action(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
                     $record->update([
                         'status_perencanaan' => \App\Enums\StatusPerencanaan::APPROVED,
                     ]);
@@ -198,7 +296,10 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                         ->success()
                         ->send();
                 })
-                ->visible(fn(Model $record) => auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible()),
+                ->visible(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    return auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible();
+                }),
 
             Action::make('reject_perencanaan')
                 ->label('Reject Perencanaan')
@@ -210,7 +311,8 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                         ->required(),
                 ])
                 ->modalHeading('Reject Perencanaan?')
-                ->action(function (Model $record, array $data) {
+                ->action(function (?Model $record = null, array $data = []) {
+                    $record = $record ?? $this->getRecord();
                     $record->update([
                         'status_perencanaan' => \App\Enums\StatusPerencanaan::REJECTED,
                     ]);
@@ -225,7 +327,10 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                         ->danger()
                         ->send();
                 })
-                ->visible(fn(Model $record) => auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible()),
+                ->visible(function (?Model $record = null) {
+                    $record = $record ?? $this->getRecord();
+                    return auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible();
+                }),
         ];
     }
 
@@ -413,14 +518,14 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists())
-                            ->icon($statusPanitia['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->panitiaEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('panitia_state')
-                                    ->heading($statusPanitia['data'])
-                                    ->description($statusPanitia['is_found'] ? 'Data kepanitiaan sudah dikonfigurasi.' : 'Mulai dengan menambahkan data panitia baru.')
-                                    ->icon($statusPanitia['icon'])
-                                    ->visible(fn() => ! $statusPanitia['is_found'])
+                                    ->heading(fn(Model $record) => $record->panitiaEvent()->exists() ? 'Terdata' : 'Belum terdata')
+                                    ->description(fn(Model $record) => $record->panitiaEvent()->exists() ? 'Data kepanitiaan sudah dikonfigurasi.' : 'Mulai dengan menambahkan data panitia baru.')
+                                    ->icon(fn(Model $record) => $record->panitiaEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->visible(fn(Model $record) => ! $record->panitiaEvent()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
                                             'actionPanitia',
@@ -430,14 +535,13 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                     ]),
                                 Section::make('Informasi Panitia')
                                     ->collapsible()
-
-                                    ->visible(fn() => $statusPanitia['is_found'])
+                                    ->visible(fn(Model $record) => $record->panitiaEvent()->exists())
                                     ->description('Daftar kepanitiaan berdasarkan tanggal pelaksanaan event.')
                                     ->headerActions([
                                         Action::make('edit_panitia')
                                             ->label('Edit Kepanitiaan')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(fn($record) => $record->panitiaEvent()->exists() && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
+                                            ->visible(fn($record) => $record->panitiaEvent()->exists() && auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
                                             ->url(route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editPanitia', ['record' => $id])),
                                         EventPlanningHelper::catatanAction('add_notes_panitia', FasePerencanaan::DAFTAR_PANITIA, 'Catatan panitia event'),
                                     ])
@@ -454,7 +558,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                                     RepeatableEntry::make('aktorPanitiaProgramKerja')
                                                         ->label('Anggota Tim')
                                                         ->schema([
-                                                            TextEntry::make('employee.nama')
+                                                             TextEntry::make('employee.nama')
                                                                 ->hiddenLabel()
                                                                 ->icon('heroicon-m-user'),
                                                         ])->grid(1)->columnSpan(1),
@@ -478,14 +582,14 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists())
-                            ->icon($statusMateri['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->daftarMateri()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('materi_state')
-                                    ->heading($statusMateri['data'])
-                                    ->description($statusMateri['is_found'] ? 'Data materi sudah tersedia.' : 'Belum ada materi untuk event ini.')
-                                    ->icon($statusMateri['icon'])
-                                    ->visible(fn() => ! $statusMateri['is_found'])
+                                    ->heading(fn(Model $record) => $record->daftarMateri()->exists() ? 'Terdata' : 'Belum terdata')
+                                    ->description(fn(Model $record) => $record->daftarMateri()->exists() ? 'Data materi sudah tersedia.' : 'Belum ada materi untuk event ini.')
+                                    ->icon(fn(Model $record) => $record->daftarMateri()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->visible(fn(Model $record) => ! $record->daftarMateri()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
                                             'actionMateri',
@@ -494,7 +598,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                         ),
                                     ]),
                                 Section::make('Informasi materi event')
-                                    ->visible(fn() => $statusMateri['is_found'])
+                                    ->visible(fn(Model $record) => $record->daftarMateri()->exists())
                                     ->collapsible()
 
                                     ->description('Daftar materi event.')
@@ -502,7 +606,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                         Action::make('edit_materi')
                                             ->label('Edit Materi')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(fn($record) => $record->daftarMateri()->exists() && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
+                                            ->visible(fn($record) => $record->daftarMateri()->exists() && auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
                                             ->url(route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarMateri', ['record' => $id])),
                                         EventPlanningHelper::catatanAction('add_notes_materi', FasePerencanaan::DAFTAR_MATERI, 'Catatan materi event'),
                                     ])
@@ -528,14 +632,14 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists())
-                            ->icon($statusSdm['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('sdm_state')
-                                    ->heading($statusSdm['data'])
-                                    ->description($statusSdm['is_found'] ? 'Data SDM non panitia sudah dikonfigurasi.' : 'Mulai dengan menambahkan data SDM non panitia.')
-                                    ->icon($statusSdm['icon'])
-                                    ->visible(fn() => ! $statusSdm['is_found'])
+                                    ->heading(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'Terdata' : 'Belum terdata')
+                                    ->description(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'Data SDM non panitia sudah dikonfigurasi.' : 'Mulai dengan menambahkan data SDM non panitia.')
+                                    ->icon(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->visible(fn(Model $record) => ! $record->daftarSdmNonPanitia()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
                                             'actionSdm',
@@ -546,13 +650,13 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                 Section::make('Informasi SDM Non Panitia')
                                     ->collapsible()
 
-                                    ->visible(fn() => $statusSdm['is_found'])
+                                    ->visible(fn(Model $record) => $record->daftarSdmNonPanitia()->exists())
                                     ->description('Daftar SDM non panitia berdasarkan tanggal pelaksanaan event.')
                                     ->headerActions([
                                         Action::make('edit_sdm')
                                             ->label('Edit SDM')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(fn($record) => $record->daftarSdmNonPanitia()->exists() && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
+                                            ->visible(fn($record) => $record->daftarSdmNonPanitia()->exists() && auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
                                             ->url(route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editSdmNonPanitia', ['record' => $id])),
                                         EventPlanningHelper::catatanAction('add_notes_sdm', FasePerencanaan::DAFTAR_SDM, 'Catatan daftar SDM non panitia event'),
                                     ])
@@ -593,14 +697,14 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists())
-                            ->icon($statusKebutuhan['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('kebutuhan_state')
-                                    ->heading($statusKebutuhan['data'])
-                                    ->description($statusKebutuhan['is_found'] ? 'Data kebutuhan event sudah dikonfigurasi.' : 'Mulai dengan menambahkan data kebutuhan event.')
-                                    ->icon($statusKebutuhan['icon'])
-                                    ->visible(fn() => ! $statusKebutuhan['is_found'])
+                                    ->heading(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'Terdata' : 'Belum terdata')
+                                    ->description(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'Data kebutuhan event sudah dikonfigurasi.' : 'Mulai dengan menambahkan data kebutuhan event.')
+                                    ->icon(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->visible(fn(Model $record) => ! $record->kebutuhanEvent()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
                                             'actionKebutuhan',
@@ -609,7 +713,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                         ),
                                     ]),
                                 Section::make('Informasi Kebutuhan Event')
-                                    ->visible(fn() => $statusKebutuhan['is_found'])
+                                    ->visible(fn(Model $record) => $record->kebutuhanEvent()->exists())
                                     ->description('Rincian daftar kebutuhan yang diperlukan untuk event ini.')
                                     ->collapsible()
 
@@ -617,7 +721,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                         Action::make('edit_kebutuhan')
                                             ->label('Edit kebutuhan event')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(fn($record) => $record->kebutuhanEvent()->exists() && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
+                                            ->visible(fn($record) => $record->kebutuhanEvent()->exists() && auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
                                             ->url(route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarKebutuhan', ['record' => $id])),
                                         EventPlanningHelper::catatanAction('add_notes_kebutuhan', FasePerencanaan::DAFTAR_KEBUTUHAN, 'Catatan kebutuhan event'),
                                     ])
@@ -669,14 +773,14 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists())
-                            ->icon($statusRundown['is_found'] ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->rundownEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('rundown_state')
-                                    ->heading($statusRundown['data'])
-                                    ->description($statusRundown['is_found'] ? 'Data rundown sudah dikonfigurasi.' : 'Mulai dengan menambahkan rundown.')
-                                    ->icon($statusRundown['icon'])
-                                    ->visible(fn() => ! $statusRundown['is_found'])
+                                    ->heading(fn(Model $record) => $record->rundownEvent()->exists() ? 'Terdata' : 'Belum terdata')
+                                    ->description(fn(Model $record) => $record->rundownEvent()->exists() ? 'Data rundown sudah dikonfigurasi.' : 'Mulai dengan menambahkan rundown.')
+                                    ->icon(fn(Model $record) => $record->rundownEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->visible(fn(Model $record) => ! $record->rundownEvent()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
                                             'actionRundown',
@@ -685,7 +789,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                         ),
                                     ]),
                                 Section::make('Informasi Event Rundown')
-                                    ->visible(fn() => $statusRundown['is_found'])
+                                    ->visible(fn(Model $record) => $record->rundownEvent()->exists())
                                     ->collapsible()
 
                                     ->contained()
@@ -694,7 +798,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                         Action::make('edit_rundown')
                                             ->label('Edit Rundown')
                                             ->icon('heroicon-m-pencil-square')
-                                            ->visible(fn($record) => $record->rundownEvent()->exists() && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
+                                            ->visible(fn($record) => $record->rundownEvent()->exists() && auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED))
                                             ->url(route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editRundown', ['record' => $id])),
                                         EventPlanningHelper::catatanAction('add_notes_rundown', FasePerencanaan::DAFTAR_RUNDOWN, 'Catatan rundown event'),
                                     ])

@@ -8,8 +8,6 @@ use App\Filament\Widgets\Anggaran\AnggaranPerKategoriChart;
 use App\Filament\Widgets\Anggaran\MonitoringBudget;
 use App\Filament\Widgets\Anggaran\BudgetStatsOverview;
 use App\Filament\Widgets\Anggaran\SumberDanaDonutChart;
-use App\Filament\Widgets\Anggaran\TopProjectsChart;
-use App\Filament\Widgets\Anggaran\BudgetHealthAlerts;
 use App\Enums\StatusApproval;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -77,8 +75,8 @@ class DashboardAnggaran extends Page
                         ->schema([
                             Select::make('tahun_pelajaran')
                                 ->label('Tahun Pelajaran')
-                                ->options(fn () => \App\Models\TahunPelajaran::withoutGlobalScopes()->orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id'))
-                                ->default(fn () => (string) \App\Models\TahunPelajaran::currentId())
+                                ->options(fn() => \App\Models\TahunPelajaran::withoutGlobalScopes()->orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id'))
+                                ->default(fn() => (string) \App\Models\TahunPelajaran::currentId())
                                 ->selectablePlaceholder(false)
                                 ->live(),
                             Select::make('budget_filter')
@@ -170,8 +168,6 @@ class DashboardAnggaran extends Page
             AnggaranPerBulanChart::class,
             AnggaranPerKategoriChart::class,
             SumberDanaDonutChart::class,
-            TopProjectsChart::class,
-            BudgetHealthAlerts::class,
             MonitoringBudget::class
         ];
     }

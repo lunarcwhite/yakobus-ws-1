@@ -147,8 +147,8 @@ class EventPlanningHelper
      */
     public static function canEdit(TanggalPelaksanaanKegiatan $record): bool
     {
-        // 1. Cek Role: Jika bukan PIC, langsung sembunyikan (return false)
-        if (! auth()->user()->hasRole('PIC')) {
+        // 1. Cek Role: PIC, PIC_EVENT, atau SUPER_ADMIN
+        if (! auth()->user()->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN'])) {
             return false;
         }
 
@@ -337,5 +337,99 @@ class EventPlanningHelper
         }
 
         return $filter;
+    }
+
+    /**
+     * Membangun daftar opsi event sumber untuk penarikan data perencanaan (Opsi 3).
+     * Hanya mengambil event yang perencanaannya sudah disetujui (Approved),
+     * disertai label tanggal pelaksanaan dan status penyelesaian (Approved / Selesai LPJ).
+     *
+     * @param Model|null $record Record context form saat ini (bisa TanggalPelaksanaanKegiatan atau TanggalFrekuensiPelaksanaanProject)
+     * @param string $sourceModel Nama kelas model sumber data (biasanya TanggalPelaksanaanKegiatan::class)
+     * @param string $labelField Nama kolom yang dijadikan dasar nama event (default: 'nama_kegiatan')
+     * @param string $programField Nama foreign key program kerja (default: 'id_program_kerja')
+     * @param array|string|null $relasi Relasi prasyarat (whereHas)
+     * @param bool $doesntHaveIdProgramKerja True jika record saat ini adalah child/frekuensi yang tidak memiliki id_program_kerja langsung
+     * @return array<int|string, string>
+     */
+    public static function getSourceEventOptions(
+        ?Model $record,
+        string $sourceModel,
+        string $labelField = 'nama_kegiatan',
+        string $programField = 'id_program_kerja',
+        array|string|null $relasi = null,
+        bool $doesntHaveIdProgramKerja = false
+    ): array {
+        if (!$record) {
+            return [];
+        }
+
+        $query = $sourceModel::query();
+
+        // 1. Filter Program Kerja & Hindari Self-Reference
+        if ($doesntHaveIdProgramKerja) {
+            $programKerjaId = $record->tanggalPelaksanaanKegiatan?->{$programField};
+            if (!$programKerjaId) {
+                return [];
+            }
+            $query->where($programField, $programKerjaId);
+        } else {
+            $programKerjaId = $record->{$programField} ?? null;
+            if (!$programKerjaId) {
+                return [];
+            }
+            $query->where($programField, $programKerjaId)
+                ->where('id', '!=', $record->id);
+        }
+
+        // 2. Filter relasi prasyarat (jika ada)
+        if ($relasi) {
+            foreach ((array) $relasi as $r) {
+                $query->whereHas($r);
+            }
+        }
+
+        // 3. Filter Opsi 3: Hanya ambil perencanaan yang sudah APPROVED
+        if ($sourceModel === TanggalPelaksanaanKegiatan::class || is_subclass_of($sourceModel, TanggalPelaksanaanKegiatan::class)) {
+            $query->whereHas('tanggalFrekuensiPelaksanaanProject', function ($q) {
+                $q->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED);
+            });
+        } elseif (in_array('status_perencanaan', (new $sourceModel)->getFillable(), true)) {
+            $query->where('status_perencanaan', \App\Enums\StatusPerencanaan::APPROVED);
+        }
+
+        // 4. Eager load relasi frekuensi untuk formatting label
+        if (method_exists($sourceModel, 'tanggalFrekuensiPelaksanaanProject')) {
+            $query->with('tanggalFrekuensiPelaksanaanProject');
+        }
+
+        // 5. Bangun map opsi dropdown: Nama Event - Tanggal (Status)
+        return $query->get()->mapWithKeys(function ($item) use ($labelField) {
+            $nama = $item->{$labelField} ?? $item->nama_kegiatan ?? 'Event';
+
+            // Rentang Tanggal
+            $tglRange = null;
+            if (!empty($item->tanggal_mulai_kegiatan) && !empty($item->tanggal_selesai_kegiatan)) {
+                $tglRange = \App\Utils\Formater\FormatRangeTanggal::format($item->tanggal_mulai_kegiatan, $item->tanggal_selesai_kegiatan, false);
+            } elseif (!empty($item->tanggal_mulai) && !empty($item->tanggal_selesai)) {
+                $tglRange = \App\Utils\Formater\FormatRangeTanggal::format($item->tanggal_mulai, $item->tanggal_selesai, false);
+            }
+
+            // Status LPJ / Approved
+            $hasLpj = false;
+            if ($item->relationLoaded('tanggalFrekuensiPelaksanaanProject')) {
+                $hasLpj = $item->tanggalFrekuensiPelaksanaanProject->contains(fn($f) => $f->lpj_submitted_at !== null);
+            } elseif (isset($item->lpj_submitted_at)) {
+                $hasLpj = $item->lpj_submitted_at !== null;
+            }
+
+            $statusText = $hasLpj ? 'Approved / Selesai LPJ' : 'Approved';
+
+            $fullLabel = $tglRange
+                ? "{$nama} - {$tglRange} ({$statusText})"
+                : "{$nama} ({$statusText})";
+
+            return [$item->id => $fullLabel];
+        })->toArray();
     }
 }

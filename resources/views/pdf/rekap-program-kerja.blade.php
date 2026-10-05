@@ -291,6 +291,58 @@
         </tbody>
     </table>
 
+    @if(isset($totalCashIn) || isset($totalDefisit) || isset($unitHonors))
+    <div style="margin-top: 12px; margin-bottom: 15px; page-break-inside: avoid; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background-color: #f8fafc;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 8pt;">
+            <tr>
+                <td style="font-weight: bold; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; text-transform: uppercase;" colspan="2">
+                    Rekonsiliasi Arus Kas & Sisa Anggaran (Sinkron Dashboard Scorecard)
+                </td>
+            </tr>
+            <tr>
+                <td style="padding-top: 4px; width: 70%;">Subtotal Anggaran Project ({{ strtoupper($filterBudgetPhase ?? 'PLANNING') }}):</td>
+                <td style="padding-top: 4px; text-align: right; font-weight: 600;">Rp {{ number_format($totalBudget, 0, ',', '.') }}</td>
+            </tr>
+            @if(($unitHonors ?? 0) > 0)
+            <tr>
+                <td style="padding-top: 2px;">Honorarium Terpusat Unit (Bina Prestasi & Pendalaman Materi):</td>
+                <td style="padding-top: 2px; text-align: right; font-weight: 600;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</td>
+            </tr>
+            @endif
+            @if(($totalCashIn ?? 0) > 0)
+            <tr>
+                <td style="padding-top: 2px;">Total Pengembalian Dana (Cash In):</td>
+                <td style="padding-top: 2px; text-align: right; color: #16a34a; font-weight: 600;">- Rp {{ number_format($totalCashIn, 0, ',', '.') }}</td>
+            </tr>
+            @endif
+            @if(($totalDefisit ?? 0) > 0)
+            <tr>
+                <td style="padding-top: 2px;">Total Penggantian Defisit (LPJ):</td>
+                <td style="padding-top: 2px; text-align: right; color: #dc2626; font-weight: 600;">+ Rp {{ number_format($totalDefisit, 0, ',', '.') }}</td>
+            </tr>
+            @endif
+            <tr style="border-top: 1px solid #cbd5e1;">
+                <td style="padding-top: 4px; font-weight: bold;">
+                    @if(($filterBudgetPhase ?? 'all') === 'preparation')
+                        Total Dana Dicairkan Bersih (Disbursed Net):
+                    @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
+                        Total Realisasi Bersih (Reporting Net):
+                    @else
+                        Sisa Budget Tersedia (Alokasi Planning - Net Disbursed):
+                    @endif
+                </td>
+                <td style="padding-top: 4px; text-align: right; font-weight: bold; font-size: 8.5pt;">
+                    @if(in_array(($filterBudgetPhase ?? 'all'), ['preparation', 'realisasi', 'reporting']))
+                        Rp {{ number_format($danaKeluarBersih ?? max(0, $totalBudget + ($unitHonors ?? 0) - ($totalCashIn ?? 0) + ($totalDefisit ?? 0)), 0, ',', '.') }}
+                    @else
+                        Rp {{ number_format(max(0, $totalBudget - ($danaKeluarBersih ?? 0)), 0, ',', '.') }}
+                    @endif
+                </td>
+            </tr>
+        </table>
+    </div>
+    @endif
+
     <div class="signature-container">
         <p class="signature-date">Jakarta, {{ now()->translatedFormat('d F Y') }}</p>
         <table class="signature-table">
@@ -322,22 +374,37 @@
     <div style="margin-top: 30px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; font-size: 7.5pt; color: #475569; page-break-inside: avoid;">
         <strong style="display: block; font-size: 8pt; margin-bottom: 6px; text-transform: uppercase; color: #1e293b;">Keterangan Sumber & Pengecualian Anggaran:</strong>
         <ul style="list-style-type: disc; margin-left: 15px; line-height: 1.4;">
-            <li><strong>Sumber Anggaran (Fase: {{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}):</strong> 
+            <li><strong>Filter Sumber Dana / Kategori:</strong> 
+                @php
+                    $bfLabels = [
+                        'exclude_all' => 'Hanya SPP (Default Scorecard)',
+                        'exclude_bos' => 'Kecualikan Dana BOS',
+                        'exclude_investasi' => 'Kecualikan Project Investasi',
+                        'show_all' => 'Semua Sumber Dana (SPP, BOS & Investasi)',
+                        'only_bos' => 'Hanya Dana BOS',
+                        'only_investasi' => 'Hanya Project Investasi',
+                    ];
+                @endphp
+                {{ $bfLabels[$filterBudgetFilter ?? 'exclude_all'] ?? 'Hanya SPP' }}
+            </li>
+            <li><strong>Fase Budget ({{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}):</strong> 
                 @if(($filterBudgetPhase ?? 'all') === 'all')
-                    Anggaran diambil dari data aktif saat ini (tabel <code>anggaran_program_kerja</code>).
+                    Anggaran aktif saat ini (Perencanaan Planning).
                 @elseif($filterBudgetPhase === 'design')
-                    Anggaran diambil dari data backup awal fase desain (tabel <code>update_anggaran_program_kerja</code>) atau otomatis menggunakan data aktif jika backup kosong.
+                    Anggaran awal fase desain (snapshot <code>update_anggaran_program_kerja</code>) termasuk komitmen yang dihapus saat planning.
                 @elseif($filterBudgetPhase === 'planning')
-                    Anggaran diambil dari perencanaan aktif (tabel <code>anggaran_program_kerja</code>).
+                    Alokasi rencana anggaran yang dikunci (Planning).
+                @elseif($filterBudgetPhase === 'preparation')
+                    Total dana dicairkan disetujui Finance (Pencairan operasional & Honorarium kegiatan).
+                @elseif(in_array($filterBudgetPhase, ['realisasi', 'reporting']))
+                    Total realisasi LPJ disetujui Finance beserta honorarium kegiatan.
                 @elseif($filterBudgetPhase === 'execution')
-                    Anggaran dihitung berdasarkan pengeluaran/penggunaan dana (tabel <code>penggunaan_anggaran</code>).
-                @elseif($filterBudgetPhase === 'realisasi')
-                    Anggaran dihitung berdasarkan laporan realisasi akhir (tabel <code>realisasi_anggaran</code>).
+                    Anggaran penggunaan dana (Pelaksanaan).
                 @endif
             </li>
             <li><strong>SPP / Uang Kegiatan:</strong> Menghitung baris anggaran bersumber dana 'spp' serta baris anggaran tanpa sumber dana (null) sebagai default internal.</li>
             <li><strong>Dana BOS:</strong> Menghitung baris anggaran bersumber dana dengan slug 'bos'.</li>
-            <li><strong>Pengecualian:</strong> Project yang telah dihapus (deleted) tidak dihitung. @if(($filterInvestasi ?? 'all') === 'non-investasi') Project kategori investasi dikecualikan dari rekap ini. @endif</li>
+            <li><strong>Pengecualian:</strong> Project yang telah dihapus (deleted) tidak dihitung.</li>
         </ul>
     </div>
 

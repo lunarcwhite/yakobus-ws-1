@@ -28,24 +28,15 @@ trait HasLoadNestedDataAction
             ->schema([
                 Select::make('source_event')
                     ->label('Pilih Data Sumber')
-                    ->options(function ($record) use ($sourceModel, $labelField, $programField, $relasi, $doesntHaveIdProgramKerja) {
-                        $query = $sourceModel::query();
-
-                        if ($doesntHaveIdProgramKerja) {
-                            $query->where($programField, $record->tanggalPelaksanaanKegiatan->id_program_kerja);
-                        } else {
-                            $query->where($programField, $record->{$programField})
-                                ->where('id', '!=', $record->id);
-                        }
-
-                        if ($relasi) {
-                            foreach ((array) $relasi as $r) {
-                                $query->whereHas($r);
-                            }
-                        }
-
-                        return $query->pluck($labelField, 'id');
-                    })
+                    ->options(fn($record) => \App\Utils\Event\EventPlanningHelper::getSourceEventOptions(
+                        record: $record,
+                        sourceModel: $sourceModel,
+                        labelField: $labelField,
+                        programField: $programField,
+                        relasi: $relasi,
+                        doesntHaveIdProgramKerja: $doesntHaveIdProgramKerja
+                    ))
+                    ->preload()
                     ->required()
             ])
             ->action(function (array $data, $livewire) use ($sourceModel, $relations, $nullifyFields) {

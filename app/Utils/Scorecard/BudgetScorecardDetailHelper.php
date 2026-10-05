@@ -84,13 +84,22 @@ class BudgetScorecardDetailHelper
         $danaKeluarBersih = max(0.0, $totalPersiapan - $totalCashIn + $totalDefisit);
         $sisa = max(0.0, $totalRencana - $danaKeluarBersih);
 
-        $buildPdfUrl = function (?string $phase = null) use ($orgId) {
+        $buildPdfUrl = function (?string $phase = null) use ($orgId, $tahunPelajaran, $currentFilter, $statusApproval) {
             $params = [];
             if (filled($phase)) {
                 $params['budget_phase'] = $phase;
             }
             if (filled($orgId) && $orgId !== 'all') {
                 $params['organization'] = $orgId;
+            }
+            if (filled($tahunPelajaran)) {
+                $params['tahun_ajaran'] = $tahunPelajaran;
+            }
+            if (filled($currentFilter)) {
+                $params['budget_filter'] = $currentFilter;
+            }
+            if (filled($statusApproval)) {
+                $params['status_approval'] = $statusApproval;
             }
             return route('program-kerja.cetak-rekap', $params);
         };

@@ -709,6 +709,10 @@ class BudgetStat
             return collect();
         }
 
+        if (!\Illuminate\Support\Facades\Schema::hasTable('pengajuan_honors')) {
+            return collect();
+        }
+
         $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
 
         $sources = [

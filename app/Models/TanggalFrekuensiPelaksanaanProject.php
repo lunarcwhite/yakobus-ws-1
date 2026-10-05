@@ -353,6 +353,49 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         return $this->hasOne(ApprovalLpj::class, 'id_tgl_frekuensi');
     }
 
+    public function isLpjSubmittedOrApproved(): bool
+    {
+        $hasApprovalLpjTable = \Illuminate\Support\Facades\Schema::hasTable('approval_lpj');
+
+        $parent = $this->relationLoaded('tanggalPelaksanaanKegiatan') ? $this->tanggalPelaksanaanKegiatan : $this->tanggalPelaksanaanKegiatan()->first();
+        $frekuensi = StatusFrekuensi::fromValue($parent?->frekuensi);
+        if ($frekuensi?->isSingleTanggal() && $parent?->id) {
+            $submittedSibling = $parent->relationLoaded('tanggalFrekuensiPelaksanaanProject')
+                ? $parent->tanggalFrekuensiPelaksanaanProject->first(fn($f) => $f->lpj_submitted_at !== null)
+                : TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $parent->id)
+                ->whereNotNull('lpj_submitted_at')
+                ->first();
+
+            if ($submittedSibling) {
+                if (!$hasApprovalLpjTable) {
+                    return true;
+                }
+                $approval = $submittedSibling->relationLoaded('approvalLpj') ? $submittedSibling->approvalLpj : $submittedSibling->approvalLpj()->first();
+                if ($approval && $approval->status_approved?->isRejected()) {
+                    return false;
+                }
+                return true;
+            }
+
+            return false;
+        }
+
+        if ($this->lpj_submitted_at === null) {
+            return false;
+        }
+
+        if (!$hasApprovalLpjTable) {
+            return true;
+        }
+
+        $approval = $this->relationLoaded('approvalLpj') ? $this->approvalLpj : $this->approvalLpj()->first();
+        if ($approval && $approval->status_approved?->isRejected()) {
+            return false;
+        }
+
+        return true;
+    }
+
     public function penggunaanAnggaran()
     {
         return $this->hasMany(PenggunaanAnggaran::class, 'id_tanggal_frekuensi_pelaksanaan_project', 'id');
@@ -439,4 +482,3 @@ class TanggalFrekuensiPelaksanaanProject extends Model
         return !$this->isFirstFrequency();
     }
 }
-

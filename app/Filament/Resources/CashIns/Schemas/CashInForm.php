@@ -55,10 +55,7 @@ class CashInForm
 
                         TextInput::make('jumlah_yang_dikembalikan')
                             ->label('Jumlah Yang Dikembalikan')
-                            ->prefix('Rp ')
-                            ->mask(RawJs::make('$money($input)'))
-                            ->stripCharacters(',')
-                            ->numeric()
+                            ->moneyInput()
                             ->required()
                             ->live(onBlur: true),
 

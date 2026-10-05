@@ -126,7 +126,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                 ->color('info')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'design', heading: 'Rincian Total Pengajuan Awal (Design)' })",
-                    'title' => 'Klik untuk melihat rincian pengajuan awal (design) per kategori dan event',
+                    'title' => 'Klik untuk melihat rincian pengajuan awal (design) per kategori',
                 ]),
 
             Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))

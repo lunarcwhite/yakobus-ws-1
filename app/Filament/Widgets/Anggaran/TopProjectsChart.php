@@ -41,6 +41,11 @@ class TopProjectsChart extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'full';
 
+    public static function canView(): bool
+    {
+        return false;
+    }
+
     protected function getOptions(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
