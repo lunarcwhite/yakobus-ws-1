@@ -23,20 +23,34 @@ class ListPengajuanPencairanAnggarans extends ListRecords
                 ->badge(PengajuanPencairanAnggaran::query()
                     ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                     ->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                    ->whereDoesntHave('pengajuanAnggaranTambahan')
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
                     ->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
-                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)),
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->whereDoesntHave('pengajuanAnggaranTambahan')),
             'Cash' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
                 ->badge(PengajuanPencairanAnggaran::query()
                     ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                     ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
+                    ->whereDoesntHave('pengajuanAnggaranTambahan')
                     ->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query
                     ->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash')
                     ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->whereDoesntHave('pengajuanAnggaranTambahan')
                     ->orderBy('pengajuan_pencairan_anggarans.total_pencairan', 'asc')),
+            'Anggaran Tambahan' => Tab::make()
+                ->icon('heroicon-m-plus-circle')
+                ->badge(PengajuanPencairanAnggaran::query()
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->whereHas('pengajuanAnggaranTambahan')
+                    ->count())
+                ->modifyQueryUsing(fn(Builder $query) => $query
+                    ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->whereHas('pengajuanAnggaranTambahan')
+                    ->orderBy('pengajuan_pencairan_anggarans.tanggal_dibutuhkan', 'asc')),
             'Approved' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')
                 ->badge(PengajuanPencairanAnggaran::query()

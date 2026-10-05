@@ -165,6 +165,14 @@ class ApprovalAnggaranTambahanResource extends Resource
                             ->label('No Rekening')
                             ->placeholder('-')
                             ->visible(fn($record) => in_array($record?->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'])),
+                        TextEntry::make('pengajuanPencairanAnggaran.status_approval')
+                            ->label('Status Pencairan Finance')
+                            ->badge()
+                            ->placeholder('Menunggu Persetujuan ED'),
+                        TextEntry::make('pengajuanPencairanAnggaran.groupCek.no_cek')
+                            ->label('Nomor Cek (Finance)')
+                            ->placeholder('-')
+                            ->visible(fn($record) => $record?->jenis_pencairan_anggaran === 'Cash' && $record?->pengajuanPencairanAnggaran?->id_group_cek),
                     ])
                     ->columns(3)
                     ->columnSpanFull(),
@@ -210,6 +218,22 @@ class ApprovalAnggaranTambahanResource extends Resource
                     ->label('Status')
                     ->badge()
                     ->sortable(),
+                TextColumn::make('pengajuanPencairanAnggaran.status_approval')
+                    ->label('Status Finance')
+                    ->badge()
+                    ->description(function ($record) {
+                        $pencairan = $record->pengajuanPencairanAnggaran;
+                        if (!$pencairan) {
+                            return null;
+                        }
+                        if ($pencairan->id_group_cek && $pencairan->groupCek) {
+                            return 'Cek #' . ($pencairan->groupCek->no_cek ?? '-');
+                        }
+                        return null;
+                    })
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('tanggal_dibutuhkan')
                     ->label('Tanggal Dibutuhkan')
                     ->date('d M Y')

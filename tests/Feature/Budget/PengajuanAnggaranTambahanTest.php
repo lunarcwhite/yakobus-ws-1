@@ -3,6 +3,7 @@
 use App\Enums\StatusApprovalAnggaranTambahan;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\AnggaranProgramKerja;
+use App\Models\GroupCek;
 use App\Models\ItemAnggaran;
 use App\Models\Organization;
 use App\Models\PengajuanAnggaranTambahan;
@@ -278,10 +279,21 @@ beforeEach(function () {
         });
     }
 
+    // 9.1 group_ceks table
+    if (!DbSchema::hasTable('group_ceks')) {
+        DbSchema::create('group_ceks', function (Blueprint $table) {
+            $table->id();
+            $table->string('no_cek')->nullable();
+            $table->date('tanggal')->nullable();
+            $table->timestamps();
+        });
+    }
+
     // 10. pengajuan_pencairan_anggarans table
     if (!DbSchema::hasTable('pengajuan_pencairan_anggarans')) {
         DbSchema::create('pengajuan_pencairan_anggarans', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('id_group_cek')->nullable();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->string('jenis_pencairan_anggaran')->default('Cash');
@@ -514,7 +526,7 @@ test('Kepala Unit can approve to ED or reject with reason', function () {
         ->and($pengajuan->approved_kepala_unit_at)->not->toBeNull();
 });
 
-test('ED approval within plafon limit creates AnggaranProgramKerja (Preparation) and PengajuanPencairanAnggaran (DIAPPROVE_FINANCE)', function () {
+test('ED approval within plafon limit creates AnggaranProgramKerja (Preparation) and PengajuanPencairanAnggaran (DIAJUKAN_KE_FINANCE)', function () {
     // Org baseline = 50,000,000. Existing total = 0. Additional request = 2,000,000.
     // Projected = 2,000,000 <= 52,500,000 (105% stretch limit). No baseline increase needed.
     [$tp, $org, $proker, $event, $freq, $item1, $item2] = createDummyEvent(50000000.0);
@@ -554,8 +566,9 @@ test('ED approval within plafon limit creates AnggaranProgramKerja (Preparation)
         ->and($pengajuan->approved_ed_at)->not->toBeNull()
         ->and($pengajuan->id_pengajuan_pencairan_anggaran)->toBe($pencairan->id);
 
-    // PengajuanPencairanAnggaran created with DIAPPROVE_FINANCE
-    expect($pencairan->status_approval)->toBe(StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+    // PengajuanPencairanAnggaran created with DIAJUKAN_KE_FINANCE (waiting for Finance approval & Group Cek)
+    expect($pencairan->status_approval)->toBe(StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+        ->and($pencairan->approved_at)->toBeNull()
         ->and((float) $pencairan->total_pencairan)->toBe(2000000.0);
 
     // AnggaranProgramKerja generated in Preparation phase
@@ -614,7 +627,7 @@ test('ED approval exceeding stretch limit (>105%) atomically increments organiza
     expect((float) $org->anggaran_organization)->toBe(12000000.0);
 });
 
-test('ED approval for Transfer type auto-syncs to LPJ RealisasiAnggaran', function () {
+test('ED approval for Transfer type waits for Finance approval before auto-syncing to LPJ RealisasiAnggaran', function () {
     [$tp, $org, $proker, $event, $freq, $item1] = createDummyEvent(20000000.0);
 
     $pengajuan = PengajuanAnggaranTambahan::create([
@@ -644,16 +657,123 @@ test('ED approval for Transfer type auto-syncs to LPJ RealisasiAnggaran', functi
 
     $pengajuan->refresh();
 
+    // PengajuanPencairanAnggaran should have status DIAJUKAN_KE_FINANCE
+    expect($pencairan->status_approval)->toBe(StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE);
+
     // PengajuanPencairanAnggaran should have transfer info recorded
     $transferCair = $pencairan->ifJenisPengajuanPencairanAnggaranIsTransfer;
     expect($transferCair)->not->toBeNull()
         ->and($transferCair->nama_bank)->toBe('BCA')
         ->and($transferCair->atas_nama)->toBe('PT ROBOTIK NUSANTARA');
 
+    // Before Finance approves, RealisasiAnggaran should not be synced yet
+    $realisasiBefore = RealisasiAnggaran::where('id_tgl_frekuensi', $freq->id)->first();
+    expect($realisasiBefore)->toBeNull();
+
+    // Now Finance approves the transfer
+    $pencairan->update([
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+        'approved_at' => now(),
+    ]);
+
     // Auto-synced to RealisasiAnggaran for this frequency
-    $realisasi = RealisasiAnggaran::where('id_tgl_frekuensi', $freq->id)->first();
-    expect($realisasi)->not->toBeNull()
-        ->and((float) $realisasi->total)->toBe(3500000.0);
+    $realisasiAfter = RealisasiAnggaran::where('id_tgl_frekuensi', $freq->id)->first();
+    expect($realisasiAfter)->not->toBeNull()
+        ->and((float) $realisasiAfter->total)->toBe(3500000.0);
+});
+
+test('Finance approval for Cash Anggaran Tambahan requires Group Cek', function () {
+    [$tp, $org, $proker, $event, $freq, $item1] = createDummyEvent(20000000.0);
+
+    $pengajuan = PengajuanAnggaranTambahan::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_tgl_frekuensi' => $freq->id,
+        'tanggal_dibutuhkan' => now()->addWeekdays(5)->toDateString(),
+        'jenis_pencairan_anggaran' => 'Cash',
+        'keterangan_kebutuhan' => 'Pembelian ATK ekstra',
+        'status_approval' => StatusApprovalAnggaranTambahan::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+    ]);
+
+    RincianPengajuanAnggaranTambahan::create([
+        'id_pengajuan_anggaran_tambahan' => $pengajuan->id,
+        'id_item_anggaran' => $item1->id,
+        'jumlah_pengajuan' => 750000,
+        'keterangan' => 'Kertas dan map',
+    ]);
+
+    $pencairan = AnggaranTambahanHelper::approveED($pengajuan);
+
+    expect($pencairan->status_approval)->toBe(StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+        ->and($pencairan->id_group_cek)->toBeNull();
+
+    // Finance creates Group Cek and approves
+    $groupCek = GroupCek::create([
+        'no_cek' => 'CK-TBH-001',
+        'tanggal' => now()->toDateString(),
+    ]);
+
+    $pencairan->update([
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+        'approved_at' => now(),
+        'id_group_cek' => $groupCek->id,
+    ]);
+
+    $pencairan->refresh();
+    expect($pencairan->status_approval)->toBe(StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+        ->and($pencairan->id_group_cek)->toBe($groupCek->id)
+        ->and($pencairan->groupCek->no_cek)->toBe('CK-TBH-001');
+
+    // pengajuanAnggaranTambahan inverse relationship
+    expect($pencairan->pengajuanAnggaranTambahan->id)->toBe($pengajuan->id);
+});
+
+test('Tab Anggaran Tambahan isolates additional budget pencairan from regular tabs', function () {
+    [$tp, $org, $proker, $event, $freq, $item1] = createDummyEvent(20000000.0);
+
+    // 1. Regular Cash pencairan
+    $regularCash = PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_tgl_frekuensi' => $freq->id,
+        'keterangan_kebutuhan_anggaran' => 'Pencairan reguler',
+        'tanggal_dibutuhkan' => now()->addWeekdays(5)->toDateString(),
+        'jenis_pencairan_anggaran' => 'Cash',
+        'total_pencairan' => 500000,
+        'submitted_at' => now(),
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
+    ]);
+
+    // 2. Anggaran Tambahan Cash pencairan
+    $pengajuan = PengajuanAnggaranTambahan::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_tgl_frekuensi' => $freq->id,
+        'tanggal_dibutuhkan' => now()->addWeekdays(5)->toDateString(),
+        'jenis_pencairan_anggaran' => 'Cash',
+        'keterangan_kebutuhan' => 'Tambahan konsumsi',
+        'status_approval' => StatusApprovalAnggaranTambahan::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+    ]);
+    RincianPengajuanAnggaranTambahan::create([
+        'id_pengajuan_anggaran_tambahan' => $pengajuan->id,
+        'id_item_anggaran' => $item1->id,
+        'jumlah_pengajuan' => 300000,
+    ]);
+    $tambahanCash = AnggaranTambahanHelper::approveED($pengajuan);
+
+    // Query for Tab Cash (regular only)
+    $tabCashQuery = PengajuanPencairanAnggaran::where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+        ->where('jenis_pencairan_anggaran', 'Cash')
+        ->whereDoesntHave('pengajuanAnggaranTambahan')
+        ->pluck('id');
+
+    expect($tabCashQuery)->toContain($regularCash->id)
+        ->and($tabCashQuery)->not->toContain($tambahanCash->id);
+
+    // Query for Tab Anggaran Tambahan (only additional budget items)
+    $tabTambahanQuery = PengajuanPencairanAnggaran::where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+        ->whereHas('pengajuanAnggaranTambahan')
+        ->pluck('id');
+
+    expect($tabTambahanQuery)->toContain($tambahanCash->id)
+        ->and($tabTambahanQuery)->not->toContain($regularCash->id);
 });
 
 test('NotificationHubService surfaces pending and rejected Anggaran Tambahan items', function () {

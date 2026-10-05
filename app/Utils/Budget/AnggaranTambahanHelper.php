@@ -188,7 +188,7 @@ class AnggaranTambahanHelper
                 $item->update(['id_anggaran_program_kerja' => $apk->id]);
             }
 
-            // 3. Generate PengajuanPencairanAnggaran reguler (status: DIAPPROVE_FINANCE)
+            // 3. Generate PengajuanPencairanAnggaran reguler (status: DIAJUKAN_KE_FINANCE untuk approval Finance & Group Cek)
             $pencairan = PengajuanPencairanAnggaran::create([
                 'id_tanggal_pelaksanaan_kegiatan' => $record->id_tanggal_pelaksanaan_kegiatan,
                 'id_tgl_frekuensi' => $record->id_tgl_frekuensi,
@@ -197,8 +197,8 @@ class AnggaranTambahanHelper
                 'jenis_pencairan_anggaran' => $record->jenis_pencairan_anggaran,
                 'total_pencairan' => $totalNominal,
                 'submitted_at' => $record->submitted_at ?? now(),
-                'approved_at' => now(),
-                'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                'approved_at' => null,
+                'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
             ]);
 
             // 4. Generate RincianItemPencairanAnggaran yang menautkan pencairan ke AnggaranProgramKerja baru
@@ -223,9 +223,6 @@ class AnggaranTambahanHelper
                         'invoice_pembayaran' => $transferInfo->invoice_pembayaran,
                     ]);
                 }
-
-                // Auto-sync transfer ke realisasi LPJ
-                LpjBudgetHelper::syncTransferToRealisasi($pencairan);
             }
 
             // 6. Update record PengajuanAnggaranTambahan

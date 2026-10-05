@@ -1,6 +1,6 @@
 # Alur Pengajuan Anggaran Tambahan (Fase Persiapan)
 
-> Dokumentasi resmi alur **Pengajuan Anggaran Tambahan**: mekanisme pengajuan penambahan anggaran di luar pagu/rincian proposal perencanaan awal yang terjadi pada **Fase Persiapan** (*Preparation Phase*). Alur ini memiliki jenjang persetujuan bertingkat hingga **Executive Director (ED)**, otomatisasi penyesuaian plafon unit bila melampaui toleransi stretch limit ($>105\%$), otomatisasi pembentukan pencairan dana berstatus `DIAPPROVE_FINANCE`, hingga sinkronisasi otomatis (*auto-sync*) ke realisasi belanja LPJ untuk transaksi bertipe transfer.
+> Dokumentasi resmi alur **Pengajuan Anggaran Tambahan**: mekanisme pengajuan penambahan anggaran di luar pagu/rincian proposal perencanaan awal yang terjadi pada **Fase Persiapan** (*Preparation Phase*). Alur ini memiliki jenjang persetujuan bertingkat hingga **Executive Director (ED)**, otomatisasi penyesuaian plafon unit bila melampaui toleransi stretch limit ($>105\%$), otomatisasi pembentukan antrean pencairan dana berstatus `DIAJUKAN_KE_FINANCE` pada tab khusus **"Anggaran Tambahan"**, penugasan nomor Cek (**Group Cek**) oleh Finance untuk tipe Cash, hingga sinkronisasi otomatis (*auto-sync*) ke realisasi belanja LPJ untuk transaksi bertipe transfer pasca persetujuan Finance.
 
 ---
 
@@ -14,7 +14,9 @@ Dengan modul **Pengajuan Anggaran Tambahan**:
 1. **Fase Perencanaan Tetap Murni**: Proposal awal yang telah disetujui di Fase Perencanaan tidak diubah sedikit pun.
 2. **Fleksibilitas Pemilihan Item**: PIC tidak terkunci pada budget line proposal lama, melainkan dapat memilih item pengeluaran langsung dari data master [`ItemAnggaran`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ItemAnggaran.php).
 3. **Wewenang Tingkat Tinggi**: Karena berada di luar proposal yang disepakati, persetujuan harus melalui verifikasi bertingkat: **Kepala Unit** kemudian disahkan oleh **Executive Director (ED / PLH)**.
-4. **Otorisasi Tunggal Keuangan**: Persetujuan ED secara otomatis mengikat dan mengesahkan persetujuan Keuangan (`DIAPPROVE_FINANCE`), sehingga tim Finance/Kasir dapat langsung memproses pembayaran tanpa antrean persetujuan finance ulang.
+4. **Verifikasi Keuangan & Tata Kelola Cek (Group Cek)**: Persetujuan ED menghasilkan record pencairan dengan status `DIAJUKAN_KE_FINANCE` yang terisolasi di tab khusus **"Anggaran Tambahan"** pada modul Pengajuan Pencairan. Tim Finance kemudian melakukan approval:
+   - Jika **Cash**: Memasukkan pengajuan ke nomor lembar Cek (**Group Cek** — Buat Baru atau Pilih Existing) agar tertib administrasi perbankan sebelum dana diambil.
+   - Jika **Transfer**: Mengisi Bank Sumber dan tanggal pembayaran, yang selanjutnya memicu auto-sync ke Realisasi LPJ.
 
 ---
 
@@ -25,11 +27,12 @@ Dengan modul **Pengajuan Anggaran Tambahan**:
 | **Fase Siklus** | Fase Persiapan | Fase Persiapan |
 | **Sumber Item Anggaran** | Rincian baris proposal perencanaan (`anggaran_program_kerjas` fase planning) | Dipilih langsung dari master [`ItemAnggaran`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ItemAnggaran.php) |
 | **Batasan Nominal** | Terbatas pada sisa alokasi proposal event | Bebas sesuai kebutuhan, namun mengurangi sisa pagu unit organisasi |
-| **Alur Persetujuan** | PIC $\rightarrow$ Finance/Kasir (langsung verifikasi pencairan) | PIC $\rightarrow$ Kepala Unit $\rightarrow$ Executive Director (ED) |
+| **Alur Persetujuan** | PIC $\rightarrow$ Finance (langsung verifikasi pencairan) | PIC $\rightarrow$ Kepala Unit $\rightarrow$ Executive Director (ED) $\rightarrow$ Finance |
 | **Dampak Plafon Unit** | Sudah diperhitungkan sejak proposal disetujui | Jika total alokasi unit $>105\%$ baseline, otomatis menaikkan plafon baseline unit |
-| **Status Hasil Approval** | `DIAPPROVE_FINANCE` oleh Finance | Dibuatkan pencairan berstatus `DIAPPROVE_FINANCE` otomatis oleh sistem saat ED Approve |
+| **Status Hasil Approval ED** | *Tidak melewati approval ED* | Dibuatkan pencairan berstatus `DIAJUKAN_KE_FINANCE` di tab *Anggaran Tambahan* |
+| **Persetujuan Finance & Group Cek** | Finance approve di tab Cash / Transfer | Finance approve di tab *Anggaran Tambahan* (Cash wajib pilih/buat Group Cek) |
 | **Lokasi Menu Form** | Tab *Pencairan Anggaran* pada halaman Event | Tab *Pengajuan Anggaran Tambahan* pada halaman Event |
-| **Lokasi Menu Approval** | Menu *Approval Pencairan* / *Approval Event* | Menu khusus *Approval Anggaran Tambahan* |
+| **Lokasi Menu Approval** | Menu *Pengajuan Pencairan Anggaran* | Menu *Approval Anggaran Tambahan* (KU & ED) dilanjutkan ke *Pengajuan Pencairan Anggaran* (Finance) |
 
 ---
 
@@ -59,19 +62,23 @@ flowchart TD
         M["Setujui Pengajuan (Approve ED)"]
     end
 
-    subgraph AUTO["4. Otomatisasi Sistem (Database Transaction)"]
+    subgraph AUTO["4. Otomatisasi Sistem Pasca Approval ED"]
         N{"Total Anggaran Unit > 105% Baseline?"}
         O["Atomik Kenaikan Plafon Baseline<br/><small>anggaran_organization += totalNominal</small>"]
         P["Generate AnggaranProgramKerja<br/><small>input_phase = 'Preparation'</small>"]
-        Q["Generate PengajuanPencairanAnggaran<br/><small>status = DIAPPROVE_FINANCE</small>"]
-        R{"Tipe Pembayaran Transfer?"}
-        S["Generate Child Data Transfer<br/><small>if_jenis_pengajuan_...is_transfers</small>"]
-        T["Auto-Sync ke Realisasi LPJ<br/><small>LpjBudgetHelper::syncTransferToRealisasi</small>"]
+        Q["Generate PengajuanPencairanAnggaran<br/><small>status = DIAJUKAN_KE_FINANCE</small>"]
+        R["Generate Child Data Transfer<br/><small>if_jenis_pengajuan_...is_transfers (jika transfer)</small>"]
     end
 
-    subgraph FIN["5. Tahap Eksekusi Dana (Keuangan / Kasir)"]
-        U["Kasir / Keuangan: Siap Cair Tunai<br/><small>Menu Pengambilan Dana</small>"]
-        V["Finance: Siap Eksekusi Bank<br/><small>Menu Transfer Pengajuan</small>"]
+    subgraph FIN["5. Tahap Approval Finance & Grouping Cek"]
+        S["Menu: Pengajuan Pencairan Anggaran<br/><small>Tab Khusus: Anggaran Tambahan</small>"]
+        T{"Jenis Pencairan?"}
+        U["Modal Opsi Group Cek<br/><small>Buat Baru / Pilih Cek Existing</small>"]
+        V["Modal Bank Transfer<br/><small>Pilih Bank Sumber & Tanggal Bayar</small>"]
+        W["Status: DIAPPROVE_FINANCE<br/><small>Tersimpan dengan id_group_cek</small>"]
+        X["Status: DIAPPROVE_FINANCE<br/><small>Auto-Sync RealisasiAnggaran LPJ</small>"]
+        Y["Kasir: Siap Pengambilan Dana Cek Tunai"]
+        Z["Finance: Siap Eksekusi Bank"]
     end
 
     A --> B
@@ -95,8 +102,10 @@ flowchart TD
     N -->|Tidak| P
     P --> Q
     Q --> R
-    R -->|Transfer| S --> T --> V
-    R -->|Cash| U
+    R --> S
+    S --> T
+    T -->|Cash| U --> W --> Y
+    T -->|Transfer| V --> X --> Z
 ```
 
 ---
@@ -153,9 +162,9 @@ $$\text{Batas Stretch Limit} = \text{Baseline Plafon Unit} \times 105\%$$
 
 ---
 
-## 6. Otomatisasi Generate Pencairan & Sinkronisasi LPJ
+## 6. Otomatisasi Generate Pencairan & Alur Approval Finance
 
-Saat status pengajuan menjadi `DIAPPROVE_EXECUTIVE_DIRECTOR`:
+Saat status pengajuan disetujui ED (`DIAPPROVE_EXECUTIVE_DIRECTOR`):
 
 ### 1. Pembentukan Baris Anggaran (`anggaran_program_kerjas`)
 * Menghasilkan record anggaran baru dengan atribut:
@@ -163,16 +172,15 @@ Saat status pengajuan menjadi `DIAPPROVE_EXECUTIVE_DIRECTOR`:
   * `keterangan` = `"[Anggaran Tambahan] " + keterangan_pic`.
   * `id_item_anggaran` = sesuai item master yang dipilih.
 
-### 2. Pembentukan Pencairan Dana (`pengajuan_pencairan_anggarans`)
+### 2. Pembentukan Antrean Pencairan Dana (`pengajuan_pencairan_anggarans`)
 * Menghasilkan record pencairan dana dengan atribut:
-  * `status_approval` = `DIAPPROVE_FINANCE` (karena approval ED otomatis mengesahkan approval finance).
-  * Terhubung dengan rincian item pencairan (`rincian_item_pencairan_anggarans`).
+  * `status_approval` = `DIAJUKAN_KE_FINANCE`.
+  * Otomatis terisolasi dan tampil pada tab **"Anggaran Tambahan"** di menu *Pengajuan Pencairan Anggaran*.
+  * Terhubung dengan rincian item pencairan (`rincian_item_pencairan_anggarans`) dan informasi transfer jika metode transfer.
 
-### 3. Khusus Metode Transfer: Auto-Sync ke LPJ
-* Menghasilkan entri detail rekening pada `if_jenis_pengajuan_pencairan_anggaran_is_transfers`.
-* Sistem memanggil `LpjBudgetHelper::syncTransferToRealisasi($pencairan)`:
-  * Rincian belanja transfer **langsung tercatat sebagai `RealisasiAnggaran`** pada modul LPJ kegiatan terkait.
-  * PIC **tidak perlu lagi menginput ulang** nota/invoice transfer saat menyusun LPJ di akhir kegiatan.
+### 3. Approval Finance & Tata Kelola Cek
+* **Metode Cash**: Tim Finance menekan *Approve* di tab *Anggaran Tambahan*. Modal pilihan Group Cek muncul (*Buat Baru* atau *Pilih Existing*). Setelah disimpan, status menjadi `DIAPPROVE_FINANCE` dengan `id_group_cek` terisi dan siap dicairkan kasir di menu *Pengambilan Dana*.
+* **Metode Transfer**: Tim Finance menginput data bank sumber dan tanggal pembayaran. Setelah berstatus `DIAPPROVE_FINANCE`, sistem memicu model hook `saved` yang memanggil `LpjBudgetHelper::syncTransferToRealisasi($pencairan)` sehingga belanja transfer otomatis terbukukan ke `RealisasiAnggaran` LPJ tanpa perlu input ulang.
 
 ---
 
