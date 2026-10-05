@@ -790,5 +790,18 @@ test('ApprovalAnggaranTambahanResource navigation badge and closure evaluations 
     })(['id_item_anggaran' => $item1->id, 'jumlah_pengajuan' => 500000]);
 
     expect($label)->toBe('Komponen Sensor - Rp 500.000');
+
+    // Test approve_ed modalDescription closure execution with real record
+    $table = \App\Filament\Resources\ApprovalAnggaranTambahans\ApprovalAnggaranTambahanResource::table(
+        \Filament\Tables\Table::make(new \App\Filament\Resources\ApprovalAnggaranTambahans\Pages\ListApprovalAnggaranTambahans())
+    );
+    $approveEdAction = collect($table->getFlatActions())->first(fn($a) => $a->getName() === 'approve_ed');
+    expect($approveEdAction)->not->toBeNull();
+
+    $approveEdAction->record($atEd);
+    $description = $approveEdAction->getModalDescription();
+    expect($description)->toBeString()
+        ->and($description)->toContain('Rp 2.000.000')
+        ->and($description)->toContain('fleksibilitas plafon');
 });
 

@@ -8,7 +8,6 @@ use App\Filament\Support\Concerns\HasRecordAccessControl;
 use App\Models\PengajuanAnggaranTambahan;
 use App\Utils\Budget\AnggaranTambahanHelper;
 use App\Utils\Budget\UnitBudgetCalculationHelper;
-use App\Utils\Budget\UnitBudgetCalculator;
 use App\Utils\Database\QueryUtils;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -316,9 +315,9 @@ class ApprovalAnggaranTambahanResource extends Resource
                     ->requiresConfirmation()
                     ->modalHeading('Approval Executive Director')
                     ->modalDescription(function ($record) {
-                        $event = $record->tanggalPelaksanaanKegiatan;
+                        $event = $record?->tanggalPelaksanaanKegiatan;
                         $org = $event?->programKerja?->organization;
-                        $totalNominal = (float) $record->total_nominal;
+                        $totalNominal = (float) ($record?->total_nominal ?? 0);
 
                         $msg = "Apakah Anda menyetujui pengajuan anggaran tambahan sebesar Rp " . number_format($totalNominal, 0, ',', '.') . "? ";
 
@@ -328,7 +327,7 @@ class ApprovalAnggaranTambahanResource extends Resource
                                 $baseline = UnitBudgetCalculationHelper::getDesignTotalBudget($org->id);
                             }
                             $limit = $baseline * 1.05;
-                            $currentTotal = UnitBudgetCalculator::calculateTotalAnggaran($org->id, $record->id_tahun_pelajaran);
+                            $currentTotal = UnitBudgetCalculationHelper::getRealTotalBudget($org->id);
                             $projectedTotal = $currentTotal + $totalNominal;
 
                             if ($projectedTotal > $limit) {
