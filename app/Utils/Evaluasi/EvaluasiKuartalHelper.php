@@ -344,6 +344,500 @@ class EvaluasiKuartalHelper
     }
 
     /**
+     * Mengambil data audit drill-down transparan untuk modal scorecard.
+     */
+    public static function getDrillDownData(
+        string $pillar,
+        string $filterType = 'all',
+        string $quartal = 'Q1',
+        ?int $orgId = null,
+        ?int $tpId = null,
+        ?User $user = null
+    ): array {
+        $user = $user ?? Auth::user();
+        $allowedOrgIds = self::resolveAllowedOrgIds($user);
+
+        if ($allowedOrgIds !== null) {
+            if ($orgId && in_array($orgId, $allowedOrgIds, true)) {
+                // Sesuai unit
+            } else {
+                $orgId = !empty($allowedOrgIds) ? $allowedOrgIds[0] : -1;
+            }
+        }
+
+        $period = self::getQuartalPeriod($quartal, $tpId);
+        $start = $period['start'];
+        $end = $period['end'];
+        $now = now();
+
+        $eventsQuery = TanggalPelaksanaanKegiatan::query()
+            ->whereBetween('tanggal_mulai_kegiatan', [$start, $end]);
+
+        if ($orgId && $orgId > 0) {
+            $eventsQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+        } elseif ($allowedOrgIds !== null) {
+            if (!empty($allowedOrgIds)) {
+                $eventsQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $allowedOrgIds));
+            } else {
+                $eventsQuery->whereRaw('1 = 0');
+            }
+        }
+
+        if ($user) {
+            QueryUtils::applyAccessControl($eventsQuery, 'programKerja');
+        }
+
+        $events = $eventsQuery->with([
+            'approvalProposal',
+            'tanggalFrekuensiPelaksanaanProject',
+            'programKerja.organization',
+        ])->get();
+
+        $eventIds = $events->pluck('id')->toArray();
+
+        $result = [
+            'pillar' => $pillar,
+            'title' => '',
+            'subheading' => '',
+            'period_label' => $period['label'],
+            'source_info' => [],
+            'filter_tabs' => [],
+            'active_filter' => $filterType,
+            'stats' => [],
+            'items' => [],
+        ];
+
+        switch ($pillar) {
+            case 'proposal':
+                $result['title'] = 'Audit Pengajuan Proposal Kegiatan';
+                $result['subheading'] = 'Transparansi selisih tanggal pengajuan proposal terhadap tanggal mulai pelaksanaan event untuk akuntabilitas disiplin operasional.';
+                $result['source_info'] = [
+                    'tabel' => 'approval_proposal & tanggal_pelaksanaan_kegiatan',
+                    'kolom' => 'approval_proposal.stamp_diajukan_ke_kepala_unit vs tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan',
+                    'rumus' => 'Selisih Hari = Tanggal Mulai Event - Tanggal Diajukan. Kategori: >14 Hari (Tepat Waktu), 0-14 Hari (Mepet), <0 Hari (Pasca-Event Dimulai).',
+                ];
+                $result['filter_tabs'] = [
+                    'all' => 'Semua Proposal',
+                    'more_than_2_weeks' => '> 2 Minggu (Tepat Waktu)',
+                    'less_than_2_weeks' => '≤ 2 Minggu (Mepet)',
+                    'after_event' => 'Pasca-Event Dimulai ⚠️',
+                ];
+
+                $items = [];
+                $cntMore = 0; $cntLess = 0; $cntAfter = 0;
+
+                foreach ($events as $ev) {
+                    $p = $ev->approvalProposal;
+                    if (!$p) continue;
+
+                    $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
+                    $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
+                    $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
+
+                    if ($diff > 14) {
+                        $type = 'more_than_2_weeks';
+                        $statusLabel = '> 2 Minggu Sebelum Event';
+                        $statusColor = 'success';
+                        $auditReason = "Diajukan {$diff} hari sebelum acara dimulai. Memenuhi batas kepatuhan perencanaan (> 14 hari).";
+                        $cntMore++;
+                    } elseif ($diff >= 0) {
+                        $type = 'less_than_2_weeks';
+                        $statusLabel = '≤ 2 Minggu (Mepet)';
+                        $statusColor = 'warning';
+                        $auditReason = "Diajukan {$diff} hari sebelum acara dimulai. Tergolong mepet (≤ 14 hari), perlu atensi percepatan pengusulan.";
+                        $cntLess++;
+                    } else {
+                        $type = 'after_event';
+                        $absDiff = abs($diff);
+                        $statusLabel = 'Pasca-Event Dimulai ⚠️';
+                        $statusColor = 'danger';
+                        $auditReason = "Event dimulai {$evStart->format('d M Y')}, namun proposal baru diajukan {$sub->format('d M Y')} (terlambat {$absDiff} hari setelah acara berjalan).";
+                        $cntAfter++;
+                    }
+
+                    $items[] = [
+                        'type' => $type,
+                        'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                        'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
+                        'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'tgl_event' => Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y'),
+                        'tgl_submit' => $sub->format('d M Y H:i'),
+                        'diff_text' => $diff >= 0 ? "H-{$diff} hari" : "H+{$absDiff} hari (terlambat)",
+                        'status_label' => $statusLabel,
+                        'status_color' => $statusColor,
+                        'audit_reason' => $auditReason,
+                    ];
+                }
+
+                $result['stats'] = [
+                    'Total Proposal' => count($items),
+                    '> 2 Minggu (Tepat)' => $cntMore,
+                    '≤ 2 Minggu (Mepet)' => $cntLess,
+                    'Pasca-Event Dimulai' => $cntAfter,
+                ];
+                $result['items'] = $items;
+                break;
+
+            case 'budget':
+                $result['title'] = 'Audit Stabilitas Pagu Anggaran (Planning vs Desain)';
+                $result['subheading'] = 'Penelusuran deviasi pagu anggaran antara fase desain awal yayasan dan fase perencanaan berjalan.';
+                $result['source_info'] = [
+                    'tabel' => 'anggaran_program_kerja (Desain) vs update_anggaran_program_kerja (Perencanaan)',
+                    'kolom' => 'total_budget_line per fase pelaksanaan',
+                    'rumus' => 'Selisih = Budget Perencanaan - Budget Desain. Kategori: Tetap (Selisih Rp 0), Menambah (Planning > Desain), Memangkas (Planning < Desain).',
+                ];
+                $result['filter_tabs'] = [
+                    'all' => 'Semua Event Beranggaran',
+                    'unchanged' => 'Pagu Tetap',
+                    'increased' => 'Menambah Anggaran ⚠️',
+                    'decreased' => 'Memangkas Anggaran',
+                ];
+
+                $items = [];
+                $cntTetap = 0; $cntTambah = 0; $cntKurang = 0;
+
+                foreach ($events as $ev) {
+                    $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
+                    $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+                    if ($design == 0 && $plan == 0) continue;
+
+                    $diff = $plan - $design;
+                    $diffPct = $design > 0 ? round(($diff / $design) * 100, 1) : 0;
+
+                    if (abs($diff) < 0.01) {
+                        $type = 'unchanged';
+                        $statusLabel = 'Pagu Tetap';
+                        $statusColor = 'muted';
+                        $auditReason = 'Pagu perencanaan konsisten 100% sesuai alokasi desain awal yayasan.';
+                        $cntTetap++;
+                    } elseif ($diff > 0) {
+                        $type = 'increased';
+                        $statusLabel = 'Menambah Anggaran ⚠️';
+                        $statusColor = 'danger';
+                        $auditReason = 'Anggaran perencanaan meningkat Rp ' . number_format($diff, 0, ',', '.') . " (+{$diffPct}%). Memerlukan justifikasi penambahan dana.";
+                        $cntTambah++;
+                    } else {
+                        $type = 'decreased';
+                        $absDiff = abs($diff);
+                        $absPct = abs($diffPct);
+                        $statusLabel = 'Memangkas Anggaran';
+                        $statusColor = 'warning';
+                        $auditReason = 'Anggaran perencanaan dipangkas Rp ' . number_format($absDiff, 0, ',', '.') . " (-{$absPct}%) dari pagu desain awal.";
+                        $cntKurang++;
+                    }
+
+                    $items[] = [
+                        'type' => $type,
+                        'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                        'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
+                        'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'anggaran_desain' => 'Rp ' . number_format($design, 0, ',', '.'),
+                        'anggaran_perencanaan' => 'Rp ' . number_format($plan, 0, ',', '.'),
+                        'selisih_nominal' => ($diff >= 0 ? '+Rp ' : '-Rp ') . number_format(abs($diff), 0, ',', '.'),
+                        'selisih_pct' => ($diff >= 0 ? "+{$diffPct}%" : "{$diffPct}%"),
+                        'status_label' => $statusLabel,
+                        'status_color' => $statusColor,
+                        'audit_reason' => $auditReason,
+                    ];
+                }
+
+                $result['stats'] = [
+                    'Event Beranggaran' => count($items),
+                    'Pagu Tetap' => $cntTetap,
+                    'Menambah Pagu' => $cntTambah,
+                    'Memangkas Pagu' => $cntKurang,
+                ];
+                $result['items'] = $items;
+                break;
+
+            case 'output':
+                $result['title'] = 'Audit Ketepatan & Keterpakaian Output Desain';
+                $result['subheading'] = 'Penelusuran output dari fase desain apakah benar teradopsi ke event di lapangan, diabaikan, atau dihapus.';
+                $result['source_info'] = [
+                    'tabel' => 'output_outcome (Desain), kegiatan_output_kuncis (Event), activity_log (Audit Deletion)',
+                    'kolom' => 'kegiatan_output_kuncis.id_output_outcome vs output_outcome.id',
+                    'rumus' => 'Terpakai: Output desain terikat di KegiatanOutputKunci event. Diabaikan: Output desain tidak terikat event manapun. Dihapus: Tercatat di log penghapusan.',
+                ];
+                $result['filter_tabs'] = [
+                    'all' => 'Semua Output',
+                    'used' => 'Terpakai di Event',
+                    'unused' => 'Diabaikan (Tidak Terpakai)',
+                    'deleted' => 'Dihapus Pasca-Desain ⚠️',
+                ];
+
+                $prokerIds = $events->pluck('id_program_kerja')->unique()->toArray();
+                $designOutputs = OutputOutcome::whereHas('outcome', fn($q) => $q->whereIn('id_program_kerja', $prokerIds))
+                    ->with('outcome.programKerja.organization')
+                    ->get();
+
+                $eventOutputs = KegiatanOutputKunci::whereIn('id_tgl_event', $eventIds)
+                    ->with('tanggalPelaksanaanKegiatan')
+                    ->get();
+
+                $usedDesignMap = [];
+                foreach ($eventOutputs as $eo) {
+                    if ($eo->id_output_outcome) {
+                        $usedDesignMap[$eo->id_output_outcome][] = $eo->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Event';
+                    }
+                }
+
+                $items = [];
+                $cntUsed = 0; $cntUnused = 0; $cntDeleted = 0;
+
+                foreach ($designOutputs as $d) {
+                    $isUsed = isset($usedDesignMap[$d->id]);
+                    if ($isUsed) {
+                        $type = 'used';
+                        $statusLabel = 'Terpakai di Event';
+                        $statusColor = 'success';
+                        $evNames = implode(', ', array_unique($usedDesignMap[$d->id]));
+                        $auditReason = "Output desain berhasil diadopsi dan dieksekusi pada event: {$evNames}.";
+                        $cntUsed++;
+                    } else {
+                        $type = 'unused';
+                        $statusLabel = 'Diabaikan (Tidak Terpakai)';
+                        $statusColor = 'warning';
+                        $auditReason = 'Output dirumuskan saat fase desain, namun tidak satupun event di kuartal ini yang mengaitkannya sebagai target capaian.';
+                        $cntUnused++;
+                    }
+
+                    $items[] = [
+                        'type' => $type,
+                        'nama_output' => $d->output_outcome ?? $d->target ?? 'Output Tanpa Nama',
+                        'target' => $d->target ?? '-',
+                        'nama_proker' => $d->outcome?->programKerja?->nama_program_kerja ?? '-',
+                        'unit' => $d->outcome?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'status_label' => $statusLabel,
+                        'status_color' => $statusColor,
+                        'audit_reason' => $auditReason,
+                    ];
+                }
+
+                // Ambil log deleted dari activity_log
+                if (!empty($eventIds)) {
+                    $deletedLogs = DB::table('activity_log')
+                        ->where('subject_type', KegiatanOutputKunci::class)
+                        ->where('event', 'deleted')
+                        ->get();
+
+                    foreach ($deletedLogs as $dl) {
+                        $props = json_decode($dl->properties, true);
+                        $old = $props['old'] ?? $props['attributes'] ?? [];
+                        $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
+                        if ($evLogId && in_array((int) $evLogId, $eventIds)) {
+                            $cntDeleted++;
+                            $evObj = $events->firstWhere('id', (int) $evLogId);
+                            $items[] = [
+                                'type' => 'deleted',
+                                'nama_output' => $old['Output Kunci'] ?? $old['output_kunci'] ?? 'Output Dihapus',
+                                'target' => $old['Target'] ?? $old['target'] ?? '-',
+                                'nama_proker' => $evObj?->programKerja?->nama_program_kerja ?? '-',
+                                'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
+                                'status_label' => 'Dihapus Pasca-Desain ⚠️',
+                                'status_color' => 'danger',
+                                'audit_reason' => "Terekam penghapusan output kunci dari event '{$evObj?->nama_kegiatan}' pada riwayat aktivitas tanggal " . Carbon::parse($dl->created_at)->format('d M Y H:i') . '.',
+                            ];
+                        }
+                    }
+                }
+
+                $result['stats'] = [
+                    'Total Output Desain' => count($designOutputs),
+                    'Terpakai di Event' => $cntUsed,
+                    'Diabaikan / Mubazir' => $cntUnused,
+                    'Dihapus (Log)' => $cntDeleted,
+                ];
+                $result['items'] = $items;
+                break;
+
+            case 'linimasa':
+                $result['title'] = 'Audit Kedisiplinan Linimasa Task Checklist';
+                $result['subheading'] = 'Penilaian kepatuhan tenggat waktu pengerjaan task linimasa berdasarkan tanggal target vs aktual selesai.';
+                $result['source_info'] = [
+                    'tabel' => 'linimasa_program_kerjas',
+                    'kolom' => 'rencana_selesai (target) vs aktual_selesai (waktu riil) & status',
+                    'rumus' => 'Selesai On-Time: status=1 & aktual <= target. Selesai Telat: status=1 & aktual > target. Overdue: status=0 & hari ini > target.',
+                ];
+                $result['filter_tabs'] = [
+                    'all' => 'Semua Task',
+                    'on_time' => 'Selesai On-Time',
+                    'late' => 'Selesai Terlambat',
+                    'overdue' => 'Belum Selesai (Overdue) ⚠️',
+                    'ongoing' => 'Sedang Berjalan',
+                ];
+
+                $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+                    ->with('tanggalPelaksanaanKegiatan.programKerja.organization')
+                    ->get();
+
+                $items = [];
+                $cntOnTime = 0; $cntLate = 0; $cntOverdue = 0; $cntOngoing = 0;
+
+                foreach ($tasks as $t) {
+                    $ev = $t->tanggalPelaksanaanKegiatan;
+                    $target = $t->rencana_selesai ? Carbon::parse($t->rencana_selesai)->endOfDay() : null;
+                    $actual = $t->aktual_selesai ? Carbon::parse($t->aktual_selesai) : null;
+
+                    if ($t->status == 1) {
+                        if ($target && $actual && $actual->startOfDay()->lte($target->startOfDay())) {
+                            $type = 'on_time';
+                            $statusLabel = 'Selesai On-Time';
+                            $statusColor = 'success';
+                            $auditReason = 'Task diselesaikan tepat waktu sesuai jadwal target (' . $actual->format('d M Y') . ').';
+                            $cntOnTime++;
+                        } else {
+                            $type = 'late';
+                            $daysLate = ($target && $actual) ? $target->startOfDay()->diffInDays($actual->startOfDay()) : 0;
+                            $statusLabel = 'Selesai Terlambat';
+                            $statusColor = 'warning';
+                            $auditReason = "Task diselesaikan pada {$actual?->format('d M Y')}, terlambat {$daysLate} hari dari target ({$target?->format('d M Y')}).";
+                            $cntLate++;
+                        }
+                    } else {
+                        if ($target && $now->gt($target)) {
+                            $type = 'overdue';
+                            $overdueDays = $target->startOfDay()->diffInDays($now->startOfDay());
+                            $statusLabel = 'Belum Selesai (Overdue) ⚠️';
+                            $statusColor = 'danger';
+                            $auditReason = "Task belum diselesaikan padahal tenggat ({$target->format('d M Y')}) sudah terlewati {$overdueDays} hari lalu. Perlu tindak lanjut.";
+                            $cntOverdue++;
+                        } else {
+                            $type = 'ongoing';
+                            $statusLabel = 'Sedang Berjalan';
+                            $statusColor = 'info';
+                            $auditReason = 'Task masih dalam rentang masa pengerjaan normal.';
+                            $cntOngoing++;
+                        }
+                    }
+
+                    $items[] = [
+                        'type' => $type,
+                        'task_name' => $t->kegiatan ?? 'Task Linimasa',
+                        'nama_kegiatan' => $ev?->nama_kegiatan ?? '-',
+                        'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'target_date' => $target ? $target->format('d M Y') : '-',
+                        'actual_date' => $actual ? $actual->format('d M Y') : 'Belum Selesai',
+                        'status_label' => $statusLabel,
+                        'status_color' => $statusColor,
+                        'audit_reason' => $auditReason,
+                    ];
+                }
+
+                $result['stats'] = [
+                    'Total Task' => count($tasks),
+                    'Selesai On-Time' => $cntOnTime,
+                    'Selesai Telat' => $cntLate,
+                    'Overdue (Terlewat)' => $cntOverdue,
+                    'Sedang Berjalan' => $cntOngoing,
+                ];
+                $result['items'] = $items;
+                break;
+
+            case 'lpj':
+                $result['title'] = 'Audit Kepatuhan Penyelesaian LPJ (Tenggat H+30)';
+                $result['subheading'] = 'Pemeriksaan kepatuhan penyerahan Laporan Pertanggungjawaban maksimal 30 hari kalender setelah event berakhir.';
+                $result['source_info'] = [
+                    'tabel' => 'tanggal_frekuensi_pelaksanaan_projects & tanggal_pelaksanaan_kegiatan',
+                    'kolom' => 'tanggal_selesai event vs lpj_submitted_at',
+                    'rumus' => 'Tenggat = Tanggal Selesai Event + 30 Hari Kalender. On-Time (submit <= tenggat), Terlambat (submit > tenggat), Overdue (belum setor & hari ini > tenggat).',
+                ];
+                $result['filter_tabs'] = [
+                    'all' => 'Semua Event Selesai',
+                    'on_time' => 'Submit On-Time (≤ 30 hr)',
+                    'late_submitted' => 'Submit Terlambat (> 30 hr)',
+                    'overdue_unsubmitted' => 'Belum Setor (Overdue) ⚠️',
+                    'ongoing_within_30' => 'Masa Toleransi (≤ 30 hr)',
+                ];
+
+                $items = [];
+                $cntOnTime = 0; $cntLate = 0; $cntOverdue = 0; $cntWithin = 0;
+
+                foreach ($events as $ev) {
+                    $freks = $ev->tanggalFrekuensiPelaksanaanProject;
+                    $lastEndDate = $freks->max('tanggal_selesai') ?? $ev->tanggal_selesai_kegiatan;
+                    if (!$lastEndDate) continue;
+
+                    $endEv = Carbon::parse($lastEndDate)->endOfDay();
+                    if ($now->lte($endEv)) continue; // Belum selesai
+
+                    $deadline = $endEv->copy()->addDays(30)->endOfDay();
+                    $lpjSubmitted = $freks->whereNotNull('lpj_submitted_at')->first()?->lpj_submitted_at;
+                    if (!$lpjSubmitted && method_exists($ev, 'approvalLpj')) {
+                        $lpjSubmitted = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
+                    }
+
+                    if ($lpjSubmitted) {
+                        $sub = Carbon::parse($lpjSubmitted);
+                        $daysAfterEnd = $endEv->startOfDay()->diffInDays($sub->startOfDay());
+
+                        if ($sub->lte($deadline)) {
+                            $type = 'on_time';
+                            $statusLabel = 'Submit Tepat Waktu (≤ 30 hr)';
+                            $statusColor = 'success';
+                            $auditReason = "LPJ diserahkan {$daysAfterEnd} hari pasca event (masih dalam batas toleransi 30 hari kalender).";
+                            $cntOnTime++;
+                        } else {
+                            $type = 'late_submitted';
+                            $daysLate = $deadline->startOfDay()->diffInDays($sub->startOfDay());
+                            $statusLabel = 'Submit Terlambat (> 30 hr)';
+                            $statusColor = 'warning';
+                            $auditReason = "LPJ diserahkan {$daysAfterEnd} hari pasca event (terlambat {$daysLate} hari melewati batas H+30).";
+                            $cntLate++;
+                        }
+                        $subText = $sub->format('d M Y');
+                    } else {
+                        if ($now->gt($deadline)) {
+                            $type = 'overdue_unsubmitted';
+                            $overdueDays = $deadline->startOfDay()->diffInDays($now->startOfDay());
+                            $daysSinceEnd = $endEv->startOfDay()->diffInDays($now->startOfDay());
+                            $statusLabel = 'Belum Setor (Overdue) ⚠️';
+                            $statusColor = 'danger';
+                            $auditReason = "Event telah selesai {$daysSinceEnd} hari lalu, namun panitia BELUM MENYERAHKAN LPJ (melewati batas tenggat H+30 sebanyak {$overdueDays} hari). Perlu teguran operasional.";
+                            $cntOverdue++;
+                        } else {
+                            $type = 'ongoing_within_30';
+                            $daysLeft = $now->startOfDay()->diffInDays($deadline->startOfDay());
+                            $statusLabel = 'Masa Toleransi (≤ 30 hr)';
+                            $statusColor = 'info';
+                            $auditReason = "Event baru selesai, masih memiliki sisa waktu {$daysLeft} hari untuk menyusun dan menyetor LPJ.";
+                            $cntWithin++;
+                        }
+                        $subText = 'Belum Diserahkan';
+                    }
+
+                    $items[] = [
+                        'type' => $type,
+                        'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                        'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'tgl_selesai' => $endEv->format('d M Y'),
+                        'tgl_deadline' => $deadline->format('d M Y'),
+                        'tgl_submit' => $subText,
+                        'status_label' => $statusLabel,
+                        'status_color' => $statusColor,
+                        'audit_reason' => $auditReason,
+                    ];
+                }
+
+                $result['stats'] = [
+                    'Total Event Selesai' => count($items),
+                    'LPJ Tepat Waktu' => $cntOnTime,
+                    'LPJ Terlambat' => $cntLate,
+                    'Belum Setor (Overdue)' => $cntOverdue,
+                    'Masa Toleransi' => $cntWithin,
+                ];
+                $result['items'] = $items;
+                break;
+        }
+
+        // Filter items jika filterType != 'all'
+        if ($filterType !== 'all') {
+            $result['items'] = array_values(array_filter($result['items'], fn($item) => $item['type'] === $filterType));
+        }
+
+        return $result;
+    }
+
+    /**
      * Menghitung matriks komparasi per unit untuk Kuartal tertentu dengan pengawalan ACL QueryUtils.
      */
     public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null, ?array $allowedOrgIds = null, ?User $user = null): array

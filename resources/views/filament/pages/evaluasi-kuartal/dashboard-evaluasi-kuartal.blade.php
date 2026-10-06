@@ -31,9 +31,12 @@
         </div>
 
         <!-- 3. FIVE KPI SCORECARD CARDS -->
+        <!-- 3. FIVE KPI SCORECARD CARDS -->
         <div class="evaluasi-kpi-grid">
             <!-- CARD 1: PROPOSAL -->
-            <div class="kpi-card">
+            <div class="kpi-card"
+                 x-on:click="$wire.mountAction('viewDetail', { key: 'proposal', filter_type: 'all', heading: 'Audit Pengajuan Proposal', subheading: 'Transparansi selisih tanggal pengajuan proposal terhadap tanggal mulai pelaksanaan event' })"
+                 title="Klik kartu untuk melihat audit rincian proposal">
                 <div class="kpi-header">
                     <div class="kpi-icon icon-proposal">📝</div>
                     <span class="kpi-badge {{ $summary['proposals']['pct_more_than_2_weeks'] >= 70 ? 'badge-success' : 'badge-warning' }}">
@@ -46,23 +49,34 @@
                     <span class="metric-total">/ {{ $summary['proposals']['total'] }} Proposal</span>
                 </div>
                 <div class="kpi-breakdown">
-                    <div class="breakdown-row text-success">
+                    <div class="breakdown-row text-success"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'proposal', filter_type: 'more_than_2_weeks', heading: 'Proposal > 2 Minggu Sebelum Event' })"
+                         title="Klik untuk filter proposal tepat waktu">
                         <span>> 2 Minggu Sebelum Event</span>
                         <strong>{{ $summary['proposals']['more_than_2_weeks'] }} ({{ $summary['proposals']['pct_more_than_2_weeks'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-warning">
+                    <div class="breakdown-row text-warning"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'proposal', filter_type: 'less_than_2_weeks', heading: 'Proposal Mepet (≤ 2 Minggu)' })"
+                         title="Klik untuk filter proposal mepet">
                         <span>≤ 2 Minggu (Mepet)</span>
                         <strong>{{ $summary['proposals']['less_than_2_weeks'] }} ({{ $summary['proposals']['pct_less_than_2_weeks'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-danger">
+                    <div class="breakdown-row text-danger"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'proposal', filter_type: 'after_event', heading: 'Proposal Diajukan Pasca-Event Dimulai ⚠️' })"
+                         title="Klik untuk filter proposal terlambat pasca-event">
                         <span>Pasca-Event Dimulai ⚠️</span>
                         <strong>{{ $summary['proposals']['after_event'] }} ({{ $summary['proposals']['pct_after_event'] }}%)</strong>
                     </div>
                 </div>
+                <div class="card-drilldown-hint">
+                    <span>🔍</span> Klik untuk audit sumber data &amp; alasan
+                </div>
             </div>
 
             <!-- CARD 2: ANGGARAN -->
-            <div class="kpi-card">
+            <div class="kpi-card"
+                 x-on:click="$wire.mountAction('viewDetail', { key: 'budget', filter_type: 'all', heading: 'Audit Stabilitas Pagu Anggaran', subheading: 'Perbandingan pagu anggaran fase desain awal yayasan terhadap fase perencanaan berjalan' })"
+                 title="Klik kartu untuk melihat audit rincian perubahan anggaran">
                 <div class="kpi-header">
                     <div class="kpi-icon icon-budget">💰</div>
                     <span class="kpi-badge {{ $summary['budgets']['pct_unchanged'] >= 80 ? 'badge-success' : 'badge-info' }}">
@@ -75,23 +89,34 @@
                     <span class="metric-total">/ {{ $summary['budgets']['total_events'] }} Event Beranggaran</span>
                 </div>
                 <div class="kpi-breakdown">
-                    <div class="breakdown-row text-muted">
+                    <div class="breakdown-row text-muted"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'budget', filter_type: 'unchanged', heading: 'Event Pagu Anggaran Tetap' })"
+                         title="Klik untuk filter pagu tetap">
                         <span>Sesuai Pagu Desain (Tetap)</span>
                         <strong>{{ $summary['budgets']['unchanged'] }} ({{ $summary['budgets']['pct_unchanged'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-primary">
+                    <div class="breakdown-row text-primary"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'budget', filter_type: 'increased', heading: 'Event Menambah Pagu Anggaran ⚠️' })"
+                         title="Klik untuk filter penambahan anggaran">
                         <span>Menambah Anggaran (Plan > Desain)</span>
                         <strong>{{ $summary['budgets']['increased'] }} ({{ $summary['budgets']['pct_increased'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-warning">
+                    <div class="breakdown-row text-warning"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'budget', filter_type: 'decreased', heading: 'Event Memangkas Pagu Anggaran' })"
+                         title="Klik untuk filter pemangkasan anggaran">
                         <span>Memangkas Anggaran (Plan < Desain)</span>
                         <strong>{{ $summary['budgets']['decreased'] }} ({{ $summary['budgets']['pct_decreased'] }}%)</strong>
                     </div>
                 </div>
+                <div class="card-drilldown-hint">
+                    <span>🔍</span> Klik untuk audit sumber data &amp; alasan
+                </div>
             </div>
 
             <!-- CARD 3: OUTPUT KUNCI -->
-            <div class="kpi-card">
+            <div class="kpi-card"
+                 x-on:click="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'all', heading: 'Audit Ketepatan & Keterpakaian Output Desain', subheading: 'Penelusuran output dari fase desain apakah benar teradopsi ke event di lapangan, diabaikan, atau dihapus' })"
+                 title="Klik kartu untuk melihat audit rincian keterpakaian output">
                 <div class="kpi-header">
                     <div class="kpi-icon icon-output">🎯</div>
                     <span class="kpi-badge {{ $summary['outputs']['pct_used'] >= 75 ? 'badge-success' : 'badge-warning' }}">
@@ -104,23 +129,34 @@
                     <span class="metric-total">/ {{ $summary['outputs']['total_design'] }} Output Desain</span>
                 </div>
                 <div class="kpi-breakdown">
-                    <div class="breakdown-row text-success">
+                    <div class="breakdown-row text-success"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'used', heading: 'Output Desain Terpakai di Event' })"
+                         title="Klik untuk filter output terpakai">
                         <span>Digunakan di Event</span>
                         <strong>{{ $summary['outputs']['used_design'] }} ({{ $summary['outputs']['pct_used'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-warning">
+                    <div class="breakdown-row text-warning"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'unused', heading: 'Output Desain Tidak Terpakai (Diabaikan)' })"
+                         title="Klik untuk filter output diabaikan">
                         <span>Tidak Terpakai / Diabaikan</span>
                         <strong>{{ $summary['outputs']['unused_design'] }} ({{ $summary['outputs']['pct_unused'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-danger">
+                    <div class="breakdown-row text-danger"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'deleted', heading: 'Output Kunci Dihapus Pasca-Desain (Audit Log) ⚠️' })"
+                         title="Klik untuk filter log penghapusan output">
                         <span>Dihapus Pasca-Desain (Log)</span>
                         <strong>{{ $summary['outputs']['deleted_count'] }} Output</strong>
                     </div>
                 </div>
+                <div class="card-drilldown-hint">
+                    <span>🔍</span> Klik untuk audit sumber data &amp; alasan
+                </div>
             </div>
 
             <!-- CARD 4: LINIMASA -->
-            <div class="kpi-card">
+            <div class="kpi-card"
+                 x-on:click="$wire.mountAction('viewDetail', { key: 'linimasa', filter_type: 'all', heading: 'Audit Kedisiplinan Linimasa Task Checklist', subheading: 'Penilaian kepatuhan tenggat waktu pengerjaan task linimasa berdasarkan tanggal target vs aktual selesai' })"
+                 title="Klik kartu untuk melihat audit rincian kepatuhan linimasa task">
                 <div class="kpi-header">
                     <div class="kpi-icon icon-linimasa">⏱️</div>
                     <span class="kpi-badge {{ $summary['linimasa']['pct_on_time'] >= 60 ? 'badge-success' : 'badge-danger' }}">
@@ -133,23 +169,34 @@
                     <span class="metric-total">/ {{ $summary['linimasa']['completed_tasks'] }} Task Selesai</span>
                 </div>
                 <div class="kpi-breakdown">
-                    <div class="breakdown-row text-success">
+                    <div class="breakdown-row text-success"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'linimasa', filter_type: 'on_time', heading: 'Task Linimasa Selesai Tepat Waktu' })"
+                         title="Klik untuk filter task on-time">
                         <span>Selesai Tepat Waktu</span>
                         <strong>{{ $summary['linimasa']['completed_on_time'] }} ({{ $summary['linimasa']['pct_on_time'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-warning">
+                    <div class="breakdown-row text-warning"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'linimasa', filter_type: 'late', heading: 'Task Linimasa Selesai Terlambat' })"
+                         title="Klik untuk filter task selesai telat">
                         <span>Selesai Terlambat</span>
                         <strong>{{ $summary['linimasa']['completed_late'] }}</strong>
                     </div>
-                    <div class="breakdown-row text-danger">
+                    <div class="breakdown-row text-danger"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'linimasa', filter_type: 'overdue', heading: 'Task Linimasa Belum Selesai & Melewati Batas Waktu (Overdue) ⚠️' })"
+                         title="Klik untuk filter task overdue">
                         <span>Belum Selesai & Overdue ⚠️</span>
                         <strong>{{ $summary['linimasa']['overdue_tasks'] }} Task</strong>
                     </div>
                 </div>
+                <div class="card-drilldown-hint">
+                    <span>🔍</span> Klik untuk audit sumber data &amp; alasan
+                </div>
             </div>
 
             <!-- CARD 5: LPJ -->
-            <div class="kpi-card">
+            <div class="kpi-card"
+                 x-on:click="$wire.mountAction('viewDetail', { key: 'lpj', filter_type: 'all', heading: 'Audit Kepatuhan Penyelesaian LPJ (Tenggat H+30)', subheading: 'Pemeriksaan kepatuhan penyerahan Laporan Pertanggungjawaban maksimal 30 hari kalender setelah event berakhir' })"
+                 title="Klik kartu untuk melihat audit rincian kepatuhan LPJ">
                 <div class="kpi-header">
                     <div class="kpi-icon icon-lpj">📄</div>
                     <span class="kpi-badge {{ $summary['lpj']['pct_on_time_submitted'] >= 75 ? 'badge-success' : 'badge-danger' }}">
@@ -162,18 +209,27 @@
                     <span class="metric-total">/ {{ $summary['lpj']['submitted_total'] }} LPJ Masuk</span>
                 </div>
                 <div class="kpi-breakdown">
-                    <div class="breakdown-row text-success">
+                    <div class="breakdown-row text-success"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'lpj', filter_type: 'on_time', heading: 'LPJ Diserahkan Tepat Waktu (≤ 30 Hari)' })"
+                         title="Klik untuk filter LPJ on-time">
                         <span>Submit Tepat Waktu (≤ 30 hr)</span>
                         <strong>{{ $summary['lpj']['submitted_on_time'] }} ({{ $summary['lpj']['pct_on_time_submitted'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-warning">
+                    <div class="breakdown-row text-warning"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'lpj', filter_type: 'late_submitted', heading: 'LPJ Diserahkan Terlambat (> 30 Hari)' })"
+                         title="Klik untuk filter LPJ telat diserahkan">
                         <span>Submit Terlambat (> 30 hr)</span>
                         <strong>{{ $summary['lpj']['submitted_late'] }} LPJ</strong>
                     </div>
-                    <div class="breakdown-row text-danger">
+                    <div class="breakdown-row text-danger"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'lpj', filter_type: 'overdue_unsubmitted', heading: 'Event Selesai Belum Menyerahkan LPJ (> 30 Hari / Overdue) ⚠️' })"
+                         title="Klik untuk filter LPJ belum setor">
                         <span>Belum Setor & Overdue (> 30 hr)</span>
                         <strong>{{ $summary['lpj']['overdue_unsubmitted'] }} Event</strong>
                     </div>
+                </div>
+                <div class="card-drilldown-hint">
+                    <span>🔍</span> Klik untuk audit sumber data &amp; alasan
                 </div>
             </div>
         </div>
@@ -398,16 +454,43 @@
             display: flex;
             flex-direction: column;
             gap: 0.75rem;
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
         }
         .kpi-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px -2px rgba(0, 0, 0, 0.12);
+            border-color: #93c5fd;
         }
         .dark .kpi-card {
             background-color: #1e293b;
             border-color: #334155;
             color: #f1f5f9;
+        }
+        .dark .kpi-card:hover {
+            border-color: #3b82f6;
+        }
+
+        .card-drilldown-hint {
+            margin-top: auto;
+            padding-top: 0.5rem;
+            border-top: 1px dashed var(--border-color, #e2e8f0);
+            font-size: 0.725rem;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-weight: 500;
+        }
+        .dark .card-drilldown-hint {
+            border-color: #334155;
+            color: #94a3b8;
+        }
+        .kpi-card:hover .card-drilldown-hint {
+            color: #2563eb;
+        }
+        .dark .kpi-card:hover .card-drilldown-hint {
+            color: #60a5fa;
         }
 
         .kpi-header {
@@ -482,6 +565,16 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            cursor: pointer;
+            padding: 0.2rem 0.35rem;
+            border-radius: 0.375rem;
+            transition: background-color 0.15s ease;
+        }
+        .breakdown-row:hover {
+            background-color: #f1f5f9;
+        }
+        .dark .breakdown-row:hover {
+            background-color: #334155;
         }
         .text-success { color: #16a34a; }
         .text-warning { color: #d97706; }

@@ -150,4 +150,29 @@ class DashboardEvaluasiKuartal extends Page
                 }),
         ];
     }
+
+    public function viewDetailAction(): Action
+    {
+        return Action::make('viewDetail')
+            ->modalHeading(fn(array $arguments) => $arguments['heading'] ?? 'Rincian Evaluasi Kuartal')
+            ->modalDescription(fn(array $arguments) => $arguments['subheading'] ?? 'Audit data dan transparansi sumber evaluasi.')
+            ->modalWidth('5xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->modalContent(function (array $arguments) {
+                $key = $arguments['key'] ?? 'proposal';
+                $filterType = $arguments['filter_type'] ?? 'all';
+                $quartal = $this->filters['quartal'] ?? 'Q1';
+                $orgId = !empty($this->filters['id_organization']) ? (int) $this->filters['id_organization'] : null;
+                $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
+
+                $data = EvaluasiKuartalHelper::getDrillDownData($key, $filterType, $quartal, $orgId, $tpId, auth()->user());
+
+                return view('filament.pages.evaluasi-kuartal.detail-modal', [
+                    'key' => $key,
+                    'filterType' => $filterType,
+                    'data' => $data,
+                ]);
+            });
+    }
 }

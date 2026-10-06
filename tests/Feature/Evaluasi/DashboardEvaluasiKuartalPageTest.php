@@ -260,6 +260,10 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
             $table->string('input_phase')->nullable();
+            $table->decimal('harga_satuan', 15, 2)->default(0);
+            $table->decimal('q1_kuantitas', 15, 2)->default(1);
+            $table->decimal('q2_frekuensi', 15, 2)->default(1);
+            $table->decimal('q3_volume', 15, 2)->default(1);
             $table->decimal('total_budget_line', 15, 2)->default(0);
             $table->timestamps();
         });
@@ -270,6 +274,10 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_tgl_event')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
+            $table->decimal('harga_satuan', 15, 2)->default(0);
+            $table->decimal('q1_kuantitas', 15, 2)->default(1);
+            $table->decimal('q2_frekuensi', 15, 2)->default(1);
+            $table->decimal('q3_volume', 15, 2)->default(1);
             $table->decimal('total_budget_line', 15, 2)->default(0);
             $table->timestamps();
         });
@@ -448,5 +456,74 @@ it('strictly confines view to single unit for KEPALA_UNIT while PLH and SUPER_AD
         ->assertSee('Unit SMA')
         ->assertSee('Unit TK')
         ->assertSee('Semua Unit/Divisi');
+});
+
+it('mounts viewDetail action and renders modal with audit source, accountability reason, and drill-down items', function () {
+    Role::findOrCreate('SUPER_ADMIN');
+    $user = User::create([
+        'name' => 'Super Admin',
+        'email' => 'admin_modal@test.com',
+    ]);
+    $user->assignRole('SUPER_ADMIN');
+    Auth::login($user);
+
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+        'status_active' => true,
+    ]);
+
+    $org = Organization::create([
+        'nama_organization' => 'Unit SD',
+        'nama_organization_full' => 'Sekolah Dasar Santo Yakobus',
+        'is_active' => true,
+        'is_tampilkan' => true,
+    ]);
+
+    $proker = \App\Models\ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Lomba Robotik',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+    ]);
+
+    $event = \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Kompetisi Robotik Nasional',
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-11',
+    ]);
+
+    \App\Models\ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'stamp_diajukan_ke_kepala_unit' => '2026-07-15 08:30:00', // 26 days before (> 14 days)
+    ]);
+
+    $component = Livewire::test(DashboardEvaluasiKuartal::class);
+    $component->assertSuccessful();
+    $component->assertActionExists('viewDetail');
+
+    // Mount action for proposal pillar
+    $component->mountAction('viewDetail', [
+        'key' => 'proposal',
+        'filter_type' => 'all',
+        'heading' => 'Audit Pengajuan Proposal',
+        'subheading' => 'Transparansi selisih tanggal pengajuan proposal',
+    ]);
+
+    $component->assertActionMounted('viewDetail');
+
+    // Verify modal view rendering directly with audit source and accountability reasons
+    $drillDownData = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', null, $tp->id);
+    $modalHtml = view('filament.pages.evaluasi-kuartal.detail-modal', ['data' => $drillDownData])->render();
+
+    expect($modalHtml)->toContain('Transparansi & Akuntabilitas Sumber Data');
+    expect($modalHtml)->toContain('Tabel Database Acuan:');
+    expect($modalHtml)->toContain('approval_proposal');
+    expect($modalHtml)->toContain('Kompetisi Robotik Nasional');
+    expect($modalHtml)->toContain('Memenuhi batas kepatuhan perencanaan');
 });
 

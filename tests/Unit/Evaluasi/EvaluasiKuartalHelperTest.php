@@ -202,6 +202,10 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
             $table->string('input_phase')->nullable();
+            $table->decimal('harga_satuan', 15, 2)->default(0);
+            $table->decimal('q1_kuantitas', 15, 2)->default(1);
+            $table->decimal('q2_frekuensi', 15, 2)->default(1);
+            $table->decimal('q3_volume', 15, 2)->default(1);
             $table->decimal('total_budget_line', 15, 2)->default(0);
             $table->timestamps();
         });
@@ -212,6 +216,10 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_tgl_event')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
+            $table->decimal('harga_satuan', 15, 2)->default(0);
+            $table->decimal('q1_kuantitas', 15, 2)->default(1);
+            $table->decimal('q2_frekuensi', 15, 2)->default(1);
+            $table->decimal('q3_volume', 15, 2)->default(1);
             $table->decimal('total_budget_line', 15, 2)->default(0);
             $table->timestamps();
         });
@@ -327,4 +335,128 @@ it('generates valid excel export file', function () {
     if (file_exists($filePath)) {
         @unlink($filePath);
     }
+});
+
+it('returns detailed drill-down data with audit source and accountability reasons for proposal pillar', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org = Organization::create(['nama_organization' => 'Unit SD', 'is_active' => true, 'is_tampilkan' => true]);
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker SD', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    $ev1 = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Tepat Waktu',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-20',
+        'tanggal_selesai_kegiatan' => '2026-08-21',
+    ]);
+    ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $ev1->id,
+        'stamp_diajukan_ke_kepala_unit' => '2026-08-01 09:00:00', // 19 days before (> 14 days)
+    ]);
+
+    $ev2 = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Terlambat Pasca Event',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-11',
+    ]);
+    ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $ev2->id,
+        'stamp_diajukan_ke_kepala_unit' => '2026-08-15 09:00:00', // After event started
+    ]);
+
+    $drilldown = EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', null, $tp->id);
+
+    expect($drilldown['pillar'])->toBe('proposal');
+    expect($drilldown['title'])->toContain('Audit Pengajuan Proposal');
+    expect($drilldown['source_info'])->toHaveKeys(['tabel', 'kolom', 'rumus']);
+    expect($drilldown['source_info']['tabel'])->toContain('approval_proposal');
+    expect($drilldown['items'])->toHaveCount(2);
+
+    $item1 = collect($drilldown['items'])->firstWhere('nama_kegiatan', 'Event Tepat Waktu');
+    expect($item1['type'])->toBe('more_than_2_weeks');
+    expect($item1['audit_reason'])->toContain('Memenuhi batas kepatuhan perencanaan');
+
+    $item2 = collect($drilldown['items'])->firstWhere('nama_kegiatan', 'Event Terlambat Pasca Event');
+    expect($item2['type'])->toBe('after_event');
+    expect($item2['audit_reason'])->toContain('namun proposal baru diajukan');
+});
+
+it('returns detailed drill-down data with audit source for budget, output, linimasa, and lpj pillars', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org = Organization::create(['nama_organization' => 'Unit SMP', 'is_active' => true, 'is_tampilkan' => true]);
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker SMP', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event SMP Multi Audit',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-11',
+    ]);
+
+    // Budget: Desain 100k (UpdateAnggaranProgramKerja) vs Perencanaan 150k (AnggaranProgramKerja) -> increased
+    \App\Models\UpdateAnggaranProgramKerja::create([
+        'id_tgl_event' => $event->id,
+        'harga_satuan' => 100000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+    ]);
+    \App\Models\AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'harga_satuan' => 150000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+    ]);
+
+    $budgetAudit = EvaluasiKuartalHelper::getDrillDownData('budget', 'all', 'Q1', null, $tp->id);
+    expect($budgetAudit['title'])->toContain('Audit Stabilitas Pagu Anggaran');
+    expect($budgetAudit['source_info']['tabel'])->toContain('anggaran_program_kerja');
+    expect($budgetAudit['items'])->toHaveCount(1);
+    expect($budgetAudit['items'][0]['type'])->toBe('increased');
+    expect($budgetAudit['items'][0]['audit_reason'])->toContain('meningkat');
+
+    // Linimasa: 1 late task
+    LinimasaProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'kegiatan' => 'Task Koordinasi',
+        'rencana_selesai' => '2026-08-01',
+        'aktual_selesai' => '2026-08-05 10:00:00', // late 4 days
+        'status' => 1,
+    ]);
+
+    $linimasaAudit = EvaluasiKuartalHelper::getDrillDownData('linimasa', 'all', 'Q1', null, $tp->id);
+    expect($linimasaAudit['title'])->toContain('Audit Kedisiplinan Linimasa');
+    expect($linimasaAudit['items'])->toHaveCount(1);
+    expect($linimasaAudit['items'][0]['type'])->toBe('late');
+    expect($linimasaAudit['items'][0]['audit_reason'])->toContain('terlambat');
+
+    // LPJ: 1 frequency finished 2026-08-11, not submitted
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-08-10',
+        'tanggal_selesai' => '2026-08-11',
+        'lpj_submitted_at' => null,
+    ]);
+
+    $lpjAudit = EvaluasiKuartalHelper::getDrillDownData('lpj', 'all', 'Q1', null, $tp->id);
+    expect($lpjAudit['title'])->toContain('Audit Kepatuhan Penyelesaian LPJ');
+    expect($lpjAudit['items'])->toHaveCount(1);
+    expect($lpjAudit['items'][0]['audit_reason'])->not->toBeEmpty();
 });
