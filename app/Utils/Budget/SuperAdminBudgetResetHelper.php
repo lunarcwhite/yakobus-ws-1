@@ -200,4 +200,60 @@ class SuperAdminBudgetResetHelper
             'message' => 'Baseline budget event berhasil disinkronkan.',
         ];
     }
+
+    /**
+     * Convert all active event budgets into new Planning budget lines (Desain Rp 0).
+     * Clears update_anggaran_program_kerja snapshot and updates all active lines to input_phase = 'Planning'.
+     *
+     * @param TanggalPelaksanaanKegiatan $event
+     * @return array{success: bool, message: string}
+     */
+    public static function convertToNewPlanningBudget(TanggalPelaksanaanKegiatan $event): array
+    {
+        DB::transaction(function () use ($event) {
+            // 1. Hapus data baseline Desain (update_anggaran_program_kerja)
+            $event->updateAnggaranProgramKerja()->delete();
+
+            // 2. Set seluruh pos anggaran aktif menjadi fase Planning (Budget line baru)
+            $event->anggaranProgramKerja()->update([
+                'input_phase' => 'Planning',
+            ]);
+
+            // 3. Pastikan linimasa task sinkronisasi budget selesai (jika ada)
+            $linimasaTask = $event->linimasaProgramKerja()->firstOrCreate(
+                ['kegiatan' => 'Sinkronisasi budget event'],
+                [
+                    'id_employee' => auth()->user()?->employee?->id ?? $event->id_employee,
+                    'rencana_mulai' => now(),
+                    'rencana_selesai' => now(),
+                    'output' => 'Budget event tersinkronisasi',
+                    'status' => 0,
+                    'input_phase' => 'Planning',
+                    'slug' => "{$event->id}?relation=budget"
+                ]
+            );
+
+            $linimasaTask->update([
+                'status' => 1,
+                'aktual_selesai' => now(),
+            ]);
+
+            // 4. Bersihkan cache dan rules
+            \App\Utils\Event\EventBudgetRuleHelper::clearMemoizedRules();
+            CacheStd::incrementProjectsCacheVersion();
+
+            if ($event->programKerja && $event->programKerja->id_organization) {
+                CacheStd::clearProgramKerjaCache(
+                    $event->programKerja->id_organization,
+                    $event->programKerja->id_tahun_pelajaran
+                );
+                Organization::recalculateAnggaranEventPesertaDidikFor((int) $event->programKerja->id_organization);
+            }
+        });
+
+        return [
+            'success' => true,
+            'message' => 'Seluruh anggaran event berhasil dijadikan "Budget line baru" (Desain: Rp 0).',
+        ];
+    }
 }

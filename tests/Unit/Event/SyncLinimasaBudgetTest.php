@@ -357,3 +357,40 @@ test('SyncLinimasa on event without budget marks linimasa task as completed with
         ->and($linimasaBudget->status)->toBe(1)
         ->and($linimasaBudget->aktual_selesai)->not->toBeNull();
 });
+
+test('SyncLinimasa ignores Planning budget items and does not create update_anggaran_program_kerja for event with only Planning budget', function () {
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker Planning Only']);
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Added in Planning',
+        'tanggal_mulai_kegiatan' => '2026-02-01',
+        'tanggal_selesai_kegiatan' => '2026-02-05',
+    ]);
+
+    // Budget ditambahkan saat fase Planning
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => 50,
+        'q1_kuantitas' => 5,
+        'harga_satuan' => 200000,
+        'total_budget_line' => 1000000,
+        'input_phase' => 'Planning',
+    ]);
+
+    $syncService = app(SyncLinimasa::class);
+    $result = $syncService->execute($event, employeeId: 99);
+
+    expect($result)->toBeTrue();
+    // Tidak boleh ada snapshot di update_anggaran_program_kerja karena event di Desain adalah 0 budget
+    expect(UpdateAnggaranProgramKerja::where('id_tgl_event', $event->id)->count())->toBe(0);
+
+    $linimasaBudget = LinimasaProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $event->id)
+        ->where('kegiatan', 'Sinkronisasi budget event')
+        ->first();
+
+    expect($linimasaBudget)->not->toBeNull()
+        ->and($linimasaBudget->status)->toBe(1)
+        ->and($linimasaBudget->aktual_selesai)->not->toBeNull();
+});
+

@@ -588,7 +588,21 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                     }
                                     $totalDesain = (float) $backupQuery->sum('total_budget_line');
                                 } else {
-                                    $totalDesain = $totalSekarang;
+                                    $desainQuery = $this->ownerRecord->anggaranProgramKerja()
+                                        ->where(function ($q) {
+                                            $q->whereNull('input_phase')
+                                                ->orWhere('input_phase', '!=', 'Planning');
+                                        });
+
+                                    $totalActiveCount = $this->ownerRecord->anggaranProgramKerja()->count();
+                                    if (count($recordIdsInGroup) > 0 && count($recordIdsInGroup) < $totalActiveCount) {
+                                        $desainQuery->whereIn('id_item_anggaran', function ($q) use ($itemCategoryIds) {
+                                            $q->select('id')
+                                                ->from('item_anggaran')
+                                                ->whereIn('kategori_item_anggaran_id', $itemCategoryIds);
+                                        });
+                                    }
+                                    $totalDesain = (float) $desainQuery->sum('total_budget_line');
                                 }
 
                                 // 3. Format secara manual karena kita mereturn string HTML
@@ -845,6 +859,32 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                         } else {
                             Notification::make()
                                 ->title('Sinkronisasi Gagal')
+                                ->body($result['message'])
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('set_all_as_new_planning_budget')
+                    ->label('Set ke Budget Baru (Desain Rp 0)')
+                    ->icon('heroicon-m-sparkles')
+                    ->color('gray')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->requiresConfirmation()
+                    ->modalHeading('Jadikan Seluruh Anggaran Sebagai Budget Line Baru')
+                    ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event ini akan ditandai sebagai fase Planning (Budget line baru) dan baseline Desain direset menjadi Rp 0 (snapshot update_anggaran_program_kerja dihapus). Lanjutkan?')
+                    ->modalSubmitActionLabel('Ya, Jadikan Budget Line Baru')
+                    ->action(function (): void {
+                        $result = SuperAdminBudgetResetHelper::convertToNewPlanningBudget($this->ownerRecord);
+                        if ($result['success']) {
+                            Notification::make()
+                                ->title('Berhasil Diubah ke Budget Line Baru')
+                                ->body($result['message'])
+                                ->success()
+                                ->send();
+                            $this->dispatch('linimasaUpdated');
+                        } else {
+                            Notification::make()
+                                ->title('Gagal Mengubah Budget')
                                 ->body($result['message'])
                                 ->danger()
                                 ->send();

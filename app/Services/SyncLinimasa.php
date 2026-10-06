@@ -269,8 +269,13 @@ class SyncLinimasa
         //         ]);
         // }
 
-        // Otomatis sinkronisasi budget desain ke update_anggaran_program_kerja jika event memiliki budget
-        $anggarans = $record->anggaranProgramKerja;
+        // Otomatis sinkronisasi budget desain ke update_anggaran_program_kerja jika event memiliki budget fase Desain
+        $anggarans = $record->anggaranProgramKerja()
+            ->where(function ($q) {
+                $q->whereNull('input_phase')
+                    ->orWhere('input_phase', '!=', 'Planning');
+            })
+            ->get();
 
         if ($anggarans->isNotEmpty()) {
             // Guard idempoten: Hanya buat snapshot jika belum pernah ada snapshot sebelumnya
