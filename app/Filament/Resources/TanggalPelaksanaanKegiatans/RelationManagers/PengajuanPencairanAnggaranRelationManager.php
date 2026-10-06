@@ -34,7 +34,9 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Carbon;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Tables\Grouping\Group;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\View;
@@ -280,8 +282,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->hiddenLabel()
                             ->options([
                                 'Cash' => 'Cash',
-                                'Transfer Langsung' => 'Transfer Langsung',
-                                // 'Transfer PIC' => 'Transfer PIC',
+                                'Transfer Langsung' => 'Transfer',
                             ])
                             ->live()
                             ->afterStateUpdated(function ($state, $record) {
@@ -385,7 +386,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->schema([
                         TextEntry::make('jenis_pencairan_anggaran')
                             ->hiddenLabel()
-                            ->badge(),
+                            ->badge()
+                            ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                         Fieldset::make('Informasi transfer')
                             ->schema([
                                 TextEntry::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
@@ -488,10 +490,20 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->badge()
                     ->sortable(),
                 TextColumn::make('tanggal_pelaksanaan')
-                    ->getStateUsing(fn($record) => $record->tanggalFrekuensiPelaksanaanProject?->tanggal_mulai)
+                    ->label('Tanggal Pelaksanaan')
+                    ->getStateUsing(fn($record) => $record->tanggalFrekuensiPelaksanaanProject?->tanggal_mulai ?? $record->tanggalPelaksanaanKegiatan?->tanggal_mulai_kegiatan)
                     ->alignCenter()
                     ->date('d M Y')
-                    ->sortable(),
+                    ->sortable(query: function (Builder $query, string $direction): Builder {
+                        $table = $query->getModel()->getTable();
+                        return $query->orderBy(
+                            DB::raw("COALESCE(
+                                (SELECT tf.tanggal_mulai FROM tanggal_frekuensi_pelaksanaan_projects tf WHERE tf.id = {$table}.id_tgl_frekuensi LIMIT 1),
+                                (SELECT tpk.tanggal_mulai_kegiatan FROM tanggal_pelaksanaan_kegiatan tpk WHERE tpk.id = {$table}.id_tanggal_pelaksanaan_kegiatan LIMIT 1)
+                            )"),
+                            $direction
+                        );
+                    }),
                 TextColumn::make('tanggal_dibutuhkan')
                     ->alignCenter()
                     ->date('d M Y')
@@ -503,7 +515,8 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->searchable(),
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->alignCenter()
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
                     ->label('Informasi Transfer')
                     ->description(function ($record) {

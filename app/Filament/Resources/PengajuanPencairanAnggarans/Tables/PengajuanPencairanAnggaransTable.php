@@ -65,6 +65,7 @@ class PengajuanPencairanAnggaransTable
                 TextColumn::make('tanggalPelaksanaanKegiatan.nama_kegiatan')
                     ->label('Nama event')
                     ->wrap()
+                    ->searchable()
                     ->description(function ($record) {
                         return $record->tanggalFrekuensiPelaksanaanProject->nama_sub_kegiatan ?? null;
                     })
@@ -84,7 +85,9 @@ class PengajuanPencairanAnggaransTable
                     ->label('Jenis pencairan budget')
                     ->alignCenter()
                     ->wrapHeader()
-                    ->badge(),
+                    ->badge()
+                    ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state)
+                    ->description(fn($record) => $record->pengajuanAnggaranTambahan ? 'Anggaran Tambahan' : null),
                 TextColumn::make('rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran')
                     ->alignStart()
                     ->listWithLineBreaks()
@@ -272,7 +275,7 @@ class PengajuanPencairanAnggaransTable
                             }
                         }
                     })
-                    ->visible(fn ($livewire) => ($livewire->activeTab ?? null) === 'Approved'),
+                    ->visible(fn($livewire) => ($livewire->activeTab ?? null) === 'Approved'),
             ])
             ->recordActions([
                 Action::make('lihat_invoice')
@@ -323,9 +326,12 @@ class PengajuanPencairanAnggaransTable
                     ->color('success')
                     ->requiresConfirmation()
                     ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
-                    ->schema(function ($livewire) {
+                    ->schema(function ($record, $livewire) {
                         $activeTab = $livewire->activeTab ?? null;
-                        if ($activeTab === 'Cash') {
+                        $isCash = ($activeTab === 'Cash') || ($record?->jenis_pencairan_anggaran === 'Cash');
+                        $isTransfer = ($activeTab === 'Transfer') || in_array($record?->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'], true);
+
+                        if ($isCash) {
                             return [
                                 Radio::make('group_cek_option')
                                     ->label('Opsi Group Cek')
@@ -359,7 +365,7 @@ class PengajuanPencairanAnggaransTable
                             ];
                         }
 
-                        if ($activeTab === 'Transfer') {
+                        if ($isTransfer) {
                             return [
                                 Select::make('bank_sumber')
                                     ->label('Bank Sumber')
@@ -388,9 +394,11 @@ class PengajuanPencairanAnggaransTable
                     ->action(function ($record, array $data, $livewire) {
                         $idGroupCek = null;
                         $activeTab = $livewire->activeTab ?? null;
+                        $isCash = ($activeTab === 'Cash') || ($record->jenis_pencairan_anggaran === 'Cash');
+                        $isTransfer = ($activeTab === 'Transfer') || in_array($record->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC'], true);
 
-                        if ($activeTab === 'Cash') {
-                            if ($data['group_cek_option'] === 'new') {
+                        if ($isCash) {
+                            if (($data['group_cek_option'] ?? 'new') === 'new') {
                                 $noCek = isset($data['no_cek']) ? trim($data['no_cek']) : null;
                                 $groupCek = GroupCek::firstOrCreate([
                                     'no_cek' => $noCek,
@@ -398,20 +406,20 @@ class PengajuanPencairanAnggaransTable
                                     'tanggal' => $data['tanggal'] ?? null,
                                 ]);
                                 $idGroupCek = $groupCek->id;
-                            } elseif ($data['group_cek_option'] === 'existing') {
-                                $idGroupCek = $data['id_group_cek'];
+                            } elseif (($data['group_cek_option'] ?? '') === 'existing') {
+                                $idGroupCek = $data['id_group_cek'] ?? null;
                             }
                         }
 
-                        if ($activeTab === 'Transfer') {
+                        if ($isTransfer) {
                             $transferInfo = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
 
                             if ($transferInfo) {
                                 $transferInfo->pengajuanAnggaranTransfer()->updateOrCreate(
                                     ['id_transfer_pencairan_anggaran' => $transferInfo->id],
                                     [
-                                        'bank_sumber' => $data['bank_sumber'],
-                                        'tanggal_pembayaran' => $data['tanggal_pembayaran'],
+                                        'bank_sumber' => $data['bank_sumber'] ?? null,
+                                        'tanggal_pembayaran' => $data['tanggal_pembayaran'] ?? now(),
                                         'bukti_transfer' => $data['bukti_transfer'] ?? null,
                                     ]
                                 );
@@ -494,7 +502,7 @@ class PengajuanPencairanAnggaransTable
                     ->label('Set Group Cek')
                     ->icon('heroicon-o-clipboard-document-list')
                     ->color('success')
-                    ->visible(fn ($livewire, $record) => ($livewire->activeTab ?? null) === 'Cash Belum Group Cek' && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->visible(fn($livewire, $record) => ($livewire->activeTab ?? null) === 'Cash Belum Group Cek' && auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
                     ->schema([
                         Radio::make('group_cek_option')
                             ->label('Opsi Group Cek')

@@ -233,9 +233,8 @@ class PengajuanPencairanAnggaranForm
                         Select::make('jenis_pencairan_anggaran')
                             ->hiddenLabel()
                             ->options([
-                                'Transfer Langsung' => 'Transfer Langsung',
-                                'Transfer PIC' => 'Transfer PIC',
                                 'Cash' => 'Cash',
+                                'Transfer Langsung' => 'Transfer',
                             ])
                             ->live()
                             ->required(),

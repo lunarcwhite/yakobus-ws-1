@@ -39,6 +39,10 @@ class RejectProgramKerja extends EditRecord
         $record->budgetGroupedTanggalPelaksanaanKegiatan = $result['tanggalPelaksanaanGrouped'];
         $record->total_budget = $result['total_budget'];
 
+        $resultDesign = app(BudgetItemCounter::class)->count($idProgram, true);
+        $record->designBudgetGroupedTanggalPelaksanaanKegiatan = $resultDesign['tanggalPelaksanaanGrouped'];
+        $record->total_design_budget = $resultDesign['total_budget'];
+
         // ✅ conflict v2 (konsisten dengan create/edit/ajukan/issuepicker - CACHED)
         $raw = app(DraftProgramKerjaScheduleConflict::class)
             ->getCachedNormalizedConflicts($record);

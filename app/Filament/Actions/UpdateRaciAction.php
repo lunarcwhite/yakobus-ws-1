@@ -7,6 +7,8 @@ use App\Models\Employee;
 use App\Models\Organization;
 use App\Models\Peran;
 use App\Models\ProgramKerja;
+use App\Services\CreateUserForEmployee;
+use App\Slug\PicProject;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -112,6 +114,7 @@ class UpdateRaciAction
                 DB::transaction(function () use ($record, $data, $accountableId) {
                     $existingIds = $record->aktor()->pluck('id')->all();
                     $submittedIds = [];
+                    $picRoleId = PicProject::getId();
 
                     foreach ($data['aktor'] ?? [] as $item) {
                         $payload = [
@@ -127,6 +130,16 @@ class UpdateRaciAction
                             $record->aktor()->where('id', $item['id'])->update($payload);
                         } else {
                             $record->aktor()->create($payload);
+                        }
+
+                        $isPicProject = false;
+                        if (! empty($item['id_peran'])) {
+                            $isPicProject = ($picRoleId && (int) $item['id_peran'] === (int) $picRoleId)
+                                || (Peran::where('id', $item['id_peran'])->value('peran') === 'PIC Project');
+                        }
+
+                        if ($isPicProject && ! empty($item['id_employee'])) {
+                            app(CreateUserForEmployee::class)->execute((int) $item['id_employee']);
                         }
                     }
 

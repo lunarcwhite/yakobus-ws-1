@@ -69,8 +69,16 @@ class BudgetItemCounter
                 $modelClass = $hasBackup ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
                 $foreignKey = $hasBackup ? 'id_tgl_event' : 'id_tanggal_pelaksanaan_kegiatan';
                 
-                $items = $modelClass::where($foreignKey, $eventId)
-                    ->with([
+                $query = $modelClass::where($foreignKey, $eventId);
+
+                if (! $hasBackup) {
+                    $query->where(function ($q) {
+                        $q->whereNull('input_phase')
+                            ->orWhere('input_phase', '!=', 'Planning');
+                    });
+                }
+
+                $items = $query->with([
                         'itemAnggaran.kategoriItemAnggaran',
                         'tanggalPelaksanaanKegiatan',
                         'programKerja',
@@ -88,9 +96,16 @@ class BudgetItemCounter
             $nullClass = $hasNullBackup ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
             $nullForeign = $hasNullBackup ? 'id_tgl_event' : 'id_tanggal_pelaksanaan_kegiatan';
             
-            $nullItems = $nullClass::where('id_program_kerja', $id)
-                ->whereNull($nullForeign)
-                ->with([
+            $nullQuery = $nullClass::where('id_program_kerja', $id)->whereNull($nullForeign);
+
+            if (! $hasNullBackup) {
+                $nullQuery->where(function ($q) {
+                    $q->whereNull('input_phase')
+                        ->orWhere('input_phase', '!=', 'Planning');
+                });
+            }
+
+            $nullItems = $nullQuery->with([
                     'itemAnggaran.kategoriItemAnggaran',
                     'tanggalPelaksanaanKegiatan',
                     'programKerja',

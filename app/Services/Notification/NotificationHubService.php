@@ -34,6 +34,9 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use App\Enums\StatusApprovalAnggaranTambahan;
+use App\Filament\Resources\ApprovalAnggaranTambahans\ApprovalAnggaranTambahanResource;
+use App\Models\PengajuanAnggaranTambahan;
 use Illuminate\Support\Facades\Schema;
 
 class NotificationHubService
@@ -451,6 +454,69 @@ class NotificationHubService
             }
         }
 
+        // 11. Pengajuan Anggaran Tambahan (KEPALA_UNIT, PLH, SUPER_ADMIN)
+        if (Schema::hasTable('pengajuan_anggaran_tambahans')) {
+            if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN'])) {
+                $atKuQuery = PengajuanAnggaranTambahan::query()
+                    ->where('status_approval', StatusApprovalAnggaranTambahan::DIAJUKAN_KE_KEPALA_UNIT)
+                    ->with([
+                        'tanggalPelaksanaanKegiatan.programKerja.organization',
+                        'tanggalPelaksanaanKegiatan.employee',
+                        'creator',
+                    ]);
+
+                if (! $user->hasRole('SUPER_ADMIN')) {
+                    QueryUtils::applyAccessControl($atKuQuery, 'tanggalPelaksanaanKegiatan.programKerja');
+                }
+
+                foreach ($atKuQuery->latest('submitted_at')->take(10)->get() as $at) {
+                    $tpk = $at->tanggalPelaksanaanKegiatan;
+                    $items->push([
+                        'id' => "at-ku-{$at->id}",
+                        'category' => 'approval',
+                        'type_label' => 'Anggaran Tambahan (KU)',
+                        'title' => $tpk?->nama_kegiatan ?? 'Pengajuan Anggaran Tambahan',
+                        'subtitle' => 'Unit: ' . ($tpk?->programKerja?->organization?->nama_organization ?? '-') . ' • Nominal: Rp ' . number_format((float) $at->total_nominal, 0, ',', '.'),
+                        'status_label' => 'Menunggu Approval KU',
+                        'status_color' => 'warning',
+                        'icon' => 'heroicon-o-banknotes',
+                        'timestamp' => $at->submitted_at ?? $at->updated_at ?? now(),
+                        'date' => $this->formatDate($at->submitted_at ?? $at->updated_at),
+                        'url' => ApprovalAnggaranTambahanResource::getUrl('index'),
+                        'action_label' => 'Review Anggaran Tambahan',
+                    ]);
+                }
+            }
+
+            if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                $atEdQuery = PengajuanAnggaranTambahan::query()
+                    ->where('status_approval', StatusApprovalAnggaranTambahan::DIAJUKAN_KE_EXECUTIVE_DIRECTOR)
+                    ->with([
+                        'tanggalPelaksanaanKegiatan.programKerja.organization',
+                        'tanggalPelaksanaanKegiatan.employee',
+                        'creator',
+                    ]);
+
+                foreach ($atEdQuery->latest('approved_kepala_unit_at')->take(10)->get() as $at) {
+                    $tpk = $at->tanggalPelaksanaanKegiatan;
+                    $items->push([
+                        'id' => "at-ed-{$at->id}",
+                        'category' => 'approval',
+                        'type_label' => 'Anggaran Tambahan (ED)',
+                        'title' => $tpk?->nama_kegiatan ?? 'Eskalasi Anggaran Tambahan',
+                        'subtitle' => 'Unit: ' . ($tpk?->programKerja?->organization?->nama_organization ?? '-') . ' • Nominal: Rp ' . number_format((float) $at->total_nominal, 0, ',', '.'),
+                        'status_label' => 'Eskalasi ke ED',
+                        'status_color' => 'danger',
+                        'icon' => 'heroicon-o-banknotes',
+                        'timestamp' => $at->approved_kepala_unit_at ?? $at->updated_at ?? now(),
+                        'date' => $this->formatDate($at->approved_kepala_unit_at ?? $at->updated_at),
+                        'url' => ApprovalAnggaranTambahanResource::getUrl('index'),
+                        'action_label' => 'Review ED',
+                    ]);
+                }
+            }
+        }
+
         return $items;
     }
 
@@ -827,6 +893,45 @@ class NotificationHubService
                     'date' => $this->formatDate($hn->updated_at),
                     'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
                     'action_label' => 'Lihat Honor',
+                ]);
+            }
+        }
+
+        // 8. Anggaran Tambahan Ditolak (PIC / Creator)
+        if (Schema::hasTable('pengajuan_anggaran_tambahans')) {
+            $atRejectQuery = PengajuanAnggaranTambahan::query()
+                ->whereIn('status_approval', [
+                    StatusApprovalAnggaranTambahan::DIREJECT_KEPALA_UNIT,
+                    StatusApprovalAnggaranTambahan::DIREJECT_EXECUTIVE_DIRECTOR,
+                ])
+                ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'tanggalPelaksanaanKegiatan.employee', 'creator']);
+
+            if (! $user->hasRole('SUPER_ADMIN')) {
+                $employeeId = $user->employee?->id;
+                $userId = $user->id;
+                $atRejectQuery->where(function ($q) use ($userId, $employeeId) {
+                    $q->where('created_by', $userId);
+                    if ($employeeId) {
+                        $q->orWhereHas('tanggalPelaksanaanKegiatan', fn ($sq) => $sq->where('id_employee', $employeeId));
+                    }
+                });
+            }
+
+            foreach ($atRejectQuery->latest('rejected_at')->take(10)->get() as $at) {
+                $tpk = $at->tanggalPelaksanaanKegiatan;
+                $items->push([
+                    'id' => "at-ditolak-{$at->id}",
+                    'category' => 'revision',
+                    'type_label' => 'Anggaran Tambahan Ditolak',
+                    'title' => $tpk?->nama_kegiatan ?? 'Anggaran Tambahan Ditolak',
+                    'subtitle' => 'Alasan: ' . ($at->alasan_reject ?: 'Ditolak tanpa catatan'),
+                    'status_label' => $at->status_approval?->getLabel() ?? 'Ditolak',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-x-circle',
+                    'timestamp' => $at->rejected_at ?? $at->updated_at ?? now(),
+                    'date' => $this->formatDate($at->rejected_at ?? $at->updated_at),
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', ['record' => $tpk->id]) : '#',
+                    'action_label' => 'Lihat Pengajuan',
                 ]);
             }
         }

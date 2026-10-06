@@ -4,17 +4,19 @@
 >
 > Pasangan:
 > - [`alur_fase_perencanaan.md`](alur_fase_perencanaan.md) = fase sebelumnya. Gate masuk Persiapan: Event/frekuensi memiliki `status_perencanaan = APPROVED`.
+> - [`alur_pengajuan_anggaran_tambahan.md`](alur_pengajuan_anggaran_tambahan.md) = alur pengajuan anggaran tambahan non-proposal (approval Kepala Unit & ED, auto-sync LPJ).
 > - [`event_transition.md`](event_transition.md) = **konsumsi** skor fase (`getPersiapanScore`: progres linimasa fase 'Preparation').
 
 ## 1. Konteks
 
 Berbeda dengan fase Desain dan Perencanaan, fase Persiapan **tidak memiliki tombol "Submit Fase"** maupun enum status spesifik untuk kelengkapan task. Kelengkapan persiapan dihitung secara dinamis dari penyelesaian tugas-tugas di `LinimasaProgramKerja` (fase `Preparation`).
 
-Fokus utama fase ini terbagi dua:
+Fokus utama fase ini terbagi tiga:
 1. **Penyelesaian Task Persiapan**: PIC menyelesaikan check-list `LinimasaEventFrekuensi`.
 2. **Pencairan Anggaran (Budget)**: PIC mengajukan pencairan (Cash/Transfer), Finance melakukan *approve* dan rekonsiliasi.
+3. **Pengajuan Anggaran Tambahan**: Penambahan anggaran di luar pagu proposal awal via approval Kepala Unit dan Executive Director.
 
-Sepuluh file titik mulai:
+Sebelas file titik mulai:
 
 | File | Peran dalam alur |
 |---|---|
@@ -28,6 +30,7 @@ Sepuluh file titik mulai:
 | `app/Filament/Resources/GroupCeks/GroupCekResource.php` | Pengelompokan pencairan Cash ke dalam Cek fisik |
 | `app/Filament/Pages/Anggaran/PengambilanDana.php` | Pencatatan pengambilan uang Cash oleh PIC & *Cash In* sisa dana |
 | `app/Filament/Pages/Anggaran/TransferPengajuan.php` | Pencatatan *Update Bank Sumber* & upload bukti bayar untuk Transfer |
+| `app/Filament/Resources/ApprovalAnggaranTambahans/ApprovalAnggaranTambahanResource.php` | Antrian approval Kepala Unit & Executive Director untuk anggaran tambahan |
 
 ## 2. Diagram state machine `StatusApprovalPencairanAnggaran`
 

@@ -77,7 +77,8 @@ class PengajuanPencairanAnggaranInfolist
                     ->schema([
                         TextEntry::make('jenis_pencairan_anggaran')
                             ->hiddenLabel()
-                            ->badge(),
+                            ->badge()
+                            ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
                         Fieldset::make('Informasi transfer')
                             ->schema([
                                 TextEntry::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')

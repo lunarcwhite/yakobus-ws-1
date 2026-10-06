@@ -171,6 +171,15 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('sumber_danas')) {
+        Schema::create('sumber_danas', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_sumber_dana')->nullable();
+            $table->string('slug')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('anggaran_program_kerja')) {
         Schema::create('anggaran_program_kerja', function (Blueprint $table) {
             $table->id();
@@ -454,18 +463,22 @@ test('Super Admin actions visibility closures evaluate accurately for SUPER_ADMI
 
     $resetAction = collect($headerActions)->first(fn($a) => $a->getName() === 'reset_to_design_budget');
     $forceSyncAction = collect($headerActions)->first(fn($a) => $a->getName() === 'force_sync_baseline');
+    $setAllNewAction = collect($headerActions)->first(fn($a) => $a->getName() === 'set_all_as_new_planning_budget');
 
     expect($resetAction)->not->toBeNull();
     expect($forceSyncAction)->not->toBeNull();
+    expect($setAllNewAction)->not->toBeNull();
 
     // 1. Saat PIC login
     auth()->setUser($picUser);
     expect($resetAction->isVisible())->toBeFalse();
     expect($forceSyncAction->isVisible())->toBeFalse();
+    expect($setAllNewAction->isVisible())->toBeFalse();
 
     // 2. Saat SUPER_ADMIN login, tapi updateAnggaranProgramKerja belum ada
     auth()->setUser($adminUser);
     expect($forceSyncAction->isVisible())->toBeTrue();
+    expect($setAllNewAction->isVisible())->toBeTrue();
     // reset_to_design_budget relies on updateAnggaranProgramKerja()->exists()
     expect($resetAction->isVisible())->toBeFalse();
 
@@ -478,4 +491,133 @@ test('Super Admin actions visibility closures evaluate accurately for SUPER_ADMI
     ]);
 
     expect($resetAction->isVisible())->toBeTrue();
+    expect($setAllNewAction->isVisible())->toBeTrue();
 });
+
+test('SuperAdminBudgetResetHelper::convertToNewPlanningBudget clears baseline snapshot and sets all lines as new planning budget (Design Rp 0)', function () {
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Convert Test',
+        'status_approval' => \App\Enums\StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Kolaborasi Convert Test',
+    ]);
+
+    // Simulasikan kasus di mana ada baris anggaran aktif yang keliru ber-input_phase 'Desain'
+    $apk1 = AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => 101,
+        'q1_kuantitas' => 1,
+        'harga_satuan' => 3180000,
+        'total_budget_line' => 3180000,
+        'input_phase' => 'Desain',
+    ]);
+
+    $apk2 = AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => 102,
+        'q1_kuantitas' => 1,
+        'harga_satuan' => 4550000,
+        'total_budget_line' => 4550000,
+        'input_phase' => 'Desain',
+    ]);
+
+    // Dan ada snapshot keliru di update_anggaran_program_kerja
+    UpdateAnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tgl_event' => $event->id,
+        'id_anggaran_program_kerja' => $apk1->id,
+        'id_item_anggaran' => 101,
+        'q1_kuantitas' => 1,
+        'harga_satuan' => 3180000,
+        'total_budget_line' => 3180000,
+    ]);
+
+    UpdateAnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tgl_event' => $event->id,
+        'id_anggaran_program_kerja' => $apk2->id,
+        'id_item_anggaran' => 102,
+        'q1_kuantitas' => 1,
+        'harga_satuan' => 4550000,
+        'total_budget_line' => 4550000,
+    ]);
+
+    expect(UpdateAnggaranProgramKerja::where('id_tgl_event', $event->id)->count())->toBe(2);
+
+    // Jalankan convertToNewPlanningBudget
+    $res = SuperAdminBudgetResetHelper::convertToNewPlanningBudget($event);
+
+    expect($res['success'])->toBeTrue();
+
+    // 1. Snapshot update_anggaran_program_kerja harus terhapus bersih (0 record)
+    expect(UpdateAnggaranProgramKerja::where('id_tgl_event', $event->id)->count())->toBe(0);
+
+    // 2. Seluruh anggaran aktif harus memiliki input_phase = 'Planning'
+    $activeLines = AnggaranProgramKerja::where('id_tanggal_pelaksanaan_kegiatan', $event->id)->get();
+    expect($activeLines)->toHaveCount(2);
+    foreach ($activeLines as $line) {
+        expect($line->input_phase)->toBe('Planning');
+    }
+
+    // 3. getDesignBudget harus mengembalikan 0.0 dan getPlanningBudget mengembalikan total
+    $event->refresh();
+    expect(\App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event))->toBe(0.0)
+        ->and(\App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, strictPlanning: true))->toBe(7730000.0);
+
+    // 4. EventBudgetRuleHelper harus menandainya sebagai Budget line baru (Design: Rp 0)
+    $rule = \App\Utils\Event\EventBudgetRuleHelper::checkBudgetRule($event);
+    expect($rule['message'])->toBe('Budget line baru (Design: Rp 0)')
+        ->and($rule['color'])->toBe('warning');
+});
+
+test('AnggaranProgramKerjaRelationManager table summarizer closure renders Design Rp 0 when no backup exists and all lines are Planning', function () {
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Summarizer Test',
+        'status_approval' => \App\Enums\StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Summarizer Test',
+    ]);
+
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => 101,
+        'q1_kuantitas' => 1,
+        'harga_satuan' => 2500000,
+        'total_budget_line' => 2500000,
+        'input_phase' => 'Planning',
+    ]);
+
+    $manager = new AnggaranProgramKerjaRelationManager();
+    $manager->ownerRecord = $event;
+    $manager->pageClass = ViewTanggalPelaksanaanKegiatan::class;
+
+    $table = $manager->table(new Table($manager));
+    $columns = $table->getColumns();
+
+    $totalColumn = collect($columns)->first(fn($c) => $c->getName() === 'total_budget_line');
+    expect($totalColumn)->not->toBeNull();
+
+    $summarizers = $totalColumn->getSummarizers();
+    expect($summarizers)->not->toBeEmpty();
+
+    $summarizer = $summarizers[0];
+    $closure = (new \ReflectionProperty($summarizer, 'using'))->getValue($summarizer);
+
+    // Jalankan closure summarizer secara nyata dengan query builder
+    $query = DB::table('anggaran_program_kerja')->where('id_tanggal_pelaksanaan_kegiatan', $event->id);
+    $htmlResult = $closure->call($manager, $query);
+
+    expect((string) $htmlResult)->toContain('Design: Rp 0')
+        ->and((string) $htmlResult)->toContain('Planning Rp 2.500.000');
+});
+
+

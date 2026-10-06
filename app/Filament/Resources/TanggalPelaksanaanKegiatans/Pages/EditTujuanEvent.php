@@ -83,7 +83,7 @@ class EditTujuanEvent extends EditRecord
                                     ->label('Event'),
                                 TextEntry::make('employee.nama')
                                     ->hidden(function ($record) {
-                                        return $record->id_employee == null;
+                                        return $record?->id_employee == null;
                                     })
                                     ->label('PIC Event'),
                             ])->columns(2),
@@ -113,7 +113,9 @@ class EditTujuanEvent extends EditRecord
                                 TableColumn::make('Tujuan event'),
                             ])
                             ->schema([
-                                TextInput::make('target'),
+                                Textarea::make('target')
+                                    ->rows(3)
+                                    ->hiddenLabel(),
                                 Textarea::make('tujuan_event')
                                     ->rows(3)
                                     ->hiddenLabel(),
@@ -123,7 +125,7 @@ class EditTujuanEvent extends EditRecord
                     ->collapsible()
                     ->heading('Karakter yang dituju')
                     ->visible(function ($record) {
-                        return $record->programKerja->kategoriOutcome->id_statis === 3;
+                        return $record?->programKerja?->kategoriOutcome?->id_statis === 3;
                     })
                     ->schema([
                         Repeater::make('karakterSpiritualEvent')

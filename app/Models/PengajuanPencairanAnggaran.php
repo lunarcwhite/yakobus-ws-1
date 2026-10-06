@@ -57,6 +57,11 @@ class PengajuanPencairanAnggaran extends Model
         return $this->hasOne(IfJenisPengajuanPencairanAnggaranIsTransfer::class, 'id_pencairan_anggaran', 'id');
     }
 
+    public function pengajuanAnggaranTambahan()
+    {
+        return $this->hasOne(PengajuanAnggaranTambahan::class, 'id_pengajuan_pencairan_anggaran', 'id');
+    }
+
     public function rincianItemPencairanAnggaran()
     {
         return $this->hasMany(RincianItemPencairanAnggaran::class, 'id_pencairan_anggaran', 'id');
