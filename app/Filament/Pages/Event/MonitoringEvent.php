@@ -34,6 +34,7 @@ use UnitEnum;
 use App\Models\Employee;
 use Filament\Forms\Components\Select;
 use App\Enums\StatusActiveEvent;
+use App\Services\CreateUserForEmployee;
 
 
 class MonitoringEvent extends Page implements HasTable
@@ -317,9 +318,20 @@ class MonitoringEvent extends Page implements HasTable
                         'id_employee' => $record->id_employee,
                     ])
                     ->action(function (Model $record, array $data) {
+                        $newEmployeeId = !empty($data['id_employee']) ? (int) $data['id_employee'] : null;
+
                         $record->update([
-                            'id_employee' => $data['id_employee'],
+                            'id_employee' => $newEmployeeId,
                         ]);
+
+                        if ($newEmployeeId) {
+                            app(CreateUserForEmployee::class)->execute($newEmployeeId, picEvent: true);
+
+                            $record->tanggalFrekuensiPelaksanaanProject()
+                                ->update([
+                                    'id_employee' => $newEmployeeId,
+                                ]);
+                        }
                     })
                     ->button()
                     ->successNotificationTitle('Berhasil mengubah PIC')
