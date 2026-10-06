@@ -327,6 +327,58 @@ class ProgramKerja extends Model
         });
     }
 
+    public function getTotalDesignBudgetAttribute(): string
+    {
+        if (array_key_exists('total_design_budget', $this->attributes)) {
+            return $this->attributes['total_design_budget'];
+        }
+
+        if (! $this->id) {
+            return 'Rp 0';
+        }
+
+        return \App\Utils\Budget\BudgetItemCounter::count($this->id, true)['total_budget'] ?? 'Rp 0';
+    }
+
+    public function getDesignBudgetGroupedTanggalPelaksanaanKegiatanAttribute(): array
+    {
+        if (array_key_exists('designBudgetGroupedTanggalPelaksanaanKegiatan', $this->attributes)) {
+            return $this->attributes['designBudgetGroupedTanggalPelaksanaanKegiatan'];
+        }
+
+        if (! $this->id) {
+            return [];
+        }
+
+        return \App\Utils\Budget\BudgetItemCounter::count($this->id, true)['tanggalPelaksanaanGrouped'] ?? [];
+    }
+
+    public function getTotalBudgetAttribute(): string
+    {
+        if (array_key_exists('total_budget', $this->attributes)) {
+            return $this->attributes['total_budget'];
+        }
+
+        if (! $this->id) {
+            return 'Rp 0';
+        }
+
+        return \App\Utils\Budget\BudgetItemCounter::count($this->id, false)['total_budget'] ?? 'Rp 0';
+    }
+
+    public function getBudgetGroupedTanggalPelaksanaanKegiatanAttribute(): array
+    {
+        if (array_key_exists('budgetGroupedTanggalPelaksanaanKegiatan', $this->attributes)) {
+            return $this->attributes['budgetGroupedTanggalPelaksanaanKegiatan'];
+        }
+
+        if (! $this->id) {
+            return [];
+        }
+
+        return \App\Utils\Budget\BudgetItemCounter::count($this->id, false)['tanggalPelaksanaanGrouped'] ?? [];
+    }
+
     public function tanggalFrekuensiPelaksanaanProject()
     {
         return $this->hasManyThrough(
