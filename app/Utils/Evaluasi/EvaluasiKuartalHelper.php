@@ -1,0 +1,534 @@
+<?php
+
+namespace App\Utils\Evaluasi;
+
+use App\Models\ApprovalProposal;
+use App\Models\KegiatanOutputKunci;
+use App\Models\LinimasaProgramKerja;
+use App\Models\Organization;
+use App\Models\OutputOutcome;
+use App\Models\QuartalDate;
+use App\Models\TahunPelajaran;
+use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\Budget\BudgetPhaseCalculator;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+class EvaluasiKuartalHelper
+{
+    /**
+     * Mendapatkan rentang tanggal untuk kuartal tertentu.
+     */
+    public static function getQuartalPeriod(string $quartal = 'Q1', ?int $tpId = null): array
+    {
+        $tpId ??= TahunPelajaran::currentId();
+        $qRow = QuartalDate::where('id_tahun_pelajaran', $tpId)
+            ->where('nama_quartal', strtoupper($quartal))
+            ->first();
+
+        if ($qRow) {
+            return [
+                'start' => $qRow->tanggal_mulai,
+                'end' => $qRow->tanggal_selesai,
+                'label' => $qRow->nama_quartal . ' (' . Carbon::parse($qRow->tanggal_mulai)->format('d M') . ' - ' . Carbon::parse($qRow->tanggal_selesai)->format('d M Y') . ')',
+                'name' => $qRow->nama_quartal,
+            ];
+        }
+
+        // Fallback default kalender akademik tahunan jika ALL atau tidak ditemukan
+        if (strtoupper($quartal) === 'ALL') {
+            $first = QuartalDate::where('id_tahun_pelajaran', $tpId)->orderBy('tanggal_mulai')->first();
+            $last = QuartalDate::where('id_tahun_pelajaran', $tpId)->orderBy('tanggal_selesai', 'desc')->first();
+            return [
+                'start' => $first?->tanggal_mulai ?? '2026-07-01',
+                'end' => $last?->tanggal_selesai ?? '2027-06-30',
+                'label' => 'Semua Kuartal (1 Tahun Pelajaran Penuh)',
+                'name' => 'ALL',
+            ];
+        }
+
+        return [
+            'start' => '2026-07-01',
+            'end' => '2026-09-30',
+            'label' => 'Kuartal 1 (01 Jul - 30 Sep 2026)',
+            'name' => 'Q1',
+        ];
+    }
+
+    /**
+     * Menghitung 5 metrik ringkasan eksekutif.
+     */
+    public static function getSummaryMetrics(string $quartal = 'Q1', ?int $orgId = null, ?int $tpId = null): array
+    {
+        $period = self::getQuartalPeriod($quartal, $tpId);
+        $start = $period['start'];
+        $end = $period['end'];
+        $now = now();
+
+        $eventsQuery = TanggalPelaksanaanKegiatan::query()
+            ->whereBetween('tanggal_mulai_kegiatan', [$start, $end]);
+
+        if ($orgId) {
+            $eventsQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+        }
+
+        $events = $eventsQuery->with([
+            'approvalProposal',
+            'tanggalFrekuensiPelaksanaanProject',
+            'programKerja.organization',
+        ])->get();
+
+        $eventIds = $events->pluck('id')->toArray();
+        $totalEvents = $events->count();
+
+        // 1. PROPOSAL
+        $propTotal = 0;
+        $propMore2W = 0;
+        $propLess2W = 0;
+        $propAfter = 0;
+
+        foreach ($events as $ev) {
+            $p = $ev->approvalProposal;
+            if (!$p) continue;
+            $propTotal++;
+
+            $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
+            $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
+            $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
+
+            if ($diff > 14) {
+                $propMore2W++;
+            } elseif ($diff >= 0) {
+                $propLess2W++;
+            } else {
+                $propAfter++;
+            }
+        }
+
+        // 2. BUDGET
+        $budgetEvents = 0;
+        $budgetTetap = 0;
+        $budgetTambah = 0;
+        $budgetKurang = 0;
+
+        foreach ($events as $ev) {
+            $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
+            $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+            if ($design == 0 && $plan == 0) continue;
+
+            $budgetEvents++;
+            $diff = $plan - $design;
+            if (abs($diff) < 0.01) {
+                $budgetTetap++;
+            } elseif ($diff > 0) {
+                $budgetTambah++;
+            } else {
+                $budgetKurang++;
+            }
+        }
+
+        // 3. OUTPUT
+        $prokerIds = $events->pluck('id_program_kerja')->unique()->toArray();
+        $designOutputsCount = OutputOutcome::whereHas('outcome', fn($q) => $q->whereIn('id_program_kerja', $prokerIds))->count();
+        $q1Outputs = KegiatanOutputKunci::whereIn('id_tgl_event', $eventIds)->get();
+        $usedDesignCount = $q1Outputs->whereNotNull('id_output_outcome')->pluck('id_output_outcome')->unique()->count();
+        $unusedDesignCount = max(0, $designOutputsCount - $usedDesignCount);
+        $customOutputsCount = $q1Outputs->whereNull('id_output_outcome')->count();
+
+        // Cek deleted di activity log untuk event terkait
+        $deletedOutputCount = 0;
+        if (!empty($eventIds)) {
+            $deletedLogs = DB::table('activity_log')
+                ->where('subject_type', KegiatanOutputKunci::class)
+                ->where('event', 'deleted')
+                ->get();
+
+            foreach ($deletedLogs as $dl) {
+                $props = json_decode($dl->properties, true);
+                $old = $props['old'] ?? $props['attributes'] ?? [];
+                $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
+                if ($evLogId && in_array((int) $evLogId, $eventIds)) {
+                    $deletedOutputCount++;
+                }
+            }
+        }
+
+        // 4. LINIMASA
+        $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->get();
+        $tasksTotal = $tasks->count();
+        $tasksDone = 0;
+        $tasksOnTime = 0;
+        $tasksLate = 0;
+        $tasksOverdue = 0;
+        $tasksOngoing = 0;
+
+        foreach ($tasks as $t) {
+            $target = $t->rencana_selesai ? Carbon::parse($t->rencana_selesai)->endOfDay() : null;
+            $actual = $t->aktual_selesai ? Carbon::parse($t->aktual_selesai) : null;
+            if ($t->status == 1) {
+                $tasksDone++;
+                if ($target && $actual && $actual->startOfDay()->lte($target->startOfDay())) {
+                    $tasksOnTime++;
+                } else {
+                    $tasksLate++;
+                }
+            } else {
+                if ($target && $now->gt($target)) {
+                    $tasksOverdue++;
+                } else {
+                    $tasksOngoing++;
+                }
+            }
+        }
+
+        // 5. LPJ
+        $lpjEndedEvents = 0;
+        $lpjOnTime = 0;
+        $lpjLateSubmitted = 0;
+        $lpjOverdueUnsubmitted = 0;
+        $lpjWithin30 = 0;
+
+        foreach ($events as $ev) {
+            $tglSelesai = $ev->tanggal_selesai_kegiatan ?? $ev->tanggalFrekuensiPelaksanaanProject->max('tanggal_selesai');
+            if (!$tglSelesai || $tglSelesai > $end) continue;
+
+            $lpjEndedEvents++;
+            $deadline = Carbon::parse($tglSelesai)->endOfDay()->addDays(30)->endOfDay();
+            $sub = $ev->tanggalFrekuensiPelaksanaanProject->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
+
+            if ($sub) {
+                if (Carbon::parse($sub)->lte($deadline)) {
+                    $lpjOnTime++;
+                } else {
+                    $lpjLateSubmitted++;
+                }
+            } else {
+                if ($now->gt($deadline)) {
+                    $lpjOverdueUnsubmitted++;
+                } else {
+                    $lpjWithin30++;
+                }
+            }
+        }
+
+        $totalSubmittedLpj = $lpjOnTime + $lpjLateSubmitted;
+        $totalDueLpj = $lpjOnTime + $lpjLateSubmitted + $lpjOverdueUnsubmitted;
+
+        return [
+            'period' => $period,
+            'total_events' => $totalEvents,
+            'proposals' => [
+                'total' => $propTotal,
+                'more_than_2_weeks' => $propMore2W,
+                'less_than_2_weeks' => $propLess2W,
+                'after_event' => $propAfter,
+                'pct_more_than_2_weeks' => $propTotal > 0 ? round(($propMore2W / $propTotal) * 100, 1) : 0,
+                'pct_less_than_2_weeks' => $propTotal > 0 ? round(($propLess2W / $propTotal) * 100, 1) : 0,
+                'pct_after_event' => $propTotal > 0 ? round(($propAfter / $propTotal) * 100, 1) : 0,
+            ],
+            'budgets' => [
+                'total_events' => $budgetEvents,
+                'unchanged' => $budgetTetap,
+                'increased' => $budgetTambah,
+                'decreased' => $budgetKurang,
+                'pct_unchanged' => $budgetEvents > 0 ? round(($budgetTetap / $budgetEvents) * 100, 1) : 0,
+                'pct_increased' => $budgetEvents > 0 ? round(($budgetTambah / $budgetEvents) * 100, 1) : 0,
+                'pct_decreased' => $budgetEvents > 0 ? round(($budgetKurang / $budgetEvents) * 100, 1) : 0,
+            ],
+            'outputs' => [
+                'total_design' => $designOutputsCount,
+                'used_design' => $usedDesignCount,
+                'unused_design' => $unusedDesignCount,
+                'custom_outputs' => $customOutputsCount,
+                'deleted_count' => $deletedOutputCount,
+                'pct_used' => $designOutputsCount > 0 ? round(($usedDesignCount / $designOutputsCount) * 100, 1) : 0,
+                'pct_unused' => $designOutputsCount > 0 ? round(($unusedDesignCount / $designOutputsCount) * 100, 1) : 0,
+            ],
+            'linimasa' => [
+                'total_tasks' => $tasksTotal,
+                'completed_tasks' => $tasksDone,
+                'completed_on_time' => $tasksOnTime,
+                'completed_late' => $tasksLate,
+                'overdue_tasks' => $tasksOverdue,
+                'ongoing_tasks' => $tasksOngoing,
+                'pct_on_time' => $tasksDone > 0 ? round(($tasksOnTime / $tasksDone) * 100, 1) : 0,
+                'pct_late_overall' => $tasksTotal > 0 ? round((($tasksLate + $tasksOverdue) / $tasksTotal) * 100, 1) : 0,
+            ],
+            'lpj' => [
+                'total_ended' => $lpjEndedEvents,
+                'submitted_total' => $totalSubmittedLpj,
+                'submitted_on_time' => $lpjOnTime,
+                'submitted_late' => $lpjLateSubmitted,
+                'overdue_unsubmitted' => $lpjOverdueUnsubmitted,
+                'ongoing_within_30' => $lpjWithin30,
+                'pct_on_time_submitted' => $totalSubmittedLpj > 0 ? round(($lpjOnTime / $totalSubmittedLpj) * 100, 1) : 0,
+                'pct_on_time_due' => $totalDueLpj > 0 ? round(($lpjOnTime / $totalDueLpj) * 100, 1) : 0,
+            ],
+        ];
+    }
+
+    /**
+     * Menghitung matriks komparasi per unit untuk Kuartal tertentu.
+     */
+    public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null): array
+    {
+        $period = self::getQuartalPeriod($quartal, $tpId);
+        $start = $period['start'];
+        $end = $period['end'];
+        $now = now();
+
+        $orgs = Organization::yangDitampilkan()->orderBy('id')->get();
+        $rekap = [];
+
+        foreach ($orgs as $org) {
+            $orgId = $org->id;
+            $orgName = $org->nama_organization;
+
+            $events = TanggalPelaksanaanKegiatan::query()
+                ->whereBetween('tanggal_mulai_kegiatan', [$start, $end])
+                ->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId))
+                ->with(['approvalProposal', 'tanggalFrekuensiPelaksanaanProject'])
+                ->get();
+
+            $eventIds = $events->pluck('id')->toArray();
+            $totalEvents = $events->count();
+
+            if ($totalEvents === 0) continue;
+
+            $propMore2W = 0; $propLess2W = 0; $propAfter = 0; $totalProp = 0;
+            foreach ($events as $ev) {
+                $p = $ev->approvalProposal;
+                if (!$p) continue;
+                $totalProp++;
+                $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
+                $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
+                $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
+                if ($diff > 14) $propMore2W++;
+                elseif ($diff >= 0) $propLess2W++;
+                else $propAfter++;
+            }
+
+            $budgetEventsCount = 0; $budgetTambah = 0; $budgetKurang = 0; $budgetTetap = 0;
+            foreach ($events as $ev) {
+                $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
+                $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+                if ($design == 0 && $plan == 0) continue;
+                $budgetEventsCount++;
+                $diff = $plan - $design;
+                if (abs($diff) < 0.01) $budgetTetap++;
+                elseif ($diff > 0) $budgetTambah++;
+                else $budgetKurang++;
+            }
+
+            $prokerIds = $events->pluck('id_program_kerja')->unique()->toArray();
+            $designOutputsCount = OutputOutcome::whereHas('outcome', fn($q) => $q->whereIn('id_program_kerja', $prokerIds))->count();
+            $qOutputs = KegiatanOutputKunci::whereIn('id_tgl_event', $eventIds)->get();
+            $usedDesignCount = $qOutputs->whereNotNull('id_output_outcome')->pluck('id_output_outcome')->unique()->count();
+            $unusedDesignCount = max(0, $designOutputsCount - $usedDesignCount);
+
+            $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->get();
+            $tasksDone = 0; $tasksDoneOnTime = 0; $tasksDoneLate = 0; $tasksOverdue = 0;
+            foreach ($tasks as $t) {
+                $target = $t->rencana_selesai ? Carbon::parse($t->rencana_selesai)->endOfDay() : null;
+                $actual = $t->aktual_selesai ? Carbon::parse($t->aktual_selesai) : null;
+                if ($t->status == 1) {
+                    $tasksDone++;
+                    if ($target && $actual && $actual->startOfDay()->lte($target->startOfDay())) $tasksDoneOnTime++;
+                    else $tasksDoneLate++;
+                } else {
+                    if ($target && $now->gt($target)) $tasksOverdue++;
+                }
+            }
+
+            $totalLpjUnits = 0; $lpjSubmittedOnTime = 0; $lpjSubmittedLate = 0; $lpjOverdueUnsubmitted = 0;
+            foreach ($events as $ev) {
+                $tglSelesai = $ev->tanggal_selesai_kegiatan ?? $ev->tanggalFrekuensiPelaksanaanProject->max('tanggal_selesai');
+                if (!$tglSelesai || $tglSelesai > $end) continue;
+                $totalLpjUnits++;
+                $deadline = Carbon::parse($tglSelesai)->endOfDay()->addDays(30)->endOfDay();
+                $sub = $ev->tanggalFrekuensiPelaksanaanProject->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
+                if ($sub) {
+                    if (Carbon::parse($sub)->lte($deadline)) $lpjSubmittedOnTime++;
+                    else $lpjSubmittedLate++;
+                } else {
+                    if ($now->gt($deadline)) $lpjOverdueUnsubmitted++;
+                }
+            }
+
+            $rekap[$orgId] = [
+                'id' => $orgId,
+                'nama' => $orgName,
+                'total_event' => $totalEvents,
+                'prop_total' => $totalProp,
+                'prop_more_2w' => $propMore2W,
+                'prop_less_2w' => $propLess2W,
+                'prop_after' => $propAfter,
+                'budget_events' => $budgetEventsCount,
+                'budget_tetap' => $budgetTetap,
+                'budget_tambah' => $budgetTambah,
+                'budget_kurang' => $budgetKurang,
+                'output_design' => $designOutputsCount,
+                'output_used' => $usedDesignCount,
+                'output_unused' => $unusedDesignCount,
+                'tasks_total' => $tasks->count(),
+                'tasks_done' => $tasksDone,
+                'tasks_on_time' => $tasksDoneOnTime,
+                'tasks_late' => $tasksDoneLate,
+                'tasks_overdue' => $tasksOverdue,
+                'lpj_total' => $totalLpjUnits,
+                'lpj_on_time' => $lpjSubmittedOnTime,
+                'lpj_late_submitted' => $lpjSubmittedLate,
+                'lpj_overdue' => $lpjOverdueUnsubmitted,
+            ];
+        }
+
+        return $rekap;
+    }
+
+    /**
+     * Generate file Excel laporan kuartal secara dinamis dan mengembalikan path file.
+     */
+    public static function generateExcelFile(string $quartal = 'Q1', ?int $orgId = null, ?int $tpId = null): string
+    {
+        $tpId ??= TahunPelajaran::currentId();
+        $tp = TahunPelajaran::find($tpId);
+        $tpName = $tp ? $tp->tahun_pelajaran : '2026/2027';
+
+        $period = self::getQuartalPeriod($quartal, $tpId);
+        $start = $period['start'];
+        $end = $period['end'];
+        $now = now();
+
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->removeSheetByIndex(0);
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E3A8A']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+
+        $subHeaderStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => '1E293B'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2E8F0']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+
+        $titleStyle = [
+            'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1E293B']],
+        ];
+
+        $subtitleStyle = [
+            'font' => ['italic' => true, 'size' => 10, 'color' => ['rgb' => '64748B']],
+        ];
+
+        $borderAll = [
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
+        ];
+
+        // SHEET 1: REKAPITULASI
+        $sheetRekap = $spreadsheet->createSheet();
+        $sheetRekap->setTitle('Rekapitulasi Per Unit');
+        $sheetRekap->setCellValue('A1', "MATRIKS EVALUASI & KINERJA OPERASIONAL PER UNIT — {$period['label']}");
+        $sheetRekap->setCellValue('A2', "Tahun Pelajaran: {$tpName} | Rentang: {$start} s/d {$end} | Dibuat: " . $now->translatedFormat('d F Y H:i'));
+        $sheetRekap->getStyle('A1')->applyFromArray($titleStyle);
+        $sheetRekap->getStyle('A2')->applyFromArray($subtitleStyle);
+
+        $sheetRekap->mergeCells('A4:A5'); $sheetRekap->setCellValue('A4', 'No');
+        $sheetRekap->mergeCells('B4:B5'); $sheetRekap->setCellValue('B4', 'Unit / Divisi');
+        $sheetRekap->mergeCells('C4:C5'); $sheetRekap->setCellValue('C4', 'Total Event');
+
+        $sheetRekap->mergeCells('D4:G4'); $sheetRekap->setCellValue('D4', '1. Waktu Pengajuan Proposal');
+        $sheetRekap->setCellValue('D5', 'Total Prop');
+        $sheetRekap->setCellValue('E5', '> 2 Minggu');
+        $sheetRekap->setCellValue('F5', '≤ 2 Minggu');
+        $sheetRekap->setCellValue('G5', 'Setelah Event');
+
+        $sheetRekap->mergeCells('H4:K4'); $sheetRekap->setCellValue('H4', '2. Perubahan Anggaran (Plan vs Desain)');
+        $sheetRekap->setCellValue('H5', 'Beranggaran');
+        $sheetRekap->setCellValue('I5', 'Tetap');
+        $sheetRekap->setCellValue('J5', 'Menambah');
+        $sheetRekap->setCellValue('K5', 'Mengurangi');
+
+        $sheetRekap->mergeCells('L4:N4'); $sheetRekap->setCellValue('L4', '3. Output Kunci Desain');
+        $sheetRekap->setCellValue('L5', 'Target Desain');
+        $sheetRekap->setCellValue('M5', 'Dipakai');
+        $sheetRekap->setCellValue('N5', 'Diabaikan');
+
+        $sheetRekap->mergeCells('O4:R4'); $sheetRekap->setCellValue('O4', '4. Disiplin Linimasa Task');
+        $sheetRekap->setCellValue('O5', 'Total Task');
+        $sheetRekap->setCellValue('P5', 'Selesai On-Time');
+        $sheetRekap->setCellValue('Q5', 'Selesai Telat');
+        $sheetRekap->setCellValue('R5', 'Overdue');
+
+        $sheetRekap->mergeCells('S4:V4'); $sheetRekap->setCellValue('S4', '5. Kepatuhan LPJ (H+30 Event)');
+        $sheetRekap->setCellValue('S5', 'Event Selesai');
+        $sheetRekap->setCellValue('T5', 'LPJ On-Time');
+        $sheetRekap->setCellValue('U5', 'LPJ Telat');
+        $sheetRekap->setCellValue('V5', 'Belum Setor (Overdue)');
+
+        $sheetRekap->getStyle('A4:V4')->applyFromArray($headerStyle);
+        $sheetRekap->getStyle('A5:V5')->applyFromArray($subHeaderStyle);
+
+        $rekap = self::getRekapPerUnit($quartal, $tpId);
+        $row = 6;
+        $no = 1;
+        foreach ($rekap as $u) {
+            $sheetRekap->fromArray([
+                $no++,
+                $u['nama'],
+                $u['total_event'],
+                $u['prop_total'],
+                $u['prop_more_2w'] . ' (' . round(($u['prop_more_2w']/max(1,$u['prop_total']))*100) . '%)',
+                $u['prop_less_2w'] . ' (' . round(($u['prop_less_2w']/max(1,$u['prop_total']))*100) . '%)',
+                $u['prop_after'] . ' (' . round(($u['prop_after']/max(1,$u['prop_total']))*100) . '%)',
+                $u['budget_events'],
+                $u['budget_tetap'],
+                $u['budget_tambah'],
+                $u['budget_kurang'],
+                $u['output_design'],
+                $u['output_used'] . ' (' . round(($u['output_used']/max(1,$u['output_design']))*100) . '%)',
+                $u['output_unused'] . ' (' . round(($u['output_unused']/max(1,$u['output_design']))*100) . '%)',
+                $u['tasks_total'],
+                $u['tasks_on_time'] . ' (' . round(($u['tasks_on_time']/max(1,$u['tasks_done']))*100) . '%)',
+                $u['tasks_late'] . ' (' . round(($u['tasks_late']/max(1,$u['tasks_done']))*100) . '%)',
+                $u['tasks_overdue'],
+                $u['lpj_total'],
+                $u['lpj_on_time'],
+                $u['lpj_late_submitted'],
+                $u['lpj_overdue']
+            ], null, "A$row");
+
+            $sheetRekap->getStyle("A$row")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheetRekap->getStyle("B$row")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $sheetRekap->getStyle("C$row:V$row")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $row++;
+        }
+        $sheetRekap->getStyle("A4:V" . ($row - 1))->applyFromArray($borderAll);
+        foreach ($sheetRekap->getColumnIterator() as $col) {
+            $sheetRekap->getColumnDimension($col->getColumnIndex())->setAutoSize(true);
+        }
+
+        // Export folder
+        $exportDir = public_path('exports');
+        if (!file_exists($exportDir)) {
+            mkdir($exportDir, 0755, true);
+        }
+
+        $fileName = 'Laporan_Evaluasi_Kinerja_' . strtoupper($quartal) . '_' . date('Ymd_His') . '.xlsx';
+        $fullPath = $exportDir . DIRECTORY_SEPARATOR . $fileName;
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save($fullPath);
+
+        return $fullPath;
+    }
+}
