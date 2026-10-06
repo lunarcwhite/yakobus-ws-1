@@ -198,7 +198,7 @@ class MonitoringEvent extends Page implements HasTable
                 ->groupBy('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
                 ->havingRaw('COUNT(*) > 1');
         }]);
-        $applyAcl = QueryUtils::applyAccessControl($query, 'programKerja');
+        $applyAcl = QueryUtils::applyAccessControl($query, 'programKerja', false, true);
         return $table
             ->query($applyAcl)
             ->striped()
@@ -252,7 +252,10 @@ class MonitoringEvent extends Page implements HasTable
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),
                 TernaryFilter::make('is_active')
-                    ->label('Status'),
+                    ->label('Status')
+                    ->placeholder('Semua Status')
+                    ->trueLabel('Hanya Event Aktif')
+                    ->falseLabel('Hanya Event Nonaktif'),
                 TernaryFilter::make('has_duplicates')
                     ->label('Filter Data Duplikat')
                     ->placeholder('Semua Data')

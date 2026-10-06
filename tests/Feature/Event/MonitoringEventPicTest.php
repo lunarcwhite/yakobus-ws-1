@@ -252,9 +252,41 @@ class MonitoringEventPicTest extends TestCase
             });
         }
 
+        if (!Schema::hasTable('permissions')) {
+            Schema::create('permissions', function (Blueprint $table) {
+                $table->id();
+                $table->string('name');
+                $table->string('guard_name');
+                $table->timestamps();
+                $table->unique(['name', 'guard_name']);
+            });
+        }
+
+        if (!Schema::hasTable('model_has_permissions')) {
+            Schema::create('model_has_permissions', function (Blueprint $table) {
+                $table->unsignedBigInteger('permission_id');
+                $table->string('model_type');
+                $table->unsignedBigInteger('model_id');
+                $table->index(['model_id', 'model_type']);
+            });
+        }
+
+        if (!Schema::hasTable('role_has_permissions')) {
+            Schema::create('role_has_permissions', function (Blueprint $table) {
+                $table->unsignedBigInteger('permission_id');
+                $table->unsignedBigInteger('role_id');
+                $table->primary(['permission_id', 'role_id']);
+            });
+        }
+
         Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'PIC_EVENT', 'guard_name' => 'web']);
+        $kuRole = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'UNIT', 'guard_name' => 'web']);
+
+        $viewPerm = \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'View:MonitoringEvent', 'guard_name' => 'web']);
+        $kuRole->givePermissionTo($viewPerm);
     }
 
     public function test_monitoring_event_ubah_pic_creates_user_and_syncs_frequencies(): void
@@ -393,5 +425,69 @@ class MonitoringEventPicTest extends TestCase
 
         $tf->refresh();
         $this->assertEquals($existingEmp->id, $tf->id_employee);
+    }
+
+    public function test_monitoring_event_shows_non_active_events_for_unit_users_and_filters_properly(): void
+    {
+        $tp = TahunPelajaran::create([
+            'tahun_pelajaran' => '2026/2027',
+            'is_active' => true,
+        ]);
+
+        $org = Organization::create([
+            'nama_organization' => 'Unit Daycare',
+        ]);
+
+        $kepalaUnit = User::create([
+            'name' => 'Kepala Unit Daycare',
+            'email' => 'ku_daycare@mail.com',
+            'password' => bcrypt('password'),
+        ]);
+        $kepalaUnit->assignRole('KEPALA_UNIT');
+        $kepalaUnit->organizations()->attach($org->id);
+
+        $proker = ProgramKerja::create([
+            'nama_program_kerja' => 'Program Daycare 2026',
+            'id_tahun_pelajaran' => $tp->id,
+            'id_organization' => $org->id,
+        ]);
+
+        $activeEvent = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'Event Aktif Daycare',
+            'tanggal_mulai_kegiatan' => '2026-11-01',
+            'tanggal_selesai_kegiatan' => '2026-11-01',
+            'is_active' => \App\Enums\StatusActiveEvent::ACTIVE,
+        ]);
+
+        $nonActiveEvent = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'Event Nonaktif Daycare',
+            'tanggal_mulai_kegiatan' => '2026-11-05',
+            'tanggal_selesai_kegiatan' => '2026-11-05',
+            'is_active' => \App\Enums\StatusActiveEvent::NON_ACTIVE,
+        ]);
+
+        $this->actingAs($kepalaUnit);
+
+        // 1. Secara default (Semua Status), kedua event harus dapat dilihat oleh Kepala Unit
+        $component = Livewire::test(MonitoringEvent::class);
+        $records = $component->instance()->getTableRecords();
+        $this->assertTrue($records->contains('id', $activeEvent->id), 'Event aktif harus muncul');
+        $this->assertTrue($records->contains('id', $nonActiveEvent->id), 'Event nonaktif harus muncul untuk pengguna unit');
+
+        // 2. Filter Status = false (Hanya Event Nonaktif)
+        $componentNonActive = Livewire::test(MonitoringEvent::class)
+            ->filterTable('is_active', false);
+        $recordsNonActive = $componentNonActive->instance()->getTableRecords();
+        $this->assertFalse($recordsNonActive->contains('id', $activeEvent->id));
+        $this->assertTrue($recordsNonActive->contains('id', $nonActiveEvent->id));
+
+        // 3. Filter Status = true (Hanya Event Aktif)
+        $componentActive = Livewire::test(MonitoringEvent::class)
+            ->filterTable('is_active', true);
+        $recordsActive = $componentActive->instance()->getTableRecords();
+        $this->assertTrue($recordsActive->contains('id', $activeEvent->id));
+        $this->assertFalse($recordsActive->contains('id', $nonActiveEvent->id));
     }
 }
