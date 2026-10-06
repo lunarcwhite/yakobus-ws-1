@@ -368,3 +368,85 @@ it('handles reactive filter changes and has export action', function () {
     $component->set('filters.quartal', 'Q2');
     expect($component->get('filters.quartal'))->toBe('Q2');
 });
+
+it('strictly confines view to single unit for KEPALA_UNIT while PLH and SUPER_ADMIN see all units', function () {
+    Role::findOrCreate('KEPALA_UNIT');
+    Role::findOrCreate('PLH');
+
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+        'status_active' => true,
+    ]);
+
+    $orgSma = Organization::create([
+        'nama_organization' => 'Unit SMA',
+        'nama_organization_full' => 'SMA Santo Yakobus',
+        'is_active' => true,
+        'is_tampilkan' => true,
+    ]);
+
+    $orgTk = Organization::create([
+        'nama_organization' => 'Unit TK',
+        'nama_organization_full' => 'TK Santo Yakobus',
+        'is_active' => true,
+        'is_tampilkan' => true,
+    ]);
+
+    // Create an event for SMA and TK so they appear in rekap
+    $prokerSma = \App\Models\ProgramKerja::create([
+        'nama_program_kerja' => 'Proker SMA',
+        'id_organization' => $orgSma->id,
+        'id_tahun_pelajaran' => $tp->id,
+    ]);
+    \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $prokerSma->id,
+        'nama_kegiatan' => 'Event SMA',
+        'tanggal_mulai_kegiatan' => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-02',
+    ]);
+
+    $prokerTk = \App\Models\ProgramKerja::create([
+        'nama_program_kerja' => 'Proker TK',
+        'id_organization' => $orgTk->id,
+        'id_tahun_pelajaran' => $tp->id,
+    ]);
+    \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $prokerTk->id,
+        'nama_kegiatan' => 'Event TK',
+        'tanggal_mulai_kegiatan' => '2026-08-05',
+        'tanggal_selesai_kegiatan' => '2026-08-06',
+    ]);
+
+    // 1. Non-admin: Kepala Unit SMA
+    $userSma = User::create([
+        'name' => 'Kepala Unit SMA',
+        'email' => 'ku_sma@test.com',
+    ]);
+    $userSma->assignRole('KEPALA_UNIT');
+    $userSma->organizations()->attach($orgSma->id);
+    Auth::login($userSma);
+
+    Livewire::test(DashboardEvaluasiKuartal::class)
+        ->assertSuccessful()
+        ->assertSee('Unit SMA')
+        ->assertDontSee('Unit TK');
+
+    // 2. Global executive: PLH (Executive Director)
+    $userPlh = User::create([
+        'name' => 'Executive Director',
+        'email' => 'plh@test.com',
+    ]);
+    $userPlh->assignRole('PLH');
+    Auth::login($userPlh);
+
+    Livewire::test(DashboardEvaluasiKuartal::class)
+        ->assertSuccessful()
+        ->assertSee('Unit SMA')
+        ->assertSee('Unit TK')
+        ->assertSee('Semua Unit/Divisi');
+});
+

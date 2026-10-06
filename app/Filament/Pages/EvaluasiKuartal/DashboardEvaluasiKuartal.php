@@ -45,16 +45,22 @@ class DashboardEvaluasiKuartal extends Page
     public function filtersForm(Schema $form): Schema
     {
         $user = auth()->user();
-        $isGlobalAdmin = $user && $user->hasAnyRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN']);
+        $isGlobalAdmin = EvaluasiKuartalHelper::isGlobalExecutiveUser($user);
+        $allowedOrgIds = EvaluasiKuartalHelper::resolveAllowedOrgIds($user);
 
-        $orgOptions = ['' => 'Semua Unit/Divisi'] + Organization::yangDitampilkan()
-            ->orderBy('nama_organization')
-            ->pluck('nama_organization', 'id')
-            ->toArray();
-
-        $defaultOrg = '';
-        if (!$isGlobalAdmin && $user) {
-            $defaultOrg = (string) ($user->organizationId() ?? '');
+        if ($isGlobalAdmin) {
+            $orgOptions = ['' => 'Semua Unit/Divisi'] + Organization::yangDitampilkan()
+                ->orderBy('nama_organization')
+                ->pluck('nama_organization', 'id')
+                ->toArray();
+            $defaultOrg = '';
+        } else {
+            // Non-admin (contoh: Kepala Unit SMA / PIC SMA) HANYA melihat unit miliknya
+            $orgOptions = Organization::whereIn('id', $allowedOrgIds ?? [])
+                ->orderBy('nama_organization')
+                ->pluck('nama_organization', 'id')
+                ->toArray();
+            $defaultOrg = !empty($allowedOrgIds) ? (string) $allowedOrgIds[0] : '';
         }
 
         return $form->schema([
@@ -81,7 +87,7 @@ class DashboardEvaluasiKuartal extends Page
                                 ->label('Unit / Divisi')
                                 ->options($orgOptions)
                                 ->default($defaultOrg)
-                                ->disabled(!$isGlobalAdmin && !empty($defaultOrg))
+                                ->disabled(!$isGlobalAdmin)
                                 ->selectablePlaceholder(false)
                                 ->live(),
 
@@ -102,7 +108,7 @@ class DashboardEvaluasiKuartal extends Page
         $orgId = !empty($this->filters['id_organization']) ? (int) $this->filters['id_organization'] : null;
         $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
-        return EvaluasiKuartalHelper::getSummaryMetrics($quartal, $orgId, $tpId);
+        return EvaluasiKuartalHelper::getSummaryMetrics($quartal, $orgId, $tpId, auth()->user());
     }
 
     public function getRekapPerUnitProperty(): array
@@ -110,7 +116,7 @@ class DashboardEvaluasiKuartal extends Page
         $quartal = $this->filters['quartal'] ?? 'Q1';
         $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
-        return EvaluasiKuartalHelper::getRekapPerUnit($quartal, $tpId);
+        return EvaluasiKuartalHelper::getRekapPerUnit($quartal, $tpId, null, auth()->user());
     }
 
     protected function getHeaderActions(): array
@@ -126,7 +132,7 @@ class DashboardEvaluasiKuartal extends Page
                     $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
                     try {
-                        $filePath = EvaluasiKuartalHelper::generateExcelFile($quartal, $orgId, $tpId);
+                        $filePath = EvaluasiKuartalHelper::generateExcelFile($quartal, $orgId, $tpId, auth()->user());
                         Notification::make()
                             ->title('Export Berhasil')
                             ->body("File laporan evaluasi kuartal {$quartal} berhasil dibuat.")

@@ -17,11 +17,59 @@ use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
+use App\Models\User;
+use App\Utils\Database\QueryUtils;
+use Illuminate\Support\Facades\Auth;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class EvaluasiKuartalHelper
 {
+    /**
+     * Mengecek apakah user memiliki hak akses global lintas unit.
+     * Sesuai QueryUtils: PLH (Executive Director), SUPER_ADMIN, KEUANGAN, YAYASAN.
+     */
+    public static function isGlobalExecutiveUser(?User $user = null): bool
+    {
+        $user = $user ?? Auth::user();
+        if (!$user) {
+            return false;
+        }
+
+        return $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']);
+    }
+
+    /**
+     * Mendapatkan daftar ID organisasi yang diizinkan untuk user saat ini.
+     * Mengembalikan null jika user adalah global executive (bebas melihat semua unit).
+     *
+     * @return array<int>|null
+     */
+    public static function resolveAllowedOrgIds(?User $user = null): ?array
+    {
+        $user = $user ?? Auth::user();
+        if (!$user || self::isGlobalExecutiveUser($user)) {
+            return null;
+        }
+
+        $simulatedOrgId = session('simulated_org_id');
+        if ($simulatedOrgId) {
+            return [(int) $simulatedOrgId];
+        }
+
+        $ids = $user->organizationIds();
+        if (!empty($ids)) {
+            return array_values(array_unique(array_map('intval', $ids)));
+        }
+
+        $single = $user->organizationId();
+        if ($single) {
+            return [(int) $single];
+        }
+
+        return [];
+    }
+
     /**
      * Mendapatkan rentang tanggal untuk kuartal tertentu.
      */
@@ -62,10 +110,22 @@ class EvaluasiKuartalHelper
     }
 
     /**
-     * Menghitung 5 metrik ringkasan eksekutif.
+     * Menghitung 5 metrik ringkasan eksekutif dengan pengawalan ACL QueryUtils.
      */
-    public static function getSummaryMetrics(string $quartal = 'Q1', ?int $orgId = null, ?int $tpId = null): array
+    public static function getSummaryMetrics(string $quartal = 'Q1', ?int $orgId = null, ?int $tpId = null, ?User $user = null): array
     {
+        $user = $user ?? Auth::user();
+        $allowedOrgIds = self::resolveAllowedOrgIds($user);
+
+        // Jika user dibatasi unit tertentu, pastikan orgId dikawal ke unit yang diizinkan
+        if ($allowedOrgIds !== null) {
+            if ($orgId && in_array($orgId, $allowedOrgIds, true)) {
+                // Sesuai unit miliknya
+            } else {
+                $orgId = !empty($allowedOrgIds) ? $allowedOrgIds[0] : -1;
+            }
+        }
+
         $period = self::getQuartalPeriod($quartal, $tpId);
         $start = $period['start'];
         $end = $period['end'];
@@ -74,8 +134,18 @@ class EvaluasiKuartalHelper
         $eventsQuery = TanggalPelaksanaanKegiatan::query()
             ->whereBetween('tanggal_mulai_kegiatan', [$start, $end]);
 
-        if ($orgId) {
+        if ($orgId && $orgId > 0) {
             $eventsQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+        } elseif ($allowedOrgIds !== null) {
+            if (!empty($allowedOrgIds)) {
+                $eventsQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $allowedOrgIds));
+            } else {
+                $eventsQuery->whereRaw('1 = 0');
+            }
+        }
+
+        if ($user) {
+            QueryUtils::applyAccessControl($eventsQuery, 'programKerja');
         }
 
         $events = $eventsQuery->with([
@@ -274,27 +344,43 @@ class EvaluasiKuartalHelper
     }
 
     /**
-     * Menghitung matriks komparasi per unit untuk Kuartal tertentu.
+     * Menghitung matriks komparasi per unit untuk Kuartal tertentu dengan pengawalan ACL QueryUtils.
      */
-    public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null): array
+    public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null, ?array $allowedOrgIds = null, ?User $user = null): array
     {
+        $user = $user ?? Auth::user();
+        $resolvedAllowed = $allowedOrgIds ?? self::resolveAllowedOrgIds($user);
+
         $period = self::getQuartalPeriod($quartal, $tpId);
         $start = $period['start'];
         $end = $period['end'];
         $now = now();
 
-        $orgs = Organization::yangDitampilkan()->orderBy('id')->get();
+        $orgsQuery = Organization::yangDitampilkan()->orderBy('id');
+        if ($resolvedAllowed !== null) {
+            if (!empty($resolvedAllowed)) {
+                $orgsQuery->whereIn('id', $resolvedAllowed);
+            } else {
+                $orgsQuery->whereRaw('1 = 0');
+            }
+        }
+        $orgs = $orgsQuery->get();
         $rekap = [];
 
         foreach ($orgs as $org) {
             $orgId = $org->id;
             $orgName = $org->nama_organization;
 
-            $events = TanggalPelaksanaanKegiatan::query()
+            $eventsQuery = TanggalPelaksanaanKegiatan::query()
                 ->whereBetween('tanggal_mulai_kegiatan', [$start, $end])
                 ->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId))
-                ->with(['approvalProposal', 'tanggalFrekuensiPelaksanaanProject'])
-                ->get();
+                ->with(['approvalProposal', 'tanggalFrekuensiPelaksanaanProject']);
+
+            if ($user) {
+                QueryUtils::applyAccessControl($eventsQuery, 'programKerja');
+            }
+
+            $events = $eventsQuery->get();
 
             $eventIds = $events->pluck('id')->toArray();
             $totalEvents = $events->count();
@@ -394,8 +480,19 @@ class EvaluasiKuartalHelper
     /**
      * Generate file Excel laporan kuartal secara dinamis dan mengembalikan path file.
      */
-    public static function generateExcelFile(string $quartal = 'Q1', ?int $orgId = null, ?int $tpId = null): string
+    public static function generateExcelFile(string $quartal = 'Q1', ?int $orgId = null, ?int $tpId = null, ?User $user = null): string
     {
+        $user = $user ?? Auth::user();
+        $allowedOrgIds = self::resolveAllowedOrgIds($user);
+
+        if ($allowedOrgIds !== null) {
+            if ($orgId && in_array($orgId, $allowedOrgIds, true)) {
+                // Sesuai unit
+            } else {
+                $orgId = !empty($allowedOrgIds) ? $allowedOrgIds[0] : -1;
+            }
+        }
+
         $tpId ??= TahunPelajaran::currentId();
         $tp = TahunPelajaran::find($tpId);
         $tpName = $tp ? $tp->tahun_pelajaran : '2026/2027';
@@ -478,7 +575,7 @@ class EvaluasiKuartalHelper
         $sheetRekap->getStyle('A4:V4')->applyFromArray($headerStyle);
         $sheetRekap->getStyle('A5:V5')->applyFromArray($subHeaderStyle);
 
-        $rekap = self::getRekapPerUnit($quartal, $tpId);
+        $rekap = self::getRekapPerUnit($quartal, $tpId, $allowedOrgIds, $user);
         $row = 6;
         $no = 1;
         foreach ($rekap as $u) {
