@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\PengajuanHonor;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\ProgramKerja;
+use App\Models\TahunPelajaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Utils\Budget\BudgetStat;
 use App\Utils\Database\QueryUtils;
@@ -220,6 +221,8 @@ class ScorecardDetailHelper
         $categories = BudgetStat::getBudgetPhasesPerCategory([
             'exclude_bos' => true,
             'exclude_investasi' => true,
+            'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+            'tahun_pelajaran' => TahunPelajaran::currentId(),
         ]);
 
         $totalPerencanaan = (float) $categories->sum('perencanaan');
@@ -388,6 +391,8 @@ class ScorecardDetailHelper
         $categories = BudgetStat::getBudgetPhasesPerCategory([
             'exclude_bos' => true,
             'exclude_investasi' => true,
+            'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+            'tahun_pelajaran' => TahunPelajaran::currentId(),
         ]);
 
         $totalPerencanaan = (float) $categories->sum('perencanaan');
@@ -400,6 +405,8 @@ class ScorecardDetailHelper
         $monthlyPhases = BudgetStat::getBudgetPhasesPerMonth([
             'exclude_bos' => true,
             'exclude_investasi' => true,
+            'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+            'tahun_pelajaran' => TahunPelajaran::currentId(),
         ]);
 
         $currentMonth = now()->month;

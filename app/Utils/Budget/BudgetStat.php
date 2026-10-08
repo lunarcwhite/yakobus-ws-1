@@ -523,6 +523,12 @@ class BudgetStat
                 });
         }
 
+        if (isset($filters['status_approval']) && $filters['status_approval'] !== '') {
+            $query->whereHas('programKerja', function ($q) use ($filters) {
+                $q->where('status_approval', $filters['status_approval']);
+            });
+        }
+
         if ($approvedReporting) {
             $query->whereHas('pengajuanHonor', function ($q) {
                 $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
@@ -637,14 +643,38 @@ class BudgetStat
             $h->calculated_amount = (float) ($h->pengajuanHonor?->total_amount ?? $h->fee ?? 0);
         }
 
-        // Terapkan filter organization_id dan id_program_kerja setelah resolusi transport
+        // Terapkan filter organization_id, ACL, dan id_program_kerja setelah resolusi transport
         $filteredHonors = $honors;
 
-        if (!empty($filters['organization_id'])) {
-            $orgId = (int) $filters['organization_id'];
-            $filteredHonors = $filteredHonors->filter(function ($h) use ($orgId) {
+        $targetOrgId = !empty($filters['organization_id']) ? (int) $filters['organization_id'] : null;
+        $allowedOrgIds = QueryUtils::getAllowedOrganizationIds();
+
+        if ($targetOrgId !== null) {
+            if ($allowedOrgIds !== null && !in_array($targetOrgId, $allowedOrgIds, true)) {
+                return collect();
+            }
+            $filteredHonors = $filteredHonors->filter(function ($h) use ($targetOrgId) {
                 $hOrgId = (int) ($h->id_organization ?? $h->programKerja?->id_organization ?? 0);
-                return $hOrgId === $orgId;
+                return $hOrgId === $targetOrgId;
+            });
+        } elseif ($allowedOrgIds !== null) {
+            $filteredHonors = $filteredHonors->filter(function ($h) use ($allowedOrgIds) {
+                $hOrgId = (int) ($h->id_organization ?? $h->programKerja?->id_organization ?? 0);
+                return in_array($hOrgId, $allowedOrgIds, true);
+            });
+        }
+
+        $user = auth()->user();
+        if ($user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+            $employeeId = $user->employee?->id;
+            $filteredHonors = $filteredHonors->filter(function ($h) use ($employeeId) {
+                if (!$employeeId || !$h->programKerja) {
+                    return false;
+                }
+                return $h->programKerja->aktor()
+                    ->where('id_employee', $employeeId)
+                    ->where('id_peran', \App\Slug\PicProject::getId())
+                    ->exists();
             });
         }
 
@@ -715,6 +745,15 @@ class BudgetStat
 
         $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
 
+        $user = auth()->user();
+        if ($user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+            return collect();
+        }
+
+        if (!empty($filters['id_program_kerja'])) {
+            return collect();
+        }
+
         $sources = [
             'Bina Prestasi Akademik',
             'Bina Prestasi Non-Akademik',
@@ -732,8 +771,16 @@ class BudgetStat
             $query->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
         }
 
-        if (!empty($filters['organization_id'])) {
-            $query->where('id_organization', $filters['organization_id']);
+        $targetOrgId = !empty($filters['organization_id']) ? (int) $filters['organization_id'] : null;
+        $allowedOrgIds = QueryUtils::getAllowedOrganizationIds();
+
+        if ($targetOrgId !== null) {
+            if ($allowedOrgIds !== null && !in_array($targetOrgId, $allowedOrgIds, true)) {
+                return collect();
+            }
+            $query->where('id_organization', $targetOrgId);
+        } elseif ($allowedOrgIds !== null) {
+            $query->whereIn('id_organization', $allowedOrgIds);
         }
 
         if (!empty($filters['bulan'])) {
@@ -835,6 +882,12 @@ class BudgetStat
                 });
         }
 
+        if (isset($filters['status_approval']) && $filters['status_approval'] !== '') {
+            $ekskurQuery->whereHas('programKerja', function ($q) use ($filters) {
+                $q->where('status_approval', $filters['status_approval']);
+            });
+        }
+
         if ($approvedReporting) {
             $ekskurQuery->whereHas('pengajuanHonor', function ($q) {
                 $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
@@ -924,11 +977,38 @@ class BudgetStat
                 $h->calculated_amount = (float) ($h->pengajuanHonor?->total_amount ?? $h->fee ?? 0);
             }
 
-            if (!empty($filters['organization_id'])) {
-                $orgId = (int) $filters['organization_id'];
-                $ekskurHonors = $ekskurHonors->filter(function ($h) use ($orgId) {
+            $targetOrgId = !empty($filters['organization_id']) ? (int) $filters['organization_id'] : null;
+            $allowedOrgIds = QueryUtils::getAllowedOrganizationIds();
+
+            if ($targetOrgId !== null) {
+                if ($allowedOrgIds !== null && !in_array($targetOrgId, $allowedOrgIds, true)) {
+                    $ekskurHonors = collect();
+                } else {
+                    $ekskurHonors = $ekskurHonors->filter(function ($h) use ($targetOrgId) {
+                        $hOrgId = (int) ($h->id_organization ?? $h->programKerja?->id_organization ?? 0);
+                        return $hOrgId === $targetOrgId;
+                    });
+                }
+            } elseif ($allowedOrgIds !== null) {
+                $ekskurHonors = $ekskurHonors->filter(function ($h) use ($allowedOrgIds) {
                     $hOrgId = (int) ($h->id_organization ?? $h->programKerja?->id_organization ?? 0);
-                    return $hOrgId === $orgId;
+                    return in_array($hOrgId, $allowedOrgIds, true);
+                });
+            }
+
+            $user = auth()->user();
+            $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']);
+
+            if ($isPurePic) {
+                $employeeId = $user->employee?->id;
+                $ekskurHonors = $ekskurHonors->filter(function ($h) use ($employeeId) {
+                    if (!$employeeId || !$h->programKerja) {
+                        return false;
+                    }
+                    return $h->programKerja->aktor()
+                        ->where('id_employee', $employeeId)
+                        ->where('id_peran', \App\Slug\PicProject::getId())
+                        ->exists();
                 });
             }
 
@@ -942,27 +1022,50 @@ class BudgetStat
         }
 
         // 2. Bina Prestasi & Pendalaman Materi per unit
-        $extraSources = [
-            'Bina Prestasi Akademik',
-            'Bina Prestasi Non-Akademik',
-            'Pendalaman Materi',
-        ];
+        $user = auth()->user();
+        $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']);
 
-        $extraQuery = \App\Models\PengajuanHonor::query()
-            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-            ->whereIn('source', $extraSources)
-            ->with(['organization']);
+        if (!$isPurePic && empty($filters['id_program_kerja'])) {
+            $extraSources = [
+                'Bina Prestasi Akademik',
+                'Bina Prestasi Non-Akademik',
+                'Pendalaman Materi',
+            ];
 
-        if ($approvedReporting) {
-            $extraQuery->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
-        } else {
-            $extraQuery->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
+            $extraQuery = \App\Models\PengajuanHonor::query()
+                ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->whereIn('source', $extraSources)
+                ->with(['organization']);
+
+            if ($approvedReporting) {
+                $extraQuery->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+            } else {
+                $extraQuery->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
+            }
+
+            $targetOrgId = !empty($filters['organization_id']) ? (int) $filters['organization_id'] : null;
+            $allowedOrgIds = QueryUtils::getAllowedOrganizationIds();
+
+            if ($targetOrgId !== null) {
+                if ($allowedOrgIds !== null && !in_array($targetOrgId, $allowedOrgIds, true)) {
+                    // skip querying extra honors
+                } else {
+                    $extraQuery->where('id_organization', $targetOrgId);
+                    self::applyExtraHonorsToTotals($extraQuery, $filters, $totalsPerUnit);
+                }
+            } else {
+                if ($allowedOrgIds !== null) {
+                    $extraQuery->whereIn('id_organization', $allowedOrgIds);
+                }
+                self::applyExtraHonorsToTotals($extraQuery, $filters, $totalsPerUnit);
+            }
         }
 
-        if (!empty($filters['organization_id'])) {
-            $extraQuery->where('id_organization', $filters['organization_id']);
-        }
+        return $totalsPerUnit;
+    }
 
+    private static function applyExtraHonorsToTotals(\Illuminate\Database\Eloquent\Builder $extraQuery, array $filters, Collection &$totalsPerUnit): void
+    {
         if (!empty($filters['bulan'])) {
             $extraQuery->where('bulan', $filters['bulan']);
         }
@@ -994,8 +1097,6 @@ class BudgetStat
             $unitName = $eh->organization?->nama_organization ?? $eh->unit ?? 'Lainnya';
             $totalsPerUnit[$unitName] = ($totalsPerUnit[$unitName] ?? 0.0) + (float) $eh->total_amount;
         }
-
-        return $totalsPerUnit;
     }
 
     public static function getBudgetPhasesPerCategory(array $filters = []): Collection

@@ -27,6 +27,14 @@ class BudgetScorecardDetailHelper
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
 
         $orgId = $filters['organization_id'] ?? null;
+        if (blank($orgId)) {
+            $simOrgId = session('simulated_org_id');
+            if ($simOrgId) {
+                $orgId = (int) $simOrgId;
+            } elseif (auth()->user() && !auth()->user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+                $orgId = auth()->user()->organizationId();
+            }
+        }
         $onlyApprovedPlh = (bool) ($filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? StatusApproval::DIAPPROVE_PLH->value : null;
         $strictPlanning = (bool) ($filters['strict_planning'] ?? false);
@@ -104,14 +112,25 @@ class BudgetScorecardDetailHelper
             return route('program-kerja.cetak-rekap', $params);
         };
 
+        $unitsRaw = self::getUnitsBreakdown(
+            $exclusions,
+            $strictPlanning,
+            $approvedPreparation,
+            $approvedReporting,
+            $orgId,
+            $statusApproval,
+            $tahunPelajaran,
+            $onlyBudgeted
+        );
+
         return match ($key) {
-            'design' => self::getDetailDesign($phases, $totalDesain, $totalRencana, $eventQuery, $exclusions, $buildPdfUrl),
-            'planning' => self::getDetailPlanning($phases, $totalRencana, $totalPersiapan, $totalDesain, $eventQuery, $exclusions, $strictPlanning, $buildPdfUrl),
-            'preparation' => self::getDetailPreparation($phases, $totalPersiapan, $totalRencana, $eventIds, $exclusions, $buildPdfUrl),
-            'reporting' => self::getDetailReporting($phases, $totalPelaporan, $totalPersiapan, $eventIds, $buildPdfUrl),
-            'cash_in' => self::getDetailCashIn($cashInStats, $eventIds),
-            'defisit' => self::getDetailDefisit($defisitStats, $eventIds),
-            'sisa' => self::getDetailSisa($phases, $totalRencana, $totalPersiapan, $totalCashIn, $totalDefisit, $danaKeluarBersih, $sisa, $buildPdfUrl),
+            'design' => self::getDetailDesign($phases, $totalDesain, $totalRencana, $unitsRaw, $eventQuery, $exclusions, $buildPdfUrl),
+            'planning' => self::getDetailPlanning($phases, $totalRencana, $totalPersiapan, $totalDesain, $unitsRaw, $eventQuery, $exclusions, $strictPlanning, $buildPdfUrl),
+            'preparation' => self::getDetailPreparation($phases, $totalPersiapan, $totalRencana, $unitsRaw, $eventIds, $exclusions, $buildPdfUrl),
+            'reporting' => self::getDetailReporting($phases, $totalPelaporan, $totalPersiapan, $unitsRaw, $eventIds, $buildPdfUrl),
+            'cash_in' => self::getDetailCashIn($cashInStats, $unitsRaw, $eventIds),
+            'defisit' => self::getDetailDefisit($defisitStats, $unitsRaw, $eventIds),
+            'sisa' => self::getDetailSisa($phases, $totalRencana, $totalPersiapan, $totalCashIn, $totalDefisit, $danaKeluarBersih, $sisa, $unitsRaw, $buildPdfUrl),
             default => [
                 'key' => 'unknown',
                 'title' => 'Rincian Budget Scorecard',
@@ -120,6 +139,7 @@ class BudgetScorecardDetailHelper
                 'badge_color' => 'gray',
                 'summary' => [],
                 'categories' => [],
+                'units' => [],
                 'items' => [],
                 'cta_url' => null,
                 'cta_label' => null,
@@ -127,10 +147,176 @@ class BudgetScorecardDetailHelper
         };
     }
 
-    protected static function getDetailDesign($phases, float $totalDesain, float $totalRencana, $eventQuery, array $exclusions, \Closure $buildPdfUrl): array
+    public static function getUnitsBreakdown(
+        array $exclusions,
+        bool $strictPlanning,
+        bool $approvedPreparation,
+        bool $approvedReporting,
+        ?int $orgId,
+        ?string $statusApproval,
+        ?string $tahunPelajaran,
+        bool $onlyBudgeted
+    ): \Illuminate\Support\Collection {
+        $excludeBos = $exclusions['exclude_bos'];
+        $excludeInvestasi = $exclusions['exclude_investasi'];
+        $onlyBos = $exclusions['only_bos'] ?? false;
+        $onlyInvestasi = $exclusions['only_investasi'] ?? false;
+
+        $query = TanggalPelaksanaanKegiatan::query()
+            ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
+            ->join('organization', 'program_kerja.id_organization', '=', 'organization.id')
+            ->whereNull('program_kerja.deleted_at')
+            ->select([
+                'tanggal_pelaksanaan_kegiatan.id',
+                'program_kerja.id_organization',
+                'organization.nama_organization',
+            ]);
+
+        if ($tahunPelajaran) {
+            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
+        }
+
+        if ($orgId) {
+            $query->where('program_kerja.id_organization', $orgId);
+        }
+        if (filled($statusApproval)) {
+            $query->where('program_kerja.status_approval', $statusApproval);
+        }
+
+        QueryUtils::applyAccessControl($query, 'programKerja');
+        BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
+
+        $events = $query
+            ->addSelect([
+                'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
+                'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
+                'budget_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
+                'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+            ])
+            ->get();
+
+        $grouped = $events->groupBy('nama_organization');
+
+        $extraHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'organization_id' => $orgId,
+            'tahun_pelajaran' => $tahunPelajaran,
+            'approved_reporting' => $approvedReporting,
+            'exclude_bos' => $excludeBos,
+            'exclude_investasi' => $excludeInvestasi,
+            'only_bos' => $onlyBos,
+            'only_investasi' => $onlyInvestasi,
+        ]);
+
+        $allOrgNames = $grouped->keys()->merge($extraHonorsByUnit->keys())->unique();
+
+        $unitRows = collect();
+
+        foreach ($allOrgNames as $orgName) {
+            $orgEvents = $grouped->get($orgName, collect());
+            $extraHonor = (float) ($extraHonorsByUnit[$orgName] ?? 0);
+
+            $desainVal = (float) $orgEvents->sum('budget_desain');
+            $perencanaanVal = (float) $orgEvents->sum('budget_perencanaan');
+            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor') + $extraHonor;
+            $pelaporanVal = (float) $orgEvents->sum('budget_honor') + (float) $orgEvents->sum('budget_realisasi') + $extraHonor;
+
+            $orgEventIds = $orgEvents->pluck('id')->filter()->unique()->toArray();
+
+            $cashInStats = BudgetPhaseCalculator::getTotalCashInForEvents($orgEventIds);
+            $defisitStats = BudgetPhaseCalculator::getTotalDefisitForEvents($orgEventIds);
+
+            $cashInTotal = (float) ($cashInStats['total'] ?? 0);
+            $cashInCash = (float) ($cashInStats['cash'] ?? 0);
+            $cashInTransfer = (float) ($cashInStats['transfer'] ?? 0);
+
+            $defisitTotal = (float) ($defisitStats['total'] ?? 0);
+            $defisitCash = (float) ($defisitStats['cash'] ?? 0);
+            $defisitTransfer = (float) ($defisitStats['transfer'] ?? 0);
+
+            $cashInCount = 0;
+            if (!empty($orgEventIds) && \Illuminate\Support\Facades\Schema::hasTable('cash_ins')) {
+                $cashInCount = CashIn::query()
+                    ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($orgEventIds) {
+                        $q->select('id')
+                            ->from('tanggal_frekuensi_pelaksanaan_projects')
+                            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $orgEventIds);
+                    })
+                    ->count();
+            }
+
+            $defisitCount = 0;
+            if (!empty($orgEventIds) && \Illuminate\Support\Facades\Schema::hasTable('defisits')) {
+                $defisitCount = Defisit::query()
+                    ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($orgEventIds) {
+                        $q->select('id')
+                            ->from('tanggal_frekuensi_pelaksanaan_projects')
+                            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $orgEventIds);
+                    })
+                    ->count();
+            }
+
+            $danaKeluarBersih = max(0.0, $persiapanVal - $cashInTotal + $defisitTotal);
+            $sisaBudget = max(0.0, $perencanaanVal - $danaKeluarBersih);
+            $sisaPlafon = max(0.0, $perencanaanVal - $persiapanVal);
+
+            if (
+                $desainVal == 0 && $perencanaanVal == 0 && $persiapanVal == 0 &&
+                $pelaporanVal == 0 && $cashInTotal == 0 && $defisitTotal == 0
+            ) {
+                continue;
+            }
+
+            $unitRows->push([
+                'unit' => $orgName,
+                'desain' => $desainVal,
+                'perencanaan' => $perencanaanVal,
+                'persiapan' => $persiapanVal,
+                'pelaporan' => $pelaporanVal,
+                'cash_in' => $cashInTotal,
+                'cash_in_cash' => $cashInCash,
+                'cash_in_transfer' => $cashInTransfer,
+                'cash_in_count' => $cashInCount,
+                'defisit' => $defisitTotal,
+                'defisit_cash' => $defisitCash,
+                'defisit_transfer' => $defisitTransfer,
+                'defisit_count' => $defisitCount,
+                'keluar_bersih' => $danaKeluarBersih,
+                'sisa_budget' => $sisaBudget,
+                'sisa_plafon' => $sisaPlafon,
+            ]);
+        }
+
+        return $unitRows;
+    }
+
+    protected static function getDetailDesign($phases, float $totalDesain, float $totalRencana, $unitsRaw, $eventQuery, array $exclusions, \Closure $buildPdfUrl): array
     {
         $selisih = $totalDesain - $totalRencana;
         $totalEvents = (clone $eventQuery)->count();
+
+        // Breakdown per unit
+        $units = $unitsRaw->map(function ($row) use ($totalDesain) {
+            $desain = (float) $row['desain'];
+            $plan = (float) $row['perencanaan'];
+            $sel = $desain - $plan;
+            $pct = $totalDesain > 0 ? round(($desain / $totalDesain) * 100, 1) : 0.0;
+
+            return [
+                'unit' => $row['unit'],
+                'desain' => FormatAngkaJadiMataUang::rupiah($desain),
+                'desain_val' => $desain,
+                'perencanaan' => FormatAngkaJadiMataUang::rupiah($plan),
+                'perencanaan_val' => $plan,
+                'selisih' => ($sel >= 0 ? '+' : '') . FormatAngkaJadiMataUang::rupiah($sel),
+                'selisih_val' => $sel,
+                'selisih_color' => $sel > 0 ? 'warning' : ($sel < 0 ? 'info' : 'gray'),
+                'pct' => $pct,
+            ];
+        })->filter(fn($u) => $u['desain_val'] > 0 || $u['perencanaan_val'] > 0)->sortByDesc('desain_val')->values()->all();
 
         // Breakdown per category
         $categories = $phases->map(function ($cat) use ($totalDesain) {
@@ -149,7 +335,7 @@ class BudgetScorecardDetailHelper
             ];
         })->filter(fn($c) => $c['pct'] > 0 || $c['desain'] !== 'Rp 0')->values()->all();
 
-        // 10 Events with highest design budget
+        // Keep items for backward compatibility
         $events = (clone $eventQuery)
             ->with(['programKerja.organization', 'biWeeklyDates', 'tanggalFrekuensiPelaksanaanProject'])
             ->get()
@@ -190,17 +376,40 @@ class BudgetScorecardDetailHelper
                 ['label' => 'Jumlah Event Berbudget', 'value' => $totalEvents . ' Event', 'color' => 'gray'],
             ],
             'categories' => $categories,
+            'units' => $units,
             'items' => $events,
             'cta_url' => $buildPdfUrl('design'),
             'cta_label' => 'Cetak Dokumen Rekap Pengajuan Awal (Design) PDF',
         ];
     }
 
-    protected static function getDetailPlanning($phases, float $totalRencana, float $totalPersiapan, float $totalDesain, $eventQuery, array $exclusions, bool $strictPlanning, \Closure $buildPdfUrl): array
+    protected static function getDetailPlanning($phases, float $totalRencana, float $totalPersiapan, float $totalDesain, $unitsRaw, $eventQuery, array $exclusions, bool $strictPlanning, \Closure $buildPdfUrl): array
     {
         $sisaAlokasi = max(0.0, $totalRencana - $totalPersiapan);
         $pctSerap = $totalRencana > 0 ? round(($totalPersiapan / $totalRencana) * 100, 1) : 0.0;
         $totalEvents = (clone $eventQuery)->count();
+
+        // Breakdown per unit
+        $units = $unitsRaw->map(function ($row) use ($totalRencana) {
+            $plan = (float) $row['perencanaan'];
+            $prep = (float) $row['persiapan'];
+            $sisa = (float) $row['sisa_plafon'];
+            $serapPct = $plan > 0 ? round(($prep / $plan) * 100, 1) : 0.0;
+            $porsiPct = $totalRencana > 0 ? round(($plan / $totalRencana) * 100, 1) : 0.0;
+
+            return [
+                'unit' => $row['unit'],
+                'perencanaan' => FormatAngkaJadiMataUang::rupiah($plan),
+                'perencanaan_val' => $plan,
+                'persiapan' => FormatAngkaJadiMataUang::rupiah($prep),
+                'persiapan_val' => $prep,
+                'sisa' => FormatAngkaJadiMataUang::rupiah($sisa),
+                'sisa_val' => $sisa,
+                'serap_pct' => $serapPct,
+                'pct' => $serapPct,
+                'porsi_pct' => $porsiPct,
+            ];
+        })->filter(fn($u) => $u['perencanaan_val'] > 0 || $u['persiapan_val'] > 0)->sortByDesc('perencanaan_val')->values()->all();
 
         // Breakdown per category
         $categories = $phases->map(function ($cat) use ($totalRencana) {
@@ -219,7 +428,7 @@ class BudgetScorecardDetailHelper
             ];
         })->filter(fn($c) => $c['porsi_pct'] > 0 || $c['perencanaan'] !== 'Rp 0')->values()->all();
 
-        // 10 Events with highest planning budget
+        // Keep items for backward compatibility
         $events = (clone $eventQuery)
             ->with(['programKerja.organization', 'biWeeklyDates', 'tanggalFrekuensiPelaksanaanProject'])
             ->get()
@@ -260,15 +469,38 @@ class BudgetScorecardDetailHelper
                 ['label' => '% Komitmen Pencairan', 'value' => $pctSerap . '%', 'color' => $pctSerap < 50 ? 'info' : ($pctSerap < 85 ? 'warning' : 'danger')],
             ],
             'categories' => $categories,
+            'units' => $units,
             'items' => $events,
             'cta_url' => $buildPdfUrl('planning'),
             'cta_label' => 'Cetak Dokumen Rekap Rencana Budget (Planning) PDF',
         ];
     }
 
-    protected static function getDetailPreparation($phases, float $totalPersiapan, float $totalRencana, array $eventIds, array $exclusions, \Closure $buildPdfUrl): array
+    protected static function getDetailPreparation($phases, float $totalPersiapan, float $totalRencana, $unitsRaw, array $eventIds, array $exclusions, \Closure $buildPdfUrl): array
     {
         $pctSerap = $totalRencana > 0 ? round(($totalPersiapan / $totalRencana) * 100, 1) : 0.0;
+
+        // Breakdown per unit
+        $units = $unitsRaw->map(function ($row) use ($totalPersiapan) {
+            $plan = (float) $row['perencanaan'];
+            $prep = (float) $row['persiapan'];
+            $sisa = max(0.0, $plan - $prep);
+            $serapPct = $plan > 0 ? round(($prep / $plan) * 100, 1) : 0.0;
+            $porsiPct = $totalPersiapan > 0 ? round(($prep / $totalPersiapan) * 100, 1) : 0.0;
+
+            return [
+                'unit' => $row['unit'],
+                'perencanaan' => FormatAngkaJadiMataUang::rupiah($plan),
+                'perencanaan_val' => $plan,
+                'persiapan' => FormatAngkaJadiMataUang::rupiah($prep),
+                'persiapan_val' => $prep,
+                'sisa' => FormatAngkaJadiMataUang::rupiah($sisa),
+                'sisa_val' => $sisa,
+                'pct' => $serapPct,
+                'serap_pct' => $serapPct,
+                'porsi_pct' => $porsiPct,
+            ];
+        })->filter(fn($u) => $u['persiapan_val'] > 0 || $u['perencanaan_val'] > 0)->sortByDesc('persiapan_val')->values()->all();
 
         // Breakdown per category
         $categories = $phases->map(function ($cat) {
@@ -285,7 +517,7 @@ class BudgetScorecardDetailHelper
             ];
         })->filter(fn($c) => $c['persiapan'] !== 'Rp 0' || $c['perencanaan'] !== 'Rp 0')->values()->all();
 
-        // 10 Recent approved disbursements
+        // Keep items for backward compatibility
         $pencairanList = PengajuanPencairanAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->where(function ($q) use ($eventIds) {
@@ -340,15 +572,38 @@ class BudgetScorecardDetailHelper
                 ['label' => '% Serapan vs Planning', 'value' => $pctSerap . '%', 'color' => 'primary'],
             ],
             'categories' => $categories,
+            'units' => $units,
             'items' => $pencairanList,
             'cta_url' => $buildPdfUrl('preparation'),
             'cta_label' => 'Cetak Dokumen Rekap Pencairan (Preparation) PDF',
         ];
     }
 
-    protected static function getDetailReporting($phases, float $totalPelaporan, float $totalPersiapan, array $eventIds, \Closure $buildPdfUrl): array
+    protected static function getDetailReporting($phases, float $totalPelaporan, float $totalPersiapan, $unitsRaw, array $eventIds, \Closure $buildPdfUrl): array
     {
         $kepatuhanPct = $totalPersiapan > 0 ? round(($totalPelaporan / $totalPersiapan) * 100, 1) : 0.0;
+
+        // Breakdown per unit
+        $units = $unitsRaw->map(function ($row) use ($totalPelaporan) {
+            $prep = (float) $row['persiapan'];
+            $rep = (float) $row['pelaporan'];
+            $sel = max(0.0, $prep - $rep);
+            $kepatuhanPct = $prep > 0 ? round(($rep / $prep) * 100, 1) : 0.0;
+            $porsiPct = $totalPelaporan > 0 ? round(($rep / $totalPelaporan) * 100, 1) : 0.0;
+
+            return [
+                'unit' => $row['unit'],
+                'persiapan' => FormatAngkaJadiMataUang::rupiah($prep),
+                'persiapan_val' => $prep,
+                'pelaporan' => FormatAngkaJadiMataUang::rupiah($rep),
+                'pelaporan_val' => $rep,
+                'perencanaan_val' => (float) $row['perencanaan'],
+                'selisih' => FormatAngkaJadiMataUang::rupiah($sel),
+                'selisih_val' => $sel,
+                'pct' => $kepatuhanPct,
+                'porsi_pct' => $porsiPct,
+            ];
+        })->filter(fn($u) => $u['pelaporan_val'] > 0 || $u['persiapan_val'] > 0 || $u['perencanaan_val'] > 0)->sortByDesc('pelaporan_val')->values()->all();
 
         // Breakdown per category
         $categories = $phases->map(function ($cat) {
@@ -366,7 +621,7 @@ class BudgetScorecardDetailHelper
             ];
         })->filter(fn($c) => $c['pelaporan'] !== 'Rp 0' || $c['persiapan'] !== 'Rp 0')->values()->all();
 
-        // 10 Recent approved LPJ realisasi
+        // Keep items for backward compatibility
         $realisasiList = RealisasiAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->whereIn('id_tgl_frekuensi', function ($q) use ($eventIds) {
@@ -420,17 +675,34 @@ class BudgetScorecardDetailHelper
                 ['label' => '% Kepatuhan LPJ (vs Cair)', 'value' => $kepatuhanPct . '%', 'color' => $kepatuhanPct < 50 ? 'warning' : 'success'],
             ],
             'categories' => $categories,
+            'units' => $units,
             'items' => $realisasiList,
             'cta_url' => $buildPdfUrl('realisasi'),
             'cta_label' => 'Cetak Dokumen Rekap Realisasi Budget (Reporting) PDF',
         ];
     }
 
-    protected static function getDetailCashIn(array $cashInStats, array $eventIds): array
+    protected static function getDetailCashIn(array $cashInStats, $unitsRaw, array $eventIds): array
     {
         $totalCashIn = $cashInStats['total'];
 
-        // 15 Recent Cash In records
+        // Breakdown per unit
+        $units = $unitsRaw->map(function ($row) use ($totalCashIn) {
+            $cashIn = (float) $row['cash_in'];
+            $pct = $totalCashIn > 0 ? round(($cashIn / $totalCashIn) * 100, 1) : 0.0;
+
+            return [
+                'unit' => $row['unit'],
+                'nominal' => FormatAngkaJadiMataUang::rupiah($cashIn),
+                'nominal_val' => $cashIn,
+                'cash' => FormatAngkaJadiMataUang::rupiah($row['cash_in_cash']),
+                'transfer' => FormatAngkaJadiMataUang::rupiah($row['cash_in_transfer']),
+                'transaksi_count' => $row['cash_in_count'],
+                'pct' => $pct,
+            ];
+        })->filter(fn($u) => $u['nominal_val'] > 0 || $u['transaksi_count'] > 0)->sortByDesc('nominal_val')->values()->all();
+
+        // Keep items for backward compatibility
         $cashIns = CashIn::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventIds) {
@@ -471,19 +743,36 @@ class BudgetScorecardDetailHelper
                 ['label' => 'Total Pengembalian (CashIn)', 'value' => FormatAngkaJadiMataUang::rupiah($totalCashIn), 'color' => 'success'],
                 ['label' => 'Pengembalian Tunai (Cash)', 'value' => FormatAngkaJadiMataUang::rupiah($cashInStats['cash']), 'color' => 'info'],
                 ['label' => 'Pengembalian Transfer Bank', 'value' => FormatAngkaJadiMataUang::rupiah($cashInStats['transfer']), 'color' => 'primary'],
-                ['label' => 'Jumlah Transaksi', 'value' => count($cashIns) . ' Transaksi', 'color' => 'gray'],
+                ['label' => 'Jumlah Transaksi', 'value' => (int) $unitsRaw->sum('cash_in_count') . ' Transaksi', 'color' => 'gray'],
             ],
+            'units' => $units,
             'items' => $cashIns,
             'cta_url' => \App\Filament\Resources\CashIns\CashInResource::getUrl('index'),
             'cta_label' => 'Buka Halaman Pengelolaan Cash In',
         ];
     }
 
-    protected static function getDetailDefisit(array $defisitStats, array $eventIds): array
+    protected static function getDetailDefisit(array $defisitStats, $unitsRaw, array $eventIds): array
     {
         $totalDefisit = $defisitStats['total'];
 
-        // 15 Recent Defisit records
+        // Breakdown per unit
+        $units = $unitsRaw->map(function ($row) use ($totalDefisit) {
+            $defisit = (float) $row['defisit'];
+            $pct = $totalDefisit > 0 ? round(($defisit / $totalDefisit) * 100, 1) : 0.0;
+
+            return [
+                'unit' => $row['unit'],
+                'nominal' => FormatAngkaJadiMataUang::rupiah($defisit),
+                'nominal_val' => $defisit,
+                'cash' => FormatAngkaJadiMataUang::rupiah($row['defisit_cash']),
+                'transfer' => FormatAngkaJadiMataUang::rupiah($row['defisit_transfer']),
+                'transaksi_count' => $row['defisit_count'],
+                'pct' => $pct,
+            ];
+        })->filter(fn($u) => $u['nominal_val'] > 0 || $u['transaksi_count'] > 0)->sortByDesc('nominal_val')->values()->all();
+
+        // Keep items for backward compatibility
         $defisits = Defisit::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', function ($q) use ($eventIds) {
@@ -524,16 +813,32 @@ class BudgetScorecardDetailHelper
                 ['label' => 'Total Penggantian Defisit', 'value' => FormatAngkaJadiMataUang::rupiah($totalDefisit), 'color' => 'danger'],
                 ['label' => 'Penggantian Tunai (Cash)', 'value' => FormatAngkaJadiMataUang::rupiah($defisitStats['cash']), 'color' => 'warning'],
                 ['label' => 'Penggantian Transfer Bank', 'value' => FormatAngkaJadiMataUang::rupiah($defisitStats['transfer']), 'color' => 'info'],
-                ['label' => 'Jumlah Transaksi', 'value' => count($defisits) . ' Transaksi', 'color' => 'gray'],
+                ['label' => 'Jumlah Transaksi', 'value' => (int) $unitsRaw->sum('defisit_count') . ' Transaksi', 'color' => 'gray'],
             ],
+            'units' => $units,
             'items' => $defisits,
             'cta_url' => \App\Filament\Resources\Defisits\DefisitResource::getUrl('index'),
             'cta_label' => 'Buka Halaman Pengelolaan Defisit',
         ];
     }
 
-    protected static function getDetailSisa($phases, float $totalRencana, float $totalPersiapan, float $totalCashIn, float $totalDefisit, float $danaKeluarBersih, float $sisa, \Closure $buildPdfUrl): array
+    protected static function getDetailSisa($phases, float $totalRencana, float $totalPersiapan, float $totalCashIn, float $totalDefisit, float $danaKeluarBersih, float $sisa, $unitsRaw, \Closure $buildPdfUrl): array
     {
+        // Breakdown per unit
+        $units = $unitsRaw->map(function ($row) {
+            return [
+                'unit' => $row['unit'],
+                'perencanaan' => FormatAngkaJadiMataUang::rupiah($row['perencanaan']),
+                'perencanaan_val' => $row['perencanaan'],
+                'persiapan' => FormatAngkaJadiMataUang::rupiah($row['persiapan']),
+                'cash_in' => FormatAngkaJadiMataUang::rupiah($row['cash_in']),
+                'defisit' => FormatAngkaJadiMataUang::rupiah($row['defisit']),
+                'keluar_bersih' => FormatAngkaJadiMataUang::rupiah($row['keluar_bersih']),
+                'sisa' => FormatAngkaJadiMataUang::rupiah($row['sisa_budget']),
+                'sisa_val' => $row['sisa_budget'],
+            ];
+        })->sortByDesc('perencanaan_val')->values()->all();
+
         $categories = $phases->map(function ($cat) {
             $plan = (float) ($cat['perencanaan'] ?? 0);
             $prep = (float) ($cat['persiapan'] ?? 0);
@@ -574,6 +879,7 @@ class BudgetScorecardDetailHelper
                 'sisa' => FormatAngkaJadiMataUang::rupiah($sisa),
             ],
             'categories' => $categories,
+            'units' => $units,
             'cta_url' => $buildPdfUrl('all'),
             'cta_label' => 'Cetak Dokumen Rekap Komprehensif (Seluruh Fase) PDF',
         ];

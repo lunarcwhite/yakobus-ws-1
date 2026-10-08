@@ -316,6 +316,7 @@
     </style>
 
     @php
+        $key = $data['key'] ?? ($key ?? '');
         $subtitle = $data['subtitle'] ?? '';
         $badge = $data['badge'] ?? '';
         $badgeColor = $data['badge_color'] ?? 'primary';
@@ -350,6 +351,47 @@
 
     <!-- Content: 1. Total Pengajuan Awal (Design) -->
     @if($key === 'design')
+        @if(!empty($data['units']))
+            <div>
+                <div class="bsc-section-title">Total Pengajuan Awal (Design) per Unit / Organisasi</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Unit / Organisasi</th>
+                                <th>Pengajuan Awal (Design)</th>
+                                <th>Terkunci (Planning)</th>
+                                <th>Selisih (Design - Planning)</th>
+                                <th style="width: 20%;">Porsi dari Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['units'] as $u)
+                                <tr>
+                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-info-text);">{{ $u['desain'] }}</td>
+                                    <td class="bsc-mono">{{ $u['perencanaan'] }}</td>
+                                    <td class="bsc-mono">
+                                        <span class="bsc-badge bsc-badge-{{ $u['selisih_color'] ?? 'gray' }}" style="font-size: 11px; padding: 2px 6px;">
+                                            {{ $u['selisih'] }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px;">
+                                            <span class="bsc-mono">{{ $u['pct'] }}%</span>
+                                        </div>
+                                        <div class="bsc-progress-bar-bg">
+                                            <div class="bsc-progress-bar-fill fill-info" style="width: {{ min(100, $u['pct']) }}%;"></div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
         @if(!empty($data['categories']))
             <div>
                 <div class="bsc-section-title">Breakdown Pengajuan Awal per Kategori Item Anggaran</div>
@@ -391,9 +433,46 @@
             </div>
         @endif
 
-
     <!-- Content: 2. Total Rencana Budget (Planning) -->
     @elseif($key === 'planning')
+        @if(!empty($data['units']))
+            <div>
+                <div class="bsc-section-title">Total Alokasi Rencana Budget (Planning) per Unit / Organisasi</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Unit / Organisasi</th>
+                                <th>Alokasi Terkunci (Planning)</th>
+                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Sisa Plafon</th>
+                                <th style="width: 20%;">% Serapan Pencairan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['units'] as $u)
+                                <tr>
+                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-primary-text);">{{ $u['perencanaan'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-warning-text);">{{ $u['persiapan'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-success-text);">{{ $u['sisa'] }}</td>
+                                    <td>
+                                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px;">
+                                            <span class="bsc-mono">{{ $u['serap_pct'] }}%</span>
+                                            <span style="font-size: 10px; color: var(--bsc-text-muted);">Porsi: {{ $u['porsi_pct'] }}%</span>
+                                        </div>
+                                        <div class="bsc-progress-bar-bg">
+                                            <div class="bsc-progress-bar-fill fill-primary" style="width: {{ min(100, $u['serap_pct']) }}%;"></div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
         @if(!empty($data['categories']))
             <div>
                 <div class="bsc-section-title">Breakdown Alokasi Planning per Kategori Item Anggaran</div>
@@ -431,9 +510,50 @@
             </div>
         @endif
 
-
     <!-- Content: 3. Total Dana Dicairkan (Preparation) -->
     @elseif($key === 'preparation')
+        @if(!empty($data['units']))
+            <div>
+                <div class="bsc-section-title">Total Pencairan Dana per Unit / Organisasi</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Unit / Organisasi</th>
+                                <th>Alokasi Planning</th>
+                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Sisa Anggaran</th>
+                                <th style="width: 20%;">% Penyerapan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['units'] as $u)
+                                <tr>
+                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                    <td class="bsc-mono">{{ $u['perencanaan'] }}</td>
+                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-warning-text);">{{ $u['persiapan'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-text-muted);">{{ $u['sisa'] }}</td>
+                                    <td>
+                                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px;">
+                                            <span class="bsc-mono">{{ $u['pct'] }}%</span>
+                                            <span style="font-size: 10px; color: var(--bsc-text-muted);">Porsi: {{ $u['porsi_pct'] }}%</span>
+                                        </div>
+                                        <div class="bsc-progress-bar-bg">
+                                            <div class="bsc-progress-bar-fill {{ $u['pct'] < 50 ? 'fill-info' : ($u['pct'] < 85 ? 'fill-warning' : 'fill-danger') }}" style="width: {{ min(100, $u['pct']) }}%;"></div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @else
+            <div style="text-align: center; padding: 20px; color: var(--bsc-text-muted); background: var(--bsc-card-bg); border-radius: 8px; border: 1px solid var(--bsc-border);">
+                ✨ Belum ada pencairan anggaran operasional yang disetujui untuk filter yang dipilih.
+            </div>
+        @endif
+
         @if(!empty($data['categories']))
             <div>
                 <div class="bsc-section-title">Breakdown Serapan Pencairan per Kategori Item Anggaran</div>
@@ -471,34 +591,38 @@
             </div>
         @endif
 
-        @if(!empty($data['items']))
+    <!-- Content: 4. Total Honor & Realisasi Budget (Reporting) -->
+    @elseif($key === 'reporting')
+        @if(!empty($data['units']))
             <div>
-                <div class="bsc-section-title">10 Pencairan Anggaran Disetujui Terbaru</div>
+                <div class="bsc-section-title">Total Realisasi Pelaporan (LPJ & Honor) per Unit / Organisasi</div>
                 <div class="bsc-table-wrapper">
                     <table class="bsc-table">
                         <thead>
                             <tr>
-                                <th>Nama Kegiatan</th>
-                                <th>Project Induk</th>
-                                <th>Unit</th>
-                                <th>Jadwal Pelaksanaan</th>
-                                <th>Nominal Dicairkan</th>
-                                <th>Tanggal Approval</th>
+                                <th>Unit / Organisasi</th>
+                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Realisasi LPJ & Honor</th>
+                                <th>Selisih (Cair - LPJ)</th>
+                                <th style="width: 20%;">% Kepatuhan LPJ</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($data['items'] as $item)
+                            @foreach($data['units'] as $u)
                                 <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['proker'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
+                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                    <td class="bsc-mono">{{ $u['persiapan'] }}</td>
+                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-success-text);">{{ $u['pelaporan'] }}</td>
+                                    <td class="bsc-mono">{{ $u['selisih'] }}</td>
                                     <td>
-                                        <span class="bsc-badge bsc-badge-{{ $item['jadwal_color'] ?? 'gray' }}" style="font-size: 11px; padding: 2px 6px;">
-                                            {{ $item['jadwal'] }}
-                                        </span>
+                                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px;">
+                                            <span class="bsc-mono">{{ $u['pct'] }}%</span>
+                                            <span style="font-size: 10px; color: var(--bsc-text-muted);">Porsi: {{ $u['porsi_pct'] }}%</span>
+                                        </div>
+                                        <div class="bsc-progress-bar-bg">
+                                            <div class="bsc-progress-bar-fill {{ $u['pct'] < 40 ? 'fill-danger' : ($u['pct'] < 75 ? 'fill-warning' : 'fill-success') }}" style="width: {{ min(100, $u['pct']) }}%;"></div>
+                                        </div>
                                     </td>
-                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-warning-text);">{{ $item['nominal'] }}</td>
-                                    <td class="bsc-mono" style="color: var(--bsc-text-muted);">{{ $item['tanggal'] }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -507,12 +631,10 @@
             </div>
         @else
             <div style="text-align: center; padding: 20px; color: var(--bsc-text-muted); background: var(--bsc-card-bg); border-radius: 8px; border: 1px solid var(--bsc-border);">
-                ✨ Belum ada pencairan anggaran operasional yang disetujui untuk filter yang dipilih.
+                ✨ Belum ada realisasi LPJ disetujui untuk filter yang dipilih.
             </div>
         @endif
 
-    <!-- Content: 4. Total Honor & Realisasi Budget (Reporting) -->
-    @elseif($key === 'reporting')
         @if(!empty($data['categories']))
             <div>
                 <div class="bsc-section-title">Breakdown Realisasi LPJ per Kategori Item Anggaran</div>
@@ -550,74 +672,43 @@
             </div>
         @endif
 
-        @if(!empty($data['items']))
-            <div>
-                <div class="bsc-section-title">10 Realisasi LPJ Disetujui Terbaru</div>
-                <div class="bsc-table-wrapper">
-                    <table class="bsc-table">
-                        <thead>
-                            <tr>
-                                <th>Nama Kegiatan</th>
-                                <th>Project Induk</th>
-                                <th>Unit</th>
-                                <th>Periode / Frekuensi</th>
-                                <th>Nominal LPJ</th>
-                                <th>Tanggal Disetujui</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($data['items'] as $item)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['proker'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
-                                    <td class="bsc-mono">{{ $item['frekuensi'] }}</td>
-                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-success-text);">{{ $item['nominal'] }}</td>
-                                    <td class="bsc-mono" style="color: var(--bsc-text-muted);">{{ $item['tanggal'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        @else
-            <div style="text-align: center; padding: 20px; color: var(--bsc-text-muted); background: var(--bsc-card-bg); border-radius: 8px; border: 1px solid var(--bsc-border);">
-                ✨ Belum ada realisasi LPJ disetujui untuk filter yang dipilih.
-            </div>
-        @endif
-
     <!-- Content: 5. Total Pengembalian (CashIn) -->
     @elseif($key === 'cash_in')
-        @if(!empty($data['items']))
+        @if(!empty($data['units']))
             <div>
-                <div class="bsc-section-title">Daftar Transaksi Pengembalian Sisa Dana (Cash In)</div>
+                <div class="bsc-section-title">Total Pengembalian Sisa Dana (Cash In) per Unit / Organisasi</div>
                 <div class="bsc-table-wrapper">
                     <table class="bsc-table">
                         <thead>
                             <tr>
-                                <th>Nama Kegiatan</th>
-                                <th>Project Induk</th>
-                                <th>Unit</th>
-                                <th>Metode Bayar</th>
-                                <th>Nominal Dikembalikan</th>
-                                <th>Tanggal</th>
-                                <th>Keterangan</th>
+                                <th>Unit / Organisasi</th>
+                                <th>Total Pengembalian</th>
+                                <th>Tunai (Cash)</th>
+                                <th>Transfer Bank</th>
+                                <th>Jumlah Transaksi</th>
+                                <th style="width: 20%;">% Porsi dari Total</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($data['items'] as $item)
+                            @foreach($data['units'] as $u)
                                 <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['proker'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
+                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-success-text);">{{ $u['nominal'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-info-text);">{{ $u['cash'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-primary-text);">{{ $u['transfer'] }}</td>
                                     <td>
-                                        <span class="bsc-badge bsc-badge-{{ $item['metode_color'] ?? 'success' }}" style="font-size: 11px; padding: 2px 6px;">
-                                            {{ $item['metode'] }}
+                                        <span class="bsc-badge bsc-badge-gray" style="font-size: 11px; padding: 2px 6px;">
+                                            {{ $u['transaksi_count'] }} Transaksi
                                         </span>
                                     </td>
-                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-success-text);">{{ $item['nominal'] }}</td>
-                                    <td class="bsc-mono" style="color: var(--bsc-text-muted);">{{ $item['tanggal'] }}</td>
-                                    <td style="font-size: 12px; color: var(--bsc-text-muted);">{{ $item['keterangan'] }}</td>
+                                    <td>
+                                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px;">
+                                            <span class="bsc-mono">{{ $u['pct'] }}%</span>
+                                        </div>
+                                        <div class="bsc-progress-bar-bg">
+                                            <div class="bsc-progress-bar-fill fill-success" style="width: {{ min(100, $u['pct']) }}%;"></div>
+                                        </div>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -632,36 +723,41 @@
 
     <!-- Content: 6. Total Penggantian Defisit (Defisit) -->
     @elseif($key === 'defisit')
-        @if(!empty($data['items']))
+        @if(!empty($data['units']))
             <div>
-                <div class="bsc-section-title">Daftar Transaksi Penggantian Defisit LPJ</div>
+                <div class="bsc-section-title">Total Penggantian Defisit (LPJ) per Unit / Organisasi</div>
                 <div class="bsc-table-wrapper">
                     <table class="bsc-table">
                         <thead>
                             <tr>
-                                <th>Nama Kegiatan</th>
-                                <th>Project Induk</th>
-                                <th>Unit</th>
-                                <th>Metode Pembayaran</th>
-                                <th>Nominal Defisit</th>
-                                <th>Tanggal</th>
-                                <th>Keterangan</th>
+                                <th>Unit / Organisasi</th>
+                                <th>Total Penggantian Defisit</th>
+                                <th>Tunai (Cash)</th>
+                                <th>Transfer Bank</th>
+                                <th>Jumlah Transaksi</th>
+                                <th style="width: 20%;">% Porsi dari Total</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($data['items'] as $item)
+                            @foreach($data['units'] as $u)
                                 <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['proker'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
+                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-danger-text);">{{ $u['nominal'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-warning-text);">{{ $u['cash'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-info-text);">{{ $u['transfer'] }}</td>
                                     <td>
-                                        <span class="bsc-badge bsc-badge-{{ $item['metode_color'] ?? 'danger' }}" style="font-size: 11px; padding: 2px 6px;">
-                                            {{ $item['metode'] }}
+                                        <span class="bsc-badge bsc-badge-gray" style="font-size: 11px; padding: 2px 6px;">
+                                            {{ $u['transaksi_count'] }} Transaksi
                                         </span>
                                     </td>
-                                    <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-danger-text);">{{ $item['nominal'] }}</td>
-                                    <td class="bsc-mono" style="color: var(--bsc-text-muted);">{{ $item['tanggal'] }}</td>
-                                    <td style="font-size: 12px; color: var(--bsc-text-muted);">{{ $item['keterangan'] }}</td>
+                                    <td>
+                                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px;">
+                                            <span class="bsc-mono">{{ $u['pct'] }}%</span>
+                                        </div>
+                                        <div class="bsc-progress-bar-bg">
+                                            <div class="bsc-progress-bar-fill fill-danger" style="width: {{ min(100, $u['pct']) }}%;"></div>
+                                        </div>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -720,6 +816,42 @@
                         <span>Sisa Budget Tersedia:</span>
                         <strong class="bsc-mono" style="color: var(--bsc-warning-text);">{{ $data['formula']['sisa'] }}</strong>
                     </span>
+                </div>
+            </div>
+        @endif
+
+        @if(!empty($data['units']))
+            <div>
+                <div class="bsc-section-title">Rekonsiliasi Sisa Budget Tersedia per Unit / Organisasi</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Unit / Organisasi</th>
+                                <th>Total Planning</th>
+                                <th>Pencairan Gross</th>
+                                <th>Cash In (-)</th>
+                                <th>Defisit (+)</th>
+                                <th>Dana Keluar Bersih</th>
+                                <th>Sisa Budget Tersedia</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['units'] as $u)
+                                <tr>
+                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-primary-text);">{{ $u['perencanaan'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-warning-text);">{{ $u['persiapan'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-success-text);">{{ $u['cash_in'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-danger-text);">{{ $u['defisit'] }}</td>
+                                    <td class="bsc-mono" style="color: var(--bsc-info-text);">{{ $u['keluar_bersih'] }}</td>
+                                    <td class="bsc-mono" style="font-weight: 700; color: {{ ($u['sisa_val'] ?? 0) > 0 ? 'var(--bsc-warning-text)' : 'var(--bsc-danger-text)' }};">
+                                        {{ $u['sisa'] }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
             </div>
         @endif

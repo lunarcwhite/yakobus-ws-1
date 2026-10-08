@@ -10,6 +10,7 @@ use App\Enums\StatusApproval;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusPerencanaan;
+use App\Models\TahunPelajaran;
 use App\Utils\Budget\BudgetStat;
 use App\Utils\Cache\CacheStd;
 use Carbon\Carbon;
@@ -20,7 +21,10 @@ class ScorecardCalculator
     {
         $user = auth()->user();
         $userId = $user ? $user->id : 'guest';
-        $cacheKey = CacheStd::key('scorecard_stats', 'user', $userId);
+        $activeRole = $user ? ($user->currentActiveRole() ?? 'ALL') : 'guest';
+        $simOrgId = session('simulated_org_id') ?? 'NONE';
+        $tpId = TahunPelajaran::currentId() ?? 'DEF';
+        $cacheKey = CacheStd::key('scorecard_stats', 'u', $userId, 'r', $activeRole, 'o', $simOrgId, 'tp', $tpId);
 
         return CacheStd::remember($cacheKey, function () {
             return [
@@ -111,6 +115,8 @@ class ScorecardCalculator
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'exclude_bos' => true,
             'exclude_investasi' => true,
+            'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+            'tahun_pelajaran' => TahunPelajaran::currentId(),
         ]);
 
         $totalPerencanaan = (float) $phases->sum('perencanaan');
@@ -176,6 +182,8 @@ class ScorecardCalculator
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'exclude_bos' => true,
             'exclude_investasi' => true,
+            'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+            'tahun_pelajaran' => TahunPelajaran::currentId(),
         ]);
 
         $totalPerencanaan = (float) $phases->sum('perencanaan');
@@ -191,6 +199,8 @@ class ScorecardCalculator
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'exclude_bos' => true,
             'exclude_investasi' => true,
+            'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+            'tahun_pelajaran' => TahunPelajaran::currentId(),
         ]);
 
         $totalPersiapan = (float) $phases->sum('persiapan');

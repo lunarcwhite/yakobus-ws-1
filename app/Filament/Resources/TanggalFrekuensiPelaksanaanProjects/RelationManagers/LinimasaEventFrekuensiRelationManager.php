@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use App\Utils\Formater\EmployeeSelectWithUnitFilter;
+use App\Utils\Event\EventDataSyncHelper;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Illuminate\Support\Carbon;
@@ -400,7 +401,9 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
         // Inisiasi Variabel Dasar
         $record = $this->ownerRecord;
         $tanggalId = $record->id;
-        $employeeId = auth()->user()?->employee?->id;
+        $employeeId = auth()->user()?->employee?->id
+            ?? $record->id_employee
+            ?? $record->tanggalPelaksanaanKegiatan?->id_employee;
 
         // Pastikan employee tersedia untuk menghindari error 500
         if (!$employeeId) {
@@ -417,8 +420,8 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
         $tanggalMulai = $record->tanggal_mulai;
         $tanggalSelesai = $record->tanggal_selesai;
 
-        $minTanggal = Carbon::parse($tanggalMulai)->subMonth();
-        $maxTanggal = Carbon::parse($tanggalSelesai)->subWeek();
+        $minTanggal = $tanggalMulai ? Carbon::parse($tanggalMulai)->subMonth() : null;
+        $maxTanggal = $tanggalSelesai ? Carbon::parse($tanggalSelesai)->subWeek() : null;
 
         $additionalTasks = $this->getDefaultAdditionalTasks($tanggalId);
 
@@ -459,6 +462,9 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
         $this->syncStatusFromBlueprint(showNotification: false);
 
+        // Pastikan task default fase pelaksanaan juga tersedia
+        EventDataSyncHelper::seedPelaksanaanTasks($record, $employeeId);
+
         Notification::make()
             ->title('Penarikan data berhasil')
             ->success()
@@ -469,7 +475,9 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
     {
         $record = $this->ownerRecord;
         $tanggalId = $record->id;
-        $employeeId = auth()->user()?->employee?->id;
+        $employeeId = auth()->user()?->employee?->id
+            ?? $record->id_employee
+            ?? $record->tanggalPelaksanaanKegiatan?->id_employee;
 
         if (!$employeeId) {
             Notification::make()
@@ -655,64 +663,12 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
     public function getDefaultPelaksanaanTasks(int $tanggalId, ?TanggalFrekuensiPelaksanaanProject $record = null): array
     {
-        $tasks = [
-            [
-                'kegiatan' => 'Update Output Kunci',
-                'output' => 'Output kunci terupdate',
-                'input_phase' => 'Implementation and Monitoring',
-                'slug' => "{$tanggalId}/pelaksanaan?relation=output_kunci",
-            ],
-            [
-                'kegiatan' => 'Update Hasil Tujuan Event',
-                'output' => 'Hasil tujuan event terupdate',
-                'input_phase' => 'Implementation and Monitoring',
-                'slug' => "{$tanggalId}/pelaksanaan?relation=tujuan_event",
-            ],
-            [
-                'kegiatan' => 'Update realisasi rundown',
-                'output' => 'Realisasi rundown terupdate',
-                'input_phase' => 'Implementation and Monitoring',
-                'slug' => "{$tanggalId}/pelaksanaan?relation=realisasi_rundown",
-            ],
-        ];
-
-        // 1. Kehadiran Peserta
-        if (!$record || $record->sasaranPeserta()->exists() || $record->rincianPeserta()->exists()) {
-            $tasks[] = [
-                'kegiatan' => 'Update kehadiran peserta',
-                'output' => 'Daftar kehadiran peserta terupdate',
-                'input_phase' => 'Implementation and Monitoring',
-                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_peserta",
-            ];
-        }
-
-        // 2. Kehadiran Panitia
-        if (!$record || $record->aktorPanitia()->exists() || $record->panitiaEventPersiapan()->exists() || $record->panitiaEvent()->exists()) {
-            $tasks[] = [
-                'kegiatan' => 'Update kehadiran panitia',
-                'output' => 'Daftar kehadiran panitia terupdate',
-                'input_phase' => 'Implementation and Monitoring',
-                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_panitia",
-            ];
-        }
-
-        // 3. Kehadiran SDM
-        if (!$record || $record->aktorSdm()->exists() || $record->daftarSdmPersiapan()->exists() || $record->daftarSdmNonPanitia()->exists()) {
-            $tasks[] = [
-                'kegiatan' => 'Update kehadiran sdm',
-                'output' => 'Daftar kehadiran sdm terupdate',
-                'input_phase' => 'Implementation and Monitoring',
-                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_sdm",
-            ];
-        }
-
-        return $tasks;
+        return EventDataSyncHelper::getDefaultPelaksanaanTasks($tanggalId, $record);
     }
 
     public function generateDefaultPelaksanaanLinimasa(): int
     {
         $record = $this->getOwnerRecord();
-        $tanggalId = $record->id;
         $employeeId = auth()->user()?->employee?->id ?? $record->id_employee;
 
         if (!$employeeId) {
@@ -727,60 +683,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             app(\App\Services\CreateUserForEmployee::class)->execute(auth()->user()->employee->id, picLinimasa: true);
         }
 
-        $pelaksanaanTasks = $this->getDefaultPelaksanaanTasks($tanggalId, $record);
-
-        $existingTasks = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
-            ->where('input_phase', 'Implementation and Monitoring')
-            ->pluck('kegiatan')
-            ->toArray();
-
-        $tanggalMulai = $record->tanggal_mulai;
-        $tanggalSelesai = $record->tanggal_selesai;
-
-        $createdCount = 0;
-
-        foreach ($pelaksanaanTasks as $task) {
-            if (!in_array($task['kegiatan'], $existingTasks)) {
-                $status = 0;
-                $aktualSelesai = null;
-
-                // Deteksi otomatis jika data faktual ternyata sudah terisi sebelumnya
-                if ($task['kegiatan'] === 'Update Output Kunci') {
-                    $outputs = $record->outputKunciFrekuensiKegiatan()->get();
-                    if ($outputs->isNotEmpty() && $outputs->every(fn($item) => !empty($item->aktual))) {
-                        $status = 1;
-                        $aktualSelesai = now()->toDateString();
-                    }
-                } elseif ($task['kegiatan'] === 'Update Hasil Tujuan Event') {
-                    $tujuans = $record->tujuanEventFrekuensi()->get();
-                    if ($tujuans->isNotEmpty() && $tujuans->every(fn($item) => !empty($item->attachment))) {
-                        $status = 1;
-                        $aktualSelesai = now()->toDateString();
-                    }
-                } elseif ($task['kegiatan'] === 'Update kehadiran peserta') {
-                    if (!empty($record->bukti_kehadiran)) {
-                        $status = 1;
-                        $aktualSelesai = now()->toDateString();
-                    }
-                }
-
-                LinimasaEventFrekuensi::create([
-                    'kegiatan' => $task['kegiatan'],
-                    'id_tgl_frekuensi' => $tanggalId,
-                    'id_aktivitas_kunci' => null,
-                    'id_employee' => $record->id_employee ?? $employeeId,
-                    'rencana_mulai' => $tanggalMulai,
-                    'rencana_selesai' => $tanggalSelesai,
-                    'output' => $task['output'],
-                    'status' => $status,
-                    'aktual_selesai' => $aktualSelesai,
-                    'input_phase' => 'Implementation and Monitoring',
-                    'slug' => $task['slug'],
-                ]);
-
-                $createdCount++;
-            }
-        }
+        $createdCount = EventDataSyncHelper::seedPelaksanaanTasks($record, $employeeId);
 
         if ($createdCount > 0) {
             Notification::make()
