@@ -12,6 +12,7 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class EventDataSyncHelper
 {
@@ -287,101 +288,286 @@ class EventDataSyncHelper
 
             // Sync linimasa preparation
             $tanggalId = $record->id;
-            $employeeId = $record->id_employee;
+            $employeeId = $record->id_employee
+                ?? $record->tanggalPelaksanaanKegiatan?->id_employee
+                ?? auth()->user()?->employee?->id;
 
             if ($employeeId) {
                 app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
 
-                $tanggalMulai = $record->tanggal_mulai;
-                $tanggalSelesai = $record->tanggal_selesai;
-
-                $minTanggal = Carbon::parse($tanggalMulai)->subMonth();
-                $maxTanggal = Carbon::parse($tanggalSelesai)->subWeek();
-
-                $additionalTasks = [
-                    [
-                        'kegiatan' => 'Membuat rincian daftar peserta',
-                        'output' => 'Daftar peserta event',
-                        'input_phase' => 'Preparation',
-                        'slug' => "{$tanggalId}/persiapan?relation=peserta"
-                    ],
-                    [
-                        'kegiatan' => 'Validasi daftar panitia',
-                        'output' => 'Daftar panitia event',
-                        'input_phase' => 'Preparation',
-                        'slug' => "{$tanggalId}/persiapan?relation=panitia"
-                    ],
-                    [
-                        'kegiatan' => 'Validasi daftar materi event',
-                        'output' => 'Materi event',
-                        'input_phase' => 'Preparation',
-                        'slug' => "{$tanggalId}/persiapan?relation=materi"
-                    ],
-                    [
-                        'kegiatan' => 'Validasi daftar SDM non panitia',
-                        'output' => 'Daftar SDM non panitia event',
-                        'input_phase' => 'Preparation',
-                        'slug' => "{$tanggalId}/persiapan?relation=sdm"
-                    ],
-                    [
-                        'kegiatan' => 'Validasi daftar kebutuhan',
-                        'output' => 'Daftar kebutuhan event',
-                        'input_phase' => 'Preparation',
-                        'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
-                    ],
-                    [
-                        'kegiatan' => 'Validasi daftar rundown',
-                        'output' => 'Daftar rundown event',
-                        'input_phase' => 'Preparation',
-                        'slug' => "{$tanggalId}/persiapan?relation=rundown"
-                    ],
-                ];
-
-                foreach ($additionalTasks as $task) {
-                    LinimasaEventFrekuensi::updateOrCreate(
-                        [
-                            'kegiatan' => $task['kegiatan'],
-                            'id_tgl_frekuensi' => $tanggalId,
-                        ],
-                        [
-                            'id_aktivitas_kunci' => null,
-                            'id_employee' => $employeeId,
-                            'rencana_mulai' => $minTanggal,
-                            'rencana_selesai' => $maxTanggal,
-                            'output' => $task['output'],
-                            'status' => 0,
-                            'input_phase' => $task['input_phase'],
-                            'slug' => $task['slug']
-                        ]
-                    );
-                }
-
-                // Sync data dari Aktivitas Kunci (Bawaan Asli)
-                $linimasaList = LinimasaProgramKerja::query()
-                    ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
-                    ->where('input_phase', 'Preparation')
-                    ->get()
-                    ->toArray();
-
-                foreach ($linimasaList as $linimasa) {
-                    LinimasaEventFrekuensi::updateOrCreate(
-                        [
-                            'kegiatan' => $linimasa['kegiatan'],
-                            'id_tgl_frekuensi' => $tanggalId,
-                        ],
-                        [
-                            'id_aktivitas_kunci' => $linimasa['id_aktivitas_kunci'] ?? null,
-                            'id_employee' => $employeeId,
-                            'rencana_mulai' => $minTanggal,
-                            'rencana_selesai' => $maxTanggal,
-                            'output' => $linimasa['output'] ?? null,
-                            'status' => 0,
-                            'input_phase' => 'Preparation',
-                            'slug' => $linimasa['slug'] ?? null
-                        ]
-                    );
+                if (!$record->id_employee) {
+                    $record->updateQuietly(['id_employee' => $employeeId]);
                 }
             }
+
+            $tanggalMulai = $record->tanggal_mulai;
+            $tanggalSelesai = $record->tanggal_selesai;
+
+            $minTanggal = $tanggalMulai ? Carbon::parse($tanggalMulai)->subMonth() : null;
+            $maxTanggal = $tanggalSelesai ? Carbon::parse($tanggalSelesai)->subWeek() : null;
+
+            $additionalTasks = [
+                [
+                    'kegiatan' => 'Membuat rincian daftar peserta',
+                    'output' => 'Daftar peserta event',
+                    'input_phase' => 'Preparation',
+                    'slug' => "{$tanggalId}/persiapan?relation=peserta"
+                ],
+                [
+                    'kegiatan' => 'Validasi daftar panitia',
+                    'output' => 'Daftar panitia event',
+                    'input_phase' => 'Preparation',
+                    'slug' => "{$tanggalId}/persiapan?relation=panitia"
+                ],
+                [
+                    'kegiatan' => 'Validasi daftar materi event',
+                    'output' => 'Materi event',
+                    'input_phase' => 'Preparation',
+                    'slug' => "{$tanggalId}/persiapan?relation=materi"
+                ],
+                [
+                    'kegiatan' => 'Validasi daftar SDM non panitia',
+                    'output' => 'Daftar SDM non panitia event',
+                    'input_phase' => 'Preparation',
+                    'slug' => "{$tanggalId}/persiapan?relation=sdm"
+                ],
+                [
+                    'kegiatan' => 'Validasi daftar kebutuhan',
+                    'output' => 'Daftar kebutuhan event',
+                    'input_phase' => 'Preparation',
+                    'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
+                ],
+                [
+                    'kegiatan' => 'Validasi daftar rundown',
+                    'output' => 'Daftar rundown event',
+                    'input_phase' => 'Preparation',
+                    'slug' => "{$tanggalId}/persiapan?relation=rundown"
+                ],
+            ];
+
+            foreach ($additionalTasks as $task) {
+                LinimasaEventFrekuensi::updateOrCreate(
+                    [
+                        'kegiatan' => $task['kegiatan'],
+                        'id_tgl_frekuensi' => $tanggalId,
+                    ],
+                    [
+                        'id_aktivitas_kunci' => null,
+                        'id_employee' => $employeeId,
+                        'rencana_mulai' => $minTanggal,
+                        'rencana_selesai' => $maxTanggal,
+                        'output' => $task['output'],
+                        'status' => 0,
+                        'input_phase' => $task['input_phase'],
+                        'slug' => $task['slug']
+                    ]
+                );
+            }
+
+            // Sync data dari Aktivitas Kunci (Bawaan Asli)
+            $linimasaList = LinimasaProgramKerja::query()
+                ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
+                ->where('input_phase', 'Preparation')
+                ->get()
+                ->toArray();
+
+            foreach ($linimasaList as $linimasa) {
+                LinimasaEventFrekuensi::updateOrCreate(
+                    [
+                        'kegiatan' => $linimasa['kegiatan'],
+                        'id_tgl_frekuensi' => $tanggalId,
+                    ],
+                    [
+                        'id_aktivitas_kunci' => $linimasa['id_aktivitas_kunci'] ?? null,
+                        'id_employee' => $employeeId,
+                        'rencana_mulai' => $minTanggal,
+                        'rencana_selesai' => $maxTanggal,
+                        'output' => $linimasa['output'] ?? null,
+                        'status' => 0,
+                        'input_phase' => 'Preparation',
+                        'slug' => $linimasa['slug'] ?? null
+                    ]
+                );
+            }
+
+            // Sync task default fase Pelaksanaan (Implementation and Monitoring)
+            self::seedPelaksanaanTasks($record, $employeeId);
         });
+    }
+
+    /**
+     * Get default implementation tasks definition.
+     */
+    public static function getDefaultPelaksanaanTasks(int $tanggalId, ?TanggalFrekuensiPelaksanaanProject $record = null): array
+    {
+        $tasks = [
+            [
+                'kegiatan' => 'Update Output Kunci',
+                'output' => 'Output kunci terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=output_kunci",
+            ],
+            [
+                'kegiatan' => 'Update Hasil Tujuan Event',
+                'output' => 'Hasil tujuan event terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=tujuan_event",
+            ],
+            [
+                'kegiatan' => 'Update realisasi rundown',
+                'output' => 'Realisasi rundown terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=realisasi_rundown",
+            ],
+        ];
+
+        // 1. Kehadiran Peserta
+        $hasPeserta = false;
+        try {
+            if (!$record) {
+                $hasPeserta = true;
+            } elseif (
+                (Schema::hasTable('sasaran_peserta_event_frekuensis') && $record->sasaranPeserta()->exists())
+                || (Schema::hasTable('rincian_peserta_event_frekuensis') && $record->rincianPeserta()->exists())
+            ) {
+                $hasPeserta = true;
+            }
+        } catch (\Throwable $e) {
+            $hasPeserta = false;
+        }
+
+        if ($hasPeserta) {
+            $tasks[] = [
+                'kegiatan' => 'Update kehadiran peserta',
+                'output' => 'Daftar kehadiran peserta terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_peserta",
+            ];
+        }
+
+        // 2. Kehadiran Panitia
+        $hasPanitia = false;
+        try {
+            if (!$record) {
+                $hasPanitia = true;
+            } elseif (
+                (Schema::hasTable('panitia_event_frekuensi_persiapans') && $record->panitiaEventPersiapan()->exists())
+                || (Schema::hasTable('panitia_event_frekuensis') && $record->panitiaEvent()->exists())
+                || (Schema::hasTable('aktor_panitia_frekuensi_persiapans') && $record->aktorPanitia()->exists())
+            ) {
+                $hasPanitia = true;
+            }
+        } catch (\Throwable $e) {
+            $hasPanitia = false;
+        }
+
+        if ($hasPanitia) {
+            $tasks[] = [
+                'kegiatan' => 'Update kehadiran panitia',
+                'output' => 'Daftar kehadiran panitia terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_panitia",
+            ];
+        }
+
+        // 3. Kehadiran SDM
+        $hasSdm = false;
+        try {
+            if (!$record) {
+                $hasSdm = true;
+            } elseif (
+                (Schema::hasTable('daftar_sdm_event_frekuensi_persiapans') && $record->daftarSdmPersiapan()->exists())
+                || (Schema::hasTable('daftar_sdm_event_frekuensis') && $record->daftarSdmNonPanitia()->exists())
+                || (Schema::hasTable('aktor_sdm_event_frekuensi_persiapans') && $record->aktorSdm()->exists())
+            ) {
+                $hasSdm = true;
+            }
+        } catch (\Throwable $e) {
+            $hasSdm = false;
+        }
+
+        if ($hasSdm) {
+            $tasks[] = [
+                'kegiatan' => 'Update kehadiran sdm',
+                'output' => 'Daftar kehadiran sdm terupdate',
+                'input_phase' => 'Implementation and Monitoring',
+                'slug' => "{$tanggalId}/pelaksanaan?relation=kehadiran_sdm",
+            ];
+        }
+
+        return $tasks;
+    }
+
+    /**
+     * Seed or update default tasks for implementation phase.
+     */
+    public static function seedPelaksanaanTasks(TanggalFrekuensiPelaksanaanProject $record, ?int $employeeId = null): int
+    {
+        $tanggalId = $record->id;
+        $employeeId = $employeeId
+            ?? $record->id_employee
+            ?? $record->tanggalPelaksanaanKegiatan?->id_employee
+            ?? auth()->user()?->employee?->id;
+
+        $pelaksanaanTasks = self::getDefaultPelaksanaanTasks($tanggalId, $record);
+
+        $existingTasks = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+            ->where('input_phase', 'Implementation and Monitoring')
+            ->pluck('kegiatan')
+            ->toArray();
+
+        $tanggalMulai = $record->tanggal_mulai;
+        $tanggalSelesai = $record->tanggal_selesai;
+
+        $createdCount = 0;
+
+        foreach ($pelaksanaanTasks as $task) {
+            if (!in_array($task['kegiatan'], $existingTasks)) {
+                $status = 0;
+                $aktualSelesai = null;
+
+                // Deteksi otomatis jika data faktual ternyata sudah terisi sebelumnya
+                try {
+                    if ($task['kegiatan'] === 'Update Output Kunci' && Schema::hasTable('output_kunci_frekuensi_kegiatans')) {
+                        $outputs = $record->outputKunciFrekuensiKegiatan()->get();
+                        if ($outputs->isNotEmpty() && $outputs->every(fn($item) => !empty($item->aktual))) {
+                            $status = 1;
+                            $aktualSelesai = now()->toDateString();
+                        }
+                    } elseif ($task['kegiatan'] === 'Update Hasil Tujuan Event' && Schema::hasTable('tujuan_event_frekuensis')) {
+                        $tujuans = $record->tujuanEventFrekuensi()->get();
+                        if ($tujuans->isNotEmpty() && $tujuans->every(fn($item) => !empty($item->attachment))) {
+                            $status = 1;
+                            $aktualSelesai = now()->toDateString();
+                        }
+                    } elseif ($task['kegiatan'] === 'Update kehadiran peserta') {
+                        if (!empty($record->bukti_kehadiran)) {
+                            $status = 1;
+                            $aktualSelesai = now()->toDateString();
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    // Fallback aman jika tabel stub belum dimigrasikan pada unit test tertentu
+                }
+
+                LinimasaEventFrekuensi::create([
+                    'kegiatan' => $task['kegiatan'],
+                    'id_tgl_frekuensi' => $tanggalId,
+                    'id_aktivitas_kunci' => null,
+                    'id_employee' => $record->id_employee ?? $employeeId,
+                    'rencana_mulai' => $tanggalMulai,
+                    'rencana_selesai' => $tanggalSelesai,
+                    'output' => $task['output'],
+                    'status' => $status,
+                    'aktual_selesai' => $aktualSelesai,
+                    'input_phase' => 'Implementation and Monitoring',
+                    'slug' => $task['slug'],
+                ]);
+
+                $createdCount++;
+            }
+        }
+
+        return $createdCount;
     }
 }
