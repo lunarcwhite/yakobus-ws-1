@@ -27,13 +27,18 @@ class BudgetScorecardDetailHelper
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
 
         $orgId = $filters['organization_id'] ?? null;
-        if (blank($orgId)) {
+        if (blank($orgId) || $orgId === 'all') {
+            $orgId = null;
             $simOrgId = session('simulated_org_id');
             if ($simOrgId) {
                 $orgId = (int) $simOrgId;
             } elseif (auth()->user() && !auth()->user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
                 $orgId = auth()->user()->organizationId();
             }
+        } elseif (is_numeric($orgId)) {
+            $orgId = (int) $orgId;
+        } else {
+            $orgId = null;
         }
         $onlyApprovedPlh = (bool) ($filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? StatusApproval::DIAPPROVE_PLH->value : null;
@@ -41,6 +46,9 @@ class BudgetScorecardDetailHelper
         $approvedPreparation = (bool) ($filters['approved_preparation'] ?? true);
         $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
         $tahunPelajaran = $filters['tahun_pelajaran'] ?? null;
+        if (blank($tahunPelajaran) || $tahunPelajaran === 'all') {
+            $tahunPelajaran = null;
+        }
         $onlyBudgeted = (bool) ($filters['only_budgeted'] ?? true);
 
         // Fetch phases breakdown per category
@@ -152,11 +160,23 @@ class BudgetScorecardDetailHelper
         bool $strictPlanning,
         bool $approvedPreparation,
         bool $approvedReporting,
-        ?int $orgId,
-        ?string $statusApproval,
-        ?string $tahunPelajaran,
-        bool $onlyBudgeted
+        int|string|null $orgId = null,
+        ?string $statusApproval = null,
+        int|string|null $tahunPelajaran = null,
+        bool $onlyBudgeted = true
     ): \Illuminate\Support\Collection {
+        if ($orgId === 'all' || blank($orgId)) {
+            $orgId = null;
+        } elseif (is_numeric($orgId)) {
+            $orgId = (int) $orgId;
+        } else {
+            $orgId = null;
+        }
+
+        if (blank($tahunPelajaran) || $tahunPelajaran === 'all') {
+            $tahunPelajaran = null;
+        }
+
         $excludeBos = $exclusions['exclude_bos'];
         $excludeInvestasi = $exclusions['exclude_investasi'];
         $onlyBos = $exclusions['only_bos'] ?? false;

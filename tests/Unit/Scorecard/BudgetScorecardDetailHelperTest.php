@@ -857,3 +857,58 @@ it('includes Bina Prestasi and Pendalaman Materi in BudgetStat budget phases and
     expect($perUnit)->toHaveKey($org->nama_organization)
         ->and($perUnit[$org->nama_organization])->toBeGreaterThanOrEqual(350000);
 });
+
+test('it handles string organization_id and all filter in getDetailData and getUnitsBreakdown without error', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => 1]);
+    $org = Organization::create(['nama_organization' => 'Unit String Test']);
+
+    // 1. Pass numeric string orgId as commonly sent by Filament Select component
+    $detailNumericString = BudgetScorecardDetailHelper::getDetailData('design', [
+        'organization_id' => (string) $org->id,
+        'tahun_pelajaran' => (string) $tp->id,
+    ]);
+    expect($detailNumericString)->toHaveKey('units')
+        ->and($detailNumericString['key'])->toBe('design');
+
+    // 2. Pass 'all' string orgId
+    $detailAllString = BudgetScorecardDetailHelper::getDetailData('planning', [
+        'organization_id' => 'all',
+        'tahun_pelajaran' => 'all',
+    ]);
+    expect($detailAllString)->toHaveKey('units')
+        ->and($detailAllString['key'])->toBe('planning');
+
+    // 3. Pass empty string orgId
+    $detailEmptyString = BudgetScorecardDetailHelper::getDetailData('preparation', [
+        'organization_id' => '',
+        'tahun_pelajaran' => '',
+    ]);
+    expect($detailEmptyString)->toHaveKey('units')
+        ->and($detailEmptyString['key'])->toBe('preparation');
+
+    // 4. Direct call to getUnitsBreakdown with string parameters
+    $breakdown = BudgetScorecardDetailHelper::getUnitsBreakdown(
+        ['exclude_bos' => true, 'exclude_investasi' => true],
+        false,
+        true,
+        true,
+        (string) $org->id,
+        null,
+        (string) $tp->id,
+        true
+    );
+    expect($breakdown)->toBeInstanceOf(\Illuminate\Support\Collection::class);
+
+    $breakdownAll = BudgetScorecardDetailHelper::getUnitsBreakdown(
+        ['exclude_bos' => true, 'exclude_investasi' => true],
+        false,
+        true,
+        true,
+        'all',
+        null,
+        'all',
+        true
+    );
+    expect($breakdownAll)->toBeInstanceOf(\Illuminate\Support\Collection::class);
+});
+
