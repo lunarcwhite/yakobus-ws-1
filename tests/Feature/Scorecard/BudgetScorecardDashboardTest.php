@@ -412,16 +412,39 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
             $table->unsignedBigInteger('id_employee')->nullable();
             $table->unsignedBigInteger('honorable_id')->nullable();
             $table->string('honorable_type')->nullable();
             $table->string('nama_employee')->nullable();
+            $table->string('unit')->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->double('fee', 15, 2)->default(0);
+            $table->boolean('transport')->default(0);
             $table->double('total_amount')->default(0);
             $table->integer('bulan')->nullable();
             $table->integer('tahun')->nullable();
+            $table->string('source')->nullable();
+            $table->date('tanggal')->nullable();
             $table->integer('status_approval')->default(0);
             $table->timestamps();
         });
+    } else {
+        if (!Schema::hasColumn('pengajuan_honors', 'id_organization')) {
+            Schema::table('pengajuan_honors', function (Blueprint $table) {
+                $table->unsignedBigInteger('id_organization')->nullable();
+            });
+        }
+        if (!Schema::hasColumn('pengajuan_honors', 'source')) {
+            Schema::table('pengajuan_honors', function (Blueprint $table) {
+                $table->string('source')->nullable();
+            });
+        }
+        if (!Schema::hasColumn('pengajuan_honors', 'unit')) {
+            Schema::table('pengajuan_honors', function (Blueprint $table) {
+                $table->string('unit')->nullable();
+            });
+        }
     }
 
     if (!Schema::hasTable('honor_non_ekskurs')) {
@@ -455,6 +478,17 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_pengajuan_honor')->nullable();
             $table->date('tanggal_pertemuan')->nullable();
             $table->integer('bulan')->nullable();
+            $table->string('unit')->nullable();
+            $table->string('ekstrakurikuler')->nullable();
+            $table->string('guru_pendukung_api')->nullable();
+            $table->string('nama_program_api')->nullable();
+            $table->string('link_absensi')->nullable();
+            $table->string('monitoring_id')->nullable();
+            $table->string('api_approval_status')->nullable();
+            $table->text('catatan_reject_api')->nullable();
+            $table->string('jenis_pelatih')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
             $table->double('fee')->default(0);
             $table->timestamps();
         });
@@ -646,4 +680,193 @@ it('isolates multi-tenant data in BudgetScorecardDetailHelper for unit restricte
     expect($data['items'])->toHaveCount(1);
     expect($data['items'][0]['nama'])->toBe('Kegiatan SD 1');
     expect($data['items'][0]['unit'])->toBe('Unit SD');
+});
+
+it('isolates honor and budget percentages in ScorecardCalculator and ScorecardDetailHelper for unit restricted roles and simulation', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $org1 = Organization::create(['nama_organization' => 'Unit SD']);
+    $org2 = Organization::create(['nama_organization' => 'Unit SMP']);
+
+    $cat = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Honorarium Kegiatan']);
+    $item = ItemAnggaran::create(['kategori_item_anggaran_id' => $cat->id, 'nama_item_anggaran' => 'Honor Ekskur']);
+    $sumber = SumberDana::create(['nama' => 'SPP', 'nama_sumber_dana' => 'SPP', 'slug' => 'spp']);
+
+    // Proker SD: Planning 1,000,000
+    $proker1 = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker SD Ekskur',
+        'id_organization' => $org1->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $event1 = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker1->id,
+        'nama_kegiatan' => 'Ekskur SD',
+        'tanggal_mulai_kegiatan' => '2026-09-10',
+        'tanggal_selesai_kegiatan' => '2026-09-11',
+        'frekuensi' => 0,
+    ]);
+
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker1->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event1->id,
+        'id_item_anggaran' => $item->id,
+        'id_sumber_dana' => $sumber->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 1000000,
+        'total_budget_line' => 1000000,
+    ]);
+
+    // Honor Ekskur SD: 500,000 (Approved Finance)
+    $honor1 = \App\Models\HonorEkskur::create([
+        'id_program_kerja' => $proker1->id,
+        'id_organization' => $org1->id,
+        'bulan' => '9',
+        'fee' => 500000,
+    ]);
+    $honor1->pengajuanHonor()->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        'total_amount' => 500000,
+        'fee' => 500000,
+    ]);
+
+    // Proker SMP: Planning 2,000,000
+    $proker2 = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker SMP Ekskur',
+        'id_organization' => $org2->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $event2 = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker2->id,
+        'nama_kegiatan' => 'Ekskur SMP',
+        'tanggal_mulai_kegiatan' => '2026-09-10',
+        'tanggal_selesai_kegiatan' => '2026-09-11',
+        'frekuensi' => 0,
+    ]);
+
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker2->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event2->id,
+        'id_item_anggaran' => $item->id,
+        'id_sumber_dana' => $sumber->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 2000000,
+        'total_budget_line' => 2000000,
+    ]);
+
+    // Honor Ekskur SMP: 1,500,000 (Approved Finance)
+    $honor2 = \App\Models\HonorEkskur::create([
+        'id_program_kerja' => $proker2->id,
+        'id_organization' => $org2->id,
+        'bulan' => '9',
+        'fee' => 1500000,
+    ]);
+    $honor2->pengajuanHonor()->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        'total_amount' => 1500000,
+        'fee' => 1500000,
+    ]);
+
+    // Case A: Kepala Unit SD
+    $role = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+    $userSD = User::create(['name' => 'Kepala Unit SD Scorecard', 'email' => 'ku_sd_sc@example.com']);
+    $userSD->assignRole('KEPALA_UNIT');
+    $userSD->organizations()->attach($org1->id);
+    $this->actingAs($userSD);
+
+    // Scorecard Stats: Persiapan (500k) / Planning (1M) = 50.0%
+    $stats = \App\Utils\Scorecard\ScorecardCalculator::getScorecardStats();
+    expect($stats['budget_pelaksanaan_pct'])->toBe(50.0);
+    expect($stats['budget_pelaporan_pct'])->toBe(50.0);
+
+    // Scorecard Detail Helper: Honorarium Kegiatan should be 500,000 for SD, not 2,000,000
+    $detailData = \App\Utils\Scorecard\ScorecardDetailHelper::getDetailData('budget_pelaksanaan');
+    $catDetail = collect($detailData['categories'])->firstWhere('name', 'Honorarium Kegiatan');
+    expect($catDetail)->not->toBeNull();
+    expect($catDetail['persiapan'])->toBe('Rp 500.000');
+
+    // Case B: Super Admin simulating Unit SMP
+    $adminRole = Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $admin = User::create(['name' => 'Super Admin Sim', 'email' => 'admin_sim_sc@example.com']);
+    $admin->assignRole('SUPER_ADMIN');
+    session(['simulated_org_id' => $org2->id]);
+    $this->actingAs($admin);
+
+    // Simulating Unit SMP: Persiapan (1.5M) / Planning (2M) = 75.0%
+    $adminStats = \App\Utils\Scorecard\ScorecardCalculator::getScorecardStats();
+    expect($adminStats['budget_pelaksanaan_pct'])->toBe(75.0);
+    expect($adminStats['budget_pelaporan_pct'])->toBe(75.0);
+
+    session()->forget('simulated_org_id');
+});
+
+it('isolates Total Dana Dicairkan and Total Honor in BudgetStatsOverview for Kepala Unit and simulated roles', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $org1 = Organization::create(['nama_organization' => 'Unit SD']);
+    $org2 = Organization::create(['nama_organization' => 'Unit SMP']);
+
+    $cat = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Honorarium Kegiatan']);
+    $item = ItemAnggaran::create(['kategori_item_anggaran_id' => $cat->id, 'nama_item_anggaran' => 'Honor Ekskur']);
+    $sumber = SumberDana::create(['nama' => 'SPP', 'nama_sumber_dana' => 'SPP', 'slug' => 'spp']);
+
+    $proker1 = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker SD 2',
+        'id_organization' => $org1->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $honor1 = \App\Models\HonorEkskur::create([
+        'id_program_kerja' => $proker1->id,
+        'id_organization' => $org1->id,
+        'bulan' => '9',
+        'fee' => 300000,
+    ]);
+    $honor1->pengajuanHonor()->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        'total_amount' => 300000,
+        'fee' => 300000,
+    ]);
+
+    $proker2 = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker SMP 2',
+        'id_organization' => $org2->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $honor2 = \App\Models\HonorEkskur::create([
+        'id_program_kerja' => $proker2->id,
+        'id_organization' => $org2->id,
+        'bulan' => '9',
+        'fee' => 700000,
+    ]);
+    $honor2->pengajuanHonor()->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        'total_amount' => 700000,
+        'fee' => 700000,
+    ]);
+
+    // Test with Kepala Unit SD with blank organization_id filter (simulating DashboardAnggaran default)
+    $role = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+    $userSD = User::create(['name' => 'KU SD Test Overview', 'email' => 'ku_sd_ov@example.com']);
+    $userSD->assignRole('KEPALA_UNIT');
+    $userSD->organizations()->attach($org1->id);
+    $this->actingAs($userSD);
+
+    $detailPrep = BudgetScorecardDetailHelper::getDetailData('preparation', [
+        'organization_id' => '', // blank string from form
+        'tahun_pelajaran' => $tp->id,
+        'budget_filter' => 'exclude_all',
+    ]);
+
+    expect($detailPrep['badge'])->toBe('Rp 300.000');
+    expect($detailPrep['summary'][0]['value'])->toBe('Rp 300.000'); // Total Dana Dicairkan
+    expect($detailPrep['summary'][2]['value'])->toBe('Rp 300.000'); // Honorarium Disetujui
 });

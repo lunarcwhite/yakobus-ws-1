@@ -38,10 +38,12 @@ class DashboardAnggaran extends Page
     public function filtersForm(Schema $form): Schema
     {
         $user = auth()->user();
+        $isCrossUnit = $user && $user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']);
+
         $orgSelect = Select::make('organization_id')
             ->label('Unit/Division')
-            ->options(function () use ($user) {
-                if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT'])) {
+            ->options(function () use ($user, $isCrossUnit) {
+                if ($isCrossUnit) {
                     return [
                         '' => 'Semua unit/division',
                     ] + \App\Models\Organization::yangDitampilkan()
@@ -50,21 +52,26 @@ class DashboardAnggaran extends Page
                         ->toArray();
                 }
 
-                $orgId = $user->organizationId();
-                $org = $user->defaultOrganization();
+                $simOrgId = session('simulated_org_id');
+                $orgId = $simOrgId ? (int) $simOrgId : $user?->organizationId();
+                $org = $simOrgId ? \App\Models\Organization::find($simOrgId) : $user?->defaultOrganization();
                 return [
                     (string) $orgId => $org?->nama_organization ?? 'Unit/division Saya',
                 ];
             })
-            ->default(function () use ($user) {
-                if ($user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT'])) {
+            ->default(function () use ($user, $isCrossUnit) {
+                $simOrgId = session('simulated_org_id');
+                if ($simOrgId) {
+                    return (string) $simOrgId;
+                }
+                if ($isCrossUnit) {
                     return '';
                 }
-                return (string) ($user->organizationId() ?? '');
+                return (string) ($user?->organizationId() ?? '');
             })
             ->selectablePlaceholder(false);
 
-        if (!$user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'PIC', 'PIC_EVENT'])) {
+        if (!$isCrossUnit) {
             $orgSelect->disabled();
         }
 

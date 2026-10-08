@@ -27,6 +27,14 @@ class BudgetScorecardDetailHelper
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
 
         $orgId = $filters['organization_id'] ?? null;
+        if (blank($orgId)) {
+            $simOrgId = session('simulated_org_id');
+            if ($simOrgId) {
+                $orgId = (int) $simOrgId;
+            } elseif (auth()->user() && !auth()->user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+                $orgId = auth()->user()->organizationId();
+            }
+        }
         $onlyApprovedPlh = (bool) ($filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? StatusApproval::DIAPPROVE_PLH->value : null;
         $strictPlanning = (bool) ($filters['strict_planning'] ?? false);

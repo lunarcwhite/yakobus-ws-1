@@ -21,9 +21,13 @@ class QueryUtils
         // Namun biasanya Laravel otomatis menangani ini jika kita langsung merantai query.
 
         $user = Auth::user();
-        if (!$user || $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) return $query;
+        if (!$user) return $query;
 
         $simulatedOrgId = session('simulated_org_id');
+        if (!$simulatedOrgId && $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+            return $query;
+        }
+
         $userOrgId = $simulatedOrgId ? (int) $simulatedOrgId : $user->organizationId();
         $userOrgIds = $simulatedOrgId ? [(int) $simulatedOrgId] : $user->organizationIds();
 
@@ -104,10 +108,12 @@ class QueryUtils
                 if ($relationToProgram) {
                     $group->whereHas($relationToProgram, fn($q) => !empty($userOrgIds) ? $q->whereIn('id_organization', $userOrgIds) : $q->where('id_organization', $userOrgId));
                 } else {
+                    $modelTable = $query->getModel()?->getTable();
+                    $orgCol = $modelTable ? "{$modelTable}.id_organization" : 'id_organization';
                     if (!empty($userOrgIds)) {
-                        $group->whereIn('id_organization', $userOrgIds);
+                        $group->whereIn($orgCol, $userOrgIds);
                     } else {
-                        $group->where('id_organization', $userOrgId);
+                        $group->where($orgCol, $userOrgId);
                     }
                 }
             }
@@ -184,6 +190,35 @@ class QueryUtils
                 $q->where("{$tableName}.is_active", '!=', StatusActiveEvent::NON_ACTIVE->value);
             });
         }
+    }
+
+    /**
+     * Mendapatkan daftar ID organisasi yang diizinkan untuk user saat ini.
+     * Mengembalikan null jika user memiliki wewenang lintas organisasi tanpa simulasi unit.
+     */
+    public static function getAllowedOrganizationIds(?\App\Models\User $user = null): ?array
+    {
+        $user = $user ?? Auth::user();
+        if (!$user) {
+            return [];
+        }
+
+        $simulatedOrgId = session('simulated_org_id');
+        if (!$simulatedOrgId && $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+            return null; // Bebas akses semua unit
+        }
+
+        if ($simulatedOrgId) {
+            return [(int) $simulatedOrgId];
+        }
+
+        $ids = $user->organizationIds();
+        if (!empty($ids)) {
+            return array_values(array_unique(array_map('intval', $ids)));
+        }
+
+        $singleId = $user->organizationId();
+        return $singleId ? [(int) $singleId] : [];
     }
 
 }
