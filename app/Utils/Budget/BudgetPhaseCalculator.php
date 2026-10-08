@@ -5,6 +5,7 @@ namespace App\Utils\Budget;
 use App\Models\AnggaranProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class BudgetPhaseCalculator
 {
@@ -85,10 +86,13 @@ class BudgetPhaseCalculator
         } else {
             $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : "";
         }
+        $phaseCondition = Schema::hasColumn('anggaran_program_kerja', 'input_phase')
+            ? "AND (input_phase IS NULL OR input_phase != 'Planning')"
+            : "";
         return DB::query()->selectRaw("CASE 
             WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
             THEN COALESCE((SELECT SUM(total_budget_line) FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
-            ELSE COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id AND (input_phase IS NULL OR input_phase != 'Planning') {$bosCondition}), 0)
+            ELSE COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$phaseCondition} {$bosCondition}), 0)
         END");
     }
 

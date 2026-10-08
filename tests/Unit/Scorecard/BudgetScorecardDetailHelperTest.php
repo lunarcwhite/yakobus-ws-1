@@ -284,6 +284,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_item_anggaran')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
+            $table->string('input_phase')->nullable();
             $table->double('q1_kuantitas')->default(1);
             $table->double('q2_frekuensi')->default(1);
             $table->double('q3_volume')->default(1);
@@ -301,6 +302,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tgl_event')->nullable();
             $table->unsignedBigInteger('id_item_anggaran')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
+            $table->string('input_phase')->nullable();
             $table->double('q1_kuantitas')->default(1);
             $table->double('q2_frekuensi')->default(1);
             $table->double('q3_volume')->default(1);
@@ -646,6 +648,8 @@ it('returns correct structure and data for design key', function () {
         ->and($data['title'])->toContain('Pengajuan Awal (Design)')
         ->and($data['summary'])->toBeArray()->not->toBeEmpty()
         ->and($data['categories'])->toBeArray()
+        ->and($data['units'])->toBeArray()->not->toBeEmpty()
+        ->and($data['units'][0])->toHaveKeys(['unit', 'desain', 'perencanaan', 'selisih', 'pct'])
         ->and($data['items'])->toBeArray()
         ->and($data['cta_url'])->not->toBeNull();
 });
@@ -660,6 +664,8 @@ it('returns correct structure for planning key', function () {
         ->and($data['title'])->toContain('Rencana Budget (Planning)')
         ->and($data['summary'])->toBeArray()
         ->and($data['categories'])->toBeArray()
+        ->and($data['units'])->toBeArray()->not->toBeEmpty()
+        ->and($data['units'][0])->toHaveKeys(['unit', 'perencanaan', 'persiapan', 'sisa', 'serap_pct', 'porsi_pct'])
         ->and($data['cta_url'])->not->toBeNull();
 });
 
@@ -672,6 +678,8 @@ it('returns correct structure for preparation key', function () {
         ->and($data['key'])->toBe('preparation')
         ->and($data['title'])->toContain('Dana Dicairkan (Preparation)')
         ->and($data['summary'])->toBeArray()
+        ->and($data['units'])->toBeArray()->not->toBeEmpty()
+        ->and($data['units'][0])->toHaveKeys(['unit', 'perencanaan', 'persiapan', 'sisa', 'serap_pct', 'porsi_pct'])
         ->and($data['items'])->toBeArray()->not->toBeEmpty()
         ->and($data['items'][0]['nominal'])->toBe('Rp 450.000');
 });
@@ -685,6 +693,8 @@ it('returns correct structure for reporting key', function () {
         ->and($data['key'])->toBe('reporting')
         ->and($data['title'])->toContain('Realisasi Budget (Reporting)')
         ->and($data['summary'])->toBeArray()
+        ->and($data['units'])->toBeArray()->not->toBeEmpty()
+        ->and($data['units'][0])->toHaveKeys(['unit', 'persiapan', 'pelaporan', 'selisih', 'pct', 'porsi_pct'])
         ->and($data['items'])->toBeArray()->not->toBeEmpty()
         ->and($data['items'][0]['nominal'])->toBe('Rp 400.000');
 });
@@ -697,6 +707,8 @@ it('returns correct structure for cash_in key', function () {
     expect($data)->toBeArray()
         ->and($data['key'])->toBe('cash_in')
         ->and($data['title'])->toContain('Pengembalian (CashIn)')
+        ->and($data['units'])->toBeArray()->not->toBeEmpty()
+        ->and($data['units'][0])->toHaveKeys(['unit', 'nominal', 'cash', 'transfer', 'transaksi_count', 'pct'])
         ->and($data['items'])->toBeArray()->not->toBeEmpty()
         ->and($data['cta_url'])->not->toBeNull();
 });
@@ -709,6 +721,8 @@ it('returns correct structure for defisit key', function () {
     expect($data)->toBeArray()
         ->and($data['key'])->toBe('defisit')
         ->and($data['title'])->toContain('Penggantian Defisit (LPJ)')
+        ->and($data['units'])->toBeArray()->not->toBeEmpty()
+        ->and($data['units'][0])->toHaveKeys(['unit', 'nominal', 'cash', 'transfer', 'transaksi_count', 'pct'])
         ->and($data['items'])->toBeArray()->not->toBeEmpty()
         ->and($data['cta_url'])->not->toBeNull();
 });
@@ -724,6 +738,8 @@ it('returns correct structure for sisa key with mathematical formula', function 
         ->and($data['formula'])->toBeArray()
         ->and($data['formula'])->toHaveKeys(['keluar_bersih', 'persiapan', 'cash_in', 'defisit', 'planning', 'sisa'])
         ->and($data['categories'])->toBeArray()
+        ->and($data['units'])->toBeArray()->not->toBeEmpty()
+        ->and($data['units'][0])->toHaveKeys(['unit', 'perencanaan', 'persiapan', 'cash_in', 'defisit', 'keluar_bersih', 'sisa'])
         ->and($data['cta_url'])->not->toBeNull();
 });
 
