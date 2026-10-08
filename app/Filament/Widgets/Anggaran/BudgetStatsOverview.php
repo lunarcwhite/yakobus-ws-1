@@ -57,13 +57,18 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
 
         $orgId = $this->filters['organization_id'] ?? null;
-        if (blank($orgId)) {
+        if (blank($orgId) || $orgId === 'all') {
+            $orgId = null;
             $simOrgId = session('simulated_org_id');
             if ($simOrgId) {
                 $orgId = (int) $simOrgId;
             } elseif (auth()->user() && !auth()->user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
                 $orgId = auth()->user()->organizationId();
             }
+        } elseif (is_numeric($orgId)) {
+            $orgId = (int) $orgId;
+        } else {
+            $orgId = null;
         }
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
@@ -72,6 +77,9 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
 
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
+        if (blank($tahunPelajaran) || $tahunPelajaran === 'all') {
+            $tahunPelajaran = null;
+        }
 
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'organization_id' => $orgId,

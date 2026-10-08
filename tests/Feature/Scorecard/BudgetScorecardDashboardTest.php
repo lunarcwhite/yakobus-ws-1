@@ -989,3 +989,29 @@ it('renders budget modal blade view with total unit data and replaces recent pro
     'sisa',
 ]);
 
+it('renders budget scorecard modal without error when string organization_id is passed', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => 1]);
+    $org = Organization::create(['nama_organization' => 'Unit String Filter Test']);
+
+    foreach (['design', 'planning', 'preparation', 'reporting', 'cash_in', 'defisit', 'sisa'] as $metricKey) {
+        // String organization ID (e.g. from Filament Select component)
+        $dataString = BudgetScorecardDetailHelper::getDetailData($metricKey, [
+            'organization_id' => (string) $org->id,
+            'tahun_pelajaran' => (string) $tp->id,
+            'budget_filter' => 'exclude_all',
+        ]);
+        $rendered = view('filament.widgets.anggaran.budget-scorecard-detail-modal', ['data' => $dataString])->render();
+        expect($rendered)->not->toBeEmpty();
+
+        // 'all' organization ID
+        $dataAll = BudgetScorecardDetailHelper::getDetailData($metricKey, [
+            'organization_id' => 'all',
+            'tahun_pelajaran' => 'all',
+            'budget_filter' => 'exclude_all',
+        ]);
+        $renderedAll = view('filament.widgets.anggaran.budget-scorecard-detail-modal', ['data' => $dataAll])->render();
+        expect($renderedAll)->not->toBeEmpty();
+    }
+});
+
+
