@@ -117,6 +117,44 @@
         .dark .rekap-empty {
             color: #9ca3af;
         }
+
+        .rekap-action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #2563eb;
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+        }
+
+        .rekap-action-btn:hover {
+            background-color: #dbeafe;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+        }
+
+        .dark .rekap-action-btn {
+            color: #93c5fd;
+            background-color: rgba(37, 99, 235, 0.15);
+            border-color: rgba(147, 197, 253, 0.3);
+        }
+
+        .dark .rekap-action-btn:hover {
+            background-color: rgba(37, 99, 235, 0.25);
+            border-color: rgba(147, 197, 253, 0.5);
+            color: #bfdbfe;
+        }
+
+        .rekap-action-btn-icon {
+            width: 14px;
+            height: 14px;
+        }
     </style>
 
     <div class="rekap-header">
@@ -126,6 +164,18 @@
             </svg>
             Rekap Realisasi Rundown (Materi Tersampaikan)
         </h3>
+        @if(isset($this) && method_exists($this, 'viewDetailPelaksanaanAction'))
+            <button type="button" 
+                class="rekap-action-btn"
+                x-on:click="$wire.mountAction('viewDetailPelaksanaan', { tab: 'rundown' })"
+                title="Lihat rincian realisasi rundown">
+                <svg class="rekap-action-btn-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <span>Detail</span>
+            </button>
+        @endif
     </div>
 
     @if($rekap->isEmpty())
