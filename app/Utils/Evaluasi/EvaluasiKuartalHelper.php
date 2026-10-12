@@ -162,22 +162,35 @@ class EvaluasiKuartalHelper
         $propMore2W = 0;
         $propLess2W = 0;
         $propAfter = 0;
+        $propUnsubmittedBudget = 0;
+        $propNoProposalFree = 0;
 
         foreach ($events as $ev) {
             $p = $ev->approvalProposal;
-            if (!$p) continue;
-            $propTotal++;
+            $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
+            $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+            $isBudgeted = ($design > 0 || $plan > 0);
 
-            $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
-            $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
-            $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
+            if ($p) {
+                $propTotal++;
 
-            if ($diff > 14) {
-                $propMore2W++;
-            } elseif ($diff >= 0) {
-                $propLess2W++;
+                $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
+                $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
+                $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
+
+                if ($diff > 14) {
+                    $propMore2W++;
+                } elseif ($diff >= 0) {
+                    $propLess2W++;
+                } else {
+                    $propAfter++;
+                }
             } else {
-                $propAfter++;
+                if ($isBudgeted) {
+                    $propUnsubmittedBudget++;
+                } else {
+                    $propNoProposalFree++;
+                }
             }
         }
 
@@ -186,11 +199,15 @@ class EvaluasiKuartalHelper
         $budgetTetap = 0;
         $budgetTambah = 0;
         $budgetKurang = 0;
+        $budgetZero = 0;
 
         foreach ($events as $ev) {
             $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
             $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
-            if ($design == 0 && $plan == 0) continue;
+            if ($design == 0 && $plan == 0) {
+                $budgetZero++;
+                continue;
+            }
 
             $budgetEvents++;
             $diff = $plan - $design;
@@ -295,18 +312,23 @@ class EvaluasiKuartalHelper
             'total_events' => $totalEvents,
             'proposals' => [
                 'total' => $propTotal,
+                'total_events' => $totalEvents,
                 'more_than_2_weeks' => $propMore2W,
                 'less_than_2_weeks' => $propLess2W,
                 'after_event' => $propAfter,
+                'unsubmitted_budget' => $propUnsubmittedBudget,
+                'no_proposal_free' => $propNoProposalFree,
                 'pct_more_than_2_weeks' => $propTotal > 0 ? round(($propMore2W / $propTotal) * 100, 1) : 0,
                 'pct_less_than_2_weeks' => $propTotal > 0 ? round(($propLess2W / $propTotal) * 100, 1) : 0,
                 'pct_after_event' => $propTotal > 0 ? round(($propAfter / $propTotal) * 100, 1) : 0,
             ],
             'budgets' => [
                 'total_events' => $budgetEvents,
+                'total_registered_events' => $totalEvents,
                 'unchanged' => $budgetTetap,
                 'increased' => $budgetTambah,
                 'decreased' => $budgetKurang,
+                'zero_budget' => $budgetZero,
                 'pct_unchanged' => $budgetEvents > 0 ? round(($budgetTetap / $budgetEvents) * 100, 1) : 0,
                 'pct_increased' => $budgetEvents > 0 ? round(($budgetTambah / $budgetEvents) * 100, 1) : 0,
                 'pct_decreased' => $budgetEvents > 0 ? round(($budgetKurang / $budgetEvents) * 100, 1) : 0,
@@ -409,71 +431,123 @@ class EvaluasiKuartalHelper
 
         switch ($pillar) {
             case 'proposal':
-                $result['title'] = 'Audit Pengajuan Proposal Kegiatan';
-                $result['subheading'] = 'Transparansi selisih tanggal pengajuan proposal terhadap tanggal mulai pelaksanaan event untuk akuntabilitas disiplin operasional.';
+                $result['title'] = 'Audit Pengajuan Proposal & Kepatuhan Pencairan Anggaran';
+                $result['subheading'] = 'Transparansi selisih tanggal pengajuan proposal terhadap tanggal mulai pelaksanaan event serta verifikasi kewajiban proposal untuk event beranggaran.';
                 $result['source_info'] = [
-                    'tabel' => 'approval_proposal & tanggal_pelaksanaan_kegiatan',
-                    'kolom' => 'approval_proposal.stamp_diajukan_ke_kepala_unit vs tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan',
-                    'rumus' => 'Selisih Hari = Tanggal Mulai Event - Tanggal Diajukan. Kategori: >14 Hari (Tepat Waktu), 0-14 Hari (Mepet), <0 Hari (Pasca-Event Dimulai).',
-                ];
-                $result['filter_tabs'] = [
-                    'all' => 'Semua Proposal',
-                    'more_than_2_weeks' => '> 2 Minggu (Tepat Waktu)',
-                    'less_than_2_weeks' => '≤ 2 Minggu (Mepet)',
-                    'after_event' => 'Pasca-Event Dimulai ⚠️',
+                    'tabel' => 'approval_proposal, tanggal_pelaksanaan_kegiatan, anggaran_program_kerja',
+                    'kolom' => 'approval_proposal.stamp_diajukan_ke_kepala_unit, tanggal_mulai_kegiatan, nominal anggaran',
+                    'rumus' => 'Kepatuhan: >14 Hari (Tepat Waktu), ≤14 Hari (Mepet), Pasca-Event Dimulai (Terlambat). Kewajiban: Seluruh event yang memiliki anggaran WAJIB mengajukan proposal agar pagu dana dapat dicairkan.',
                 ];
 
                 $items = [];
                 $cntMore = 0; $cntLess = 0; $cntAfter = 0;
+                $cntUnsubmittedBudget = 0;
+                $cntNoProposalFree = 0;
 
                 foreach ($events as $ev) {
                     $p = $ev->approvalProposal;
-                    if (!$p) continue;
+                    $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
+                    $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+                    $effectiveBudget = $plan > 0 ? $plan : $design;
+                    $isBudgeted = ($design > 0 || $plan > 0);
 
-                    $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
-                    $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
-                    $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
+                    if ($p) {
+                        $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
+                        $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
+                        $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
 
-                    if ($diff > 14) {
-                        $type = 'more_than_2_weeks';
-                        $statusLabel = '> 2 Minggu Sebelum Event';
-                        $statusColor = 'success';
-                        $auditReason = "Diajukan {$diff} hari sebelum acara dimulai. Memenuhi batas kepatuhan perencanaan (> 14 hari).";
-                        $cntMore++;
-                    } elseif ($diff >= 0) {
-                        $type = 'less_than_2_weeks';
-                        $statusLabel = '≤ 2 Minggu (Mepet)';
-                        $statusColor = 'warning';
-                        $auditReason = "Diajukan {$diff} hari sebelum acara dimulai. Tergolong mepet (≤ 14 hari), perlu atensi percepatan pengusulan.";
-                        $cntLess++;
+                        if ($diff > 14) {
+                            $type = 'more_than_2_weeks';
+                            $statusLabel = '> 2 Minggu Sebelum Event';
+                            $statusColor = 'success';
+                            $auditReason = "Diajukan {$diff} hari sebelum acara dimulai. Memenuhi batas kepatuhan perencanaan (> 14 hari).";
+                            $cntMore++;
+                        } elseif ($diff >= 0) {
+                            $type = 'less_than_2_weeks';
+                            $statusLabel = '≤ 2 Minggu (Mepet)';
+                            $statusColor = 'warning';
+                            $auditReason = "Diajukan {$diff} hari sebelum acara dimulai. Tergolong mepet (≤ 14 hari), perlu atensi percepatan pengusulan.";
+                            $cntLess++;
+                        } else {
+                            $type = 'after_event';
+                            $absDiff = abs($diff);
+                            $statusLabel = 'Pasca-Event Dimulai ⚠️';
+                            $statusColor = 'danger';
+                            $auditReason = "Event dimulai {$evStart->format('d M Y')}, namun proposal baru diajukan {$sub->format('d M Y')} (terlambat {$absDiff} hari setelah acara berjalan).";
+                            $cntAfter++;
+                        }
+
+                        $items[] = [
+                            'type' => $type,
+                            'is_submitted' => true,
+                            'is_budgeted' => $isBudgeted,
+                            'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                            'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
+                            'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                            'tgl_event' => Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y'),
+                            'pagu_info' => $effectiveBudget > 0 ? 'Rp ' . number_format($effectiveBudget, 0, ',', '.') : 'Rp 0 (Non-Biaya)',
+                            'tgl_submit' => $sub->format('d M Y H:i'),
+                            'diff_text' => $diff >= 0 ? "H-{$diff} hari" : "H+{$absDiff} hari (terlambat)",
+                            'status_label' => $statusLabel,
+                            'status_color' => $statusColor,
+                            'audit_reason' => $auditReason,
+                        ];
                     } else {
-                        $type = 'after_event';
-                        $absDiff = abs($diff);
-                        $statusLabel = 'Pasca-Event Dimulai ⚠️';
-                        $statusColor = 'danger';
-                        $auditReason = "Event dimulai {$evStart->format('d M Y')}, namun proposal baru diajukan {$sub->format('d M Y')} (terlambat {$absDiff} hari setelah acara berjalan).";
-                        $cntAfter++;
-                    }
+                        if ($isBudgeted) {
+                            $type = 'unsubmitted_budget';
+                            $cntUnsubmittedBudget++;
+                            $statusLabel = 'Belum Diajukan (Wajib Dana) ⚠️';
+                            $statusColor = 'danger';
+                            $auditReason = "Event memiliki pagu anggaran Rp " . number_format($effectiveBudget, 0, ',', '.') . ". Sesuai aturan yayasan, WAJIB mengajukan proposal agar dana dapat dicairkan ke Keuangan. Proposal belum diajukan oleh PIC ke sistem.";
+                            $diffText = 'Tertahan (Butuh Proposal)';
+                        } else {
+                            $type = 'no_proposal_free';
+                            $cntNoProposalFree++;
+                            $statusLabel = 'Kegiatan Non-Biaya (Rp 0)';
+                            $statusColor = 'muted';
+                            $auditReason = "Kegiatan rutin/internal tanpa alokasi anggaran (Rp 0). Tidak memerlukan proses pencairan dana yayasan.";
+                            $diffText = 'Tanpa Dana';
+                        }
 
-                    $items[] = [
-                        'type' => $type,
-                        'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
-                        'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
-                        'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
-                        'tgl_event' => Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y'),
-                        'tgl_submit' => $sub->format('d M Y H:i'),
-                        'diff_text' => $diff >= 0 ? "H-{$diff} hari" : "H+{$absDiff} hari (terlambat)",
-                        'status_label' => $statusLabel,
-                        'status_color' => $statusColor,
-                        'audit_reason' => $auditReason,
-                    ];
+                        $items[] = [
+                            'type' => $type,
+                            'is_submitted' => false,
+                            'is_budgeted' => $isBudgeted,
+                            'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                            'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
+                            'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                            'tgl_event' => Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y'),
+                            'pagu_info' => $effectiveBudget > 0 ? 'Rp ' . number_format($effectiveBudget, 0, ',', '.') : 'Rp 0',
+                            'tgl_submit' => 'Belum Diajukan',
+                            'diff_text' => $diffText,
+                            'status_label' => $statusLabel,
+                            'status_color' => $statusColor,
+                            'audit_reason' => $auditReason,
+                        ];
+                    }
                 }
 
+                $cntSubmitted = $cntMore + $cntLess + $cntAfter;
+                $totalEvCount = count($items);
+
+                $result['filter_tabs'] = [
+                    'all' => "Semua Event ({$totalEvCount})",
+                    'submitted' => "Proposal Diajukan ({$cntSubmitted})",
+                    'more_than_2_weeks' => "> 2 Minggu ({$cntMore})",
+                    'less_than_2_weeks' => "≤ 2 Minggu ({$cntLess})",
+                    'after_event' => "Pasca-Event ({$cntAfter})",
+                    'unsubmitted_budget' => "⚠️ Wajib Proposal (Belum Ada) ({$cntUnsubmittedBudget})",
+                    'no_proposal_free' => "⚪ Kegiatan Non-Biaya ({$cntNoProposalFree})",
+                ];
+
                 $result['stats'] = [
-                    'Total Proposal' => count($items),
+                    'Total Event' => $totalEvCount,
+                    'Proposal Diajukan' => $cntSubmitted,
                     '> 2 Minggu (Tepat)' => $cntMore,
                     '≤ 2 Minggu (Mepet)' => $cntLess,
-                    'Pasca-Event Dimulai' => $cntAfter,
+                    'Pasca-Event' => $cntAfter,
+                    'Wajib Proposal (Belum Ada) ⚠️' => $cntUnsubmittedBudget,
+                    'Kegiatan Non-Biaya' => $cntNoProposalFree,
                 ];
                 $result['items'] = $items;
                 break;
@@ -484,37 +558,52 @@ class EvaluasiKuartalHelper
                 $result['source_info'] = [
                     'tabel' => 'anggaran_program_kerja (Desain) vs update_anggaran_program_kerja (Perencanaan)',
                     'kolom' => 'total_budget_line per fase pelaksanaan',
-                    'rumus' => 'Selisih = Budget Perencanaan - Budget Desain. Kategori: Tetap (Selisih Rp 0), Menambah (Planning > Desain), Memangkas (Planning < Desain).',
-                ];
-                $result['filter_tabs'] = [
-                    'all' => 'Semua Event Beranggaran',
-                    'unchanged' => 'Pagu Tetap',
-                    'increased' => 'Menambah Anggaran ⚠️',
-                    'decreased' => 'Memangkas Anggaran',
+                    'rumus' => 'Selisih = Budget Perencanaan - Budget Desain. Kategori: Tetap (Selisih Rp 0), Menambah (Planning > Desain), Memangkas (Planning < Desain), Non-Anggaran (Biaya Rp 0).',
                 ];
 
                 $items = [];
-                $cntTetap = 0; $cntTambah = 0; $cntKurang = 0;
+                $cntTetap = 0; $cntTambah = 0; $cntKurang = 0; $cntZero = 0;
 
                 foreach ($events as $ev) {
                     $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
                     $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
-                    if ($design == 0 && $plan == 0) continue;
+                    $hasProposal = $ev->approvalProposal !== null;
+
+                    if ($design == 0 && $plan == 0) {
+                        $cntZero++;
+                        $items[] = [
+                            'type' => 'zero_budget',
+                            'is_budgeted' => false,
+                            'has_proposal' => $hasProposal,
+                            'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                            'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
+                            'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                            'anggaran_desain' => 'Rp 0',
+                            'anggaran_perencanaan' => 'Rp 0',
+                            'selisih_nominal' => 'Rp 0',
+                            'selisih_pct' => '0%',
+                            'status_label' => 'Non-Anggaran (Rp 0)',
+                            'status_color' => 'muted',
+                            'audit_reason' => 'Kegiatan rutin/internal non-anggaran tanpa alokasi pembiayaan yayasan.' . ($hasProposal ? ' (Mengajukan proposal administratif non-dana).' : ''),
+                        ];
+                        continue;
+                    }
 
                     $diff = $plan - $design;
                     $diffPct = $design > 0 ? round(($diff / $design) * 100, 1) : 0;
+                    $proposalWarning = !$hasProposal ? ' ⚠️ Catatan: Event ini belum mengajukan proposal wajib pencairan.' : '';
 
                     if (abs($diff) < 0.01) {
                         $type = 'unchanged';
                         $statusLabel = 'Pagu Tetap';
                         $statusColor = 'muted';
-                        $auditReason = 'Pagu perencanaan konsisten 100% sesuai alokasi desain awal yayasan.';
+                        $auditReason = 'Pagu perencanaan konsisten 100% sesuai alokasi desain awal yayasan.' . $proposalWarning;
                         $cntTetap++;
                     } elseif ($diff > 0) {
                         $type = 'increased';
                         $statusLabel = 'Menambah Anggaran ⚠️';
                         $statusColor = 'danger';
-                        $auditReason = 'Anggaran perencanaan meningkat Rp ' . number_format($diff, 0, ',', '.') . " (+{$diffPct}%). Memerlukan justifikasi penambahan dana.";
+                        $auditReason = 'Anggaran perencanaan meningkat Rp ' . number_format($diff, 0, ',', '.') . " (+{$diffPct}%). Memerlukan justifikasi penambahan dana." . $proposalWarning;
                         $cntTambah++;
                     } else {
                         $type = 'decreased';
@@ -522,12 +611,14 @@ class EvaluasiKuartalHelper
                         $absPct = abs($diffPct);
                         $statusLabel = 'Memangkas Anggaran';
                         $statusColor = 'warning';
-                        $auditReason = 'Anggaran perencanaan dipangkas Rp ' . number_format($absDiff, 0, ',', '.') . " (-{$absPct}%) dari pagu desain awal.";
+                        $auditReason = 'Anggaran perencanaan dipangkas Rp ' . number_format($absDiff, 0, ',', '.') . " (-{$absPct}%) dari pagu desain awal." . $proposalWarning;
                         $cntKurang++;
                     }
 
                     $items[] = [
                         'type' => $type,
+                        'is_budgeted' => true,
+                        'has_proposal' => $hasProposal,
                         'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
@@ -541,11 +632,25 @@ class EvaluasiKuartalHelper
                     ];
                 }
 
+                $cntBudgeted = $cntTetap + $cntTambah + $cntKurang;
+                $totalEvBudget = count($items);
+
+                $result['filter_tabs'] = [
+                    'all' => "Semua Event ({$totalEvBudget})",
+                    'budgeted' => "Event Beranggaran ({$cntBudgeted})",
+                    'unchanged' => "Pagu Tetap ({$cntTetap})",
+                    'increased' => "Menambah Pagu ⚠️ ({$cntTambah})",
+                    'decreased' => "Memangkas Pagu ({$cntKurang})",
+                    'zero_budget' => "⚪ Non-Anggaran / Rp 0 ({$cntZero})",
+                ];
+
                 $result['stats'] = [
-                    'Event Beranggaran' => count($items),
+                    'Total Event' => $totalEvBudget,
+                    'Event Beranggaran' => $cntBudgeted,
                     'Pagu Tetap' => $cntTetap,
                     'Menambah Pagu' => $cntTambah,
                     'Memangkas Pagu' => $cntKurang,
+                    'Non-Anggaran (Rp 0)' => $cntZero,
                 ];
                 $result['items'] = $items;
                 break;
@@ -829,11 +934,7 @@ class EvaluasiKuartalHelper
                 break;
         }
 
-        // Filter items jika filterType != 'all'
-        if ($filterType !== 'all') {
-            $result['items'] = array_values(array_filter($result['items'], fn($item) => $item['type'] === $filterType));
-        }
-
+        // Client-side Alpine.js handles activeTab filtering seamlessly with full items available
         return $result;
     }
 
