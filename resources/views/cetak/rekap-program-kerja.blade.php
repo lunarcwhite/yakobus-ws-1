@@ -558,14 +558,35 @@
         </div>
 
         <!-- Informasi Total Budget (Dibawah Kalimat Preview Data) -->
+        @php
+            $isPreparation = ($filterBudgetPhase ?? 'all') === 'preparation';
+            $isReporting = in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']);
+            $hasExtraHonor = ($isPreparation || $isReporting) && ($unitHonors ?? 0) > 0;
+            $displayTotalBudget = $hasExtraHonor ? ($totalBudget + $unitHonors) : $totalBudget;
+            $displayTotalSpp = $hasExtraHonor ? ($totalSpp + $unitHonors) : $totalSpp;
+        @endphp
         <div class="budget-summary-container">
             <div class="budget-summary-card card-total">
                 <div class="budget-card-header">
-                    <span class="budget-card-title">Total Budget Project</span>
+                    <span class="budget-card-title">
+                        @if($isPreparation)
+                            Total Dana Dicairkan (Preparation)
+                        @elseif($isReporting)
+                            Total Realisasi Budget (Reporting)
+                        @else
+                            Total Budget Project
+                        @endif
+                    </span>
                     <span class="budget-card-badge">{{ $displayUnit }}</span>
                 </div>
-                <div class="budget-card-value">Rp {{ number_format($totalBudget, 0, ',', '.') }}</div>
-                <div class="budget-card-subtext">{{ $filteredPrograms->count() }} Project Terdata</div>
+                <div class="budget-card-value">Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</div>
+                <div class="budget-card-subtext">
+                    @if($hasExtraHonor)
+                        {{ $filteredPrograms->count() }} Project (Rp {{ number_format($totalBudget, 0, ',', '.') }}) + Honor Unit (Rp {{ number_format($unitHonors, 0, ',', '.') }})
+                    @else
+                        {{ $filteredPrograms->count() }} Project Terdata
+                    @endif
+                </div>
             </div>
 
             <div class="budget-summary-card card-spp">
@@ -573,8 +594,8 @@
                     <span class="budget-card-title">SPP / Uang Kegiatan</span>
                     <span class="budget-card-icon-pill">SPP</span>
                 </div>
-                <div class="budget-card-value">Rp {{ number_format($totalSpp, 0, ',', '.') }}</div>
-                <div class="budget-card-subtext">Alokasi SPP & Yayasan</div>
+                <div class="budget-card-value">Rp {{ number_format($displayTotalSpp, 0, ',', '.') }}</div>
+                <div class="budget-card-subtext">Alokasi SPP &amp; Yayasan</div>
             </div>
 
             <div class="budget-summary-card card-bos">
@@ -607,6 +628,12 @@
                 <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b;">Honor Terpusat Unit</span>
                     <span style="display: block; font-size: 15px; font-weight: 700; color: #4f46e5; margin-top: 2px;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</span>
+                </div>
+                @endif
+                @if($isPreparation)
+                <div style="background: #eff6ff; border-radius: 8px; padding: 10px 14px; border: 1px solid #bfdbfe;">
+                    <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #1d4ed8;">Total Pencairan (Gross)</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #1e40af; margin-top: 2px;">Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</span>
                 </div>
                 @endif
                 @if(($totalCashIn ?? 0) > 0)
@@ -726,15 +753,45 @@
                     : (Auth::user()->organization->nama_organization ?? 'Unit Tidak Diketahui');
                     @endphp
                     <tr>
-                        <td colspan="3" class="text-right"><strong>TOTAL</strong></td>
+                        <td colspan="3" class="text-right"><strong>SUBTOTAL PROJECT</strong></td>
                         <td><strong>Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong></td>
                         <td><strong>Rp {{ number_format($totalSpp, 0, ',', '.') }}</strong></td>
                         <td><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
                         <td colspan="4"></td>
                     </tr>
+                    @if($hasExtraHonor)
+                    <tr style="background-color: #f8fafc;">
+                        <td colspan="3" class="text-right"><strong>HONOR TERPUSAT UNIT (BINA PRESTASI &amp; PM)</strong></td>
+                        <td><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
+                        <td><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
+                        <td><strong>Rp 0</strong></td>
+                        <td colspan="4"><span style="font-size: 11px; color: #64748b; font-style: italic;">Alokasi honor terpusat unit (SMP &amp; SMA)</span></td>
+                    </tr>
+                    <tr style="background-color: #f1f5f9; font-size: 13.5px;">
+                        <td colspan="3" class="text-right">
+                            <strong>
+                                @if($isPreparation)
+                                    TOTAL DANA DICAIRKAN (PREPARATION)
+                                @else
+                                    TOTAL REALISASI (REPORTING)
+                                @endif
+                            </strong>
+                        </td>
+                        <td><strong style="color: #0f172a;">Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</strong></td>
+                        <td><strong style="color: #0f172a;">Rp {{ number_format($displayTotalSpp, 0, ',', '.') }}</strong></td>
+                        <td><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
+                        <td colspan="4"></td>
+                    </tr>
+                    @endif
                     <tr>
                         <td colspan="10" class="text-right">
-                            <strong>Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong>
+                            <strong>
+                                @if($hasExtraHonor)
+                                    Total {{ $isPreparation ? 'dana dicairkan' : 'realisasi' }} {{ $displayUnit }} : Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}
+                                @else
+                                    Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}
+                                @endif
+                            </strong>
                         </td>
                     </tr>
                 </tbody>

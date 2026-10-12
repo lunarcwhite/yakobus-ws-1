@@ -50,10 +50,15 @@ test('komponen total persiapan gross dan reporting gross mencakup honor ekskur d
     $ekskurHonor = 80150000.0;
     $unitHonors = 24050000.0;
 
-    $persiapanGross = $pencairanAnggaranProker + $ekskurHonor + $unitHonors;
-    $reportingGross = $realisasiAnggaranProker + $ekskurHonor + $unitHonors;
+    $subTotalProjectPreparation = $pencairanAnggaranProker + $ekskurHonor; // 731.420.496
+    $persiapanGross = $subTotalProjectPreparation + $unitHonors; // 755.470.496
 
+    $subTotalProjectReporting = $realisasiAnggaranProker + $ekskurHonor; // 238.918.877
+    $reportingGross = $subTotalProjectReporting + $unitHonors; // 262.968.877
+
+    expect($subTotalProjectPreparation)->toEqual(731420496.0);
     expect($persiapanGross)->toEqual(755470496.0);
+    expect($subTotalProjectReporting)->toEqual(238918877.0);
     expect($reportingGross)->toEqual(262968877.0);
 });
 

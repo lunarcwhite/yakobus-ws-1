@@ -66,13 +66,42 @@
             <td style="border: 1px solid #000000;">{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
         </tr>
         @endforeach
+        @php
+        $isPreparation = ($filterBudgetPhase ?? 'all') === 'preparation';
+        $isReporting = in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']);
+        $hasExtraHonor = ($isPreparation || $isReporting) && ($unitHonors ?? 0) > 0;
+        $displayTotalBudget = $hasExtraHonor ? ($totalBudget + $unitHonors) : $totalBudget;
+        $displayTotalSpp = $hasExtraHonor ? ($totalSpp + $unitHonors) : $totalSpp;
+        @endphp
         <tr>
-            <td colspan="3" style="border: 1px solid #000000; text-align: right; font-weight: bold;">TOTAL</td>
+            <td colspan="3" style="border: 1px solid #000000; text-align: right; font-weight: bold;">SUBTOTAL PROJECT</td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $totalBudget }}</td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $totalSpp }}</td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $totalBos }}</td>
             <td colspan="3" style="border: 1px solid #000000;"></td>
         </tr>
+        @if($hasExtraHonor)
+        <tr>
+            <td colspan="3" style="border: 1px solid #000000; text-align: right; font-weight: bold;">HONOR TERPUSAT UNIT (BINA PRESTASI &amp; PM)</td>
+            <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $unitHonors }}</td>
+            <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $unitHonors }}</td>
+            <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">0</td>
+            <td colspan="3" style="border: 1px solid #000000;"></td>
+        </tr>
+        <tr>
+            <td colspan="3" style="border: 1px solid #000000; text-align: right; font-weight: bold;">
+                @if($isPreparation)
+                    TOTAL DANA DICAIRKAN (PREPARATION)
+                @else
+                    TOTAL REALISASI (REPORTING)
+                @endif
+            </td>
+            <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $displayTotalBudget }}</td>
+            <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $displayTotalSpp }}</td>
+            <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $totalBos }}</td>
+            <td colspan="3" style="border: 1px solid #000000;"></td>
+        </tr>
+        @endif
         @if(isset($totalCashIn) || isset($totalDefisit) || isset($unitHonors))
         <tr>
             <td colspan="9"></td>
