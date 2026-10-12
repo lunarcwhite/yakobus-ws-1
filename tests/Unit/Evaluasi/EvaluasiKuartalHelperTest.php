@@ -316,6 +316,11 @@ it('calculates rekap per unit properly', function () {
     expect($rekap)->toHaveKey($org->id);
     expect($rekap[$org->id]['nama'])->toBe('Unit SMA');
     expect($rekap[$org->id]['total_event'])->toBe(1);
+    expect($rekap[$org->id])->toHaveKeys([
+        'prop_unsubmitted_budget',
+        'prop_no_proposal_free',
+        'budget_zero',
+    ]);
 });
 
 it('generates valid excel export file', function () {

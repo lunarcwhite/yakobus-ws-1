@@ -282,12 +282,19 @@ class EvaluasiKuartalHelper
         $lpjWithin30 = 0;
 
         foreach ($events as $ev) {
-            $tglSelesai = $ev->tanggal_selesai_kegiatan ?? $ev->tanggalFrekuensiPelaksanaanProject->max('tanggal_selesai');
-            if (!$tglSelesai || $tglSelesai > $end) continue;
+            $freks = $ev->tanggalFrekuensiPelaksanaanProject;
+            $lastEndDate = $freks->max('tanggal_selesai') ?? $ev->tanggal_selesai_kegiatan;
+            if (!$lastEndDate || $lastEndDate > $end) continue;
+
+            $endEv = Carbon::parse($lastEndDate)->endOfDay();
+            if ($now->lte($endEv)) continue; // Belum selesai
 
             $lpjEndedEvents++;
-            $deadline = Carbon::parse($tglSelesai)->endOfDay()->addDays(30)->endOfDay();
-            $sub = $ev->tanggalFrekuensiPelaksanaanProject->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
+            $deadline = $endEv->copy()->addDays(30)->endOfDay();
+            $sub = $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
+            if (!$sub && method_exists($ev, 'approvalLpj')) {
+                $sub = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
+            }
 
             if ($sub) {
                 if (Carbon::parse($sub)->lte($deadline)) {
@@ -860,13 +867,13 @@ class EvaluasiKuartalHelper
                 foreach ($events as $ev) {
                     $freks = $ev->tanggalFrekuensiPelaksanaanProject;
                     $lastEndDate = $freks->max('tanggal_selesai') ?? $ev->tanggal_selesai_kegiatan;
-                    if (!$lastEndDate) continue;
+                    if (!$lastEndDate || $lastEndDate > $end) continue;
 
                     $endEv = Carbon::parse($lastEndDate)->endOfDay();
                     if ($now->lte($endEv)) continue; // Belum selesai
 
                     $deadline = $endEv->copy()->addDays(30)->endOfDay();
-                    $lpjSubmitted = $freks->whereNotNull('lpj_submitted_at')->first()?->lpj_submitted_at;
+                    $lpjSubmitted = $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
                     if (!$lpjSubmitted && method_exists($ev, 'approvalLpj')) {
                         $lpjSubmitted = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
                     }
@@ -983,23 +990,38 @@ class EvaluasiKuartalHelper
             if ($totalEvents === 0) continue;
 
             $propMore2W = 0; $propLess2W = 0; $propAfter = 0; $totalProp = 0;
+            $propUnsubmittedBudget = 0; $propNoProposalFree = 0;
             foreach ($events as $ev) {
                 $p = $ev->approvalProposal;
-                if (!$p) continue;
-                $totalProp++;
-                $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
-                $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
-                $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
-                if ($diff > 14) $propMore2W++;
-                elseif ($diff >= 0) $propLess2W++;
-                else $propAfter++;
+                $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
+                $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+                $isBudgeted = ($design > 0 || $plan > 0);
+
+                if ($p) {
+                    $totalProp++;
+                    $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
+                    $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
+                    $diff = Carbon::parse($sub)->startOfDay()->diffInDays($evStart, false);
+                    if ($diff > 14) $propMore2W++;
+                    elseif ($diff >= 0) $propLess2W++;
+                    else $propAfter++;
+                } else {
+                    if ($isBudgeted) {
+                        $propUnsubmittedBudget++;
+                    } else {
+                        $propNoProposalFree++;
+                    }
+                }
             }
 
-            $budgetEventsCount = 0; $budgetTambah = 0; $budgetKurang = 0; $budgetTetap = 0;
+            $budgetEventsCount = 0; $budgetTambah = 0; $budgetKurang = 0; $budgetTetap = 0; $budgetZero = 0;
             foreach ($events as $ev) {
                 $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
                 $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
-                if ($design == 0 && $plan == 0) continue;
+                if ($design == 0 && $plan == 0) {
+                    $budgetZero++;
+                    continue;
+                }
                 $budgetEventsCount++;
                 $diff = $plan - $design;
                 if (abs($diff) < 0.01) $budgetTetap++;
@@ -1029,11 +1051,20 @@ class EvaluasiKuartalHelper
 
             $totalLpjUnits = 0; $lpjSubmittedOnTime = 0; $lpjSubmittedLate = 0; $lpjOverdueUnsubmitted = 0;
             foreach ($events as $ev) {
-                $tglSelesai = $ev->tanggal_selesai_kegiatan ?? $ev->tanggalFrekuensiPelaksanaanProject->max('tanggal_selesai');
-                if (!$tglSelesai || $tglSelesai > $end) continue;
+                $freks = $ev->tanggalFrekuensiPelaksanaanProject;
+                $lastEndDate = $freks->max('tanggal_selesai') ?? $ev->tanggal_selesai_kegiatan;
+                if (!$lastEndDate || $lastEndDate > $end) continue;
+
+                $endEv = Carbon::parse($lastEndDate)->endOfDay();
+                if ($now->lte($endEv)) continue; // Belum selesai
+
                 $totalLpjUnits++;
-                $deadline = Carbon::parse($tglSelesai)->endOfDay()->addDays(30)->endOfDay();
-                $sub = $ev->tanggalFrekuensiPelaksanaanProject->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
+                $deadline = $endEv->copy()->addDays(30)->endOfDay();
+                $sub = $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
+                if (!$sub && method_exists($ev, 'approvalLpj')) {
+                    $sub = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
+                }
+
                 if ($sub) {
                     if (Carbon::parse($sub)->lte($deadline)) $lpjSubmittedOnTime++;
                     else $lpjSubmittedLate++;
@@ -1050,10 +1081,13 @@ class EvaluasiKuartalHelper
                 'prop_more_2w' => $propMore2W,
                 'prop_less_2w' => $propLess2W,
                 'prop_after' => $propAfter,
+                'prop_unsubmitted_budget' => $propUnsubmittedBudget,
+                'prop_no_proposal_free' => $propNoProposalFree,
                 'budget_events' => $budgetEventsCount,
                 'budget_tetap' => $budgetTetap,
                 'budget_tambah' => $budgetTambah,
                 'budget_kurang' => $budgetKurang,
+                'budget_zero' => $budgetZero,
                 'output_design' => $designOutputsCount,
                 'output_used' => $usedDesignCount,
                 'output_unused' => $unusedDesignCount,
