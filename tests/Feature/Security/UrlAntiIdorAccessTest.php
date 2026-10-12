@@ -432,6 +432,7 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
             $table->unsignedBigInteger('id_tgl_event')->nullable();
+            $table->unsignedBigInteger('id_sumber_dana')->nullable();
             $table->decimal('total_budget_line', 15, 2)->default(0);
             $table->timestamps();
         });

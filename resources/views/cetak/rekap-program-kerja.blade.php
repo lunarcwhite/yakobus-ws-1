@@ -587,6 +587,64 @@
             </div>
         </div>
 
+        @if(isset($totalCashIn) || isset($totalDefisit) || isset($unitHonors))
+        <div class="reconciliation-box" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 24px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                <div style="font-weight: 700; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+                    <span>Rekonsiliasi Arus Kas &amp; Sisa Anggaran</span>
+                    <span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: #e0e7ff; color: #4338ca;">Sinkron Scorecard Dashboard</span>
+                </div>
+                <div style="font-size: 12px; color: #64748b; font-weight: 500;">
+                    Fase: <strong>{{ strtoupper($filterBudgetPhase ?? 'ALL / PLANNING') }}</strong>
+                </div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+                <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;">
+                    <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b;">Subtotal Project</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #1e293b; margin-top: 2px;">Rp {{ number_format($totalBudget, 0, ',', '.') }}</span>
+                </div>
+                @if(($unitHonors ?? 0) > 0)
+                <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;">
+                    <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b;">Honor Terpusat Unit</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #4f46e5; margin-top: 2px;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</span>
+                </div>
+                @endif
+                @if(($totalCashIn ?? 0) > 0)
+                <div style="background: #f0fdf4; border-radius: 8px; padding: 10px 14px; border: 1px solid #bbf7d0;">
+                    <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #166534;">Total Cash In</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #15803d; margin-top: 2px;">- Rp {{ number_format($totalCashIn, 0, ',', '.') }}</span>
+                </div>
+                @endif
+                @if(($totalDefisit ?? 0) > 0)
+                <div style="background: #fef2f2; border-radius: 8px; padding: 10px 14px; border: 1px solid #fecaca;">
+                    <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #991b1b;">Total Defisit</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #b91c1c; margin-top: 2px;">+ Rp {{ number_format($totalDefisit, 0, ',', '.') }}</span>
+                </div>
+                @endif
+                <div style="background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border-radius: 8px; padding: 10px 14px; border: 1px solid #cbd5e1;">
+                    <span style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #334155;">
+                        @if(($filterBudgetPhase ?? 'all') === 'preparation')
+                            Total Dana Dicairkan Bersih:
+                        @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
+                            Total Realisasi Bersih:
+                        @else
+                            Sisa Budget Tersedia:
+                        @endif
+                    </span>
+                    <span style="display: block; font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 2px;">
+                        @if(($filterBudgetPhase ?? 'all') === 'preparation')
+                            Rp {{ number_format($danaKeluarBersih, 0, ',', '.') }}
+                        @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
+                            Rp {{ number_format(max(0, $totalBudget + ($unitHonors ?? 0)), 0, ',', '.') }}
+                        @else
+                            Rp {{ number_format($sisaBudgetTersedia ?? max(0, ($totalPlanningSemuaProject ?? $totalBudget) - ($danaKeluarBersih ?? 0)), 0, ',', '.') }}
+                        @endif
+                    </span>
+                </div>
+            </div>
+        </div>
+        @endif
+
         <div class="table-container">
             <table>
                 <thead>

@@ -132,7 +132,9 @@ class BudgetPhaseCalculator
                 $q->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
                     self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
                 })->orWhereHas('updateAnggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
-                    self::applyBosFilter($sq, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+                    if (Schema::hasColumn('update_anggaran_program_kerja', 'id_sumber_dana')) {
+                        self::applyBosFilter($sq, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+                    }
                 });
             });
         } else {
@@ -284,6 +286,10 @@ class BudgetPhaseCalculator
      */
     public static function getPersiapanBudget($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
     {
+        if (!Schema::hasTable('rincian_item_pencairan_anggarans') || !Schema::hasTable('pengajuan_pencairan_anggarans')) {
+            return 0.0;
+        }
+
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $frekuensiIds = \App\Models\TanggalFrekuensiPelaksanaanProject::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId)->pluck('id')->toArray();
@@ -333,6 +339,10 @@ class BudgetPhaseCalculator
      */
     public static function getHonorBudget($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
     {
+        if (!Schema::hasTable('pengajuan_honors') || !Schema::hasTable('rincian_honor')) {
+            return 0.0;
+        }
+
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $query = \App\Models\PengajuanHonor::query()
@@ -367,6 +377,10 @@ class BudgetPhaseCalculator
      */
     public static function getRealisasiBudget($event, bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true): float
     {
+        if (!Schema::hasTable('realisasi_anggarans') || !Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+            return 0.0;
+        }
+
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $query = \App\Models\RealisasiAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
@@ -630,6 +644,10 @@ class BudgetPhaseCalculator
      */
     public static function getHonorEkskurBudget(\App\Models\ProgramKerja|int $proker, bool $approvedOnly = true): float
     {
+        if (!Schema::hasTable('pengajuan_honors') || !Schema::hasTable('honor_ekskurs')) {
+            return 0.0;
+        }
+
         $prokerId = $proker instanceof \App\Models\ProgramKerja ? $proker->id : $proker;
         if (!$prokerId) {
             return 0.0;

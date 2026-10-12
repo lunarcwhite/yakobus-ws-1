@@ -332,10 +332,12 @@
                     @endif
                 </td>
                 <td style="padding-top: 4px; text-align: right; font-weight: bold; font-size: 8.5pt;">
-                    @if(in_array(($filterBudgetPhase ?? 'all'), ['preparation', 'realisasi', 'reporting']))
+                    @if(($filterBudgetPhase ?? 'all') === 'preparation')
                         Rp {{ number_format($danaKeluarBersih ?? max(0, $totalBudget + ($unitHonors ?? 0) - ($totalCashIn ?? 0) + ($totalDefisit ?? 0)), 0, ',', '.') }}
+                    @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
+                        Rp {{ number_format(max(0, $totalBudget + ($unitHonors ?? 0)), 0, ',', '.') }}
                     @else
-                        Rp {{ number_format(max(0, $totalBudget - ($danaKeluarBersih ?? 0)), 0, ',', '.') }}
+                        Rp {{ number_format($sisaBudgetTersedia ?? max(0, ($totalPlanningSemuaProject ?? $totalBudget) - ($danaKeluarBersih ?? 0)), 0, ',', '.') }}
                     @endif
                 </td>
             </tr>
