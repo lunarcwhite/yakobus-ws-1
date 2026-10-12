@@ -32,7 +32,7 @@ class BudgetScorecardDetailHelper
             $simOrgId = session('simulated_org_id');
             if ($simOrgId) {
                 $orgId = (int) $simOrgId;
-            } elseif (auth()->user() && !auth()->user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+            } elseif (auth()->user() && !auth()->user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
                 $orgId = auth()->user()->organizationId();
             }
         } elseif (is_numeric($orgId)) {
@@ -691,7 +691,7 @@ class BudgetScorecardDetailHelper
             'summary' => [
                 ['label' => 'Total Realisasi (Reporting)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPelaporan), 'color' => 'success'],
                 ['label' => 'Realisasi LPJ (Non-Honor)', 'value' => FormatAngkaJadiMataUang::rupiah($realisasiLpjNonHonor), 'color' => 'info'],
-                ['label' => 'Honorarium Disetujui', 'value' => FormatAngkaJadiMataUang::rupiah($totalHonor), 'color' => 'warning'],
+                ['label' => 'Realisasi Honorarium', 'value' => FormatAngkaJadiMataUang::rupiah($totalHonor), 'color' => 'warning'],
                 ['label' => '% Kepatuhan LPJ (vs Cair)', 'value' => $kepatuhanPct . '%', 'color' => $kepatuhanPct < 50 ? 'warning' : 'success'],
             ],
             'categories' => $categories,
