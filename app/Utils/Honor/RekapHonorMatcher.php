@@ -40,34 +40,44 @@ class RekapHonorMatcher
 
         $idEmployee = $record->id_employee;
 
-        $rekap = RekapHonorPerOrang::query()
-            ->where('bulan', $bulan)
-            ->where(function ($q) use ($normalizedName, $idEmployee, $pelatihId) {
-                $hasCondition = false;
+        $rekap = null;
 
-                if (filled($normalizedName)) {
-                    $q->where('nama', $normalizedName);
-                    $hasCondition = true;
-                }
+        // 1. Prioritas utama: cari berdasarkan id_employee jika tersedia
+        if ($idEmployee) {
+            $rekap = RekapHonorPerOrang::query()
+                ->where('bulan', $bulan)
+                ->where('id_employee', $idEmployee)
+                ->first();
+        }
 
-                if ($idEmployee) {
-                    if ($hasCondition) {
-                        $q->orWhere('id_employee', $idEmployee);
-                    } else {
-                        $q->where('id_employee', $idEmployee);
-                        $hasCondition = true;
+        // 2. Jika belum ditemukan, cari berdasarkan pelatih_id (pastikan tidak bentrok dengan pegawai lain)
+        if (!$rekap && $pelatihId) {
+            $rekap = RekapHonorPerOrang::query()
+                ->where('bulan', $bulan)
+                ->where('pelatih_id', $pelatihId)
+                ->where(function ($q) use ($idEmployee, $normalizedName) {
+                    if ($idEmployee) {
+                        $q->where('id_employee', $idEmployee)->orWhereNull('id_employee');
                     }
-                }
-
-                if ($pelatihId) {
-                    if ($hasCondition) {
-                        $q->orWhere('pelatih_id', $pelatihId);
-                    } else {
-                        $q->where('pelatih_id', $pelatihId);
+                    if (filled($normalizedName)) {
+                        $q->orWhere('nama', $normalizedName);
                     }
-                }
-            })
-            ->first();
+                })
+                ->first();
+        }
+
+        // 3. Jika belum ditemukan, cari berdasarkan nama yang cocok
+        if (!$rekap && filled($normalizedName)) {
+            $rekap = RekapHonorPerOrang::query()
+                ->where('bulan', $bulan)
+                ->where('nama', $normalizedName)
+                ->where(function ($q) use ($idEmployee) {
+                    if ($idEmployee) {
+                        $q->where('id_employee', $idEmployee)->orWhereNull('id_employee');
+                    }
+                })
+                ->first();
+        }
 
         if (!$rekap) {
             $rekap = RekapHonorPerOrang::create([
