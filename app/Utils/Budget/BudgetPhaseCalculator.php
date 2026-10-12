@@ -644,7 +644,8 @@ class BudgetPhaseCalculator
      */
     public static function getHonorEkskurBudget(\App\Models\ProgramKerja|int $proker, bool $approvedOnly = true): float
     {
-        if (!Schema::hasTable('pengajuan_honors') || !Schema::hasTable('honor_ekskurs')) {
+        $honorTable = (new \App\Models\HonorEkskur)->getTable();
+        if (!Schema::hasTable('pengajuan_honors') || !Schema::hasTable($honorTable)) {
             return 0.0;
         }
 

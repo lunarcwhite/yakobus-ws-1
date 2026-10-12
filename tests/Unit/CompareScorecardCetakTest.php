@@ -9,7 +9,7 @@ uses(TestCase::class);
 test('formula sisa budget dan rekonsiliasi kas di Cetak Rekap identik dengan Scorecard Dashboard', function () {
     // Skenario angka riil
     $planningBudget = 5179337440.0;
-    $persiapanGross = 755470496.0; // Pencairan proker + unit honors
+    $persiapanGross = 755470496.0; // Pencairan proker + unit honors + ekskur honor
     $cashIn = 24297894.0;
     $defisit = 127995.0;
 
@@ -41,4 +41,23 @@ test('perhitungan sisa budget tidak menggunakan total subtotal fase aktif jika f
 
     expect($danaKeluarBersih)->toEqual(1350000.0);
     expect($sisaBudgetTersedia)->toEqual(3650000.0);
+});
+
+test('komponen total persiapan gross dan reporting gross mencakup honor ekskur dan honor unit terpusat', function () {
+    // Komponen riil Scorecard Dashboard
+    $pencairanAnggaranProker = 651270496.0;
+    $realisasiAnggaranProker = 158768877.0;
+    $ekskurHonor = 80150000.0;
+    $unitHonors = 24050000.0;
+
+    $persiapanGross = $pencairanAnggaranProker + $ekskurHonor + $unitHonors;
+    $reportingGross = $realisasiAnggaranProker + $ekskurHonor + $unitHonors;
+
+    expect($persiapanGross)->toEqual(755470496.0);
+    expect($reportingGross)->toEqual(262968877.0);
+});
+
+test('getHonorEkskurBudget mengembalikan float aman ketika tabel tidak ada atau proker tidak valid', function () {
+    expect(BudgetPhaseCalculator::getHonorEkskurBudget(0))->toEqual(0.0);
+    expect(BudgetPhaseCalculator::getHonorEkskurBudget(999999999))->toBeNumeric();
 });

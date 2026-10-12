@@ -134,8 +134,8 @@ class CetakProgramKerjaController extends Controller
             if (in_array($filterBudgetPhase, ['preparation', 'realisasi', 'reporting'])) {
                 $ekskurHonor = \App\Utils\Budget\BudgetPhaseCalculator::getHonorEkskurBudget($programKerja, true);
                 if ($ekskurHonor > 0) {
-                    $valSpp += $ekskurHonor;
-                    if (!$onlyBos) {
+                    if (!$onlyBos && !$onlyInvestasi) {
+                        $valSpp += $ekskurHonor;
                         $totalBudget += $ekskurHonor;
                     }
                 }
@@ -173,17 +173,15 @@ class CetakProgramKerjaController extends Controller
         $totalDefisit = (float) $defisitStats['total'];
 
         $unitHonors = 0.0;
-        if (in_array($filterBudgetPhase, ['all', 'planning', 'preparation', 'realisasi', 'reporting', 'execution'])) {
-            $extraHonorFilters = [
-                'tahun_pelajaran' => $filterTahunAjaran !== 'all' ? $filterTahunAjaran : null,
-                'organization_id' => $filterOrganization !== 'all' ? $filterOrganization : null,
-                'only_bos' => $onlyBos,
-                'only_investasi' => $onlyInvestasi,
-                'approved_reporting' => true,
-            ];
-            $extraHonorPhases = \App\Utils\Budget\BudgetStat::getBinaPrestasiAndPendalamanMateriBudgetPhases($extraHonorFilters);
-            $unitHonors = (float) $extraHonorPhases->sum('persiapan');
-        }
+        $extraHonorFilters = [
+            'tahun_pelajaran' => $filterTahunAjaran !== 'all' ? $filterTahunAjaran : null,
+            'organization_id' => $filterOrganization !== 'all' ? $filterOrganization : null,
+            'only_bos' => $onlyBos,
+            'only_investasi' => $onlyInvestasi,
+            'approved_reporting' => true,
+        ];
+        $extraHonorPhases = \App\Utils\Budget\BudgetStat::getBinaPrestasiAndPendalamanMateriBudgetPhases($extraHonorFilters);
+        $unitHonors = (float) $extraHonorPhases->sum('persiapan');
 
         $subTotalSemuaProject = (float) $programKerjas->sum('custom_total_budget');
         $totalSppSemuaProject = (float) $programKerjas->sum('custom_val_spp');
@@ -209,7 +207,9 @@ class CetakProgramKerjaController extends Controller
                 foreach ($pk->tanggalPelaksanaanKegiatan as $ev) {
                     $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $excludeBos, $onlyBos, true);
                 }
-                $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getHonorEkskurBudget($pk, true);
+                if (!$onlyBos && !$onlyInvestasi) {
+                    $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getHonorEkskurBudget($pk, true);
+                }
             }
         }
 
