@@ -29,7 +29,7 @@ class CetakHonorController extends Controller
         $user = Auth::user();
         
         // Define organizations accessible based on user roles
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
@@ -45,7 +45,7 @@ class CetakHonorController extends Controller
         $filterSource = $request->input('source', $request->input('sumber', 'all'));
 
         // Force organization filter if not admin/finance/plh
-        if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
+        if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             if ($filterOrganization !== 'all' && !$organizations->contains('id', (int)$filterOrganization)) {
                 $filterOrganization = $user->organizationId() ? (string)$user->organizationId() : 'all';
             }
@@ -67,7 +67,7 @@ class CetakHonorController extends Controller
             ]);
         }
 
-        if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN'])) {
+        if (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $allowedUnitNames = $organizations->pluck('nama_organization')->filter()->all();
             $query->whereIn('unit', $allowedUnitNames);
         }

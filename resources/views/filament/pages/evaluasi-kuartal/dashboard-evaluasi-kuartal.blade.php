@@ -35,7 +35,7 @@
         <div class="evaluasi-kpi-grid">
             <!-- CARD 1: PROPOSAL -->
             <div class="kpi-card"
-                 x-on:click="$wire.mountAction('viewDetail', { key: 'proposal', filter_type: 'all', heading: 'Audit Pengajuan Proposal', subheading: 'Transparansi selisih tanggal pengajuan proposal terhadap tanggal mulai pelaksanaan event' })"
+                 x-on:click="$wire.mountAction('viewDetail', { key: 'proposal', filter_type: 'all', heading: 'Audit Pengajuan Proposal & Kepatuhan Anggaran', subheading: 'Audit transparansi pengajuan proposal kegiatan dan rekonsiliasi terhadap kewajiban pencairan anggaran' })"
                  title="Klik kartu untuk melihat audit rincian proposal">
                 <div class="kpi-header">
                     <div class="kpi-icon icon-proposal">📝</div>
@@ -46,7 +46,10 @@
                 <h3 class="kpi-title">Pengajuan Proposal</h3>
                 <div class="kpi-main-metric">
                     <span class="metric-num">{{ $summary['proposals']['more_than_2_weeks'] }}</span>
-                    <span class="metric-total">/ {{ $summary['proposals']['total'] }} Proposal</span>
+                    <span class="metric-total">/ {{ $summary['proposals']['total'] }} Proposal Diajukan</span>
+                </div>
+                <div class="kpi-context-hint">
+                    dari <strong>{{ $summary['total_events'] }} Event</strong> terdaftar ({{ $summary['proposals']['unsubmitted_budget'] ?? 0 }} beranggaran belum ada proposal ⚠️)
                 </div>
                 <div class="kpi-breakdown">
                     <div class="breakdown-row text-success"
@@ -67,6 +70,15 @@
                         <span>Pasca-Event Dimulai ⚠️</span>
                         <strong>{{ $summary['proposals']['after_event'] }} ({{ $summary['proposals']['pct_after_event'] }}%)</strong>
                     </div>
+                    @if(!empty($summary['proposals']['unsubmitted_budget']))
+                        <div class="breakdown-row text-danger"
+                             style="border-top: 1px dashed rgba(220, 38, 38, 0.35); padding-top: 0.35rem; margin-top: 0.15rem;"
+                             x-on:click.stop="$wire.mountAction('viewDetail', { key: 'proposal', filter_type: 'unsubmitted_budget', heading: 'Event Beranggaran Belum Mengajukan Proposal (Wajib Cair Dana) ⚠️' })"
+                             title="Klik untuk filter event beranggaran yang belum mengajukan proposal">
+                            <span>Belum Berproposal (Wajib Dana) ⚠️</span>
+                            <strong>{{ $summary['proposals']['unsubmitted_budget'] }} Event</strong>
+                        </div>
+                    @endif
                 </div>
                 <div class="card-drilldown-hint">
                     <span>🔍</span> Klik untuk audit sumber data &amp; alasan
@@ -88,6 +100,9 @@
                     <span class="metric-num">{{ $summary['budgets']['unchanged'] }}</span>
                     <span class="metric-total">/ {{ $summary['budgets']['total_events'] }} Event Beranggaran</span>
                 </div>
+                <div class="kpi-context-hint">
+                    dari <strong>{{ $summary['total_events'] }} Event</strong> terdaftar ({{ $summary['budgets']['zero_budget'] ?? 0 }} kegiatan non-anggaran Rp 0)
+                </div>
                 <div class="kpi-breakdown">
                     <div class="breakdown-row text-muted"
                          x-on:click.stop="$wire.mountAction('viewDetail', { key: 'budget', filter_type: 'unchanged', heading: 'Event Pagu Anggaran Tetap' })"
@@ -107,6 +122,15 @@
                         <span>Memangkas Anggaran (Plan < Desain)</span>
                         <strong>{{ $summary['budgets']['decreased'] }} ({{ $summary['budgets']['pct_decreased'] }}%)</strong>
                     </div>
+                    @if(!empty($summary['budgets']['zero_budget']))
+                        <div class="breakdown-row text-muted"
+                             style="border-top: 1px dashed rgba(148, 163, 184, 0.4); padding-top: 0.35rem; margin-top: 0.15rem;"
+                             x-on:click.stop="$wire.mountAction('viewDetail', { key: 'budget', filter_type: 'zero_budget', heading: 'Kegiatan Non-Anggaran (Biaya Rp 0)' })"
+                             title="Klik untuk filter kegiatan non-anggaran">
+                            <span>Kegiatan Non-Anggaran (Rp 0)</span>
+                            <strong>{{ $summary['budgets']['zero_budget'] }} Event</strong>
+                        </div>
+                    @endif
                 </div>
                 <div class="card-drilldown-hint">
                     <span>🔍</span> Klik untuk audit sumber data &amp; alasan
@@ -207,6 +231,9 @@
                 <div class="kpi-main-metric">
                     <span class="metric-num">{{ $summary['lpj']['submitted_on_time'] }}</span>
                     <span class="metric-total">/ {{ $summary['lpj']['submitted_total'] }} LPJ Masuk</span>
+                </div>
+                <div class="kpi-context-hint">
+                    dari <strong>{{ $summary['lpj']['total_ended'] ?? 0 }} Event Selesai</strong> ({{ $summary['lpj']['overdue_unsubmitted'] ?? 0 }} belum setor &amp; overdue ⚠️)
                 </div>
                 <div class="kpi-breakdown">
                     <div class="breakdown-row text-success"
@@ -549,6 +576,16 @@
         .metric-total {
             font-size: 0.85rem;
             color: #64748b;
+        }
+        .kpi-context-hint {
+            font-size: 0.725rem;
+            color: #64748b;
+            margin-top: -0.15rem;
+            margin-bottom: 0.35rem;
+            line-height: 1.35;
+        }
+        .dark .kpi-context-hint {
+            color: #94a3b8;
         }
 
         .kpi-breakdown {

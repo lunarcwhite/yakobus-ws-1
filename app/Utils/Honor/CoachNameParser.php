@@ -80,9 +80,37 @@ class CoachNameParser
     }
 
     /**
+     * Normalisasi nama orang untuk perbandingan fleksibel:
+     * Menghapus gelar akademik/profesi umum dan tanda baca.
+     */
+    public static function normalizePersonName(?string $name): string
+    {
+        if ($name === null || trim($name) === '') {
+            return '';
+        }
+
+        $upper = mb_strtoupper(trim($name), 'UTF-8');
+        $clean = preg_replace('/[.,\(\)]+/u', ' ', $upper);
+
+        $titles = [
+            'DRA', 'DRS', 'DR', 'PROF', 'IR', 'ST',
+            'S PD', 'SPD', 'S E', 'SE', 'S H', 'SH',
+            'S KOM', 'SKOM', 'S SI', 'SSI', 'S SOS', 'SSOS', 'S SN', 'SSN',
+            'M PD', 'MPD', 'M M', 'MM', 'M KOM', 'MKOM', 'M SI', 'MSI',
+        ];
+
+        $words = array_values(array_filter(explode(' ', (string) $clean)));
+        $filtered = array_filter($words, function ($w) use ($titles) {
+            return !in_array($w, $titles, true);
+        });
+
+        return implode(' ', $filtered);
+    }
+
+    /**
      * Cari kecocokan Employee secara aman dan ketat.
      * Mencegah false-positive di mana nama tim vendor (seperti "Inovia Kosasih")
-     * membajak pelatih individu (seperti "Maria Ika Anggraini").
+     * atau substring antar-kata (seperti "Icha" pada "Richard") membajak pegawai lain.
      *
      * @param Collection<int, Employee> $allEmployees
      */
@@ -126,19 +154,39 @@ class CoachNameParser
             return $exactRaw;
         }
 
-        // 4. Substring match HANYA terhadap $cleanName (bukan $rawName yang membawa nama tim/vendor)
-        // Dan minimal panjang nama adalah 4 karakter untuk menghindari false-positive singkatan
-        if (mb_strlen($cleanName) >= 4) {
-            $substringMatch = $allEmployees->first(function ($e) use ($cleanName) {
-                $eNama = trim($e->nama ?? '');
-                if (mb_strlen($eNama) < 4) {
+        // 4. Title-normalized match (case-insensitive tanpa gelar umum & tanda baca)
+        $cleanNorm = self::normalizePersonName($cleanName);
+        if ($cleanNorm !== '') {
+            $normMatch = $allEmployees->first(function ($e) use ($cleanNorm) {
+                return self::normalizePersonName($e->nama ?? '') === $cleanNorm;
+            });
+            if ($normMatch) {
+                return $normMatch;
+            }
+        }
+
+        // 5. Multi-word token boundary match:
+        // HANYA jika clean name terdiri dari minimal 2 kata signifikan (masing-masing >= 3 karakter).
+        // Seluruh kata pada clean name harus ada sebagai kata utuh (whole word) pada nama pegawai.
+        // DILARANG melakukan substring parsial dalam satu kata (seperti 'ICHA' pada 'RICHARD').
+        $cleanWords = array_values(array_filter(explode(' ', $cleanNorm), fn($w) => mb_strlen($w) >= 3));
+        if (count($cleanWords) >= 2) {
+            $tokenMatch = $allEmployees->first(function ($e) use ($cleanWords) {
+                $eNorm = self::normalizePersonName($e->nama ?? '');
+                $eWords = array_values(array_filter(explode(' ', $eNorm), fn($w) => mb_strlen($w) >= 3));
+                if (count($eWords) < count($cleanWords)) {
                     return false;
                 }
-                return stripos($eNama, $cleanName) !== false || stripos($cleanName, $eNama) !== false;
+                foreach ($cleanWords as $cw) {
+                    if (!in_array($cw, $eWords, true)) {
+                        return false;
+                    }
+                }
+                return true;
             });
 
-            if ($substringMatch) {
-                return $substringMatch;
+            if ($tokenMatch) {
+                return $tokenMatch;
             }
         }
 

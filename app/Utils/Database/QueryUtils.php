@@ -24,7 +24,7 @@ class QueryUtils
         if (!$user) return $query;
 
         $simulatedOrgId = session('simulated_org_id');
-        if (!$simulatedOrgId && $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+        if (!$simulatedOrgId && $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             return $query;
         }
 
@@ -204,7 +204,7 @@ class QueryUtils
         }
 
         $simulatedOrgId = session('simulated_org_id');
-        if (!$simulatedOrgId && $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+        if (!$simulatedOrgId && $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             return null; // Bebas akses semua unit
         }
 

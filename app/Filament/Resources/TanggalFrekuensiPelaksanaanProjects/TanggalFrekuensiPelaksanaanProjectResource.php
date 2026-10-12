@@ -60,6 +60,8 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
             'PLH',
             'KEPALA_UNIT',
             'UNIT',
+            'YAYASAN',
+            'PENGURUS_YAYASAN',
         ]) ?? false;
     }
 

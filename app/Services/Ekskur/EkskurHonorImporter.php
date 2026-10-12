@@ -331,7 +331,10 @@ class EkskurHonorImporter
                             };
 
                             $oldRekap = $existingRekap;
+                            $resolvedName = $employee?->nama ?? \App\Utils\Honor\CoachNameParser::clean($row['guru_aktor_pendukung'] ?? '');
                             $pengajuanPayload = [
+                                'id_employee' => $idEmployee,
+                                'nama_employee' => mb_strtoupper(trim($resolvedName), 'UTF-8'),
                                 'transport' => $assignTransport,
                                 'status_approval' => $targetStatus,
                                 'submitted_at' => $submittedAt,
@@ -348,10 +351,14 @@ class EkskurHonorImporter
                                 $pengajuanPayload['rejected_at'] = $detail['rejected_at'] ?? $pengajuanHonor->rejected_at ?? now();
                                 $pengajuanPayload['catatan'] = $detail['catatan_reject'] ?? $pengajuanHonor->catatan ?? null;
                                 $pengajuanPayload['rekap_honor_per_orang_id'] = null;
-                            } elseif ($targetStatus === StatusApprovalProposal::DIAPPROVE_FINANCE && ! $pengajuanHonor->rekap_honor_per_orang_id) {
-                                $rekap = \App\Utils\Honor\RekapHonorMatcher::findOrCreateForPengajuan($pengajuanHonor);
-                                if ($rekap) {
-                                    $pengajuanPayload['rekap_honor_per_orang_id'] = $rekap->id;
+                            } elseif ($targetStatus === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                                if (! $pengajuanHonor->rekap_honor_per_orang_id || $isFixData) {
+                                    // Update pengajuan in memory first so RekapHonorMatcher uses the updated identity
+                                    $pengajuanHonor->fill($pengajuanPayload);
+                                    $rekap = \App\Utils\Honor\RekapHonorMatcher::findOrCreateForPengajuan($pengajuanHonor);
+                                    if ($rekap) {
+                                        $pengajuanPayload['rekap_honor_per_orang_id'] = $rekap->id;
+                                    }
                                 }
                             }
 
@@ -360,9 +367,16 @@ class EkskurHonorImporter
                             }
                             $pengajuanHonor->update($pengajuanPayload);
 
-                            if ($oldRekap && in_array($targetStatus, [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIREJECT_FINANCE], true)) {
+                            $newRekapId = $pengajuanPayload['rekap_honor_per_orang_id'] ?? $pengajuanHonor->rekap_honor_per_orang_id;
+                            if ($oldRekap && $oldRekap->id !== $newRekapId) {
                                 $oldRekap->recalculateTotal();
-                            } elseif ($pengajuanHonor->rekap_honor_per_orang_id) {
+                                if ($oldRekap->pengajuanHonor()->count() === 0) {
+                                    $oldRekap->delete();
+                                }
+                            } elseif ($oldRekap && in_array($targetStatus, [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIREJECT_FINANCE], true)) {
+                                $oldRekap->recalculateTotal();
+                            }
+                            if ($pengajuanHonor->rekap_honor_per_orang_id) {
                                 $pengajuanHonor->rekapHonorPerOrang?->recalculateTotal();
                             }
                         }

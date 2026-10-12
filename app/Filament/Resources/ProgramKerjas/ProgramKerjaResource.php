@@ -54,6 +54,8 @@ class ProgramKerjaResource extends Resource
             'PIC',
             'PIC_EVENT',
             'ADMIN',
+            'YAYASAN',
+            'PENGURUS_YAYASAN',
         ]);
     }
 

@@ -403,3 +403,70 @@ test('honor:fix-mismatched-coaches command repairs hijacked coach records and re
     // 4. Empty Inovia Kosasih rekap must be cleaned up
     expect(RekapHonorPerOrang::find($rekapInovia->id))->toBeNull();
 });
+
+test('CoachNameParser findEmployee never matches ICHA to RICHARD ABSALOM HUTABARAT', function () {
+    $empRichard = Employee::create([
+        'nama' => 'RICHARD ABSALOM HUTABARAT',
+        'unit' => 'SMA',
+        'employment_status' => 'PKS',
+    ]);
+    $empSiti = Employee::create([
+        'nama' => 'SITI KHAIRUNNISA',
+        'unit' => 'EKSTERNAL',
+        'employment_status' => 'PKS',
+    ]);
+
+    $allEmployees = Employee::all();
+
+    // 'ICHA' must NOT match 'RICHARD ABSALOM HUTABARAT' (substring dalam satu kata tidak boleh mencocokkan)
+    $matchedIcha = CoachNameParser::findEmployee($allEmployees, 'ICHA');
+    expect($matchedIcha)->toBeNull();
+
+    // 'Siti Khairunnisa' must match Siti Khairunnisa
+    $matchedSiti = CoachNameParser::findEmployee($allEmployees, 'Siti Khairunnisa');
+    expect($matchedSiti)->not->toBeNull()
+        ->and($matchedSiti->id)->toBe($empSiti->id)
+        ->and($matchedSiti->nama)->toBe('SITI KHAIRUNNISA');
+});
+
+test('CoachNameParser findEmployee matches title-normalized and multi-word names accurately', function () {
+    $empSuhendri = Employee::create([
+        'nama' => 'SUHENDRI, SH.',
+        'unit' => 'SMP',
+        'employment_status' => 'PKS',
+    ]);
+    $empDesi = Employee::create([
+        'nama' => 'SITI DESIMAYANTI HERLINA, SE.',
+        'unit' => 'SD',
+        'employment_status' => 'PKS',
+    ]);
+    $empErlina = Employee::create([
+        'nama' => 'ERLINA',
+        'unit' => 'TK',
+        'employment_status' => 'PKS',
+    ]);
+    $empPingkan = Employee::create([
+        'nama' => 'DRA. PINGKAN MARGARETH TF',
+        'unit' => 'SMA',
+        'employment_status' => 'PKS',
+    ]);
+
+    $allEmployees = Employee::all();
+
+    // SUHENDRI matches SUHENDRI, SH.
+    $matchedSuhendri = CoachNameParser::findEmployee($allEmployees, 'SUHENDRI');
+    expect($matchedSuhendri)->not->toBeNull()
+        ->and($matchedSuhendri->id)->toBe($empSuhendri->id);
+
+    // SITI DESIMAYANTI HERLINA matches SITI DESIMAYANTI HERLINA, SE., NOT ERLINA!
+    $matchedDesi = CoachNameParser::findEmployee($allEmployees, 'SITI DESIMAYANTI HERLINA');
+    expect($matchedDesi)->not->toBeNull()
+        ->and($matchedDesi->id)->toBe($empDesi->id)
+        ->and($matchedDesi->id)->not->toBe($empErlina->id);
+
+    // PINGKAN MARGARETH matches DRA. PINGKAN MARGARETH TF
+    $matchedPingkan = CoachNameParser::findEmployee($allEmployees, 'PINGKAN MARGARETH');
+    expect($matchedPingkan)->not->toBeNull()
+        ->and($matchedPingkan->id)->toBe($empPingkan->id);
+});
+

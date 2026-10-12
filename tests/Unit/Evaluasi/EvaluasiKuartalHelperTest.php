@@ -316,6 +316,11 @@ it('calculates rekap per unit properly', function () {
     expect($rekap)->toHaveKey($org->id);
     expect($rekap[$org->id]['nama'])->toBe('Unit SMA');
     expect($rekap[$org->id]['total_event'])->toBe(1);
+    expect($rekap[$org->id])->toHaveKeys([
+        'prop_unsubmitted_budget',
+        'prop_no_proposal_free',
+        'budget_zero',
+    ]);
 });
 
 it('generates valid excel export file', function () {
@@ -460,3 +465,88 @@ it('returns detailed drill-down data with audit source for budget, output, linim
     expect($lpjAudit['items'])->toHaveCount(1);
     expect($lpjAudit['items'][0]['audit_reason'])->not->toBeEmpty();
 });
+
+it('tracks unsubmitted budgeted events and zero-budget events accurately in proposal and budget drilldown', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org = Organization::create(['nama_organization' => 'Unit SD', 'is_active' => true, 'is_tampilkan' => true]);
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker SD', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    // Event 1: Ada Proposal & Ada Budget
+    $ev1 = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Lengkap',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-11',
+    ]);
+    ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $ev1->id,
+        'stamp_diajukan_ke_kepala_unit' => '2026-07-20 09:00:00', // On time (> 14 days)
+    ]);
+    \App\Models\AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $ev1->id,
+        'harga_satuan' => 5000000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+    ]);
+
+    // Event 2: Beranggaran TAPI Belum Ada Proposal (Wajib Dana)
+    $ev2 = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Beranggaran Tanpa Proposal',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-15',
+        'tanggal_selesai_kegiatan' => '2026-08-16',
+    ]);
+    \App\Models\AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $ev2->id,
+        'harga_satuan' => 10000000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+    ]);
+
+    // Event 3: Non-Anggaran (Rp 0) & Tanpa Proposal
+    $ev3 = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Rutin Non Biaya',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-20',
+        'tanggal_selesai_kegiatan' => '2026-08-20',
+    ]);
+
+    // Cek getSummaryMetrics
+    $summary = EvaluasiKuartalHelper::getSummaryMetrics('Q1', $org->id, $tp->id);
+    expect($summary['total_events'])->toBe(3);
+    expect($summary['proposals']['total'])->toBe(1);
+    expect($summary['proposals']['unsubmitted_budget'])->toBe(1);
+    expect($summary['proposals']['no_proposal_free'])->toBe(1);
+    expect($summary['budgets']['total_events'])->toBe(2);
+    expect($summary['budgets']['zero_budget'])->toBe(1);
+
+    // Cek drill-down proposal
+    $propDrill = EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', $org->id, $tp->id);
+    expect($propDrill['items'])->toHaveCount(3);
+    $itemUnsub = collect($propDrill['items'])->firstWhere('nama_kegiatan', 'Event Beranggaran Tanpa Proposal');
+    expect($itemUnsub['type'])->toBe('unsubmitted_budget');
+    expect($itemUnsub['status_label'])->toContain('Belum Diajukan (Wajib Dana)');
+    expect($itemUnsub['audit_reason'])->toContain('WAJIB mengajukan proposal agar dana dapat dicairkan');
+
+    $itemFree = collect($propDrill['items'])->firstWhere('nama_kegiatan', 'Event Rutin Non Biaya');
+    expect($itemFree['type'])->toBe('no_proposal_free');
+    expect($itemFree['status_label'])->toContain('Kegiatan Non-Biaya');
+
+    // Cek drill-down budget
+    $budgetDrill = EvaluasiKuartalHelper::getDrillDownData('budget', 'all', 'Q1', $org->id, $tp->id);
+    expect($budgetDrill['items'])->toHaveCount(3);
+    $itemZero = collect($budgetDrill['items'])->firstWhere('nama_kegiatan', 'Event Rutin Non Biaya');
+    expect($itemZero['type'])->toBe('zero_budget');
+    expect($itemZero['status_label'])->toContain('Non-Anggaran');
+});
+

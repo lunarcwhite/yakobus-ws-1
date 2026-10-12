@@ -22,7 +22,7 @@ class CetakPurchasingController extends Controller
             abort(401);
         }
 
-        if (!$user->hasRole(['PURCHASING', 'SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (!$user->hasRole(['PURCHASING', 'SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             abort(403, 'Anda tidak memiliki hak akses untuk mencetak project purchasing.');
         }
 
@@ -64,7 +64,7 @@ class CetakPurchasingController extends Controller
             abort(401);
         }
 
-        if (!$user->hasRole(['PURCHASING', 'SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (!$user->hasRole(['PURCHASING', 'SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             abort(403, 'Anda tidak memiliki hak akses untuk mencetak rekap purchasing.');
         }
 

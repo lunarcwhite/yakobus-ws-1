@@ -28,7 +28,7 @@ class CetakProgramKerjaController extends Controller
     {
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
@@ -57,13 +57,16 @@ class CetakProgramKerjaController extends Controller
         $onlyBos = $exclusions['only_bos'] ?? false;
         $onlyInvestasi = $exclusions['only_investasi'] ?? false;
 
-        $query = ProgramKerja::with([
-            'organization',
-            'aktor.employee',
-            'aktor.darci',
-            'anggaranProgramKerja',
-            'tanggalPelaksanaanKegiatan',
-        ]);
+        $query = ProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->with([
+                'organization',
+                'aktor.employee',
+                'aktor.darci',
+                'anggaranProgramKerja',
+                'tanggalPelaksanaanKegiatan' => function ($q) {
+                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                },
+            ]);
 
         $query = \App\Utils\Database\QueryUtils::applyAccessControl($query);
 
@@ -131,38 +134,11 @@ class CetakProgramKerjaController extends Controller
             if (in_array($filterBudgetPhase, ['preparation', 'realisasi', 'reporting'])) {
                 $ekskurHonor = \App\Utils\Budget\BudgetPhaseCalculator::getHonorEkskurBudget($programKerja, true);
                 if ($ekskurHonor > 0) {
-                    $valSpp += $ekskurHonor;
-                    if (!$onlyBos) {
+                    if (!$onlyBos && !$onlyInvestasi) {
+                        $valSpp += $ekskurHonor;
                         $totalBudget += $ekskurHonor;
                     }
                 }
-            }
-
-            // Item backup yang dihapus pada fase planning (khusus fase design agar sinkron dengan Scorecard)
-            if ($filterBudgetPhase === 'design') {
-                $deletedQuery = \App\Models\UpdateAnggaranProgramKerja::where('id_program_kerja', $programKerja->id)
-                    ->where(function ($q) {
-                        $q->whereNull('id_anggaran_program_kerja')
-                          ->orWhereNotExists(function ($sub) {
-                              $sub->select(\Illuminate\Support\Facades\DB::raw(1))
-                                  ->from('anggaran_program_kerja')
-                                  ->whereColumn('anggaran_program_kerja.id', 'update_anggaran_program_kerja.id_anggaran_program_kerja');
-                          });
-                    });
-                $deletedSpp = (float) (clone $deletedQuery)->where(function ($w) {
-                    $w->whereNull('id_sumber_dana')
-                      ->orWhereNotIn('id_sumber_dana', function ($q) {
-                          $q->select('id')->from('sumber_danas')->where('slug', 'bos');
-                      });
-                })->sum('total_budget_line');
-
-                $deletedBos = (float) (clone $deletedQuery)->whereIn('id_sumber_dana', function ($q) {
-                    $q->select('id')->from('sumber_danas')->where('slug', 'bos');
-                })->sum('total_budget_line');
-
-                $valSpp += $deletedSpp;
-                $valBos += $deletedBos;
-                $totalBudget += ($onlyBos ? $deletedBos : ($excludeBos ? $deletedSpp : ($deletedSpp + $deletedBos)));
             }
 
             $programKerja->custom_total_budget = $totalBudget;
@@ -185,29 +161,61 @@ class CetakProgramKerjaController extends Controller
         }
 
         // Hitung rekonsiliasi kas & honor terpusat unit (Bina Prestasi & Pendalaman Materi)
-        $allEventIds = $programKerjas->flatMap->tanggalPelaksanaanKegiatan->pluck('id')->filter()->unique()->toArray();
+        // Filter event IDs sesuai sumber dana aktif agar konsisten dengan Scorecard Dashboard Anggaran
+        $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->whereIn('id_program_kerja', $programKerjas->pluck('id'));
+        \App\Utils\Budget\BudgetPhaseCalculator::applyFilters($eventQuery, $excludeBos, $excludeInvestasi, true, $onlyBos, $onlyInvestasi);
+        $allEventIds = $eventQuery->pluck('id')->toArray();
+
         $cashInStats = \App\Utils\Budget\BudgetPhaseCalculator::getTotalCashInForEvents($allEventIds);
         $defisitStats = \App\Utils\Budget\BudgetPhaseCalculator::getTotalDefisitForEvents($allEventIds);
         $totalCashIn = (float) $cashInStats['total'];
         $totalDefisit = (float) $defisitStats['total'];
 
         $unitHonors = 0.0;
-        if (in_array($filterBudgetPhase, ['all', 'preparation', 'realisasi', 'reporting', 'execution'])) {
-            $extraHonorFilters = [
-                'tahun_pelajaran' => $filterTahunAjaran !== 'all' ? $filterTahunAjaran : null,
-                'organization_id' => $filterOrganization !== 'all' ? $filterOrganization : null,
-                'only_bos' => $onlyBos,
-                'only_investasi' => $onlyInvestasi,
-                'approved_reporting' => true,
-            ];
-            $extraHonorPhases = \App\Utils\Budget\BudgetStat::getBinaPrestasiAndPendalamanMateriBudgetPhases($extraHonorFilters);
-            $unitHonors = (float) $extraHonorPhases->sum('persiapan');
-        }
+        $extraHonorFilters = [
+            'tahun_pelajaran' => $filterTahunAjaran !== 'all' ? $filterTahunAjaran : null,
+            'organization_id' => $filterOrganization !== 'all' ? $filterOrganization : null,
+            'only_bos' => $onlyBos,
+            'only_investasi' => $onlyInvestasi,
+            'approved_reporting' => true,
+        ];
+        $extraHonorPhases = \App\Utils\Budget\BudgetStat::getBinaPrestasiAndPendalamanMateriBudgetPhases($extraHonorFilters);
+        $unitHonors = (float) $extraHonorPhases->sum('persiapan');
 
         $subTotalSemuaProject = (float) $programKerjas->sum('custom_total_budget');
         $totalSppSemuaProject = (float) $programKerjas->sum('custom_val_spp');
         $totalBosSemuaProject = (float) $programKerjas->sum('custom_val_bos');
-        $danaKeluarBersih = max(0.0, $subTotalSemuaProject + $unitHonors - $totalCashIn + $totalDefisit);
+
+        // Hitung total alokasi planning dan persiapan gross untuk sinkronisasi rekonsiliasi kas & sisa budget (Scorecard)
+        if ($filterBudgetPhase === 'planning' || $filterBudgetPhase === 'all') {
+            $totalPlanningSemuaProject = $subTotalSemuaProject;
+        } else {
+            $totalPlanningSemuaProject = 0.0;
+            foreach ($programKerjas as $pk) {
+                foreach ($pk->tanggalPelaksanaanKegiatan as $ev) {
+                    $totalPlanningSemuaProject += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($ev, $excludeBos, false, $onlyBos);
+                }
+            }
+        }
+
+        if ($filterBudgetPhase === 'preparation') {
+            $totalPersiapanProker = $subTotalSemuaProject;
+        } else {
+            $totalPersiapanProker = 0.0;
+            foreach ($programKerjas as $pk) {
+                foreach ($pk->tanggalPelaksanaanKegiatan as $ev) {
+                    $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $excludeBos, $onlyBos, true);
+                }
+                if (!$onlyBos && !$onlyInvestasi) {
+                    $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getHonorEkskurBudget($pk, true);
+                }
+            }
+        }
+
+        $totalPersiapanGross = $totalPersiapanProker + $unitHonors;
+        $danaKeluarBersih = max(0.0, $totalPersiapanGross - $totalCashIn + $totalDefisit);
+        $sisaBudgetTersedia = max(0.0, $totalPlanningSemuaProject - $danaKeluarBersih);
 
         // Data yang dikirim ke view PDF, Excel, dan Preview Web
         $viewData = [
@@ -230,7 +238,10 @@ class CetakProgramKerjaController extends Controller
             'subTotalSemuaProject' => $subTotalSemuaProject,
             'totalSppSemuaProject' => $totalSppSemuaProject,
             'totalBosSemuaProject' => $totalBosSemuaProject,
+            'totalPersiapanGross' => $totalPersiapanGross,
+            'totalPlanningSemuaProject' => $totalPlanningSemuaProject,
             'danaKeluarBersih' => $danaKeluarBersih,
+            'sisaBudgetTersedia' => $sisaBudgetTersedia,
         ];
 
         // Jika parameter cetak=pdf, generate PDF
@@ -262,7 +273,7 @@ class CetakProgramKerjaController extends Controller
     {
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
@@ -407,7 +418,7 @@ class CetakProgramKerjaController extends Controller
         $user = Auth::user();
 
         // 1. Ambil data dropdown sesuai hak akses user
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
         } else {
             $organizations = Organization::yangPerluDitampilkan()
@@ -443,7 +454,7 @@ class CetakProgramKerjaController extends Controller
 
             if ($request->filled('id_organization')) {
                 $requestedOrg = (int) $request->id_organization;
-                if ($user->hasRole(['PLH', 'SUPER_ADMIN']) || in_array($requestedOrg, array_map('intval', $user->organizationIds()), true)) {
+                if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN']) || in_array($requestedOrg, array_map('intval', $user->organizationIds()), true)) {
                     $query->where('id_organization', $requestedOrg);
                 }
             }

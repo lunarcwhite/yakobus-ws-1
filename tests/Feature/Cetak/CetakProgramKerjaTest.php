@@ -274,6 +274,7 @@ beforeEach(function () {
         Schema::create('update_anggaran_program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_tgl_event')->nullable();
             $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
             $table->decimal('total_budget_line', 15, 2)->default(0);
@@ -299,6 +300,25 @@ beforeEach(function () {
             $table->double('total_amount')->default(0);
             $table->double('total_pencairan')->default(0);
             $table->double('nominal')->default(0);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rincian_item_pencairan_anggarans')) {
+        Schema::create('rincian_item_pencairan_anggarans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
+            $table->unsignedBigInteger('id_anggaran')->nullable();
+            $table->double('jumlah_pengajuan')->default(0);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('pengajuan_anggaran_diambil')) {
+        Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
+            $table->double('jumlah_anggaran_yang_diambil')->default(0);
             $table->timestamps();
         });
     }

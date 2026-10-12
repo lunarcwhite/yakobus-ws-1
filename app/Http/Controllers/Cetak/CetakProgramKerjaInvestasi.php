@@ -20,7 +20,7 @@ class CetakProgramKerjaInvestasi extends Controller
     {
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();

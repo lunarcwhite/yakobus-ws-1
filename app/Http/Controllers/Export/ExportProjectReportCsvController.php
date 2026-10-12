@@ -38,7 +38,7 @@ class ExportProjectReportCsvController extends Controller
         $orgId = $request->query('id_organization');
 
         // Validasi Anti-IDOR: Non-admin tidak boleh sembarang query organisasi lain
-        if ($orgId && $user && ! $user->hasRole(['SUPER_ADMIN', 'PLH'])) {
+        if ($orgId && $user && ! $user->hasRole(['SUPER_ADMIN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             if (! in_array((int) $orgId, array_map('intval', $user->organizationIds()))) {
                 $orgId = $user->organizationId();
             }

@@ -665,7 +665,7 @@ class BudgetStat
         }
 
         $user = auth()->user();
-        if ($user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+        if ($user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $employeeId = $user->employee?->id;
             $filteredHonors = $filteredHonors->filter(function ($h) use ($employeeId) {
                 if (!$employeeId || !$h->programKerja) {
@@ -746,7 +746,7 @@ class BudgetStat
         $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
 
         $user = auth()->user();
-        if ($user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
+        if ($user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             return collect();
         }
 
@@ -997,7 +997,7 @@ class BudgetStat
             }
 
             $user = auth()->user();
-            $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']);
+            $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN']);
 
             if ($isPurePic) {
                 $employeeId = $user->employee?->id;
@@ -1023,7 +1023,7 @@ class BudgetStat
 
         // 2. Bina Prestasi & Pendalaman Materi per unit
         $user = auth()->user();
-        $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']);
+        $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN']);
 
         if (!$isPurePic && empty($filters['id_program_kerja'])) {
             $extraSources = [

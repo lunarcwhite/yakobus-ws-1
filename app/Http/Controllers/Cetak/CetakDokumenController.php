@@ -25,7 +25,7 @@ class CetakDokumenController extends Controller
             abort(401);
         }
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $userOrgIds = array_map('intval', $user->organizationIds());
             if (! in_array((int) $record->id_organization, $userOrgIds, true)) {
                 abort(403, 'Anda tidak memiliki akses ke dokumen anggaran ini.');
@@ -66,7 +66,7 @@ class CetakDokumenController extends Controller
             'pengajuanPencairanAnggaran.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja',
         ]);
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $pencairan = $record->pengajuanPencairanAnggaran;
             $orgId = $pencairan?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
                 ?? $pencairan?->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
@@ -130,7 +130,7 @@ class CetakDokumenController extends Controller
             'pengajuanPencairanAnggaran.rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
         ]);
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $pencairan = $record->pengajuanPencairanAnggaran;
             $orgId = $pencairan?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
                 ?? $pencairan?->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
@@ -234,7 +234,7 @@ class CetakDokumenController extends Controller
             'pengajuanPencairanAnggaran.rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran'
         ]);
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $userOrgIds = array_map('intval', $user->organizationIds());
             $hasAccess = $record->pengajuanPencairanAnggaran()
                 ->where(function ($q) use ($userOrgIds) {
@@ -278,7 +278,7 @@ class CetakDokumenController extends Controller
             'ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer',
         ]);
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $orgId = $record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
                 ?? $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
                 ?? $record->getOrganization()?->id;
@@ -317,7 +317,7 @@ class CetakDokumenController extends Controller
             'cashIns.transferCashIn',
         ]);
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $userOrgIds = array_map('intval', $user->organizationIds());
             $hasAccess = $record->cashIns()
                 ->where(function ($q) use ($userOrgIds) {
@@ -362,7 +362,7 @@ class CetakDokumenController extends Controller
             'buktiPenerimaan',
         ]);
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $orgId = $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
                 ?? $record->pengajuanPencairanAnggaran?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
                 ?? $record->pengajuanPencairanAnggaran?->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;
@@ -447,7 +447,7 @@ class CetakDokumenController extends Controller
             'defisits.transferDefisit',
         ]);
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $userOrgIds = array_map('intval', $user->organizationIds());
             $hasAccess = $record->defisits()
                 ->where(function ($q) use ($userOrgIds) {
@@ -492,7 +492,7 @@ class CetakDokumenController extends Controller
             'buktiPengeluaran',
         ]);
 
-        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN'])) {
+        if (! $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $orgId = $record->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
                 ?? $record->pengajuanPencairanAnggaran?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization
                 ?? $record->pengajuanPencairanAnggaran?->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization;

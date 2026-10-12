@@ -167,6 +167,9 @@ class ViewLpj extends ViewRecord
                     return 'heroicon-o-check-circle';
                 })
                 ->visible(function (?Model $record = null) {
+                    if (auth()->user()?->hasRole('PENGURUS_YAYASAN')) {
+                        return false;
+                    }
                     $record = $record ?? $this->getRecord();
                     if (!$record || $record->lpj_submitted_at === null) {
                         return true;
@@ -205,6 +208,9 @@ class ViewLpj extends ViewRecord
                 })
                 ->requiresConfirmation()
                 ->action(function (?Model $record = null) {
+                    if (auth()->user()?->hasRole('PENGURUS_YAYASAN')) {
+                        return;
+                    }
                     $record = $record ?? $this->getRecord();
                     if (!$record) {
                         return;
@@ -576,6 +582,30 @@ class ViewLpj extends ViewRecord
         ];
     }
 
+    public function viewDetailPelaksanaanAction(): Action
+    {
+        return Action::make('viewDetailPelaksanaan')
+            ->label('Lihat Data Detail')
+            ->icon('heroicon-m-eye')
+            ->color('primary')
+            ->button()
+            ->modalHeading('Rincian Detail Pelaksanaan Event')
+            ->modalWidth('7xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->modalContent(function (?Model $record = null, array $arguments = []) {
+                $targetRecord = $record ?? $this->getRecord();
+                $tab = $arguments['tab'] ?? 'peserta';
+                $data = \App\Utils\Event\PelaksanaanDetailHelper::getDetailData($targetRecord);
+
+                return view('filament.components.pelaksanaan-detail-modal', [
+                    'record' => $targetRecord,
+                    'initialTab' => $tab,
+                    'data' => $data,
+                ]);
+            });
+    }
+
     public function infolist(Schema $schema): Schema
     {
         return $schema
@@ -585,15 +615,15 @@ class ViewLpj extends ViewRecord
                     ->view('filament.components.lpj-submit-checklist')
                     ->columnSpanFull(),
                 Section::make('Event')
-                    ->heading(fn($record) => $record->tanggalPelaksanaanKegiatan->nama_kegiatan)
+                    ->heading(fn($record) => $record?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Event')
                     ->description(function ($record) {
                         $notices = [];
 
-                        if (\App\Utils\Event\OutputKunciHelper::hasDiscrepancy($record)) {
+                        if ($record && \App\Utils\Event\OutputKunciHelper::hasDiscrepancy($record)) {
                             $notices[] = '<span style="color: #0284c7; font-weight: 500;">ℹ️ Catatan: Terdapat penyesuaian Data Output Kunci dari perencanaan awal (bersifat informasi, tidak perlu diubah bila sudah sesuai pelaksanaan).</span>';
                         }
 
-                        if ($record->tanggal_selesai && $record->lpj_submitted_at === null) {
+                        if ($record?->tanggal_selesai && $record?->lpj_submitted_at === null) {
                             $tanggalSelesai = \Illuminate\Support\Carbon::parse($record->tanggal_selesai)->endOfDay();
                             if (now()->isAfter($tanggalSelesai->addDays(30))) {
                                 $notices[] = '<span style="color: #ef4444; font-weight: bold;">⚠️ Warning: Batas waktu submit LPJ (30 hari setelah event selesai) telah terlewati.</span>';
@@ -771,6 +801,9 @@ class ViewLpj extends ViewRecord
                     ->columnSpanFull(),
                 Section::make('Rekap Pelaksanaan')
                     ->collapsible()
+                    ->headerActions([
+                        $this->viewDetailPelaksanaanAction(),
+                    ])
                     ->schema([
                         Grid::make(2)
                             ->schema([

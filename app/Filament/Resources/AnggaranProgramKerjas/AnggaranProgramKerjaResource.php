@@ -49,6 +49,8 @@ class AnggaranProgramKerjaResource extends Resource
             'UNIT',
             'PIC',
             'PIC_EVENT',
+            'YAYASAN',
+            'PENGURUS_YAYASAN',
         ]);
     }
 

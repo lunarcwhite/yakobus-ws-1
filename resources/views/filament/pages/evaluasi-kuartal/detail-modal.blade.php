@@ -193,6 +193,15 @@
             border-collapse: collapse;
             font-size: 0.8rem;
             text-align: left;
+            counter-reset: rowNumber;
+        }
+
+        .eval-detail-table tbody tr {
+            counter-increment: rowNumber;
+        }
+
+        .eval-detail-table tbody tr td.row-num::before {
+            content: counter(rowNumber);
         }
 
         .eval-detail-table th {
@@ -233,6 +242,15 @@
         .badge-status.badge-danger { background: var(--em-danger-bg); color: var(--em-danger); }
         .badge-status.badge-info { background: var(--em-info-bg); color: var(--em-info); }
         .badge-status.badge-muted { background: rgba(100, 116, 139, 0.15); color: #64748b; }
+
+        .text-success { color: #16a34a; }
+        .text-warning { color: #d97706; }
+        .text-danger { color: #dc2626; }
+        .text-muted { color: #64748b; }
+        .dark .text-success { color: #4ade80; }
+        .dark .text-warning { color: #fbbf24; }
+        .dark .text-danger { color: #f87171; }
+        .dark .text-muted { color: #94a3b8; }
 
         .audit-reason-box {
             font-size: 0.75rem;
@@ -309,17 +327,18 @@
         <table class="eval-detail-table">
             <thead>
                 <tr>
-                    <th style="width: 3rem; text-align: center;">No</th>
+                    <th style="width: 2.75rem; text-align: center;">No</th>
                     @if($pillar === 'proposal')
                         <th>Nama Kegiatan & Project</th>
-                        <th style="width: 6rem;">Unit</th>
-                        <th style="width: 7.5rem;">Tgl Event</th>
+                        <th style="width: 5.5rem;">Unit</th>
+                        <th style="width: 7rem;">Tgl Event</th>
+                        <th style="width: 8rem; text-align: right;">Pagu Anggaran</th>
                         <th style="width: 9rem;">Tgl Submit Proposal</th>
-                        <th style="width: 7.5rem; text-align: center;">Selisih Hari</th>
+                        <th style="width: 8rem; text-align: center;">Status Selisih</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
                     @elseif($pillar === 'budget')
                         <th>Nama Kegiatan & Project</th>
-                        <th style="width: 6rem;">Unit</th>
+                        <th style="width: 5.5rem;">Unit</th>
                         <th style="width: 8rem; text-align: right;">Pagu Desain</th>
                         <th style="width: 8.5rem; text-align: right;">Pagu Perencanaan</th>
                         <th style="width: 8rem; text-align: right;">Selisih</th>
@@ -347,10 +366,12 @@
                 </tr>
             </thead>
             <tbody>
-                @php $rowNo = 1; @endphp
                 @forelse($items as $item)
-                    <tr x-show="currentTab === 'all' || currentTab === '{{ $item['type'] ?? '' }}'">
-                        <td style="text-align: center; color: var(--em-text-muted);">{{ $rowNo++ }}</td>
+                    <tr x-show="currentTab === 'all' || 
+                                currentTab === '{{ $item['type'] ?? '' }}' || 
+                                (currentTab === 'submitted' && {{ !empty($item['is_submitted']) ? 'true' : 'false' }}) ||
+                                (currentTab === 'budgeted' && {{ !empty($item['is_budgeted']) ? 'true' : 'false' }})">
+                        <td class="row-num" style="text-align: center; color: var(--em-text-muted);"></td>
 
                         @if($pillar === 'proposal')
                             <td>
@@ -360,8 +381,15 @@
                             </td>
                             <td><span class="badge-status badge-muted">{{ $item['unit'] }}</span></td>
                             <td>{{ $item['tgl_event'] }}</td>
+                            <td style="text-align: right; font-family: monospace; font-weight: 600;">
+                                {{ $item['pagu_info'] ?? '-' }}
+                            </td>
                             <td>{{ $item['tgl_submit'] }}</td>
-                            <td style="text-align: center; font-weight: 700;">{{ $item['diff_text'] }}</td>
+                            <td style="text-align: center; font-weight: 700;">
+                                <span class="{{ ($item['type'] === 'unsubmitted_budget' || $item['type'] === 'after_event') ? 'text-danger' : ($item['type'] === 'less_than_2_weeks' ? 'text-warning' : ($item['type'] === 'more_than_2_weeks' ? 'text-success' : 'text-muted')) }}">
+                                    {{ $item['diff_text'] }}
+                                </span>
+                            </td>
                             <td>
                                 <span class="badge-status badge-{{ $item['status_color'] }}">
                                     {{ $item['status_label'] }}
@@ -437,7 +465,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="eval-empty-state">
+                        <td colspan="8" class="eval-empty-state">
                             Tidak ada data rekaman pada periode ini.
                         </td>
                     </tr>
