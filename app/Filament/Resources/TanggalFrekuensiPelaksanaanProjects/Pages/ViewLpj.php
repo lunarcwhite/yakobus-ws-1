@@ -167,6 +167,9 @@ class ViewLpj extends ViewRecord
                     return 'heroicon-o-check-circle';
                 })
                 ->visible(function (?Model $record = null) {
+                    if (auth()->user()?->hasRole('PENGURUS_YAYASAN')) {
+                        return false;
+                    }
                     $record = $record ?? $this->getRecord();
                     if (!$record || $record->lpj_submitted_at === null) {
                         return true;
@@ -205,6 +208,9 @@ class ViewLpj extends ViewRecord
                 })
                 ->requiresConfirmation()
                 ->action(function (?Model $record = null) {
+                    if (auth()->user()?->hasRole('PENGURUS_YAYASAN')) {
+                        return;
+                    }
                     $record = $record ?? $this->getRecord();
                     if (!$record) {
                         return;

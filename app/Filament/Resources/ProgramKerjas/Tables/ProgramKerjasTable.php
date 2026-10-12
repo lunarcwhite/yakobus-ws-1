@@ -80,7 +80,7 @@ class ProgramKerjasTable
                         };
                     }),
                 OrganizationSelectFilter::make()
-                    ->visibleToRoles(['PLH', 'SUPER_ADMIN', 'PIC', 'KEUANGAN', 'YAYASAN', 'MANAJEMEN']),
+                    ->visibleToRoles(['PLH', 'SUPER_ADMIN', 'PIC', 'KEUANGAN', 'YAYASAN', 'MANAJEMEN', 'PENGURUS_YAYASAN']),
 
                 SelectFilter::make('id_kategori_program_kerja')
                     ->multiple()

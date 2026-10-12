@@ -49,7 +49,7 @@ class PengajuanPencairanAnggaranResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH']) ?? false;
+        return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN']) ?? false;
     }
 
     public static function getNavigationBadgeTooltip(): ?string

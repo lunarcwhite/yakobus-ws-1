@@ -60,6 +60,8 @@ class TanggalPelaksanaanKegiatanResource extends Resource
             'PLH',
             'KEPALA_UNIT',
             'UNIT',
+            'YAYASAN',
+            'PENGURUS_YAYASAN',
         ]) ?? false;
     }
 

@@ -36,7 +36,7 @@ class EvaluasiKuartalHelper
             return false;
         }
 
-        return $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']);
+        return $user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN']);
     }
 
     /**

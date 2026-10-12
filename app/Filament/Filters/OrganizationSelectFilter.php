@@ -69,6 +69,7 @@ class OrganizationSelectFilter extends SelectFilter
             'PLH',
             'KEUANGAN',
             'YAYASAN',
+            'PENGURUS_YAYASAN',
             'MANAJEMEN',
         ]) ?? false);
     }

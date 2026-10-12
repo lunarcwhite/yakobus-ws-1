@@ -28,7 +28,7 @@ class CetakProgramKerjaController extends Controller
     {
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
@@ -273,7 +273,7 @@ class CetakProgramKerjaController extends Controller
     {
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
@@ -418,7 +418,7 @@ class CetakProgramKerjaController extends Controller
         $user = Auth::user();
 
         // 1. Ambil data dropdown sesuai hak akses user
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangPerluDitampilkan()->pluck('nama_organization', 'id');
         } else {
             $organizations = Organization::yangPerluDitampilkan()
@@ -454,7 +454,7 @@ class CetakProgramKerjaController extends Controller
 
             if ($request->filled('id_organization')) {
                 $requestedOrg = (int) $request->id_organization;
-                if ($user->hasRole(['PLH', 'SUPER_ADMIN']) || in_array($requestedOrg, array_map('intval', $user->organizationIds()), true)) {
+                if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN']) || in_array($requestedOrg, array_map('intval', $user->organizationIds()), true)) {
                     $query->where('id_organization', $requestedOrg);
                 }
             }

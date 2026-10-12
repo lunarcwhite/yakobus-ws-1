@@ -57,7 +57,7 @@ class TahunPelajaran extends Model
         $canOverride = true;
 
         if ($user && method_exists($user, 'hasAnyRole') && Schema::hasTable('roles')) {
-            $managerialRoles = ['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'KEPALA_UNIT', 'UNIT', 'MANAJEMEN', 'PURCHASING'];
+            $managerialRoles = ['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN', 'KEPALA_UNIT', 'UNIT', 'MANAJEMEN', 'PURCHASING'];
             $restrictedRoles = ['PIC', 'PIC_EVENT', 'PIC_LINIMASA'];
 
             if ($user->hasAnyRole($managerialRoles)) {

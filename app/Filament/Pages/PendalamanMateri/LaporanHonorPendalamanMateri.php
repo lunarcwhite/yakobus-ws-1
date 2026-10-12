@@ -40,7 +40,7 @@ class LaporanHonorPendalamanMateri extends Page implements HasForms
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false;
+        return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN']) ?? false;
     }
 
     public function mount(): void

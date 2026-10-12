@@ -130,7 +130,7 @@
 
                     {{-- Role Chips --}}
                     <div class="admin-quick-grid">
-                        @foreach (['KEPALA_UNIT', 'UNIT', 'PLH', 'KEUANGAN', 'MANAJEMEN', 'YAYASAN', 'PURCHASING', 'PIC', 'PIC_EVENT'] as $sRole)
+                        @foreach (['KEPALA_UNIT', 'UNIT', 'PLH', 'KEUANGAN', 'MANAJEMEN', 'YAYASAN', 'PENGURUS_YAYASAN', 'PURCHASING', 'PIC', 'PIC_EVENT'] as $sRole)
                             <button type="button" wire:click="simulateRole('{{ $sRole }}')" class="btn-simulate-chip" title="Simulasi {{ \App\Models\User::getRoleLabel($sRole) }}">
                                 {{ \App\Models\User::getRoleLabel($sRole) }}
                             </button>

@@ -327,6 +327,7 @@ class User extends Authenticatable implements FilamentUser
             'KEUANGAN' => 'Keuangan',
             'PLH' => 'Executive Director',
             'YAYASAN' => 'Yayasan',
+            'PENGURUS_YAYASAN' => 'Pengurus Yayasan',
             'MANAJEMEN' => 'Manajemen',
             'PURCHASING' => 'Purchasing',
         ];

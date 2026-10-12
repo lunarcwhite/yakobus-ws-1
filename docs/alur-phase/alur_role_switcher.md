@@ -151,6 +151,7 @@ graph TD
 | :--- | :--- |
 | [`tests/Unit/Sso/RoleSwitcherContextTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Unit/Sso/RoleSwitcherContextTest.php) | Multi-role context switching, Super Admin simulation with organization scoping, Livewire rendering, quick user search, impersonation & stop impersonation flow, audit logging. |
 | [`tests/Feature/Security/PurchasingAccessControlTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/PurchasingAccessControlTest.php) | Scoping akses khusus role `PURCHASING` (GA1, GA2, dan proyek investasi) serta proteksi cetak purchasing. |
+| [`tests/Feature/Security/PengurusYayasanAccessTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/PengurusYayasanAccessTest.php) | Pengujian end-to-end akun, role `PENGURUS_YAYASAN`, visibilitas cross-unit, dan proteksi strict read-only. |
 | [`tests/Feature/Phases/ManajemenWorkflowTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Phases/ManajemenWorkflowTest.php) | Alur siklus hidup lengkap role `MANAJEMEN` tanpa linimasa dan bypass approval KU. |
 | [`tests/Feature/Security/ResourceAccessControlTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/ResourceAccessControlTest.php) | Validasi isolasi data unit dan pembatasan akses berbasis peran. |
 

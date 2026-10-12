@@ -82,6 +82,7 @@ class ViewPelaksanaan extends ViewRecord
                 ->label('Submit Pelaksanaan Event')
                 ->color('info')
                 ->icon('heroicon-o-check-circle')
+                ->visible(fn() => ! auth()->user()?->hasRole('PENGURUS_YAYASAN'))
                 ->disabled(function (Model $record) {
                     if ($record->pelaksanaan_submitted_at !== null) {
                         return true;
@@ -118,6 +119,10 @@ class ViewPelaksanaan extends ViewRecord
                 })
                 ->requiresConfirmation()
                 ->action(function (Model $record) {
+                    if (auth()->user()?->hasRole('PENGURUS_YAYASAN')) {
+                        return;
+                    }
+
                     $record->update([
                         'pelaksanaan_submitted_at' => now(),
                     ]);
@@ -171,6 +176,7 @@ class ViewPelaksanaan extends ViewRecord
                                     ->hintAction(
                                         Action::make('edit_lokasi')
                                             ->icon('heroicon-m-pencil-square')
+                                            ->visible(fn() => ! auth()->user()?->hasRole('PENGURUS_YAYASAN'))
                                             ->schema([
                                                 TextInput::make('lokasi_kegiatan')
                                                     ->required()
