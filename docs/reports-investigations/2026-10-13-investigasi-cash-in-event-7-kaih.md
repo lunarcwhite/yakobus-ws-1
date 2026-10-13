@@ -20,11 +20,12 @@
 
 Data Cash In tersebut **terbentuk 100% otomatis oleh sistem** saat **Bagian Keuangan (`THERESIA EMIYATI`)** melakukan persetujuan (*Approve*) terhadap Laporan Pertanggungjawaban (LPJ) kegiatan pada tanggal **19 September 2026 pukul 08:15:42 WIB**.
 
-### Ringkasan Data Finansial yang Diterbitkan Sistem:
-* **Cash In #26**: **Rp 192.000** (`sumber_pengembalian = 'lpj'`, No LPJ: `004/LPJ-TK/2627/IX/2026`)
-  * *Penyebab*: Sisa lebih dari kas yang ditarik fisik terhadap total belanja nota LPJ Agustus.
-* **Cash In #27**: **Rp 2.660.000** (`sumber_pengembalian = 'pencairan'`, No LPJ: `005/LPJ-TK/2627/IX/2026`)
-  * *Penyebab*: Alokasi dana pencairan tunai multi-bulan yang belum ditarik fisik saat LPJ Agustus disetujui.
+### Dua Data Cash In yang Diterbitkan Sistem:
+
+1. **Cash In #26**: **Rp 192.000** (`sumber_pengembalian = 'lpj'`, No LPJ: `004/LPJ-TK/2627/IX/2026`)
+   * *Penyebab*: Sisa lebih dari kas fisik yang telah diambil terhadap total nota belanja LPJ Agustus.
+2. **Cash In #27**: **Rp 2.660.000** (`sumber_pengembalian = 'pencairan'`, No LPJ: `005/LPJ-TK/2627/IX/2026`)
+   * *Penyebab*: Alokasi dana pencairan tunai multi-bulan yang belum diambil fisik saat LPJ Agustus disetujui.
 
 ---
 
@@ -111,36 +112,40 @@ Sesuai rancangan arsitektur pada dokumentasi produksi [`docs/alur-phase/5.pelapo
    ```
 2. Ketika Keuangan menyetujui modal konfirmasi, helper `LpjBudgetHelper::processSisaCashInOnApprove` (`app/Utils/Budget/LpjBudgetHelper.php`) dipanggil secara otomatis dan mengeksekusi `CashIn::create(...)`.
 
-### B. Rumus Kalkulasi Angka
-Perhitungan saldo riil saat tombol approve ditekan pada tanggal 19 September 2026:
+---
 
-#### 1. Komponen Pengeluaran Realisasi LPJ (Nota Belanja)
-* Nota 1 (ID `#339`): Rp 198.000 (*Tambahan diluar menu yaitu bumbu dan kerupuk*)
-* Nota 2 (ID `#340`): Rp 787.500
-* Nota 3 (ID `#341`): Rp 100.000
-* **Total Realisasi Belanja:** **Rp 1.085.500**
+### B. Rekonsiliasi Perhitungan Saldo (19 September 2026)
 
-#### 2. Komponen Pencairan Kas (Pengajuan Pencairan ID `#58`)
-* Total Plafon Pencairan Disetujui: **Rp 3.937.500**
-* Pengambilan Fisik Kas Tahap 1 (20 Agustus 2026): **Rp 1.277.500**
-* Sisa Pencairan Belum Diambil per 19 September 2026:
-  $$\text{Rp } 3.937.500 - \text{Rp } 1.277.500 = \mathbf{Rp\ 2.660.000}$$
+Berikut adalah rincian angka pembukuan saat tombol approve ditekan:
 
-#### 3. Hasil Evaluasi Sistem Saat Approval
-* **Sisa Budget LPJ (Kelebihan Uang Kas yang Sudah Diambil):**
-  $$\text{Rp } 1.277.500 - \text{Rp } 1.085.500 = \mathbf{Rp\ 192.000} \implies \text{Cash In \#26}$$
-* **Sisa Pencairan Belum Diambil Fisik:**
-  $$\text{Rp } 3.937.500 - \text{Rp } 1.277.500 = \mathbf{Rp\ 2.660.000} \implies \text{Cash In \#27}$$
+| Indikator Finansial | Rincian Transaksi | Nilai (Rp) | Keterangan |
+|---|---|:---:|---|
+| **Total Plafon Pencairan** | Pengajuan Pencairan ID `#58` | **3.937.500** | Diajukan untuk Makan Bersama bln 8, 9, 10 |
+| **Penarikan Kas Fisik Tahap 1** | Diambil PIC pada 20 Ags 2026 | **1.277.500** | Kas fisik yang dipegang PIC |
+| **Realisasi Belanja LPJ** | Total 3 Nota Belanja Agustus | **1.085.500** | Nota #339 (198rb), #340 (787.5rb), #341 (100rb) |
+
+#### Hasil Evaluasi Formula Otomatis Sistem:
+
+1. **Sisa Budget LPJ (Kelebihan Uang Kas di Tangan PIC):**
+   * Formula: `Kas Diambil Fisik (Rp 1.277.500) - Realisasi Belanja (Rp 1.085.500)`
+   * Hasil: **Rp 192.000**
+   * Status: Diterbitkan otomatis sebagai **Cash In #26**
+
+2. **Sisa Pencairan Belum Diambil Fisik:**
+   * Formula: `Total Pencairan Disetujui (Rp 3.937.500) - Kas Diambil Fisik (Rp 1.277.500)`
+   * Hasil: **Rp 2.660.000**
+   * Status: Diterbitkan otomatis sebagai **Cash In #27**
+
+---
 
 ### C. Analisis Kesenjangan Proses Bisnis (*Business Logic Gap*)
 
 > [!WARNING]
 > **Pencairan Multi-Bulan vs Siklus LPJ Bulanan:**
-> * Kegiatan *7KAIH* merupakan program berulang bulanan (*Multi-Tanggal/Bulanan*), sehingga LPJ wajib dibuat per bulan.
-> * Pengajuan pencairan dana kas (Pencairan `#58`) dibuat **menggabungkan 3 bulan sekaligus (Agustus, September, Oktober)** dalam 1 pengajuan.
-> * Ketika LPJ bulan Agustus diselesaikan, sisa dana Rp 2.660.000 sebenarnya **bukan sisa anggaran yang harus dikembalikan ke yayasan**, melainkan jatah belanja bulan September dan Oktober yang belum ditarik fisik.
-> * Karena toggle modal Keuangan bernilai *default true*, sistem menganggap sisa dana tersebut hangus dan mengembalikannya ke kas yayasan sebagai *Cash In*.
-> * Terbukti pada tanggal **25 September 2026**, Keuangan tetap mencatat penarikan kas tahap kedua sebesar **Rp 1.260.000** di menu *Pengambilan Dana*.
+> 1. **Karakteristik Rutin Bulanan**: Kegiatan *7KAIH* merupakan program rutin bulanan (*Multi-Tanggal/Bulanan*), sehingga kewajiban LPJ diselesaikan per masing-masing bulan.
+> 2. **Pencairan Digabung 3 Bulan**: Pengajuan kas `#58` diajukan sekaligus untuk 3 bulan (Agustus, September, Oktober) dalam satu transaksi.
+> 3. **Salah Persepsi Sistem**: Saat LPJ bulan pertama (Agustus) diselesaikan, sistem mengasumsikan seluruh rangkaian kegiatan telah selesai, sehingga dana jatah September & Oktober yang belum diambil (**Rp 2.660.000**) otomatis dianggap sisa yang harus dikembalikan ke yayasan (Cash In).
+> 4. **Fakta Lapangan**: Dana tersebut sebenarnya bukan sisa hangus. Terbukti pada tanggal **25 September 2026**, Keuangan tetap mencatat penarikan fisik kas tahap kedua sebesar **Rp 1.260.000** di menu *Pengambilan Dana*.
 
 ---
 
