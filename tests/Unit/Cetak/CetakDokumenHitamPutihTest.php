@@ -95,4 +95,21 @@ class CetakDokumenHitamPutihTest extends TestCase
             $this->assertStringContainsString("['hal-1', 'hal-2', 'hal-3']", $content);
         }
     }
+
+    public function test_lpj_table_margins_have_no_gaps(): void
+    {
+        $lpjFile = resource_path('views/pdf/lpj.blade.php');
+        $this->assertFileExists($lpjFile);
+        $lpjContent = file_get_contents($lpjFile);
+
+        // Pastikan margin-bottom tidak menggunakan margin 15px pada tabel informasi dan realisasi budget agar menyatu tanpa celah
+        $this->assertMatchesRegularExpression('/\.info-table\s*\{[^}]*margin-bottom:\s*-1px;/', $lpjContent);
+        $this->assertMatchesRegularExpression('/\.budget-table\s*\{[^}]*margin-bottom:\s*-1px;/', $lpjContent);
+
+        // Pastikan stamp 'Dicetak pada' dipindahkan ke header-right dan tidak menyebabkan halaman kedua terpisah
+        $this->assertStringContainsString('Dicetak pada:', $lpjContent);
+        $this->assertStringNotContainsString('class="footer-note"', $lpjContent);
+    }
 }
+
+
