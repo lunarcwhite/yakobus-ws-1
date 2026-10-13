@@ -98,8 +98,8 @@ Spesifikasi kontrak dan integrasi dengan Portal SSO Terpusat:
 ### F. Laporan Audit & Investigasi Data (`docs/reports-investigations/`)
 Arsip forensik anomali data transaksi, audit saldo finansial, dan klarifikasi investigasi sistem:
 
-- 📋 **[README.md](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/reports-investigations/README.md)**: Panduan tata kelola, format standar, dan indeks laporan audit.
-- 🔍 **[2026-10-13-investigasi-cash-in-event-7-kaih.md](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/reports-investigations/2026-10-13-investigasi-cash-in-event-7-kaih.md)**: Analisa forensik terbentuknya data Cash In otomatis pada event 7KAIH (Unit TK).
+- 📋 **[README.md](reports-investigations/README.md)**: Panduan tata kelola, format standar, dan indeks laporan audit.
+- 🔍 **[2026-10-13-investigasi-cash-in-event-7-kaih.md](reports-investigations/2026-10-13-investigasi-cash-in-event-7-kaih.md)**: Analisa forensik terbentuknya data Cash In otomatis pada event 7KAIH (Unit TK).
 
 ---
 
