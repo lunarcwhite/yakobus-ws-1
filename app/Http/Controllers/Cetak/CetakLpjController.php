@@ -146,7 +146,8 @@ class CetakLpjController extends Controller
 
         $pdf->setPaper('a4', 'landscape');
 
-        $filename = 'LPJ-Event-' . str_replace(' ', '-', $record->tanggalPelaksanaanKegiatan->nama_kegiatan ?? $id) . '.pdf';
+        $eventName = $record->tanggalPelaksanaanKegiatan->nama_kegiatan ?? $id;
+        $filename = 'LPJ-Event-' . str_replace([' ', '/', '\\'], '-', $eventName) . '.pdf';
 
         return $pdf->stream($filename);
     }

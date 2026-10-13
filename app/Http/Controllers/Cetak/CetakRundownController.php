@@ -28,7 +28,7 @@ class CetakRundownController extends Controller
 
         $pdf->setPaper('a4', 'portrait');
 
-        $filename = 'Rundown-Event-' . str_replace(' ', '-', $record->nama_event ?? $id) . '.pdf';
+        $filename = 'Rundown-Event-' . str_replace([' ', '/', '\\'], '-', $record->nama_event ?? $id) . '.pdf';
 
         return $pdf->stream($filename);
     }

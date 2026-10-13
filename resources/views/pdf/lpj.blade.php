@@ -6,11 +6,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title }}</title>
     <style>
+        @page {
+            size: a4 landscape;
+            margin: 15px 20px;
+        }
+
         body {
             font-family: 'Helvetica', 'Arial', sans-serif;
-            font-size: 10px;
+            font-size: 9.5px;
             color: #000;
-            line-height: 1.3;
+            line-height: 1.25;
             margin: 0;
             padding: 0;
         }
@@ -18,12 +23,12 @@
         .header-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 10px;
+            margin-bottom: 6px;
         }
 
         .header-table td {
             border: 1px solid #000;
-            padding: 6px 10px;
+            padding: 5px 8px;
             vertical-align: middle;
         }
 
@@ -47,8 +52,9 @@
 
         .info-table td {
             border: 1px solid #000;
-            padding: 4px 6px;
+            padding: 3px 5px;
             vertical-align: top;
+            font-size: 9px;
         }
 
         .info-label {
@@ -65,10 +71,10 @@
             border: 1px solid #000;
             text-align: center;
             font-weight: bold;
-            padding: 6px;
+            padding: 4px;
             background-color: #ffffff;
             letter-spacing: 1px;
-            font-size: 11px;
+            font-size: 10px;
             margin-bottom: -1px;
             text-transform: uppercase;
         }
@@ -82,8 +88,8 @@
         .budget-table th,
         .budget-table td {
             border: 1px solid #000;
-            padding: 4px;
-            font-size: 9px;
+            padding: 3px 4px;
+            font-size: 8.5px;
         }
 
         .budget-table th {
@@ -108,7 +114,7 @@
         .summary-wrapper {
             width: 100%;
             margin-top: 0;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
         }
 
         .summary-table {
@@ -120,8 +126,8 @@
 
         .summary-table td {
             border: 1px solid #000;
-            padding: 4px 6px;
-            font-size: 9px;
+            padding: 3px 5px;
+            font-size: 8.5px;
         }
 
         .summary-label {
@@ -136,16 +142,16 @@
         }
 
         .date-section {
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: bold;
-            margin-bottom: 5px;
+            margin-bottom: 4px;
             text-transform: uppercase;
         }
 
         .signature-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 5px;
+            margin-top: 4px;
         }
 
         .signature-table td {
@@ -153,9 +159,9 @@
             width: 33.33%;
             text-align: center;
             vertical-align: bottom;
-            height: 90px;
-            padding-bottom: 6px;
-            font-size: 9px;
+            height: 80px;
+            padding-bottom: 5px;
+            font-size: 8.5px;
         }
 
         .signature-title {
@@ -163,20 +169,13 @@
             height: auto !important;
             font-weight: bold;
             text-transform: uppercase;
-            padding: 4px;
+            padding: 3px;
         }
 
         .signature-name {
             font-weight: bold;
             text-decoration: underline;
             text-transform: uppercase;
-        }
-
-        .footer-note {
-            font-size: 8px;
-            color: #000;
-            margin-top: 15px;
-            text-align: right;
         }
     </style>
 </head>
