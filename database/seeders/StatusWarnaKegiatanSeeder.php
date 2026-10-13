@@ -15,6 +15,7 @@ class StatusWarnaKegiatanSeeder extends Seeder
         $statuses = [
             [
                 'status' => 'MERAH - Blocking',
+                'kode_hex' => '#F4CCCC',
                 'makna' => 'Kegiatan benar-benar memblokir atau menggantikan JP kelas/jenjang.',
                 'masuk_grid' => 'Ya',
                 'dihitung_sebagai_hari_terdampak' => 'Ya',
@@ -23,6 +24,7 @@ class StatusWarnaKegiatanSeeder extends Seeder
             ],
             [
                 'status' => 'BIRU - Routine / Embedded / Academic Replacement',
+                'kode_hex' => '#D9EAF7',
                 'makna' => 'Kegiatan memang terjadi di jam belajar, tetapi merupakan agenda rutin atau pengganti pembelajaran yang sah.',
                 'masuk_grid' => 'Ya',
                 'dihitung_sebagai_hari_terdampak' => 'Tidak sebagai alarm merah',
@@ -31,6 +33,7 @@ class StatusWarnaKegiatanSeeder extends Seeder
             ],
             [
                 'status' => 'KUNING - Perlu Detail',
+                'kode_hex' => '#FFF2CC',
                 'makna' => 'Ada potensi benturan, tetapi peserta/kelas/sesi aktual belum cukup spesifik.',
                 'masuk_grid' => 'Ya, sebagai warning',
                 'dihitung_sebagai_hari_terdampak' => 'Belum',
@@ -39,6 +42,7 @@ class StatusWarnaKegiatanSeeder extends Seeder
             ],
             [
                 'status' => 'ABU-ABU - False Conflict',
+                'kode_hex' => '#E7E6E6',
                 'makna' => 'Secara data overlap, tetapi tidak memblokir seluruh kelas.',
                 'masuk_grid' => 'Tidak di grid utama',
                 'dihitung_sebagai_hari_terdampak' => 'Tidak',

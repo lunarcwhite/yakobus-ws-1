@@ -10,6 +10,7 @@ class StatusWarnaKegiatan extends Model
 
     protected $fillable = [
         'status',
+        'kode_hex',
         'makna',
         'masuk_grid',
         'dihitung_sebagai_hari_terdampak',

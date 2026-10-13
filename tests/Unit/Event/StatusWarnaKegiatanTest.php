@@ -21,6 +21,9 @@ class StatusWarnaKegiatanTest extends TestCase
         $migrationStatus = require database_path('migrations/2026_10_13_140000_create_status_warna_kegiatans_table.php');
         $migrationStatus->up();
 
+        $migrationHex = require database_path('migrations/2026_10_13_160000_add_kode_hex_to_status_warna_kegiatans_table.php');
+        $migrationHex->up();
+
         Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
             $table->id();
             $table->string('nama_kegiatan')->nullable();
@@ -44,6 +47,7 @@ class StatusWarnaKegiatanTest extends TestCase
         $this->assertTrue(Schema::hasColumns('status_warna_kegiatans', [
             'id',
             'status',
+            'kode_hex',
             'makna',
             'masuk_grid',
             'dihitung_sebagai_hari_terdampak',
@@ -58,6 +62,7 @@ class StatusWarnaKegiatanTest extends TestCase
     {
         $data = [
             'status' => 'Merah',
+            'kode_hex' => '#F4CCCC',
             'makna' => 'Libur Nasional / Cuti Bersama',
             'masuk_grid' => 'Ya',
             'dihitung_sebagai_hari_terdampak' => 'Tidak',
@@ -71,6 +76,7 @@ class StatusWarnaKegiatanTest extends TestCase
         $this->assertDatabaseHas('status_warna_kegiatans', [
             'id' => $statusWarna->id,
             'status' => 'Merah',
+            'kode_hex' => '#F4CCCC',
             'makna' => 'Libur Nasional / Cuti Bersama',
             'masuk_grid' => 'Ya',
             'dihitung_sebagai_hari_terdampak' => 'Tidak',
@@ -80,6 +86,7 @@ class StatusWarnaKegiatanTest extends TestCase
 
         $found = StatusWarnaKegiatan::find($statusWarna->id);
         $this->assertEquals('Merah', $found->status);
+        $this->assertEquals('#F4CCCC', $found->kode_hex);
         $this->assertEquals('Libur Nasional / Cuti Bersama', $found->makna);
         $this->assertEquals('Ya', $found->masuk_grid);
         $this->assertEquals('Tidak', $found->dihitung_sebagai_hari_terdampak);
@@ -92,6 +99,7 @@ class StatusWarnaKegiatanTest extends TestCase
         $model = new StatusWarnaKegiatan();
         $expectedFillable = [
             'status',
+            'kode_hex',
             'makna',
             'masuk_grid',
             'dihitung_sebagai_hari_terdampak',
@@ -111,6 +119,7 @@ class StatusWarnaKegiatanTest extends TestCase
 
         $this->assertDatabaseHas('status_warna_kegiatans', [
             'status' => 'MERAH - Blocking',
+            'kode_hex' => '#F4CCCC',
             'makna' => 'Kegiatan benar-benar memblokir atau menggantikan JP kelas/jenjang.',
             'masuk_grid' => 'Ya',
             'dihitung_sebagai_hari_terdampak' => 'Ya',
@@ -120,6 +129,7 @@ class StatusWarnaKegiatanTest extends TestCase
 
         $this->assertDatabaseHas('status_warna_kegiatans', [
             'status' => 'BIRU - Routine / Embedded / Academic Replacement',
+            'kode_hex' => '#D9EAF7',
             'makna' => 'Kegiatan memang terjadi di jam belajar, tetapi merupakan agenda rutin atau pengganti pembelajaran yang sah.',
             'masuk_grid' => 'Ya',
             'dihitung_sebagai_hari_terdampak' => 'Tidak sebagai alarm merah',
@@ -129,6 +139,7 @@ class StatusWarnaKegiatanTest extends TestCase
 
         $this->assertDatabaseHas('status_warna_kegiatans', [
             'status' => 'KUNING - Perlu Detail',
+            'kode_hex' => '#FFF2CC',
             'makna' => 'Ada potensi benturan, tetapi peserta/kelas/sesi aktual belum cukup spesifik.',
             'masuk_grid' => 'Ya, sebagai warning',
             'dihitung_sebagai_hari_terdampak' => 'Belum',
@@ -138,6 +149,7 @@ class StatusWarnaKegiatanTest extends TestCase
 
         $this->assertDatabaseHas('status_warna_kegiatans', [
             'status' => 'ABU-ABU - False Conflict',
+            'kode_hex' => '#E7E6E6',
             'makna' => 'Secara data overlap, tetapi tidak memblokir seluruh kelas.',
             'masuk_grid' => 'Tidak di grid utama',
             'dihitung_sebagai_hari_terdampak' => 'Tidak',
@@ -155,6 +167,7 @@ class StatusWarnaKegiatanTest extends TestCase
 
         $statusWarna = StatusWarnaKegiatan::create([
             'status' => 'MERAH - Blocking',
+            'kode_hex' => '#F4CCCC',
             'makna' => 'Kegiatan benar-benar memblokir atau menggantikan JP kelas/jenjang.',
             'masuk_grid' => 'Ya',
             'dihitung_sebagai_hari_terdampak' => 'Ya',
@@ -168,6 +181,7 @@ class StatusWarnaKegiatanTest extends TestCase
         $this->assertNotNull($kegiatan->statusWarnaKegiatan);
         $this->assertEquals($statusWarna->id, $kegiatan->statusWarnaKegiatan->id);
         $this->assertEquals('MERAH - Blocking', $kegiatan->statusWarnaKegiatan->status);
+        $this->assertEquals('#F4CCCC', $kegiatan->statusWarnaKegiatan->kode_hex);
 
         $this->assertTrue($statusWarna->tanggalPelaksanaanKegiatan->contains($kegiatan));
     }
@@ -178,6 +192,11 @@ class StatusWarnaKegiatanTest extends TestCase
         $migrationFk->down();
 
         $this->assertFalse(Schema::hasColumn('tanggal_pelaksanaan_kegiatan', 'id_status_warna_kegiatan'));
+
+        $migrationHex = require database_path('migrations/2026_10_13_160000_add_kode_hex_to_status_warna_kegiatans_table.php');
+        $migrationHex->down();
+
+        $this->assertFalse(Schema::hasColumn('status_warna_kegiatans', 'kode_hex'));
 
         $migrationStatus = require database_path('migrations/2026_10_13_140000_create_status_warna_kegiatans_table.php');
         $migrationStatus->down();
