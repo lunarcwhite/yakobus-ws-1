@@ -37,6 +37,19 @@ class UtilityController extends Controller
         ]);
     }
 
+    public function downloadStatusWarnaKegiatanExcel()
+    {
+        $path = public_path('excel/sample_status_warna_kegiatan.xlsx');
+
+        if (! file_exists($path)) {
+            abort(404, 'File not found.');
+        }
+
+        return Response::download($path, 'sample_status_warna_kegiatan.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
     public function goToPenjadwalan()
     {
         $user = auth()->user();
