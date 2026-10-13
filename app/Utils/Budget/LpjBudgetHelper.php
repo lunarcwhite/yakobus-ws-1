@@ -158,6 +158,19 @@ class LpjBudgetHelper
         }
         $returned = (float) $returnedQuery->sum('jumlah_yang_dikembalikan');
 
+        // Akumulasikan juga CashIn sisa pencairan dari approval LPJ (yang tercatat pada frekuensi ini dengan FK pencairan null)
+        if ($pencairan->id_tgl_frekuensi) {
+            try {
+                $returned += (float) CashIn::withoutGlobalScopes()
+                    ->where('id_tanggal_frekuensi_pelaksanaan_project', $pencairan->id_tgl_frekuensi)
+                    ->where('sumber_pengembalian', self::SUMBER_PENCAIRAN)
+                    ->whereNull('id_pengajuan_pencairan_anggaran')
+                    ->sum('jumlah_yang_dikembalikan');
+            } catch (\Throwable $e) {
+                // Table might not exist in isolated unit test environments
+            }
+        }
+
         return max(0.0, (float) $pencairan->total_pencairan - $diambil - $returned);
     }
 

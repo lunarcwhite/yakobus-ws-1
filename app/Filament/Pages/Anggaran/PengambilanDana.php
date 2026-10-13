@@ -63,7 +63,7 @@ class PengambilanDana extends Page implements HasTable
     {
         // sisa = total_pencairan − Σ diambil PIC − Σ CashIn pengembalian pencairan
         $diambilSql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
-        $returnedSql = "(SELECT COALESCE(SUM(jumlah_yang_dikembalikan), 0) FROM cash_ins WHERE cash_ins.sumber_pengembalian = 'pencairan' AND cash_ins.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)";
+        $returnedSql = "(SELECT COALESCE(SUM(jumlah_yang_dikembalikan), 0) FROM cash_ins WHERE cash_ins.sumber_pengembalian = 'pencairan' AND (cash_ins.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id OR (cash_ins.id_pengajuan_pencairan_anggaran IS NULL AND cash_ins.id_tanggal_frekuensi_pelaksanaan_project = pengajuan_pencairan_anggarans.id_tgl_frekuensi)))";
         $sisaSql = "pengajuan_pencairan_anggarans.total_pencairan - ({$diambilSql} + {$returnedSql})";
 
         return [
@@ -95,7 +95,7 @@ class PengambilanDana extends Page implements HasTable
             ->where('pengajuan_pencairan_anggarans.status_approval', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
 
         $diambilSql = '(SELECT COALESCE(SUM(jumlah_anggaran_yang_diambil), 0) FROM pengajuan_anggaran_diambil WHERE pengajuan_anggaran_diambil.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)';
-        $returnedSql = "(SELECT COALESCE(SUM(jumlah_yang_dikembalikan), 0) FROM cash_ins WHERE cash_ins.sumber_pengembalian = 'pencairan' AND cash_ins.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id)";
+        $returnedSql = "(SELECT COALESCE(SUM(jumlah_yang_dikembalikan), 0) FROM cash_ins WHERE cash_ins.sumber_pengembalian = 'pencairan' AND (cash_ins.id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id OR (cash_ins.id_pengajuan_pencairan_anggaran IS NULL AND cash_ins.id_tanggal_frekuensi_pelaksanaan_project = pengajuan_pencairan_anggarans.id_tgl_frekuensi)))";
         $sisaSql = "pengajuan_pencairan_anggarans.total_pencairan - ({$diambilSql} + {$returnedSql})";
 
         match ($this->activeTab) {
@@ -164,6 +164,17 @@ class PengambilanDana extends Page implements HasTable
                     ->sortable(),
                 TextColumn::make('pengembalian_cash_ins_sum_jumlah_yang_dikembalikan')
                     ->label('Dikembalikan')
+                    ->state(function ($record) {
+                        $returned = (float) ($record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0);
+                        if ($record->id_tgl_frekuensi) {
+                            $returned += (float) \App\Models\CashIn::withoutGlobalScopes()
+                                ->where('id_tanggal_frekuensi_pelaksanaan_project', $record->id_tgl_frekuensi)
+                                ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN)
+                                ->whereNull('id_pengajuan_pencairan_anggaran')
+                                ->sum('jumlah_yang_dikembalikan');
+                        }
+                        return $returned;
+                    })
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->placeholder('Rp 0')
@@ -171,8 +182,15 @@ class PengambilanDana extends Page implements HasTable
                 TextColumn::make('sisa_anggaran')
                     ->label('Sisa')
                     ->state(function ($record) {
-                        $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
-                        $returned = $record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0;
+                        $taken = (float) ($record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0);
+                        $returned = (float) ($record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0);
+                        if ($record->id_tgl_frekuensi) {
+                            $returned += (float) \App\Models\CashIn::withoutGlobalScopes()
+                                ->where('id_tanggal_frekuensi_pelaksanaan_project', $record->id_tgl_frekuensi)
+                                ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN)
+                                ->whereNull('id_pengajuan_pencairan_anggaran')
+                                ->sum('jumlah_yang_dikembalikan');
+                        }
                         return $record->total_pencairan - $taken - $returned;
                     })
                     ->money('IDR', locale: 'id')
@@ -182,8 +200,15 @@ class PengambilanDana extends Page implements HasTable
                 TextColumn::make('status_pengambilan')
                     ->label('Status')
                     ->state(function ($record) {
-                        $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
-                        $returned = $record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0;
+                        $taken = (float) ($record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0);
+                        $returned = (float) ($record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0);
+                        if ($record->id_tgl_frekuensi) {
+                            $returned += (float) \App\Models\CashIn::withoutGlobalScopes()
+                                ->where('id_tanggal_frekuensi_pelaksanaan_project', $record->id_tgl_frekuensi)
+                                ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN)
+                                ->whereNull('id_pengajuan_pencairan_anggaran')
+                                ->sum('jumlah_yang_dikembalikan');
+                        }
                         $sisa = $record->total_pencairan - $taken - $returned;
                         if ($taken == 0 && $returned == 0) {
                             return 'Belum Diambil';
@@ -231,9 +256,7 @@ class PengambilanDana extends Page implements HasTable
                         if (!auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN'])) {
                             return false;
                         }
-                        $taken = $record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0;
-                        $returned = $record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0;
-                        return $record->total_pencairan - $taken - $returned > 0;
+                        return LpjBudgetHelper::calculateSisaPencairanBelumDiambilPerPencairan($record) > 0;
                     })
                     ->schema(function (PengajuanPencairanAnggaran $record) {
                         $sisa = LpjBudgetHelper::calculateSisaPencairanBelumDiambilPerPencairan($record);
