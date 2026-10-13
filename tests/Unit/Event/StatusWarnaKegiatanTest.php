@@ -3,7 +3,9 @@
 namespace Tests\Unit\Event;
 
 use App\Models\StatusWarnaKegiatan;
+use App\Models\TanggalPelaksanaanKegiatan;
 use Database\Seeders\StatusWarnaKegiatanSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -13,14 +15,25 @@ class StatusWarnaKegiatanTest extends TestCase
     {
         parent::setUp();
 
+        Schema::dropIfExists('tanggal_pelaksanaan_kegiatan');
         Schema::dropIfExists('status_warna_kegiatans');
 
-        $migration = require database_path('migrations/2026_10_13_140000_create_status_warna_kegiatans_table.php');
-        $migration->up();
+        $migrationStatus = require database_path('migrations/2026_10_13_140000_create_status_warna_kegiatans_table.php');
+        $migrationStatus->up();
+
+        Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_kegiatan')->nullable();
+            $table->timestamps();
+        });
+
+        $migrationFk = require database_path('migrations/2026_10_13_150000_add_id_status_warna_kegiatan_to_tanggal_pelaksanaan_kegiatan_table.php');
+        $migrationFk->up();
     }
 
     protected function tearDown(): void
     {
+        Schema::dropIfExists('tanggal_pelaksanaan_kegiatan');
         Schema::dropIfExists('status_warna_kegiatans');
         parent::tearDown();
     }
@@ -133,10 +146,41 @@ class StatusWarnaKegiatanTest extends TestCase
         ]);
     }
 
-    public function test_migration_down_drops_table(): void
+    public function test_tanggal_pelaksanaan_kegiatan_foreign_key_and_relation(): void
     {
-        $migration = require database_path('migrations/2026_10_13_140000_create_status_warna_kegiatans_table.php');
-        $migration->down();
+        $this->assertTrue(Schema::hasColumn('tanggal_pelaksanaan_kegiatan', 'id_status_warna_kegiatan'));
+
+        $tglModel = new TanggalPelaksanaanKegiatan();
+        $this->assertContains('id_status_warna_kegiatan', $tglModel->getFillable());
+
+        $statusWarna = StatusWarnaKegiatan::create([
+            'status' => 'MERAH - Blocking',
+            'makna' => 'Kegiatan benar-benar memblokir atau menggantikan JP kelas/jenjang.',
+            'masuk_grid' => 'Ya',
+            'dihitung_sebagai_hari_terdampak' => 'Ya',
+        ]);
+
+        $kegiatan = TanggalPelaksanaanKegiatan::withoutGlobalScopes()->create([
+            'nama_kegiatan' => 'Field Trip Siswa',
+            'id_status_warna_kegiatan' => $statusWarna->id,
+        ]);
+
+        $this->assertNotNull($kegiatan->statusWarnaKegiatan);
+        $this->assertEquals($statusWarna->id, $kegiatan->statusWarnaKegiatan->id);
+        $this->assertEquals('MERAH - Blocking', $kegiatan->statusWarnaKegiatan->status);
+
+        $this->assertTrue($statusWarna->tanggalPelaksanaanKegiatan->contains($kegiatan));
+    }
+
+    public function test_migration_down_drops_foreign_and_table(): void
+    {
+        $migrationFk = require database_path('migrations/2026_10_13_150000_add_id_status_warna_kegiatan_to_tanggal_pelaksanaan_kegiatan_table.php');
+        $migrationFk->down();
+
+        $this->assertFalse(Schema::hasColumn('tanggal_pelaksanaan_kegiatan', 'id_status_warna_kegiatan'));
+
+        $migrationStatus = require database_path('migrations/2026_10_13_140000_create_status_warna_kegiatans_table.php');
+        $migrationStatus->down();
 
         $this->assertFalse(Schema::hasTable('status_warna_kegiatans'));
     }

@@ -16,4 +16,9 @@ class StatusWarnaKegiatan extends Model
         'contoh',
         'cara_baca',
     ];
+
+    public function tanggalPelaksanaanKegiatan()
+    {
+        return $this->hasMany(TanggalPelaksanaanKegiatan::class, 'id_status_warna_kegiatan', 'id');
+    }
 }
