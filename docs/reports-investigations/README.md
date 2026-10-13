@@ -1,0 +1,48 @@
+# Direktori Laporan & Investigasi Data (Reports & Investigations)
+
+Direktori `docs/reports-investigations/` berfungsi sebagai arsip terstruktur untuk menampung seluruh hasil audit data, investigasi anomali transaksi finansial/operasional, serta analisis forensik log aktivitas pada sistem **Yakobus Workspace 1 (WS-1)**.
+
+---
+
+## 1. Tujuan Direktori
+
+1. **Dokumentasi Transparansi & Forensik**: Mencatat investigasi terhadap keluhan pengguna (*user inquiries*), perbedaan saldo finansial (anggaran, pencairan, realisasi, Cash In, Defisit), atau anomali status siklus 5 fase.
+2. **Klarifikasi Berbasis Bukti**: Menghubungkan temuan dengan data faktual database (`database tables`), jejak audit pengguna (`activity_logs`), dan logika kode (*business logic helpers*).
+3. **Rujukan & Pembelajaran Tim**: Menjadi acuan bagi tim pengembang (*developer*), tim *support*, bagian Keuangan, maupun pimpinan unit saat terjadi pertanyaan serupa di masa mendatang.
+
+---
+
+## 2. Standar Penamaan File
+
+Setiap dokumen investigasi wajib menggunakan format penamaan standar berbasis tanggal:
+
+```
+YYYY-MM-DD-investigasi-[topik-atau-kasus].md
+```
+
+**Contoh:**
+- `2026-10-13-investigasi-cash-in-event-7-kaih.md`
+- `2026-11-05-investigasi-selisih-plafon-unit-sd.md`
+- `2026-12-01-investigasi-duplikasi-pencairan-transfer.md`
+
+---
+
+## 3. Struktur Standar Dokumen Investigasi
+
+Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen (*human-readable*) sekaligus akurat secara teknis:
+
+1. **Metadata Laporan**: Tanggal audit, pelapor/inquiry, status temuan, referensi modul terkait.
+2. **Ringkasan Eksekutif (*Executive Summary*)**: Inti temuan, kesimpulan singkat, dan jawaban langsung atas pertanyaan pengguna.
+3. **Identifikasi Entitas & Objek Audit**: Rincian program kerja, unit organisasi, kode transaksi, dan record terkait.
+4. **Kronologi & Forensik Log Aktivitas (*Timeline & Audit Trail*)**: Urutan kejadian berbasis timestamp, pelaku (*causer*), dan perubahan state.
+5. **Analisis Akar Masalah (*Root Cause Analysis*)**: Bedah formula perhitungan, kode sistem, dan pemicu transaksi.
+6. **Peta Navigasi Menu Sistem**: Lokasi menu di antarmuka Filament untuk verifikasi oleh pengguna/admin.
+7. **Rekomendasi & Tindak Lanjut (*Action Items*)**: Saran operasional, perbaikan data, atau saran peningkatan sistem (*UX/logic*).
+
+---
+
+## 4. Daftar Laporan Investigasi
+
+| Tanggal | File Laporan | Topik / Kasus | Status |
+|---|---|---|---|
+| 2026-10-13 | [`2026-10-13-investigasi-cash-in-event-7-kaih.md`](2026-10-13-investigasi-cash-in-event-7-kaih.md) | Analisa munculnya 2 record Cash In otomatis pada event "7KAIH Pemberian Makan Gizi Seimbang" (Unit TK) | Selesai / Terverifikasi |
