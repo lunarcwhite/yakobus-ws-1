@@ -14,6 +14,10 @@ use App\Models\Ekstrakurikuler;
 use App\Models\ProkerIsEkskur;
 use App\Models\ProkerIsPendalamanMateri;
 use App\Models\RincianItemPencairanAnggaran;
+use App\Models\PengajuanPencairanAnggaran;
+use App\Models\CashIn;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Models\RealisasiAnggaran;
 
 class SisaBudgetHelper
 {
@@ -88,7 +92,16 @@ class SisaBudgetHelper
         $pencairanIds = (clone $queryRincian)->pluck('id_pencairan_anggaran')->filter()->unique();
         $returnedCashIn = 0.0;
         if ($pencairanIds->isNotEmpty()) {
-            $returnedCashIn = (float) \App\Models\CashIn::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_yang_dikembalikan');
+            $returnedCashIn = (float) CashIn::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_yang_dikembalikan');
+        }
+
+        if ($anggaran->id_tanggal_pelaksanaan_kegiatan) {
+            $frekuensiIds = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $anggaran->id_tanggal_pelaksanaan_kegiatan)->pluck('id')->all();
+            if (!empty($frekuensiIds)) {
+                $returnedCashIn += (float) CashIn::whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                    ->whereNull('id_pengajuan_pencairan_anggaran')
+                    ->sum('jumlah_yang_dikembalikan');
+            }
         }
 
         $terpakaiRincianNet = max(0.0, $terpakaiRincian - $returnedCashIn);
@@ -133,15 +146,95 @@ class SisaBudgetHelper
             }
         }
 
-        // 2. Ambil CashIn pengembalian
+        // 2. Ambil CashIn pengembalian pencairan (yang memiliki id_pengajuan_pencairan_anggaran)
         $cashInMap = [];
         if (!empty($allPencairanIds)) {
             $allPencairanIds = array_values(array_unique($allPencairanIds));
-            $cashInMap = \App\Models\CashIn::whereIn('id_pengajuan_pencairan_anggaran', $allPencairanIds)
+            $cashInMap = CashIn::whereIn('id_pengajuan_pencairan_anggaran', $allPencairanIds)
                 ->select('id_pengajuan_pencairan_anggaran', \Illuminate\Support\Facades\DB::raw('SUM(jumlah_yang_dikembalikan) as total_kembali'))
                 ->groupBy('id_pengajuan_pencairan_anggaran')
                 ->pluck('total_kembali', 'id_pengajuan_pencairan_anggaran')
                 ->all();
+        }
+
+        // 2b. Ambil CashIn dari frekuensi event (termasuk hasil LPJ yang id_pengajuan_pencairan_anggaran IS NULL)
+        $frekuensiList = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatanId)->get();
+        $frekuensiIds = $frekuensiList->pluck('id')->all();
+
+        $lpjCashInPerAnggaran = [];
+        if (!empty($frekuensiIds)) {
+            $lpjCashIns = CashIn::whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                ->whereNull('id_pengajuan_pencairan_anggaran')
+                ->get();
+
+            if ($lpjCashIns->isNotEmpty()) {
+                foreach ($lpjCashIns as $cashIn) {
+                    $nominalKembali = (float) $cashIn->jumlah_yang_dikembalikan;
+                    if ($nominalKembali <= 0) {
+                        continue;
+                    }
+
+                    $frekId = (int) $cashIn->id_tanggal_frekuensi_pelaksanaan_project;
+                    $pencairanFrekIds = PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $frekId)->pluck('id')->all();
+
+                    $sisaPerItem = [];
+                    $cairPerItem = [];
+                    foreach ($anggaranList as $apk) {
+                        $aId = (int) $apk->id;
+                        $cair = 0.0;
+                        if (!empty($pencairanFrekIds)) {
+                            $cair = (float) RincianItemPencairanAnggaran::where('id_anggaran', $aId)
+                                ->whereIn('id_pencairan_anggaran', $pencairanFrekIds)
+                                ->sum('jumlah_pengajuan');
+                        }
+                        $cairPerItem[$aId] = $cair;
+
+                        $realisasi = (float) RealisasiAnggaran::where('id_tgl_frekuensi', $frekId)
+                            ->where(function ($q) use ($apk) {
+                                $q->where('id_anggaran_program_kerja', $apk->id)
+                                    ->orWhere('id_item_anggaran', $apk->id_item_anggaran);
+                            })
+                            ->sum('total');
+
+                        $sisaPerItem[$aId] = max(0.0, $cair - $realisasi);
+                    }
+
+                    $totalSisa = array_sum($sisaPerItem);
+                    if ($totalSisa > 0) {
+                        foreach ($sisaPerItem as $aId => $sisaItem) {
+                            if ($sisaItem > 0) {
+                                $lpjCashInPerAnggaran[$aId] = ($lpjCashInPerAnggaran[$aId] ?? 0.0) + ($nominalKembali * ($sisaItem / $totalSisa));
+                            }
+                        }
+                    } else {
+                        $totalCair = array_sum($cairPerItem);
+                        if ($totalCair > 0) {
+                            foreach ($cairPerItem as $aId => $cairItem) {
+                                if ($cairItem > 0) {
+                                    $lpjCashInPerAnggaran[$aId] = ($lpjCashInPerAnggaran[$aId] ?? 0.0) + ($nominalKembali * ($cairItem / $totalCair));
+                                }
+                            }
+                        } else {
+                            $totalTerpakai = array_sum($terpakaiPerAnggaran);
+                            if ($totalTerpakai > 0) {
+                                foreach ($terpakaiPerAnggaran as $aId => $terpakaiItem) {
+                                    if ($terpakaiItem > 0) {
+                                        $lpjCashInPerAnggaran[$aId] = ($lpjCashInPerAnggaran[$aId] ?? 0.0) + ($nominalKembali * ($terpakaiItem / $totalTerpakai));
+                                    }
+                                }
+                            } else {
+                                $totalBudgetLineAll = (float) $anggaranList->sum('total_budget_line');
+                                if ($totalBudgetLineAll > 0) {
+                                    foreach ($anggaranList as $apk) {
+                                        $aId = (int) $apk->id;
+                                        $lpjCashInPerAnggaran[$aId] = ($lpjCashInPerAnggaran[$aId] ?? 0.0) + ($nominalKembali * (((float) $apk->total_budget_line) / $totalBudgetLineAll));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // 3. Ambil Honor Non Ekskur
@@ -162,6 +255,7 @@ class SisaBudgetHelper
             foreach ($pIds as $pId) {
                 $returnedCashIn += (float) ($cashInMap[$pId] ?? 0.0);
             }
+            $returnedCashIn += (float) ($lpjCashInPerAnggaran[$angId] ?? 0.0);
 
             $terpakaiRincianNet = max(0.0, ($terpakaiPerAnggaran[$angId] ?? 0.0) - $returnedCashIn);
             $terpakaiHonor = (float) ($honorRows[$angId] ?? 0.0);
@@ -203,6 +297,13 @@ class SisaBudgetHelper
             return static::$memoUmum[$key] = 0.0;
         }
 
+        if ($anggaran->id_tanggal_pelaksanaan_kegiatan) {
+            $batch = static::getSisaBudgetUmumBatch((int) $anggaran->id_tanggal_pelaksanaan_kegiatan, $currentRincianPencairanId);
+            if (isset($batch[$anggaranId]['sisa'])) {
+                return static::$memoUmum[$key] = $batch[$anggaranId]['sisa'];
+            }
+        }
+
         $totalBudget = (float) $anggaran->total_budget_line;
 
         $queryRincian = RincianItemPencairanAnggaran::where('id_anggaran', $anggaranId);
@@ -216,7 +317,16 @@ class SisaBudgetHelper
         $pencairanIds = (clone $queryRincian)->pluck('id_pencairan_anggaran')->filter()->unique();
         $returnedCashIn = 0.0;
         if ($pencairanIds->isNotEmpty()) {
-            $returnedCashIn = (float) \App\Models\CashIn::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_yang_dikembalikan');
+            $returnedCashIn = (float) CashIn::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_yang_dikembalikan');
+        }
+
+        if ($anggaran->id_tanggal_pelaksanaan_kegiatan) {
+            $frekuensiIds = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $anggaran->id_tanggal_pelaksanaan_kegiatan)->pluck('id')->all();
+            if (!empty($frekuensiIds)) {
+                $returnedCashIn += (float) CashIn::whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                    ->whereNull('id_pengajuan_pencairan_anggaran')
+                    ->sum('jumlah_yang_dikembalikan');
+            }
         }
 
         $terpakaiRincianNet = max(0.0, $terpakaiRincian - $returnedCashIn);

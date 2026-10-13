@@ -151,7 +151,19 @@ class ViewPencairan extends ViewRecord
             return $h->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE;
         })->sum('jumlah_honor');
 
-        $budgetLeft = $budgetPlan - $totalPencairan - $honorTotal;
+        // 6. Cash In pengembalian (dari pencairan + dari LPJ frekuensi event ini)
+        $frekuensiIds = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $recordId)->pluck('id')->all();
+        $cashInPencairan = !empty($pencairanIds)
+            ? (float) \App\Models\CashIn::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_yang_dikembalikan')
+            : 0.0;
+        $cashInLpj = !empty($frekuensiIds)
+            ? (float) \App\Models\CashIn::whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                ->whereNull('id_pengajuan_pencairan_anggaran')
+                ->sum('jumlah_yang_dikembalikan')
+            : 0.0;
+        $totalCashIn = $cashInPencairan + $cashInLpj;
+
+        $budgetLeft = max(0.0, $budgetPlan - $totalPencairan + $totalCashIn - $honorTotal);
 
         return static::$pencairanSummaryCache[$recordId] = [
             'budget_plan' => $budgetPlan,
@@ -159,6 +171,7 @@ class ViewPencairan extends ViewRecord
             'pengajuan_pencairan' => $pengajuanPencairan,
             'approved' => $approved,
             'budget_left' => $budgetLeft,
+            'cash_in' => $totalCashIn,
             'realisasi_cash' => $realisasiCash,
             'belum_diambil_cash' => $belumDiambilCash,
             'realisasi_transfer' => $realisasiTransfer,
@@ -218,12 +231,18 @@ class ViewPencairan extends ViewRecord
                             ->label('Approved')
                             ->state(fn($record) => static::getPencairanSummary($record)['approved'])
                             ->money('IDR', locale: 'id'),
+                        TextEntry::make('cash_in')
+                            ->color('info')
+                            ->label('Cash In (Kembali)')
+                            ->state(fn($record) => static::getPencairanSummary($record)['cash_in'])
+                            ->money('IDR', locale: 'id')
+                            ->visible(fn($record) => (static::getPencairanSummary($record)['cash_in'] ?? 0) > 0),
                         TextEntry::make('budget_left')
                             ->state(fn($record) => static::getPencairanSummary($record)['budget_left'])
                             ->money('IDR', locale: 'id'),
                     ])
                     ->columnSpanFull()
-                    ->columns(5),
+                    ->columns(['default' => 2, 'sm' => 3, 'lg' => 5, 'xl' => 6]),
 
                 Fieldset::make('Pengajuan Budget Event')
                     ->schema([
