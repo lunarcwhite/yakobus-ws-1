@@ -54,7 +54,7 @@ class CetakProjectReportController extends Controller
 
         $pdf->setPaper('a4', 'landscape');
 
-        $filename = 'Project-Report-' . str_replace(' ', '-', $record->nama_program_kerja ?? $id) . '.pdf';
+        $filename = 'Project-Report-' . str_replace([' ', '/', '\\'], '-', $record->nama_program_kerja ?? $id) . '.pdf';
 
         return $pdf->stream($filename);
     }

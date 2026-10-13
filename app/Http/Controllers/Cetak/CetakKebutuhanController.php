@@ -28,7 +28,7 @@ class CetakKebutuhanController extends Controller
 
         $pdf->setPaper('a4', 'portrait');
 
-        $filename = 'Kebutuhan-Event-' . str_replace(' ', '-', $record->nama_event ?? $id) . '.pdf';
+        $filename = 'Kebutuhan-Event-' . str_replace([' ', '/', '\\'], '-', $record->nama_event ?? $id) . '.pdf';
 
         return $pdf->stream($filename);
     }

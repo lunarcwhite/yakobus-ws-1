@@ -711,6 +711,10 @@ beforeEach(function () {
         Schema::create('tujuan_event_frekuensis', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->unsignedBigInteger('id_tgl_event_frekuensi')->nullable();
+            $table->string('target')->nullable();
+            $table->string('tujuan_event')->nullable();
+            $table->string('aktual')->nullable();
             $table->timestamps();
         });
     }
@@ -756,6 +760,15 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('kegiatan_output_kuncis')) {
+        Schema::create('kegiatan_output_kuncis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_event')->nullable();
+            $table->unsignedBigInteger('id_output_outcome')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('tujuan_event')) {
         Schema::create('tujuan_event', function (Blueprint $table) {
             $table->id();
@@ -764,10 +777,32 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('tujuan_events')) {
+        Schema::create('tujuan_events', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->string('target')->nullable();
+            $table->string('tujuan_event')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('linimasa_program_kerja')) {
         Schema::create('linimasa_program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('linimasa_event_frekuensis')) {
+        Schema::create('linimasa_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->string('input_phase')->nullable();
+            $table->integer('status')->default(0);
+            $table->string('aktual_selesai')->nullable();
             $table->timestamps();
         });
     }
@@ -800,6 +835,71 @@ beforeEach(function () {
         Schema::create('rundown_tanggal', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_event')->nullable();
+            $table->timestamps();
+        });
+    }
+
+
+    if (!Schema::hasTable('output_kunci_frekuensi_kegiatan')) {
+        Schema::create('output_kunci_frekuensi_kegiatan', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->string('output_kunci')->nullable();
+            $table->string('aktual')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rundown_tanggal_frekuensi_persiapans')) {
+        Schema::create('rundown_tanggal_frekuensi_persiapans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rundown_event_frekuensi_persiapans')) {
+        Schema::create('rundown_event_frekuensi_persiapans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_rundown_persiapan')->nullable();
+            $table->unsignedBigInteger('id_daftar_materi_persiapan')->nullable();
+            $table->string('aktual_mulai')->nullable();
+            $table->string('aktual_selesai')->nullable();
+            $table->boolean('materi_tersampaikan')->default(false);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('daftar_materi_event_frekuensi_persiapans')) {
+        Schema::create('daftar_materi_event_frekuensi_persiapans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rincian_peserta_event_frekuensis')) {
+        Schema::create('rincian_peserta_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->integer('kehadiran')->default(0);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('panitia_event_frekuensi_persiapans')) {
+        Schema::create('panitia_event_frekuensi_persiapans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('aktor_panitia_frekuensi_persiapans')) {
+        Schema::create('aktor_panitia_frekuensi_persiapans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_panitia_frekuensi_persiapan')->nullable();
+            $table->integer('kehadiran')->default(0);
             $table->timestamps();
         });
     }
@@ -1027,3 +1127,47 @@ it('displays total budget information below preview data heading on cetak rekap'
     $response->assertSee('budget-summary-container');
     $response->assertSee('card-total');
 });
+
+it('sanitizes filename and streams cetak lpj successfully when event name contains slashes', function () {
+    $superAdmin = User::create([
+        'name' => 'Super Admin LPJ',
+        'email' => 'super_lpj@test.com',
+        'password' => bcrypt('secret'),
+    ]);
+    $superAdmin->assignRole('SUPER_ADMIN');
+
+    $org = Organization::create([
+        'nama_organization' => 'SMA',
+        'nama_organization_full' => 'SMA Santo Yakobus',
+    ]);
+
+    $proker = ProgramKerja::create([
+        'id_organization' => $org->id,
+        'nama_program_kerja' => 'Proker SMA',
+        'kode_program_kerja' => 'SMA-01',
+    ]);
+
+    $kegiatan = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Kompetisi DBL Honda Basketball League 2026/2027',
+        'tanggal_mulai_kegiatan' => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-10',
+    ]);
+
+    $freq = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'tanggal_mulai' => '2026-08-01',
+        'tanggal_selesai' => '2026-08-10',
+    ]);
+
+    $response = $this->actingAs($superAdmin)->get("/cetak-lpj/{$freq->id}");
+    $response->assertOk();
+    $response->assertHeader('content-type', 'application/pdf');
+
+    $disposition = $response->headers->get('content-disposition');
+    expect($disposition)->not->toBeNull();
+    expect($disposition)->not->toContain('/');
+    expect($disposition)->not->toContain('\\');
+    expect($disposition)->toContain('LPJ-Event-Kompetisi-DBL-Honda-Basketball-League-2026-2027.pdf');
+});
+
