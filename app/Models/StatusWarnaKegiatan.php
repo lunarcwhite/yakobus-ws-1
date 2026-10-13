@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class StatusWarnaKegiatan extends Model
+{
+    protected $table = 'status_warna_kegiatans';
+
+    protected $fillable = [
+        'status',
+        'makna',
+        'masuk_grid',
+        'dihitung_sebagai_hari_terdampak',
+        'contoh',
+        'cara_baca',
+    ];
+}
