@@ -35,12 +35,14 @@
 
         .header-right {
             width: 30%;
+            text-align: right;
+            font-size: 8.5px;
         }
 
         .info-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 15px;
+            margin-bottom: -1px;
         }
 
         .info-table td {
@@ -74,7 +76,7 @@
         .budget-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 15px;
+            margin-bottom: -1px;
         }
 
         .budget-table th,
@@ -105,12 +107,14 @@
 
         .summary-wrapper {
             width: 100%;
+            margin-top: 0;
             margin-bottom: 20px;
         }
 
         .summary-table {
             width: 40%;
             margin-left: auto;
+            margin-top: 0;
             border-collapse: collapse;
         }
 
@@ -185,7 +189,9 @@
                 YAYASAN SANTO YAKOBUS<br>
                 LAPORAN KEGIATAN
             </td>
-            <td class="header-right"></td>
+            <td class="header-right">
+                Dicetak pada: {{ now()->translatedFormat('d/m/Y H:i:s') }}
+            </td>
         </tr>
     </table>
 
@@ -356,10 +362,6 @@
             </td>
         </tr>
     </table> -->
-
-    <div class="footer-note">
-        Dicetak pada: {{ now()->translatedFormat('d/m/Y H:i:s') }}
-    </div>
 
 </body>
 
