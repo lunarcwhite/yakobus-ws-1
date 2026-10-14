@@ -1,0 +1,2708 @@
+openapi: 3.0.3
+info:
+  title: Yakobus Workspace 1 (WS-1) - Anggaran & Program Kerja API
+  description: 'Spesifikasi resmi antarmuka API (Application Programming Interface)
+    untuk **Yakobus Workspace 1 (WS-1)**.
+
+    Menyediakan integrasi webhook sinkronisasi otomatis dari WS-4 & WS-2, endpoint
+    konsumsi honor/rates untuk WS-2, master data anggaran, Single Sign-On (SSO) Portal,
+    serta modul penjadwalan pembelajaran.
+
+    '
+  version: 2.0.0
+  contact:
+    name: Tim Pengembang Yakobus Web Apps
+    email: support@yakobus.sch.id
+servers:
+- url: http://localhost:8000
+  description: Local Development Server
+- url: https://anggaran.domain.com
+  description: Production Server
+tags:
+- name: Webhook WS-4 (HR)
+  description: Trigger sinkronisasi data instan dari sistem HR (WS-4) ke WS-1 saat
+    operasi CRUD.
+- name: Webhook WS-2 (Ekskul & Binpres)
+  description: Trigger sinkronisasi data instan dari sistem Ekskul (WS-2) ke WS-1
+    saat operasi CRUD.
+- name: Honor & Tarif WS-2
+  description: Endpoint pembacaan honor terverifikasi Finance, master tarif fee, dan
+    transport pelatih.
+- name: Master Data & Anggaran
+  description: Endpoint data master tahun pelajaran, unit cabang, status approval,
+    dan anggaran program kerja.
+- name: Project & RACI
+  description: Endpoint detail project, jadwal pelaksanaan, fase, RACI matrix, dan
+    PIC.
+- name: Single Sign-On (SSO)
+  description: Endpoint manifest, launch exchange, introspect, webhook callback, dan
+    notifikasi SSO Portal.
+- name: Autentikasi & Akun
+  description: Endpoint autentikasi Sanctum (login, logout, get current user).
+- name: Penjadwalan Publik
+  description: Endpoint publik tanpa login untuk membaca kalender akademik, libur,
+    dan aktivitas.
+- name: Penjadwalan Terproteksi (Sanctum)
+  description: Endpoint interaktif penjadwalan pembelajaran dengan token Sanctum.
+- name: Jam Pelajaran (JP)
+  description: Endpoint kalkulasi jam pelajaran (supply, demand, pembelajaran, status
+    minggu).
+paths:
+  /api/login:
+    post:
+      tags:
+      - Autentikasi & Akun
+      summary: Login pengguna dan dapatkan Sanctum API Token
+      description: Memverifikasi email dan password pengguna serta mengembalikan token
+        bearer Sanctum.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: admin@yakobus.sch.id
+                password:
+                  type: string
+                  format: password
+                  example: password
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Login successful
+                  token:
+                    type: string
+                    example: 1|abcdef1234567890...
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 1
+                      email:
+                        type: string
+                        example: admin@yakobus.sch.id
+                      name:
+                        type: string
+                        example: Administrator
+                      role:
+                        type: string
+                        example: SUPER_ADMIN
+                      unit:
+                        type: string
+                        example: SMA
+        '422':
+          description: Kredensial tidak cocok atau validasi gagal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: The provided credentials are incorrect.
+                  errors:
+                    type: object
+      parameters: []
+  /api/logout:
+    post:
+      tags:
+      - Autentikasi & Akun
+      summary: Logout dan cabut Sanctum Token aktif
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Logout berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Logged out successfully
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters: []
+  /api/user:
+    get:
+      tags:
+      - Autentikasi & Akun
+      summary: Ambil profil dan peran pengguna yang sedang login
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Data pengguna aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 1
+                      name:
+                        type: string
+                        example: Budi Santoso
+                      email:
+                        type: string
+                        example: budi@yakobus.sch.id
+                      roles:
+                        type: array
+                        items:
+                          type: string
+                        example:
+                        - KEPALA_UNIT
+                      organizations:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                              example: 3
+                            nama_organization:
+                              type: string
+                              example: SMA
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters: []
+  /api/webhooks/ws4/sync:
+    post:
+      tags:
+      - Webhook WS-4 (HR)
+      summary: Trigger sinkronisasi dinamis entity WS-4 melalui payload
+      description: Memulai proses sinkronisasi untuk entity WS-4 yang ditentukan di
+        dalam payload JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - entity
+              properties:
+                entity:
+                  type: string
+                  enum:
+                  - employees
+                  - organizations
+                  - branch-kelas
+                  - mpp-assignments
+                  - ekskur
+                  - all
+                  example: employees
+                  description: Nama entity data WS-4 yang ingin disinkronkan.
+      responses:
+        '200':
+          description: Sinkronisasi berhasil dieksekusi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+          example: a0546754-6f24-45bf-b090-a725fcb24cc1
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+          example: $2y$12$sfB.OnrIzRWJEU7FeNd2vuKCWcqWgCU4dTWO5DKdL6b.cqUs8dKvq
+  /api/webhooks/ws4/{entity}:
+    post:
+      tags:
+      - Webhook WS-4 (HR)
+      summary: Trigger sinkronisasi entity WS-4 spesifik via Path URL
+      description: Endpoint URL fleksibel untuk sinkronisasi entity spesifik dari
+        WS-4.
+      parameters:
+      - name: entity
+        in: path
+        required: true
+        description: Entity target yang akan disinkronkan.
+        schema:
+          type: string
+          enum:
+          - employees
+          - pegawai
+          - organizations
+          - branches
+          - unit
+          - branch-kelas
+          - wali-kelas
+          - mpp-assignments
+          - mpp-teacher-assignments
+          - ekskur
+          - extracurriculars
+          - all
+        example: employees
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+          example: a0546754-6f24-45bf-b090-a725fcb24cc1
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+          example: $2y$12$sfB.OnrIzRWJEU7FeNd2vuKCWcqWgCU4dTWO5DKdL6b.cqUs8dKvq
+      responses:
+        '200':
+          description: Sinkronisasi berhasil dieksekusi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/webhooks/ws4/employees:
+    post:
+      tags:
+      - Webhook WS-4 (HR)
+      summary: Sinkronisasi Master Pegawai WS-4
+      description: Mengambil seluruh master data karyawan dari `/employees/all` WS-4
+        dan memperbarui tabel `employee` di WS-1.
+      responses:
+        '200':
+          description: Sinkronisasi pegawai berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+          example: a0546754-6f24-45bf-b090-a725fcb24cc1
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+          example: $2y$12$sfB.OnrIzRWJEU7FeNd2vuKCWcqWgCU4dTWO5DKdL6b.cqUs8dKvq
+  /api/webhooks/ws4/organizations:
+    post:
+      tags:
+      - Webhook WS-4 (HR)
+      summary: Sinkronisasi Master Unit / Cabang Organisasi WS-4
+      description: Mengambil daftar cabang dari `/branches` WS-4 dan memperbarui tabel
+        `organization` di WS-1.
+      responses:
+        '200':
+          description: Sinkronisasi unit organisasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+          example: a0546754-6f24-45bf-b090-a725fcb24cc1
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+          example: $2y$12$sfB.OnrIzRWJEU7FeNd2vuKCWcqWgCU4dTWO5DKdL6b.cqUs8dKvq
+  /api/webhooks/ws4/branch-kelas:
+    post:
+      tags:
+      - Webhook WS-4 (HR)
+      summary: Sinkronisasi Wali Kelas & Branch Kelas WS-4
+      description: Mengambil penugasan wali kelas struktural dari `/job-structurals`
+        WS-4 dan memperbarui tabel `branch_kelas`.
+      responses:
+        '200':
+          description: Sinkronisasi branch kelas berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+          example: a0546754-6f24-45bf-b090-a725fcb24cc1
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+          example: $2y$12$sfB.OnrIzRWJEU7FeNd2vuKCWcqWgCU4dTWO5DKdL6b.cqUs8dKvq
+  /api/webhooks/ws4/mpp-assignments:
+    post:
+      tags:
+      - Webhook WS-4 (HR)
+      summary: Sinkronisasi Penugasan Guru MPP WS-4
+      description: Mengambil penugasan guru per unit (TK, SD, SMP, SMA) dari `/mpp-teacher-assigments`
+        WS-4.
+      responses:
+        '200':
+          description: Sinkronisasi penugasan MPP berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+          example: a0546754-6f24-45bf-b090-a725fcb24cc1
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+          example: $2y$12$sfB.OnrIzRWJEU7FeNd2vuKCWcqWgCU4dTWO5DKdL6b.cqUs8dKvq
+  /api/webhooks/ws4/ekskur:
+    post:
+      tags:
+      - Webhook WS-4 (HR)
+      summary: Sinkronisasi Pembina & Kelas Ekstrakurikuler WS-4
+      description: Mengambil relasi pembina ekskul dan kuota kelas dari `/class-extracurriculars`
+        dan `/extracurricular-coaches` WS-4.
+      responses:
+        '200':
+          description: Sinkronisasi ekskul WS-4 berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+          example: a0546754-6f24-45bf-b090-a725fcb24cc1
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+          example: $2y$12$sfB.OnrIzRWJEU7FeNd2vuKCWcqWgCU4dTWO5DKdL6b.cqUs8dKvq
+  /api/webhooks/ws4/all:
+    post:
+      tags:
+      - Webhook WS-4 (HR)
+      summary: Sinkronisasi Menyeluruh WS-4
+      description: Menjalankan seluruh proses sinkronisasi WS-4 secara sekuensial.
+      responses:
+        '200':
+          description: Seluruh sinkronisasi WS-4 berhasil dijalankan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+          example: a0546754-6f24-45bf-b090-a725fcb24cc1
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+          example: $2y$12$sfB.OnrIzRWJEU7FeNd2vuKCWcqWgCU4dTWO5DKdL6b.cqUs8dKvq
+  /api/webhooks/ws2/sync:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Trigger sinkronisasi dinamis entity WS-2 melalui payload
+      description: Memulai proses sinkronisasi untuk entity WS-2 yang ditentukan di
+        dalam payload JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - entity
+              properties:
+                entity:
+                  type: string
+                  enum:
+                  - master-ekskur
+                  - master-binpres
+                  - master-bpn
+                  - kehadiran-ekskur
+                  - kehadiran-binpres
+                  - kehadiran-bpn
+                  - all
+                  example: master-ekskur
+                bulan:
+                  type: integer
+                  example: 8
+                  description: 'Bulan untuk filter kehadiran (opsional, default: bulan
+                    berjalan).'
+                tahun:
+                  type: integer
+                  example: 2026
+                  description: 'Tahun untuk filter kehadiran (opsional, default: tahun
+                    berjalan).'
+                hanya_resubmitted:
+                  type: boolean
+                  example: false
+      responses:
+        '200':
+          description: Sinkronisasi berhasil dieksekusi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/{entity}:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Trigger sinkronisasi entity WS-2 spesifik via Path URL
+      description: Endpoint URL fleksibel untuk sinkronisasi entity spesifik dari
+        WS-2.
+      parameters:
+      - name: entity
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - master-ekskur
+          - ekskul
+          - ekskur
+          - master-binpres
+          - master-fee-binpres
+          - binpres-akademik
+          - master-bpn
+          - master-fee-bpn
+          - binpres-non-akademik
+          - kehadiran-ekskur
+          - laporan-kehadiran-ekskur
+          - kehadiran-binpres
+          - kehadiran-bpn
+          - all
+        example: kehadiran-ekskur
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bulan:
+                  type: integer
+                  example: 8
+                tahun:
+                  type: integer
+                  example: 2026
+                hanya_resubmitted:
+                  type: boolean
+                  example: false
+      responses:
+        '200':
+          description: Sinkronisasi berhasil dieksekusi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+  /api/webhooks/ws2/master-ekskur:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Sinkronisasi Master Ekstrakurikuler WS-2
+      responses:
+        '200':
+          description: Sinkronisasi master ekskul berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/master-binpres:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Sinkronisasi Master Fee Bina Prestasi Akademik
+      responses:
+        '200':
+          description: Sinkronisasi master BP Akademik berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/master-bpn:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Sinkronisasi Master Fee Bina Prestasi Non-Akademik
+      responses:
+        '200':
+          description: Sinkronisasi master BP Non-Akademik berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/kehadiran-ekskur:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Sinkronisasi Laporan Kehadiran & Kalkulasi Honor Ekskul
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bulan:
+                  type: integer
+                  example: 8
+                tahun:
+                  type: integer
+                  example: 2026
+                hanya_resubmitted:
+                  type: boolean
+                  example: false
+      responses:
+        '200':
+          description: Sinkronisasi presensi & kalkulasi honor ekskul berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/kehadiran-binpres:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Sinkronisasi Laporan Kehadiran BP Akademik
+      responses:
+        '200':
+          description: Sinkronisasi kehadiran BP Akademik berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/kehadiran-bpn:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Sinkronisasi Laporan Kehadiran BP Non-Akademik
+      responses:
+        '200':
+          description: Sinkronisasi kehadiran BP Non-Akademik berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/all:
+    post:
+      tags:
+      - Webhook WS-2 (Ekskul & Binpres)
+      summary: Sinkronisasi Menyeluruh WS-2
+      responses:
+        '200':
+          description: Seluruh sinkronisasi WS-2 berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/public/transport:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Biaya Transport Standar Pelatih Harian
+      description: Mengambil besaran tarif biaya transport standar harian pelatih
+        yang berlaku di WS-1.
+      responses:
+        '200':
+          description: Nilai tarif transport standar
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      transport_fee:
+                        type: number
+                        example: 50000
+                      formatted:
+                        type: string
+                        example: Rp 50.000
+                      currency:
+                        type: string
+                        example: IDR
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/public/ekskur/transport:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Biaya Transport Standar (Alias Endpoint Ekskur)
+      responses:
+        '200':
+          description: Nilai tarif transport standar
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      transport_fee:
+                        type: number
+                        example: 50000
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/public/ekskur/rates:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Daftar Tarif Fee Ekstrakurikuler
+      parameters:
+      - name: ekskul_id
+        in: query
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Daftar tarif ekskul
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        ekskul_id:
+                          type: string
+                        nama_ekskul:
+                          type: string
+                        fee_pertemuan:
+                          type: number
+                        unit_nama:
+                          type: string
+  /api/public/ekskur/honor-pelatih:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Detail Pertemuan Honor Ekskul Disetujui Finance
+      parameters:
+      - name: bulan
+        in: query
+        schema:
+          type: integer
+          example: 8
+      - name: tahun
+        in: query
+        schema:
+          type: integer
+          example: 2026
+      - name: ekskul_id
+        in: query
+        schema:
+          type: string
+      - name: pelatih_id
+        in: query
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rincian honor pertemuan pelatih
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        monitoring_id:
+                          type: string
+                        tanggal_pertemuan:
+                          type: string
+                          format: date
+                        nominal_honor:
+                          type: number
+                        nominal_transport:
+                          type: number
+                        total_diterima:
+                          type: number
+                        status_approval:
+                          type: string
+                          example: DIAPPROVE_FINANCE
+  /api/public/ekskur/gaji:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Rekapitulasi Gaji Bulanan Pelatih Ekskul
+      parameters:
+      - name: bulan
+        in: query
+        schema:
+          type: integer
+          example: 8
+      - name: tahun
+        in: query
+        schema:
+          type: integer
+          example: 2026
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rekapitulasi gaji bulanan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        pelatih_id:
+                          type: string
+                        nama_pelatih:
+                          type: string
+                        total_pertemuan:
+                          type: integer
+                        total_fee:
+                          type: number
+                        total_transport:
+                          type: number
+                        total_gaji:
+                          type: number
+  /api/public/bina-prestasi-akademik/rates:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Tarif Fee BP Akademik
+      parameters:
+      - name: bp_id
+        in: query
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Daftar tarif BP Akademik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+  /api/public/bina-prestasi-akademik/honor-pelatih:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Detail Honor Pelatih BP Akademik
+      parameters:
+      - name: bp_id
+        in: query
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        schema:
+          type: integer
+      - name: bulan
+        in: query
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rincian honor BP Akademik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+  /api/public/bina-prestasi-akademik/gaji:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Rekap Gaji BP Akademik
+      parameters:
+      - name: bulan
+        in: query
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rekap gaji BP Akademik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+  /api/public/bina-prestasi-non-akademik/rates:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Tarif Fee BP Non-Akademik
+      parameters:
+      - name: bpn_id
+        in: query
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Daftar tarif BP Non-Akademik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+  /api/public/bina-prestasi-non-akademik/honor-pelatih:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Detail Honor Pelatih BP Non-Akademik
+      parameters:
+      - name: bpn_id
+        in: query
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        schema:
+          type: integer
+      - name: bulan
+        in: query
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rincian honor BP Non-Akademik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+  /api/public/bina-prestasi-non-akademik/gaji:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil Rekap Gaji BP Non-Akademik
+      parameters:
+      - name: bulan
+        in: query
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2 (Ekskul & Binpres).
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rekap gaji BP Non-Akademik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+  /api/tahun-pelajaran:
+    get:
+      tags:
+      - Master Data & Anggaran
+      summary: Ambil Daftar Tahun Pelajaran
+      description: Mengambil seluruh daftar tahun pelajaran di WS-1.
+      responses:
+        '200':
+          description: Daftar tahun pelajaran
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          example: 1
+                        tahun_pelajaran:
+                          type: string
+                          example: 2026/2027
+      parameters: []
+  /api/unit:
+    get:
+      tags:
+      - Master Data & Anggaran
+      summary: Ambil Daftar Unit Organisasi / Divisi
+      responses:
+        '200':
+          description: Daftar unit organisasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          example: 1
+                        nama_organization:
+                          type: string
+                          example: TK
+      parameters: []
+  /api/public/status-approvals:
+    get:
+      tags:
+      - Master Data & Anggaran
+      summary: Ambil Kamus Status Approvals
+      responses:
+        '200':
+          description: Daftar status approval enums
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        value:
+                          type: integer
+                          example: 1
+                        name:
+                          type: string
+                          example: DRAFT
+                        label:
+                          type: string
+                          example: Draft
+                        color:
+                          type: string
+                          example: gray
+      parameters: []
+  /api/public/status-warna:
+    get:
+      tags:
+      - Master Data & Anggaran
+      - Penjadwalan Publik
+      summary: Ambil Kamus Status Warna Kegiatan (Public)
+      description: Mengambil daftar 4 status warna kegiatan kalender (MERAH, BIRU, KUNING, ABU-ABU) beserta kode hex, makna, dan aturan grid.
+      responses:
+        '200':
+          description: Daftar status warna kegiatan berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Get status warna kegiatan successfully
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          example: 1
+                        status:
+                          type: string
+                          example: MERAH - Blocking (Tidak Boleh Ditabrak)
+                        kode_hex:
+                          type: string
+                          example: '#F4CCCC'
+                        makna:
+                          type: string
+                          example: Kegiatan utama yang mengikat seluruh siswa atau guru satu unit.
+                        masuk_grid:
+                          type: string
+                          example: Ya
+                        dihitung_sebagai_hari_terdampak:
+                          type: string
+                          example: Ya
+                        contoh:
+                          type: string
+                          example: Misa Jumat Pertama, Ujian Sekolah
+                        cara_baca:
+                          type: string
+                          example: Semua kegiatan lain wajib mengalah
+      parameters: []
+  /api/status-warna:
+    get:
+      tags:
+      - Master Data & Anggaran
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Kamus Status Warna Kegiatan (Authenticated)
+      security:
+      - BearerAuth: []
+      description: Mengambil daftar 4 status warna kegiatan kalender (memerlukan token Sanctum).
+      responses:
+        '200':
+          description: Daftar status warna kegiatan berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Get status warna kegiatan successfully
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          example: 1
+                        status:
+                          type: string
+                          example: MERAH - Blocking (Tidak Boleh Ditabrak)
+                        kode_hex:
+                          type: string
+                          example: '#F4CCCC'
+                        makna:
+                          type: string
+                          example: Kegiatan utama yang mengikat seluruh siswa atau guru satu unit.
+                        masuk_grid:
+                          type: string
+                          example: Ya
+      parameters: []
+  /api/anggaran-program-kerja:
+    get:
+      tags:
+      - Master Data & Anggaran
+      summary: Ambil Rekapitulasi Anggaran Program Kerja
+      parameters:
+      - name: id_organization
+        in: query
+        schema:
+          type: integer
+      - name: id_tahun_pelajaran
+        in: query
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Rekapitulasi anggaran program kerja
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+  /api/project:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Daftar Seluruh Project / Proker
+      parameters:
+      - name: unit_id
+        in: query
+        schema:
+          type: integer
+      - name: status_approval
+        in: query
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Daftar project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+  /api/project/{id}:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Detail Project Spesifik
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Detail project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+  /api/project-hr:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Daftar Project Khusus Divisi HR
+      parameters:
+      - name: unit_id
+        in: query
+        schema:
+          type: integer
+      - name: status_approval
+        in: query
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Daftar project HR
+  /api/project/all/phase:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Seluruh Fase Semua Project
+      responses:
+        '200':
+          description: Daftar fase project
+      parameters: []
+  /api/project/{id}/phase:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Tahapan Fase Project Spesifik
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Tahapan fase project
+  /api/project/all/schedule:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Seluruh Jadwal Pelaksanaan Project
+      responses:
+        '200':
+          description: Seluruh jadwal pelaksanaan project
+      parameters: []
+  /api/project/{id}/schedule:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Jadwal Pelaksanaan Project Spesifik
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Jadwal pelaksanaan project
+  /api/project/all/raci:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Seluruh Matriks RACI Project
+      responses:
+        '200':
+          description: Seluruh RACI project
+      parameters: []
+  /api/project/{id}/raci:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Matriks RACI Project Spesifik
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Matriks RACI project
+  /api/project/all/pic:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil Daftar PIC Seluruh Project
+      responses:
+        '200':
+          description: Daftar seluruh PIC
+      parameters: []
+  /api/project/{id}/pic:
+    get:
+      tags:
+      - Project & RACI
+      summary: Ambil PIC Project Spesifik
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: PIC project
+  /api/sso/v1/manifest:
+    get:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Metadata Manifest Aplikasi WS-1
+      description: Mengembalikan spesifikasi manifest aplikasi untuk didaftarkan ke
+        SSO Portal.
+      responses:
+        '200':
+          description: Manifest konfigurasi aplikasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  app_code:
+                    type: string
+                    example: ws1_anggaran
+                  app_name:
+                    type: string
+                    example: Sistem Anggaran & Program Kerja
+                  version:
+                    type: string
+                    example: 2.0.0
+                  auth_type:
+                    type: string
+                    example: sso_launch
+      parameters: []
+  /api/sso/v1/launch:
+    get:
+      tags:
+      - Single Sign-On (SSO)
+      summary: SSO Launch Endpoint (GET)
+      parameters:
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '302':
+          description: Redirect ke Dashboard Admin Filament setelah login otomatis
+    post:
+      tags:
+      - Single Sign-On (SSO)
+      summary: SSO Launch Endpoint (POST)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+      responses:
+        '302':
+          description: Redirect ke Dashboard Admin Filament setelah login otomatis
+      parameters: []
+  /api/sso/v1/launch-callback:
+    get:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Alias SSO Launch Callback (GET)
+      responses:
+        '302':
+          description: Redirect ke Dashboard Admin Filament
+      parameters:
+      - name: X-SSO-Signature
+        in: header
+        required: true
+        description: HMAC-SHA256 signature payload webhook SSO.
+        schema:
+          type: string
+          example: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    post:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Alias SSO Launch Callback (POST)
+      responses:
+        '302':
+          description: Redirect ke Dashboard Admin Filament
+      parameters:
+      - name: X-SSO-Signature
+        in: header
+        required: true
+        description: HMAC-SHA256 signature payload webhook SSO.
+        schema:
+          type: string
+          example: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  /api/sso/v1/accounts/introspect:
+    post:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Introspeksi Status Akun Lokal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  example: user@yakobus.sch.id
+                employee_id:
+                  type: string
+                  example: EMP-001
+      responses:
+        '200':
+          description: Status ketersediaan akun lokal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  exists:
+                    type: boolean
+                    example: true
+                  user:
+                    type: object
+      parameters: []
+  /api/sso/v1/link-callback:
+    post:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Webhook Callback Penautan Akun SSO
+      responses:
+        '200':
+          description: Penautan akun berhasil dikonfirmasi
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-SSO-Signature
+        in: header
+        required: true
+        description: HMAC-SHA256 signature payload webhook SSO.
+        schema:
+          type: string
+          example: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  /api/sso/v1/unlink-callback:
+    post:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Webhook Callback Pemutusan Tautan Akun SSO
+      responses:
+        '200':
+          description: Pemutusan tautan akun berhasil dikonfirmasi
+      parameters:
+      - name: X-SSO-Signature
+        in: header
+        required: true
+        description: HMAC-SHA256 signature payload webhook SSO.
+        schema:
+          type: string
+          example: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  /api/sso/v1/sync-linked-account:
+    post:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Webhook Callback Sinkronisasi Atribut Akun SSO
+      responses:
+        '200':
+          description: Sinkronisasi akun berhasil
+      parameters:
+      - name: X-SSO-Signature
+        in: header
+        required: true
+        description: HMAC-SHA256 signature payload webhook SSO.
+        schema:
+          type: string
+          example: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  /api/sso/v1/notifications:
+    get:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Ambil Notifikasi Approval & Tugas Tertunda Pengguna
+      parameters:
+      - name: user_id
+        in: query
+        schema:
+          type: integer
+      - name: email
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Daftar notifikasi pending tugas approval
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+  /api/v1/sso/notifications:
+    get:
+      tags:
+      - Single Sign-On (SSO)
+      summary: Alias Endpoint Notifikasi SSO
+      parameters:
+      - name: user_id
+        in: query
+        schema:
+          type: integer
+      - name: email
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Daftar notifikasi pending tugas approval
+  /api/public/categories:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Kategori Jadwal Publik
+      responses:
+        '200':
+          description: Daftar kategori jadwal
+      parameters: []
+  /api/public/activities/conflicted/count:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Jumlah Aktivitas Konflik Jadwal
+      responses:
+        '200':
+          description: Jumlah konflik aktivitas
+      parameters: []
+  /api/public/holidays:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Daftar Hari Libur Nasional & Kalender
+      responses:
+        '200':
+          description: Daftar hari libur
+      parameters: []
+  /api/public/foundations:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Daftar Hari Yayasan
+      responses:
+        '200':
+          description: Daftar hari yayasan
+      parameters: []
+  /api/public/units:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Daftar Unit Organisasi Publik
+      responses:
+        '200':
+          description: Daftar unit
+      parameters: []
+  /api/public/kelas:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Daftar Kelas Publik
+      responses:
+        '200':
+          description: Daftar kelas
+      parameters: []
+  /api/public/activities:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Daftar Seluruh Aktivitas Penjadwalan
+      responses:
+        '200':
+          description: Daftar aktivitas
+      parameters: []
+  /api/public/activities/{id}:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Detail Aktivitas Penjadwalan
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Detail aktivitas
+  /api/public/units/{unit_name}/activities:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Daftar Aktivitas Berdasarkan Nama Unit
+      parameters:
+      - name: unit_name
+        in: path
+        required: true
+        schema:
+          type: string
+          example: SMA
+      responses:
+        '200':
+          description: Daftar aktivitas per unit
+  /api/public/penjadwalan-kelas:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Jadwal Pembelajaran Kelas Publik
+      responses:
+        '200':
+          description: Jadwal pembelajaran kelas
+      parameters: []
+  /api/public/penjadwalan-kelas/{id}:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Detail Jadwal Kelas
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Detail jadwal kelas
+  /api/public/penjadwalan-efektif:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Kalender Penjadwalan Efektif
+      responses:
+        '200':
+          description: Data jadwal efektif
+      parameters: []
+  /api/public/penjadwalan-efektif-kelas:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Jadwal Efektif Per Kelas
+      responses:
+        '200':
+          description: Data jadwal efektif kelas
+      parameters: []
+  /api/public/penjadwalan-efektif-kelas/calendar:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Kalender Jadwal Efektif Kelas Terfilter
+      responses:
+        '200':
+          description: Data kalender efektif terfilter
+      parameters: []
+  /api/public/penjadwalan-efektif-kelas/{id}:
+    get:
+      tags:
+      - Penjadwalan Publik
+      summary: Ambil Detail Jadwal Efektif Kelas
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Detail jadwal efektif kelas
+  /api/categories:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Kategori Jadwal (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar kategori
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters: []
+  /api/activities/conflicted/count:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Hitung Konflik Aktivitas Jadwal (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Jumlah konflik
+      parameters: []
+  /api/holidays:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Hari Libur (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar hari libur
+      parameters: []
+  /api/foundations:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Hari Yayasan (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar hari yayasan
+      parameters: []
+  /api/units:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Unit Organisasi (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar unit
+      parameters: []
+  /api/kelas:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Daftar Kelas (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar kelas
+      parameters: []
+  /api/status-approvals:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Status Approvals (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Status approvals
+      parameters: []
+  /api/activities:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Seluruh Aktivitas Penjadwalan (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar aktivitas
+      parameters: []
+  /api/activities/{id}:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Detail Aktivitas (Auth)
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Detail aktivitas
+  /api/activities/{id}/approve:
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Approve Aktivitas Penjadwalan
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Aktivitas berhasil diapprove
+  /api/activities/{id}/edit:
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Edit Aktivitas Penjadwalan
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Aktivitas berhasil diperbarui
+  /api/units/{unit_name}/activities:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Aktivitas Per Unit (Auth)
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: unit_name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Aktivitas unit
+  /api/activities/{id}/toggle-active:
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Toggle Status Aktif Occurrence Aktivitas
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Status occurrence berhasil ditoggle
+  /api/activities/parent/{id}/toggle-active:
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Toggle Status Aktif Parent Aktivitas
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Status parent aktivitas berhasil ditoggle
+  /api/project-activities:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Seluruh Project Activities
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar project activities
+      parameters:
+      - name: id_status_warna_kegiatan
+        in: query
+        required: false
+        description: Filter berdasarkan ID status warna kegiatan (misal 1 untuk Merah, 2 untuk Biru)
+        schema:
+          type: integer
+          example: 1
+      - name: status_warna
+        in: query
+        required: false
+        description: Filter berdasarkan kata kunci status warna (merah, biru, kuning, abu-abu). Mendukung nilai jamak dipisah koma (contoh "merah,biru")
+        schema:
+          type: string
+          example: merah
+      - name: masuk_grid
+        in: query
+        required: false
+        description: Toggle Mode Kalender Bersih - Filter kegiatan yang masuk grid utama (true/1/yes), otomatis menyembunyikan status ABU-ABU
+        schema:
+          type: boolean
+          example: true
+      - name: show_abu_abu
+        in: query
+        required: false
+        description: Toggle menampilkan atau menyembunyikan event berstatus ABU-ABU (False Conflict)
+        schema:
+          type: boolean
+          example: false
+      - name: exclude_status_warna
+        in: query
+        required: false
+        description: Sembunyikan status warna tertentu (misal "abu-abu")
+        schema:
+          type: string
+          example: abu-abu
+  /api/project-activities/{id}:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Detail Project Activity
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Detail project activity
+  /api/project-activities/{id}/edit:
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Edit Project Activity
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Project activity berhasil diupdate
+  /api/units/{unit_name}/projects:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Project Berdasarkan Nama Unit
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: unit_name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Daftar project unit
+  /api/project-activities/{id}/toggle-active:
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Toggle Status Aktif Occurrence Project Activity
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Toggle occurrence berhasil
+  /api/project-activities/parent/{id}/toggle-active:
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Toggle Status Aktif Parent Project Activity
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Toggle parent berhasil
+  /api/penjadwalan-kelas:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Penjadwalan Kelas (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar jadwal kelas
+      parameters: []
+  /api/penjadwalan-kelas/{id}:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Detail Jadwal Kelas (Auth)
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Detail jadwal kelas
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Edit Penjadwalan Kelas (Auth)
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Jadwal kelas berhasil diupdate
+  /api/penjadwalan-efektif:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Jadwal Efektif (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Jadwal efektif
+      parameters: []
+  /api/penjadwalan-efektif-kelas:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Jadwal Efektif Kelas (Auth)
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Jadwal efektif kelas
+      parameters: []
+  /api/penjadwalan-efektif-kelas/{id}:
+    get:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Ambil Detail Jadwal Efektif Kelas (Auth)
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Detail jadwal efektif
+    post:
+      tags:
+      - Penjadwalan Terproteksi (Sanctum)
+      summary: Update Jadwal Efektif Kelas (Auth)
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Jadwal efektif berhasil diupdate
+  /api/jp-supply/{idKelas}:
+    get:
+      tags:
+      - Jam Pelajaran (JP)
+      summary: Hitung Supply Jam Pelajaran (JP) Per Kelas
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: idKelas
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 10
+      responses:
+        '200':
+          description: Nilai supply JP per kelas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      supplyJp:
+                        type: number
+                        example: 38
+        '404':
+          description: Kelas tidak ditemukan
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /api/jp-pembelajaran/{idKelas}:
+    get:
+      tags:
+      - Jam Pelajaran (JP)
+      summary: Hitung JP Pembelajaran Terjadwal Per Kelas
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: idKelas
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 10
+      responses:
+        '200':
+          description: Nilai JP pembelajaran
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+        '404':
+          description: Kelas tidak ditemukan
+  /api/jp-demand/{idKelas}:
+    get:
+      tags:
+      - Jam Pelajaran (JP)
+      summary: Hitung Demand JP Kurikulum Per Kelas
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: idKelas
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 10
+      responses:
+        '200':
+          description: Nilai demand JP per kelas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      demandJp:
+                        type: number
+                        example: 40
+        '404':
+          description: Kelas tidak ditemukan
+  /api/minggu-status/{idKelas}:
+    get:
+      tags:
+      - Jam Pelajaran (JP)
+      summary: Ambil Status Efektif Minggu Pembelajaran Per Kelas
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: idKelas
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 10
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+          example: '2026-07-15'
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+          example: '2027-06-20'
+      responses:
+        '200':
+          description: Data status minggu efektif pembelajaran
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  academic_start_date:
+                    type: string
+                    format: date
+                  academic_end_date:
+                    type: string
+                    format: date
+                  start_date:
+                    type: string
+                    format: date
+                  end_date:
+                    type: string
+                    format: date
+                  data:
+                    type: array
+                    items:
+                      type: object
+        '422':
+          description: Kalender akademik belum diset atau rentang tanggal tidak valid
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+      description: Laravel Sanctum Bearer Token yang didapat setelah login via `/api/login`.
+    Ws4ClientIdAuth:
+      type: apiKey
+      in: header
+      name: X-YKBS-CLIENT-ID
+      description: Client ID resmi WS-4 (HR).
+    Ws4ClientSecretAuth:
+      type: apiKey
+      in: header
+      name: X-YKBS-CLIENT-SECRET
+      description: Client Secret resmi WS-4 (HR).
+    Ws2ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API Key resmi WS-2 (Ekskul & Binpres).
+    SsoHmacAuth:
+      type: apiKey
+      in: header
+      name: X-SSO-Signature
+      description: HMAC-SHA256 signature payload webhook SSO.
+  schemas:
+    SyncSuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Sinkronisasi entity 'employees' dari WS-4 berhasil dijalankan.
+        source:
+          type: string
+          enum:
+          - ws4
+          - ws2
+          example: ws4
+        entity:
+          type: string
+          example: employees
+        result:
+          type: object
+          properties:
+            success:
+              type: boolean
+              example: true
+            synced:
+              type: integer
+              example: 142
+            errors:
+              type: integer
+              example: 0
+            total_in_api:
+              type: integer
+              example: 142
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-08-21T16:21:00+07:00'
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Unauthorized
+  responses:
+    UnauthorizedError:
+      description: Autentikasi gagal atau kredensial header tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: Unauthorized
+    UnprocessableEntityError:
+      description: Entity atau parameter input tidak valid
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              message:
+                type: string
+                example: Entity 'invalid-entity' tidak valid.
+              source:
+                type: string
+                example: ws4
+              available_entities:
+                type: array
+                items:
+                  type: string
+                example:
+                - employees
+                - organizations
+                - branch-kelas
+                - mpp-assignments
+                - ekskur
+                - all
+    InternalServerError:
+      description: Terjadi kegagalan pemrosesan pada internal server
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              message:
+                type: string
+                example: 'Terjadi kesalahan saat memproses sinkronisasi: Connection
+                  timeout'

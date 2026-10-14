@@ -29,4 +29,6 @@ Thumbs.db
 !/docs/alur-phase/**
 !/docs/reports-investigations/
 !/docs/reports-investigations/**
+!/docs/api/
+!/docs/api/**
 .claude
