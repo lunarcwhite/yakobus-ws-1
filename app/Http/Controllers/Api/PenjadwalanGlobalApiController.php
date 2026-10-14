@@ -404,4 +404,18 @@ class PenjadwalanGlobalApiController extends Controller
             200,
         );
     }
+
+    public function getStatusWarnaKegiatan()
+    {
+        $statuses = \App\Models\StatusWarnaKegiatan::all();
+
+        return response()->json(
+            [
+                'success' => true,
+                'message' => 'Get status warna kegiatan successfully',
+                'data' => $statuses,
+            ],
+            200,
+        );
+    }
 }
