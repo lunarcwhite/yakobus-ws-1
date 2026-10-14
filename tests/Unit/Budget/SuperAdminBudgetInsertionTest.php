@@ -19,6 +19,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\AnggaranProgramKerjaRelationManager;
+use Filament\Tables\Table;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -218,6 +221,7 @@ beforeEach(function () {
     if (!Schema::hasTable('sumber_danas')) {
         Schema::create('sumber_danas', function (Blueprint $table) {
             $table->id();
+            $table->string('sumber_dana')->nullable();
             $table->string('nama_sumber_dana')->nullable();
             $table->string('slug')->nullable();
             $table->timestamps();
@@ -362,7 +366,7 @@ test('insertBudgetLine inserts budget item accurately without affecting proposal
     $satuanGuru = SatuanKuantitas::create(['satuan_kuantitas' => 'guru']);
     $satuanPertemuan = SatuanFrekuensi::create(['satuan_frekuensi' => 'Pertemuan']);
     $satuanKali = SatuanVolume::create(['satuan_volume' => 'kali']);
-    $sumberDana = SumberDana::create(['nama_sumber_dana' => 'Yayasan', 'slug' => 'yayasan']);
+    $sumberDana = SumberDana::create(['sumber_dana' => 'Yayasan', 'nama_sumber_dana' => 'Yayasan', 'slug' => 'yayasan']);
 
     $superAdmin = User::factory()->create();
     $superAdmin->assignRole('SUPER_ADMIN');
@@ -436,4 +440,59 @@ test('modal form reactive closures evaluate correctly without SQL runtime errors
     $itemOptions = $itemOptionsClosure($kategori->id);
     expect($itemOptions)->toHaveKey($item1->id);
 });
+
+test('sisip_anggaran_post_approval action form id_sumber_dana relationship binds to sumber_dana without SQL column error', function () {
+    $sumberYayasan = SumberDana::create([
+        'sumber_dana' => 'Yayasan Yakobus',
+        'nama_sumber_dana' => 'Yayasan Yakobus',
+        'slug' => 'yayasan',
+    ]);
+
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker Form Test']);
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Form Test',
+    ]);
+
+    $adminUser = Mockery::mock(User::class)->makePartial();
+    $adminUser->id = 99;
+    $adminUser->shouldReceive('hasRole')->with('SUPER_ADMIN')->andReturn(true);
+    $adminUser->shouldReceive('hasRole')->withAnyArgs()->andReturnUsing(fn($role) => in_array('SUPER_ADMIN', (array) $role));
+    $adminUser->shouldReceive('organizationIds')->andReturn([1]);
+    auth()->setUser($adminUser);
+
+    $manager = new AnggaranProgramKerjaRelationManager();
+    $manager->ownerRecord = $event;
+    $manager->pageClass = ViewTanggalPelaksanaanKegiatan::class;
+
+    $table = $manager->table(new Table($manager));
+    $headerActions = $table->getHeaderActions();
+
+    $sisipAction = collect($headerActions)->first(fn($a) => $a->getName() === 'sisip_anggaran_post_approval');
+    expect($sisipAction)->not->toBeNull();
+
+    $schema = \Filament\Schemas\Schema::make($table->getLivewire())->model(AnggaranProgramKerja::class);
+    $form = $sisipAction->getSchema($schema);
+
+    $findComponent = function ($components, $name) use (&$findComponent) {
+        foreach ($components as $component) {
+            if (method_exists($component, 'getName') && $component->getName() === $name) {
+                return $component;
+            }
+            if (method_exists($component, 'getChildComponents')) {
+                $found = $findComponent($component->getChildComponents(), $name);
+                if ($found) return $found;
+            }
+        }
+        return null;
+    };
+
+    $selectSumberDana = $findComponent($form->getComponents(), 'id_sumber_dana');
+    expect($selectSumberDana)->not->toBeNull();
+    expect($selectSumberDana->getRelationshipTitleAttribute())->toBe('sumber_dana');
+
+    $options = $selectSumberDana->getOptions();
+    expect($options)->toHaveKey($sumberYayasan->id, 'Yayasan Yakobus');
+});
+
 
