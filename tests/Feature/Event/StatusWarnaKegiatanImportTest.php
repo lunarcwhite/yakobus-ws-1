@@ -393,4 +393,131 @@ class StatusWarnaKegiatanImportTest extends TestCase
             ->assertActionExists('import_status_warna_kegiatan')
             ->assertActionHidden('import_status_warna_kegiatan');
     }
+
+    public function test_import_accepts_latest_excel_format_with_standard_color_names_and_fuzzy_matches(): void
+    {
+        $tp = TahunPelajaran::create([
+            'tahun_pelajaran' => '2026/2027',
+            'is_active' => true,
+        ]);
+
+        $org = Organization::create([
+            'nama_organization' => 'Unit Gabungan',
+        ]);
+
+        $proker = ProgramKerja::create([
+            'nama_program_kerja' => 'Proker Gabungan',
+            'id_organization' => $org->id,
+            'id_tahun_pelajaran' => $tp->id,
+        ]);
+
+        $eventMerah = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'Yakobian Faith Camp',
+            'id_status_warna_kegiatan' => null,
+        ]);
+
+        $eventBiru1 = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'MPLS',
+            'id_status_warna_kegiatan' => null,
+        ]);
+
+        $eventBiru2 = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'MPLS',
+            'id_status_warna_kegiatan' => null,
+        ]);
+
+        $eventMojibake = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'The Spirit of Christmas: Yakobian Cilikâ€™s Giving',
+            'id_status_warna_kegiatan' => null,
+        ]);
+
+        $eventTypo = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'Aksi Paskah (Aksi Puasa Pembanguan)',
+            'id_status_warna_kegiatan' => null,
+        ]);
+
+        $eventAbu = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'Pendampingan Individual TK',
+            'id_status_warna_kegiatan' => null,
+        ]);
+
+        $import = new StatusWarnaKegiatanImport();
+
+        $rows = new Collection([
+            ['event' => 'Yakobian Faith Camp', 'warna' => 'MERAH'],
+            ['event' => 'MPLS', 'warna' => 'BIRU'],
+            ['event' => 'The Spirit of Christmas: Yakobian Cilik’s Giving', 'warna' => 'KUNING'],
+            ['event' => 'Aksi Paskah (Aksi Puasa Pembangunan)', 'warna' => 'KUNING'],
+            ['event' => 'Pendampingan Individual TK', 'warna' => 'ABU-ABU'],
+        ]);
+
+        $import->collection($rows);
+
+        $eventMerah->refresh();
+        $eventBiru1->refresh();
+        $eventBiru2->refresh();
+        $eventMojibake->refresh();
+        $eventTypo->refresh();
+        $eventAbu->refresh();
+
+        $merah = StatusWarnaKegiatan::where('status', 'like', 'MERAH%')->first();
+        $biru = StatusWarnaKegiatan::where('status', 'like', 'BIRU%')->first();
+        $kuning = StatusWarnaKegiatan::where('status', 'like', 'KUNING%')->first();
+        $abu = StatusWarnaKegiatan::where('status', 'like', 'ABU-ABU%')->first();
+
+        $this->assertEquals($merah->id, $eventMerah->id_status_warna_kegiatan);
+        $this->assertEquals($biru->id, $eventBiru1->id_status_warna_kegiatan);
+        $this->assertEquals($biru->id, $eventBiru2->id_status_warna_kegiatan);
+        $this->assertEquals($kuning->id, $eventMojibake->id_status_warna_kegiatan);
+        $this->assertEquals($kuning->id, $eventTypo->id_status_warna_kegiatan);
+        $this->assertEquals($abu->id, $eventAbu->id_status_warna_kegiatan);
+    }
+
+    public function test_import_auto_seeds_status_warna_when_table_is_empty(): void
+    {
+        // Kosongkan referensi foreign key dulu lalu kosongkan status warna
+        TanggalPelaksanaanKegiatan::query()->update(['id_status_warna_kegiatan' => null]);
+        StatusWarnaKegiatan::query()->delete();
+
+        $this->assertEquals(0, StatusWarnaKegiatan::count());
+
+        $tp = TahunPelajaran::create([
+            'tahun_pelajaran' => '2026/2027',
+            'is_active' => true,
+        ]);
+
+        $org = Organization::create([
+            'nama_organization' => 'Unit SMA',
+        ]);
+
+        $proker = ProgramKerja::create([
+            'nama_program_kerja' => 'Proker SMA',
+            'id_organization' => $org->id,
+            'id_tahun_pelajaran' => $tp->id,
+        ]);
+
+        $event = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'Independence Day',
+            'id_status_warna_kegiatan' => null,
+        ]);
+
+        $import = new StatusWarnaKegiatanImport();
+        $import->collection(new Collection([
+            ['event' => 'Independence Day', 'warna' => 'MERAH'],
+        ]));
+
+        $this->assertGreaterThan(0, StatusWarnaKegiatan::count());
+
+        $event->refresh();
+        $merah = StatusWarnaKegiatan::where('status', 'like', 'MERAH%')->first();
+        $this->assertNotNull($event->id_status_warna_kegiatan);
+        $this->assertEquals($merah->id, $event->id_status_warna_kegiatan);
+    }
 }
