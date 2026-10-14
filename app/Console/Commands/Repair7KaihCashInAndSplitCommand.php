@@ -96,6 +96,15 @@ class Repair7KaihCashInAndSplitCommand extends Command
                 }
             } else {
                 $this->line("  ✓ Cash In #27 sudah tidak ada.");
+                $bp15 = BuktiPenerimaan::find(15);
+                if ($bp15 && $bp15->cashIns()->count() === 0) {
+                    if (!$isDryRun) {
+                        $bp15->delete();
+                        $this->line("  ✓ Bukti Penerimaan #15 (orphan) berhasil dibersihkan.");
+                    } else {
+                        $this->line("  [Simulasi] Bukti Penerimaan #15 (orphan) akan dibersihkan.");
+                    }
+                }
             }
 
             // STEP 2: Pemecahan Pencairan #58 (Agustus, September, Oktober)

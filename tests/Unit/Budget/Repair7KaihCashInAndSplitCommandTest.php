@@ -322,4 +322,42 @@ class Repair7KaihCashInAndSplitCommandTest extends TestCase
         $this->assertEquals(0, $reExit);
         $this->assertCount(6, PengajuanPencairanAnggaran::withoutGlobalScopes()->where('id_tanggal_pelaksanaan_kegiatan', 706)->get());
     }
+
+    public function test_execution_when_cash_in_27_already_deleted_beforehand(): void
+    {
+        // Simulasi Cash In 27 sudah dihapus sebelumnya oleh sistem / user, namun Bukti Penerimaan 15 masih tertinggal
+        $cashIn27 = CashIn::withoutGlobalScopes()->find(27);
+        $cashIn27->delete();
+        $this->assertNull(CashIn::withoutGlobalScopes()->find(27));
+        $this->assertNotNull(BuktiPenerimaan::find(15));
+
+        // Pencairan 58 masih bernilai awal 3.937.500
+        $p58 = PengajuanPencairanAnggaran::withoutGlobalScopes()->find(58);
+        $this->assertEquals(3937500.0, (float) $p58->total_pencairan);
+
+        // Jalankan command
+        $exitCode = Artisan::call('budget:repair-7kaih-cashin-and-split');
+        $this->assertEquals(0, $exitCode);
+
+        // Pastikan Bukti Penerimaan 15 (orphan) ikut dibersihkan
+        $this->assertNull(BuktiPenerimaan::find(15));
+
+        // Pastikan Pencairan 58 tetap berhasil dipecah menjadi Agustus, September, Oktober
+        $p58Refreshed = PengajuanPencairanAnggaran::withoutGlobalScopes()->find(58);
+        $this->assertEquals(1277500.0, (float) $p58Refreshed->total_pencairan);
+
+        $pSep = PengajuanPencairanAnggaran::withoutGlobalScopes()
+            ->where('id_tanggal_pelaksanaan_kegiatan', 706)
+            ->where('id_tgl_frekuensi', 35967)
+            ->first();
+        $this->assertNotNull($pSep);
+        $this->assertEquals(1260000.0, (float) $pSep->total_pencairan);
+
+        $pOkt = PengajuanPencairanAnggaran::withoutGlobalScopes()
+            ->where('id_tanggal_pelaksanaan_kegiatan', 706)
+            ->where('id_tgl_frekuensi', 35968)
+            ->first();
+        $this->assertNotNull($pOkt);
+        $this->assertEquals(1400000.0, (float) $pOkt->total_pencairan);
+    }
 }
