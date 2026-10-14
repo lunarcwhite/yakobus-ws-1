@@ -20,7 +20,7 @@
   1. **Otomatis saat Keuangan Approve LPJ** — via modal `SisaCashInSchema` & helper `LpjBudgetHelper::processSisaCashInOnApprove` (sumber: `'lpj'` & `'pencairan'`).
   2. **Manual dari menu Pengambilan Dana** — action **Cash In** per pengajuan pencairan (sumber: `'pencairan'`, menyertakan `id_pengajuan_pencairan_anggaran`).
   3. **Mandiri dari menu Cash In** — input bebas via `New Cash In` (`CreateCashIn`) tanpa menunggu LPJ di-submit/diapprove (sumber: `'manual'`, `'lpj'`, atau `'pencairan'`).
-- **Auto-Hook model `CashIn`** (`saving`): membuat `BuktiPenerimaan` otomatis bila Cash > Rp 500.000, dan meng-generate nomor kwitansi/No. LPJ.
+- **Auto-Hook model `CashIn`** (`saving`): membuat `BuktiPenerimaan` otomatis bila nominal > Rp 500.000 (berlaku baik untuk metode CASH maupun TRANSFER), dan meng-generate nomor kwitansi/No. LPJ.
 - **Rollback otomatis** saat LPJ yang sudah diapprove Keuangan kemudian ditolak (oleh Keuangan/PLH), hanya menghapus Cash In otomatis LPJ (`sumber_pengembalian IN ('lpj', 'pencairan')` dan `id_pengajuan_pencairan_anggaran IS NULL`). Transaksi mandiri (`sumber_pengembalian = 'manual'`) dan transaksi dari Pengambilan Dana aman tersimpan.
 
 ---
@@ -44,7 +44,7 @@ flowchart TD
 
     subgraph CORE["3. Pencatatan Cash In"]
         CASHIN["💰 CashIn (tabel cash_ins)<br/><small>sumber: lpj / pencairan</small>"]
-        AUTO_BUKTI["🧾 Auto BuktiPenerimaan<br/><small>CASH > Rp 500.000</small>"]
+        AUTO_BUKTI["🧾 Auto BuktiPenerimaan<br/><small>CASH / TRANSFER > Rp 500.000</small>"]
         AUTO_KWITANSI["🧾 Auto No. LPJ / Kwitansi<br/><small>KwitansiGenerator</small>"]
         TRANSFER_CHILD["🏦 Child TransferCashIn<br/><small>bila jenis = Transfer</small>"]
     end
@@ -173,10 +173,11 @@ Kolom `$fillable`: `id_tanggal_frekuensi_pelaksanaan_project`, `id_pengajuan_pen
 | `TRANSFER` | 2 | Transfer | `info` |
 
 **Hook `booted::saving`:**
-1. **Auto BuktiPenerimaan:** jika `jenis_pengembalian = CASH` DAN `jumlah_yang_dikembalikan > 500000` DAN `id_bukti_penerimaan` kosong → auto-create `BuktiPenerimaan`:
+1. **Auto BuktiPenerimaan:** jika `jenis_pengembalian` terisi (baik `CASH` maupun `TRANSFER`) DAN `jumlah_yang_dikembalikan > 500000` DAN `id_bukti_penerimaan` kosong → auto-create `BuktiPenerimaan`:
    - `tanggal = tanggal_pengembalian ?: now()`.
    - `keterangan = 'Otomatis dibuat untuk CashIn event dengan pengembalian > Rp 500.000'`.
    - Set `id_bukti_penerimaan` dengan id bukti baru.
+   - **Tampilan Cetak Bukti Penerimaan (`cetak.bukti-penerimaan`):** label *"DITERIMA DARI"* secara otomatis menampilkan **`TUNAI`** jika transaksi tunai, **`TRANSFER`** jika transaksi transfer, atau **`TUNAI/TRANSFER`** jika dalam satu bukti penerimaan terdapat penggabungan transaksi kas dan transfer.
 2. **Auto No. LPJ / Kwitansi:** jika `no_lpj` kosong → `\App\Utils\Kwitansi\KwitansiGenerator::generateForCashIn($model)` dengan format `{seq:3}/{LPJ-{UnitCode}}/{tahun_ajaran}/{bulan_romawi}/{tahun}` (urutan berikutnya dihitung dari CashIn yang sudah ada untuk unit & tahun ajaran).
 
 ---
@@ -195,7 +196,7 @@ Kolom `$fillable`: `id_tanggal_frekuensi_pelaksanaan_project`, `id_pengajuan_pen
 | All | Semua | (semua) |
 | Pending | Belum Diatur | `jenis_pengembalian IS NULL` |
 | Cash | Cash | `CASH` |
-| NoReceipt | Tanpa Bukti Cash | `CASH` DAN `id_bukti_penerimaan IS NULL` |
+| NoReceipt | Tanpa Bukti | `jenis_pengembalian IS NOT NULL` DAN `id_bukti_penerimaan IS NULL` (Cash maupun Transfer) |
 | Transfer | Transfer | `TRANSFER` |
 
 **Header Action:** `CreateAction` (input manual CashIn baru).
@@ -234,7 +235,7 @@ Kolom `$fillable`: `id_tanggal_frekuensi_pelaksanaan_project`, `id_pengajuan_pen
 - **Badge:** jumlah `CashIn` dengan `jenis_pengembalian = TRANSFER` yang memiliki `transferCashIn` (warna `success`, tooltip "Total cash in transfer").
 - Query: access control + eager-load, **hanya** `jenis_pengembalian = TRANSFER`.
 - **Grouping:** `tanggal_pengembalian` (default, collapseable) dan `transferCashIn.rekening_tujuan`.
-- **Kolom:** Unit, Event (description = `nama_sub_kegiatan`), `tanggal_pengembalian` (TextInputColumn date), `jumlah_yang_dikembalikan` (money), `transferCashIn.nama_bank` + (description `rekening_tujuan - atas_nama`), `transferCashIn.tanggal_transfer` (date).
+- **Kolom:** Unit, Event (description = `nama_sub_kegiatan`), `tanggal_pengembalian` (TextInputColumn date), `jumlah_yang_dikembalikan` (money), `transferCashIn.nama_bank` + (description `rekening_tujuan - atas_nama`), `transferCashIn.tanggal_transfer` (date), `buktiPenerimaan.no_bukti` (No. Bukti Penerimaan).
 - **Filter:** `organization` (unit) & `bulan` (`whereMonth('tanggal_pengembalian')`).
 - **Record Actions:** **Lihat Bukti Transfer** (modal preview + download), **Cetak Receipt**, **Update Detail** (`update_detail`) — melengkapi detail transfer bila belum terisi.
 
@@ -252,7 +253,7 @@ Kolom `$fillable`: `id_tanggal_frekuensi_pelaksanaan_project`, `id_pengajuan_pen
   - `jenis_pengembalian` — Select `JenisPengembalian`, required, `live`.
   - `sumber_pengembalian` — Select: `'manual' => 'Pengembalian Mandiri / Bebas (Sebelum LPJ)'`, `'lpj' => 'Sisa LPJ'`, `'pencairan' => 'Sisa Pencairan Belum Diambil'`, default `'manual'`.
 - **Section "Detail Transfer"** (visible bila `jenis = TRANSFER`, `relationship('transferCashIn')`): `nama_bank` (BCA/CIMB/Mandiri/Permata), `atas_nama`, `rekening_tujuan`, `tanggal_transfer`, `bukti_transfer` (FileUpload disk `public`, directory `bukti-transfer`).
-- **Section "Detail Cash"** (visible bila `jenis = CASH`):
+- **Section "Bukti Penerimaan"** (unifikasi logika/skema untuk metode `CASH` maupun `TRANSFER`, visible bila `jenis_pengembalian` terisi):
   - `buat_bukti_penerimaan_otomatis` (Toggle, default true, hanya visible bila `jumlah > 500000`).
   - `id_bukti_penerimaan` — Select relasi `no_bukti`, searchable/preload, helper "pilih bukti yang sudah ada untuk menggabungkan, atau buat baru"; **visible** bila `jumlah ≤ 500000` ATAU toggle otomatis off; **required** bila `jumlah ≤ 500000`.
 
@@ -279,7 +280,7 @@ Kolom `$fillable`: `id_tanggal_frekuensi_pelaksanaan_project`, `id_pengajuan_pen
 
 1. **CashIn dibuat pada stage Keuangan** (bukan PLH). Ini berbeda dari rencana awal di `lpj-approval-flow-analysis.md` yang memperkirakan pembuatan CashIn dipindah ke PLH/ED.
 2. **Rollback Safety:** `rollbackSisaCashInOnReject` hanya menghapus CashIn otomatis dari approval LPJ (`sumber_pengembalian IN ('lpj', 'pencairan')` DAN `id_pengajuan_pencairan_anggaran IS NULL`). CashIn mandiri (`sumber_pengembalian = 'manual'`) dan CashIn dari `PengambilanDana` (yang mengisi `id_pengajuan_pencairan_anggaran`) aman dan tidak terpengaruh saat LPJ direject.
-3. **Auto Bukti > Rp 500.000:** cash di atas nominal tersebut otomatis dibuatkan `BuktiPenerimaan`; untuk ≤ Rp 500.000, bukti wajib dipilih/dibuat via form.
+3. **Auto Bukti > Rp 500.000 (CASH & TRANSFER):** nominal pengembalian di atas Rp 500.000 otomatis dibuatkan `BuktiPenerimaan` (berlaku baik untuk `CASH` maupun `TRANSFER`). Pada cetakan Bukti Penerimaan (`cetak.bukti-penerimaan`), baris *Diterima Dari* tercetak `TUNAI` untuk cash atau `TRANSFER` untuk transfer. Untuk nominal ≤ Rp 500.000, bukti penerimaan dapat dipilih/dibuat manual via form atau dihubungkan via menu Bukti Penerimaan / Bulk Action.
 4. **Duplikasi Entry Point approve/reject** LPJ (`ApprovalLpj.php` & `ViewLpj.php`) — keduanya menggunakan shared helper `LpjBudgetHelper` dan `SisaCashInSchema` (DRY) agar perilaku konsisten.
 5. **Cetak Receipt** memakai route `cetak.cash-in` (`CetakDokumenController`) → menghasilkan PDF kwitansi.
 6. **CashIn Transfer dari Approve LPJ tanpa child `TransferCashIn`:** `processSisaCashInOnApprove` hanya membuat `CashIn` (walau `jenis_pengembalian = TRANSFER`); detail bank/rekening/bukti harus dilengkapi manual melalui `CashInResource` Edit atau action `update_detail` di page `TransferCashIn`. Sebaliknya, `processPencairanCashIn` (Pengambilan Dana) membuat child dalam transaksi.

@@ -140,8 +140,8 @@ class CashInForm
                             ->columnSpanFull(),
                     ])->columns(2),
 
-                Section::make('Detail Cash')
-                    ->visible(fn(Get $get) => $get('jenis_pengembalian') == JenisPengembalian::CASH)
+                Section::make('Bukti Penerimaan')
+                    ->visible(fn(Get $get) => filled($get('jenis_pengembalian')))
                     ->schema([
                         Toggle::make('buat_bukti_penerimaan_otomatis')
                             ->label('Buat Bukti Penerimaan Otomatis')

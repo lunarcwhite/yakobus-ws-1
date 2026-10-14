@@ -60,7 +60,7 @@ class CashInsRelationManager extends RelationManager
                     ->recordTitle(fn($record) => ($record->tanggalFrekuensiPelaksanaanProject?->nama_sub_kegiatan ?? 'N/A') . " - Rp " . number_format($record->jumlah_yang_dikembalikan, 0, ',', '.'))
                     ->recordSelectOptionsQuery(
                         fn($query) => $query
-                            ->where('jenis_pengembalian', JenisPengembalian::CASH)
+                            ->whereIn('jenis_pengembalian', [JenisPengembalian::CASH, JenisPengembalian::TRANSFER])
                             ->where('jumlah_yang_dikembalikan', '<=', 500000)
                             ->whereNull('id_bukti_penerimaan')
                     ),
