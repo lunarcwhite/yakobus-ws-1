@@ -483,6 +483,20 @@ test('it auto-creates BuktiPenerimaan for Transfer CashIn > Rp 500.000 and rende
     $bukti->load(['cashIns.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization', 'cashIns.transferCashIn']);
     $htmlMixed = view('cetak.bukti-penerimaan', ['record' => $bukti])->render();
     expect($htmlMixed)->toContain('TUNAI/TRANSFER');
+
+    // Uji formatting recordTitle pada AssociateAction di BuktiPenerimaan
+    $livewire = \Mockery::mock(\Filament\Tables\Contracts\HasTable::class);
+    $table = \Filament\Tables\Table::make($livewire);
+    $manager = new \App\Filament\Resources\BuktiPenerimaans\RelationManagers\CashInsRelationManager();
+    $table = $manager->table($table);
+    $headerActions = $table->getHeaderActions();
+    $associateAction = collect($headerActions)->first(fn($a) => method_exists($a, 'getName') && $a->getName() === 'associate');
+    expect($associateAction)->not->toBeNull();
+    $title = $associateAction->getRecordTitle($cashInTransfer);
+    expect($title)->toContain('【SMP】')
+        ->and($title)->toContain('Event Transfer')
+        ->and($title)->toContain('(Transfer)')
+        ->and($title)->toContain('Rp 1.200.000');
 });
 
 test('rollback on LPJ reject preserves standalone manual cash in', function () {
