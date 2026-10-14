@@ -348,8 +348,14 @@
             $tujuanStr = !empty($tujuanDetails) ? implode(', ', $tujuanDetails) : '-';
 
             // Peserta
-            $targetPeserta = $freq->rincianPeserta->count();
-            $hadirPeserta = $freq->rincianPeserta->where('kehadiran', 1)->count();
+            $targetPeserta = $freq->rincianPeserta ? $freq->rincianPeserta->count() : 0;
+            $hadirPeserta = $freq->rincianPeserta ? $freq->rincianPeserta->where('kehadiran', 1)->count() : 0;
+
+            if ($targetPeserta === 0 && $freq->sasaranPeserta && $freq->sasaranPeserta->isNotEmpty()) {
+                $targetPeserta = (int) $freq->sasaranPeserta->sum('jumlah_peserta');
+                $hadirPeserta = (int) $freq->sasaranPeserta->sum(fn($s) => $s->realisasi_peserta ?? 0);
+            }
+
             $persenPeserta = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100) : 0;
             $pesertaStr = $targetPeserta > 0 ? "{$hadirPeserta} Peserta ({$persenPeserta}%)" : '0 Peserta (0%)';
 

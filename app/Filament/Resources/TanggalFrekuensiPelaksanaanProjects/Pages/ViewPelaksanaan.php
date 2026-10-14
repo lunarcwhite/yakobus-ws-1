@@ -18,6 +18,8 @@ use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KehadiranPanitiaRelationManager;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\KehadiranSdmRelationManager;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\RealisasiRundownRelationManager;
+use App\Services\CreateUserForEmployee;
+use App\Utils\Event\EventDataSyncHelper;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -37,8 +39,80 @@ class ViewPelaksanaan extends ViewRecord
 
     public function refreshData()
     {
-        $this->record->refresh();
-        $this->record->load('linimasaProgramKerja');
+        $this->record?->refresh();
+        $this->record?->load('linimasaProgramKerja');
+    }
+
+    public function hasDefaultPelaksanaanLinimasa(?Model $record = null): bool
+    {
+        $record = $record ?? $this->getRecord();
+        if (!$record) {
+            return false;
+        }
+
+        $defaultTaskNames = [
+            'Update Output Kunci',
+            'Update Hasil Tujuan Event',
+            'Update realisasi rundown',
+            'Update kehadiran peserta',
+            'Update kehadiran panitia',
+            'Update kehadiran sdm',
+        ];
+
+        if ($record->relationLoaded('linimasaProgramKerja')) {
+            return $record->linimasaProgramKerja
+                ->where('input_phase', 'Implementation and Monitoring')
+                ->whereIn('kegiatan', $defaultTaskNames)
+                ->isNotEmpty();
+        }
+
+        return $record->linimasaProgramKerja()
+            ->where('input_phase', 'Implementation and Monitoring')
+            ->whereIn('kegiatan', $defaultTaskNames)
+            ->exists();
+    }
+
+    public function generateDefaultPelaksanaanLinimasa(?Model $record = null): int
+    {
+        $record = $record ?? $this->getRecord();
+        if (!$record) {
+            return 0;
+        }
+
+        $employeeId = auth()->user()?->employee?->id
+            ?? $record->id_employee
+            ?? $record->tanggalPelaksanaanKegiatan?->id_employee;
+
+        if (!$employeeId) {
+            Notification::make()
+                ->title('Gagal: Data Employee tidak ditemukan')
+                ->danger()
+                ->send();
+            return 0;
+        }
+
+        if (auth()->user()?->employee?->id) {
+            app(CreateUserForEmployee::class)->execute(auth()->user()->employee->id, picLinimasa: true);
+        }
+
+        $createdCount = EventDataSyncHelper::seedPelaksanaanTasks($record, $employeeId);
+
+        if ($createdCount > 0) {
+            Notification::make()
+                ->title("Berhasil meng-generate {$createdCount} linimasa default pelaksanaan.")
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Semua linimasa default pelaksanaan sudah ada.')
+                ->info()
+                ->send();
+        }
+
+        $this->refreshData();
+        $this->dispatch('linimasaUpdated');
+
+        return $createdCount;
     }
 
     public function getAllRelationManagers(): array
@@ -79,13 +153,43 @@ class ViewPelaksanaan extends ViewRecord
                 ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-persiapan', ['record' => $record->id])),
 
             Action::make('submit_pelaksanaan')
-                ->label('Submit Pelaksanaan Event')
-                ->color('info')
-                ->icon('heroicon-o-check-circle')
+                ->label(function (?Model $record = null): string {
+                    $record = $record ?? $this->getRecord();
+                    if ($record && ! $this->hasDefaultPelaksanaanLinimasa($record) && $record->pelaksanaan_submitted_at === null) {
+                        return 'Generate Linimasa Pelaksanaan';
+                    }
+
+                    return 'Submit Pelaksanaan Event';
+                })
+                ->color(function (?Model $record = null): string {
+                    $record = $record ?? $this->getRecord();
+                    if ($record && ! $this->hasDefaultPelaksanaanLinimasa($record) && $record->pelaksanaan_submitted_at === null) {
+                        return 'success';
+                    }
+
+                    return 'info';
+                })
+                ->icon(function (?Model $record = null): string {
+                    $record = $record ?? $this->getRecord();
+                    if ($record && ! $this->hasDefaultPelaksanaanLinimasa($record) && $record->pelaksanaan_submitted_at === null) {
+                        return 'heroicon-m-clipboard-document-check';
+                    }
+
+                    return 'heroicon-o-check-circle';
+                })
                 ->visible(fn() => ! auth()->user()?->hasRole('PENGURUS_YAYASAN'))
-                ->disabled(function (Model $record) {
+                ->disabled(function (?Model $record = null): bool {
+                    $record = $record ?? $this->getRecord();
+                    if (! $record) {
+                        return true;
+                    }
+
                     if ($record->pelaksanaan_submitted_at !== null) {
                         return true;
+                    }
+
+                    if (! $this->hasDefaultPelaksanaanLinimasa($record)) {
+                        return false;
                     }
 
                     $tasks = $record->linimasaProgramKerja()
@@ -98,9 +202,18 @@ class ViewPelaksanaan extends ViewRecord
 
                     return $tasks->contains(fn($task) => $task->status != 1 || $task->aktual_selesai === null);
                 })
-                ->tooltip(function (Model $record) {
+                ->tooltip(function (?Model $record = null): string {
+                    $record = $record ?? $this->getRecord();
+                    if (! $record) {
+                        return '';
+                    }
+
                     if ($record->pelaksanaan_submitted_at !== null) {
                         return 'Pelaksanaan event sudah disubmit.';
+                    }
+
+                    if (! $this->hasDefaultPelaksanaanLinimasa($record)) {
+                        return 'Klik untuk meng-generate linimasa default pelaksanaan event.';
                     }
 
                     $unfinishedCount = $record->linimasaProgramKerja()
@@ -118,14 +231,67 @@ class ViewPelaksanaan extends ViewRecord
                     return "Submit pelaksanaan event";
                 })
                 ->requiresConfirmation()
+                ->modalHeading(function (?Model $record = null): string {
+                    $record = $record ?? $this->getRecord();
+                    if ($record && ! $this->hasDefaultPelaksanaanLinimasa($record) && $record->pelaksanaan_submitted_at === null) {
+                        return 'Generate Linimasa Default Fase Pelaksanaan?';
+                    }
+
+                    return 'Submit Pelaksanaan Event?';
+                })
+                ->modalDescription(function (?Model $record = null): string {
+                    $record = $record ?? $this->getRecord();
+                    if ($record && ! $this->hasDefaultPelaksanaanLinimasa($record) && $record->pelaksanaan_submitted_at === null) {
+                        return 'Sistem akan mengecek dan membuat tugas default pelaksanaan (Output Kunci, Rundown, Absensi, Tujuan) yang belum ada. Tugas yang sudah ada atau sudah selesai TIDAK akan diubah.';
+                    }
+
+                    return 'Apakah Anda yakin ingin mensubmit pelaksanaan event ini? Pastikan seluruh tugas pelaksanaan telah selesai.';
+                })
+                ->modalSubmitActionLabel(function (?Model $record = null): string {
+                    $record = $record ?? $this->getRecord();
+                    if ($record && ! $this->hasDefaultPelaksanaanLinimasa($record) && $record->pelaksanaan_submitted_at === null) {
+                        return 'Generate Linimasa';
+                    }
+
+                    return 'Submit Pelaksanaan';
+                })
                 ->action(function (Model $record) {
                     if (auth()->user()?->hasRole('PENGURUS_YAYASAN')) {
+                        return;
+                    }
+
+                    if (! $this->hasDefaultPelaksanaanLinimasa($record) && $record->pelaksanaan_submitted_at === null) {
+                        $this->generateDefaultPelaksanaanLinimasa($record);
+                        return;
+                    }
+
+                    if ($record->pelaksanaan_submitted_at !== null) {
+                        return;
+                    }
+
+                    $unfinishedCount = $record->linimasaProgramKerja()
+                        ->where('input_phase', 'Implementation and Monitoring')
+                        ->where(function ($query) {
+                            $query->where('status', '!=', 1)
+                                ->orWhereNull('aktual_selesai');
+                        })
+                        ->count();
+
+                    if ($unfinishedCount > 0) {
+                        Notification::make()
+                            ->title('Gagal Submit Pelaksanaan')
+                            ->body("Masih ada {$unfinishedCount} tugas pelaksanaan yang belum selesai.")
+                            ->danger()
+                            ->send();
                         return;
                     }
 
                     $record->update([
                         'pelaksanaan_submitted_at' => now(),
                     ]);
+
+                    $this->refreshData();
+                    $this->dispatch('linimasaUpdated');
 
                     Notification::make()
                         ->title('Berhasil!')
@@ -257,11 +423,13 @@ class ViewPelaksanaan extends ViewRecord
                             ->hiddenLabel()
                             ->table([
                                 TableColumn::make('Peserta event'),
-                                TableColumn::make('Jumlah peserta'),
+                                TableColumn::make('Target peserta'),
+                                TableColumn::make('Realisasi peserta'),
                             ])
                             ->schema([
                                 TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
-                                TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
+                                TextEntry::make('jumlah_peserta')->label('Target peserta')->formatStateUsing(fn($state) => $state !== null ? "{$state} Peserta" : '-'),
+                                TextEntry::make('realisasi_peserta')->label('Realisasi peserta')->placeholder('Belum diisi')->formatStateUsing(fn($state) => $state !== null ? "{$state} Peserta" : '-'),
                             ])
                             ->placeholder('Event tidak memiliki peserta'),
                     ])

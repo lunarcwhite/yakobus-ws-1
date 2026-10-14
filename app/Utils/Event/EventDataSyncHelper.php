@@ -541,7 +541,9 @@ class EventDataSyncHelper
                             $aktualSelesai = now()->toDateString();
                         }
                     } elseif ($task['kegiatan'] === 'Update kehadiran peserta') {
-                        if (!empty($record->bukti_kehadiran)) {
+                        $hasRealisasiSasaran = Schema::hasTable('sasaran_peserta_event_frekuensis')
+                            && $record->sasaranPeserta()->whereNotNull('realisasi_peserta')->exists();
+                        if (!empty($record->bukti_kehadiran) || $hasRealisasiSasaran) {
                             $status = 1;
                             $aktualSelesai = now()->toDateString();
                         }

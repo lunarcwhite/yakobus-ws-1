@@ -22,6 +22,7 @@ class CetakLpjController extends Controller
             'outputKunciFrekuensiKegiatan',
             'tujuanEventFrekuensi',
             'rincianPeserta',
+            'sasaranPeserta.jenjang',
             'aktorPanitia',
             'rundownEventPersiapan',
             'daftarMateriPersiapan',
@@ -82,10 +83,28 @@ class CetakLpjController extends Controller
         $ketercapaianTujuan = !empty($tujuanDetails) ? implode(', ', $tujuanDetails) : '-';
 
         // Calculate Kehadiran Peserta
-        $targetPeserta = $record->rincianPeserta->count();
-        $hadirPeserta = $record->rincianPeserta->where('kehadiran', 1)->count();
-        $persenPeserta = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100) : 0;
-        $kehadiranPeserta = $targetPeserta > 0 ? "{$hadirPeserta} Peserta hadir ({$persenPeserta}% Hadir)" : '0 Peserta hadir (0% Hadir)';
+        $targetPeserta = $record->rincianPeserta ? $record->rincianPeserta->count() : 0;
+        $hadirPeserta = $record->rincianPeserta ? $record->rincianPeserta->where('kehadiran', 1)->count() : 0;
+
+        if ($targetPeserta === 0 && $record->sasaranPeserta && $record->sasaranPeserta->isNotEmpty()) {
+            $targetPeserta = (int) $record->sasaranPeserta->sum('jumlah_peserta');
+            $hadirPeserta = (int) $record->sasaranPeserta->sum(fn($s) => $s->realisasi_peserta ?? 0);
+            $persenPeserta = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100) : 0;
+
+            $breakdown = $record->sasaranPeserta->map(function ($s) {
+                $jenjangName = $s->jenjang?->jenjang ?? 'Peserta';
+                $real = $s->realisasi_peserta ?? 0;
+                $target = $s->jumlah_peserta ?? 0;
+                return "{$jenjangName}: {$real}/{$target}";
+            })->filter()->implode(', ');
+
+            $kehadiranPeserta = $targetPeserta > 0
+                ? ("{$hadirPeserta} Peserta hadir ({$persenPeserta}% Hadir)" . (!empty($breakdown) ? " [{$breakdown}]" : ''))
+                : '0 Peserta hadir (0% Hadir)';
+        } else {
+            $persenPeserta = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100) : 0;
+            $kehadiranPeserta = $targetPeserta > 0 ? "{$hadirPeserta} Peserta hadir ({$persenPeserta}% Hadir)" : '0 Peserta hadir (0% Hadir)';
+        }
 
         // Calculate Kehadiran Panitia
         $totalPanitia = $record->aktorPanitia->count();

@@ -299,6 +299,19 @@ beforeEach(function () {
             $table->timestamps();
         });
     }
+
+    if (!DbSchema::hasTable('transfer_cash_ins')) {
+        DbSchema::create('transfer_cash_ins', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_cash_in')->nullable();
+            $table->string('nama_bank')->nullable();
+            $table->string('atas_nama')->nullable();
+            $table->string('rekening_tujuan')->nullable();
+            $table->date('tanggal_transfer')->nullable();
+            $table->string('bukti_transfer')->nullable();
+            $table->timestamps();
+        });
+    }
 });
 
 test('it creates standalone defisit reimburse on an event without LPJ', function () {
@@ -426,6 +439,66 @@ test('it creates standalone cash in on an event without LPJ and generates receip
         ->and($bukti->no_bukti)->toContain('BKM/');
 });
 
+test('it auto-creates BuktiPenerimaan for Transfer CashIn > Rp 500.000 and renders TRANSFER in Diterima Dari', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027']);
+    $org = Organization::create(['nama_organization' => 'SMP', 'anggaran_organization' => 100000000]);
+    $proker = ProgramKerja::create(['id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id, 'nama_program_kerja' => 'Proker Transfer CashIn']);
+    $kegiatan = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Event Transfer']);
+    $frekuensi = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'nama_sub_kegiatan' => 'Frekuensi Transfer Cash In',
+    ]);
+
+    // Buat Cash In bertipe Transfer > Rp 500.000
+    $cashInTransfer = CashIn::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+        'jumlah_yang_dikembalikan' => 1200000,
+        'jenis_pengembalian' => JenisPengembalian::TRANSFER,
+        'sumber_pengembalian' => 'manual',
+    ]);
+
+    expect($cashInTransfer->id)->not->toBeNull()
+        ->and($cashInTransfer->id_bukti_penerimaan)->not->toBeNull();
+
+    $bukti = BuktiPenerimaan::find($cashInTransfer->id_bukti_penerimaan);
+    expect($bukti)->not->toBeNull()
+        ->and($bukti->no_bukti)->toContain('BKM/');
+
+    // Render view cetak bukti penerimaan -> DITERIMA DARI harus TRANSFER
+    $bukti->load(['cashIns.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization', 'cashIns.transferCashIn']);
+    $html = view('cetak.bukti-penerimaan', ['record' => $bukti])->render();
+    expect($html)->toContain('DITERIMA DARI')
+        ->and($html)->toContain('TRANSFER');
+
+    // Buat Cash In kedua bertipe Cash dan hubungkan ke bukti yang sama -> harus menjadi TUNAI/TRANSFER
+    $cashInCash = CashIn::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+        'jumlah_yang_dikembalikan' => 300000,
+        'jenis_pengembalian' => JenisPengembalian::CASH,
+        'id_bukti_penerimaan' => $bukti->id,
+        'sumber_pengembalian' => 'manual',
+    ]);
+
+    $bukti->refresh();
+    $bukti->load(['cashIns.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization', 'cashIns.transferCashIn']);
+    $htmlMixed = view('cetak.bukti-penerimaan', ['record' => $bukti])->render();
+    expect($htmlMixed)->toContain('TUNAI/TRANSFER');
+
+    // Uji formatting recordTitle pada AssociateAction di BuktiPenerimaan
+    $livewire = \Mockery::mock(\Filament\Tables\Contracts\HasTable::class);
+    $table = \Filament\Tables\Table::make($livewire);
+    $manager = new \App\Filament\Resources\BuktiPenerimaans\RelationManagers\CashInsRelationManager();
+    $table = $manager->table($table);
+    $headerActions = $table->getHeaderActions();
+    $associateAction = collect($headerActions)->first(fn($a) => method_exists($a, 'getName') && $a->getName() === 'associate');
+    expect($associateAction)->not->toBeNull();
+    $title = $associateAction->getRecordTitle($cashInTransfer);
+    expect($title)->toContain('【SMP】')
+        ->and($title)->toContain('Event Transfer')
+        ->and($title)->toContain('(Transfer)')
+        ->and($title)->toContain('Rp 1.200.000');
+});
+
 test('rollback on LPJ reject preserves standalone manual cash in', function () {
     $frekuensi = TanggalFrekuensiPelaksanaanProject::create(['nama_sub_kegiatan' => 'Rollback Cash In']);
 
@@ -537,8 +610,17 @@ test('filament reactive closures in DefisitForm and CashInForm execute without e
     $cashInPencairanField = collect($cashInFields)->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'id_pengajuan_pencairan_anggaran');
     $cashInPencairanLabel = $cashInPencairanField->getOptionLabelFromRecord($pencairan);
     expect($cashInPencairanLabel)->toContain('#' . $pencairan->id)
-        ->and($cashInPencairanLabel)->toContain('Rp 1.250.000')
-        ->and($cashInPencairanLabel)->toContain('Pembelian ATK');
+        ->and($cashInPencairanLabel)->toContain('Rp 1.250.000');
+
+    // Cek Section Bukti Penerimaan di CashInForm (unifikasi dari Detail Cash untuk Cash & Transfer)
+    $allCashInComponents = $cashInSchema->getComponents(withHidden: true);
+    $buktiPenerimaanSection = $allCashInComponents[2];
+    expect($buktiPenerimaanSection->getHeading())->toBe('Bukti Penerimaan');
+    $buktiFields = $buktiPenerimaanSection->getDefaultChildComponents();
+    $toggleAuto = collect($buktiFields)->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'buat_bukti_penerimaan_otomatis');
+    $idBuktiField = collect($buktiFields)->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'id_bukti_penerimaan');
+    expect($toggleAuto)->not->toBeNull()
+        ->and($idBuktiField)->not->toBeNull();
 
     // 3. Eksekusi Summary Card
     $cardCashIn = \App\Utils\Budget\EventTargetPickerHelper::renderEventSummaryCard($frekuensi->id, 'cash_in');

@@ -164,15 +164,22 @@
     @php
     // Determine payment source (TUNAI, TRANSFER, or TUNAI/TRANSFER)
     $paymentMethods = $record->cashIns->map(function ($cashIn) {
-    return $cashIn->jenis_pengembalian === \App\Enums\JenisPengembalian::CASH ? 'TUNAI' : 'TRANSFER';
-    })->unique();
+        $jenis = \App\Enums\JenisPengembalian::fromValue($cashIn->jenis_pengembalian);
+        if ($jenis?->isCash()) {
+            return 'TUNAI';
+        }
+        if ($jenis?->isTransfer()) {
+            return 'TRANSFER';
+        }
+        return null;
+    })->filter()->unique();
 
     if ($paymentMethods->count() > 1) {
-    $diterimaDari = 'TUNAI/TRANSFER';
+        $diterimaDari = 'TUNAI/TRANSFER';
     } elseif ($paymentMethods->count() === 1) {
-    $diterimaDari = $paymentMethods->first();
+        $diterimaDari = $paymentMethods->first();
     } else {
-    $diterimaDari = '-';
+        $diterimaDari = '-';
     }
 
     // Format Date

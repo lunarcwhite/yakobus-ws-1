@@ -35,9 +35,9 @@ class ListCashIns extends ListRecords
                 COUNT(*) as total_count,
                 COUNT(CASE WHEN jenis_pengembalian IS NULL THEN 1 END) as pending_count,
                 COUNT(CASE WHEN jenis_pengembalian = ? THEN 1 END) as cash_count,
-                COUNT(CASE WHEN jenis_pengembalian = ? AND id_bukti_penerimaan IS NULL THEN 1 END) as no_receipt_count,
+                COUNT(CASE WHEN jenis_pengembalian IS NOT NULL AND id_bukti_penerimaan IS NULL THEN 1 END) as no_receipt_count,
                 COUNT(CASE WHEN jenis_pengembalian = ? THEN 1 END) as transfer_count
-            ', [JenisPengembalian::CASH->value, JenisPengembalian::CASH->value, JenisPengembalian::TRANSFER->value])
+            ', [JenisPengembalian::CASH->value, JenisPengembalian::TRANSFER->value])
             ->first();
 
         return [
@@ -59,10 +59,10 @@ class ListCashIns extends ListRecords
                 ->modifyQueryUsing(fn(Builder $query) => $query->where('jenis_pengembalian', JenisPengembalian::CASH)),
 
             'NoReceipt' => Tab::make()
-                ->label('Tanpa Bukti Cash')
+                ->label('Tanpa Bukti')
                 ->icon('heroicon-m-document-minus')
                 ->badge($counts->no_receipt_count ?? 0)
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('jenis_pengembalian', JenisPengembalian::CASH)->whereNull('id_bukti_penerimaan')),
+                ->modifyQueryUsing(fn(Builder $query) => $query->whereNotNull('jenis_pengembalian')->whereNull('id_bukti_penerimaan')),
 
             'Transfer' => Tab::make()
                 ->label('Transfer')

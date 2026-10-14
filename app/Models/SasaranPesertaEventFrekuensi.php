@@ -9,8 +9,14 @@ class SasaranPesertaEventFrekuensi extends Model
     protected $fillable = [
         'id_tgl_event_frekuensi',
         'jumlah_peserta',
+        'realisasi_peserta',
         'id_jenjang',
         'id_satuan_peserta'
+    ];
+
+    protected $casts = [
+        'jumlah_peserta' => 'integer',
+        'realisasi_peserta' => 'integer',
     ];
 
     public function tanggalFrekuensiPelaksanaanProject()

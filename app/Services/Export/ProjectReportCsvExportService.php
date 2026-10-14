@@ -399,6 +399,9 @@ class ProjectReportCsvExportService
                 }
 
                 $hadirPesertaCount = $freq->rincianPeserta ? $freq->rincianPeserta->where('kehadiran', 1)->count() : 0;
+                if ($hadirPesertaCount === 0 && (!$freq->rincianPeserta || $freq->rincianPeserta->isEmpty()) && $freq->sasaranPeserta) {
+                    $hadirPesertaCount = (int) $freq->sasaranPeserta->sum(fn($s) => $s->realisasi_peserta ?? 0);
+                }
                 $persenPeserta = $targetPesertaCount > 0 ? round(($hadirPesertaCount / $targetPesertaCount) * 100) : 0;
                 $rencanaPesertaStr = $targetPesertaCount > 0 ? "{$targetPesertaCount} Peserta" : '-';
                 $kehadiranPesertaStr = $targetPesertaCount > 0

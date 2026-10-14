@@ -748,11 +748,13 @@ class ViewLpj extends ViewRecord
                             ->hiddenLabel()
                             ->table([
                                 TableColumn::make('Peserta event'),
-                                TableColumn::make('Jumlah peserta'),
+                                TableColumn::make('Target peserta'),
+                                TableColumn::make('Realisasi peserta'),
                             ])
                             ->schema([
                                 TextEntry::make('jenjang.jenjang')->label('Jenjang peserta'),
-                                TextEntry::make('jumlah_peserta')->label('Jumlah peserta'),
+                                TextEntry::make('jumlah_peserta')->label('Target peserta')->formatStateUsing(fn($state) => $state !== null ? "{$state} Peserta" : '-'),
+                                TextEntry::make('realisasi_peserta')->label('Realisasi peserta')->placeholder('Belum diisi')->formatStateUsing(fn($state) => $state !== null ? "{$state} Peserta" : '-'),
                             ])
                             ->placeholder('Event tidak memiliki peserta'),
                     ])

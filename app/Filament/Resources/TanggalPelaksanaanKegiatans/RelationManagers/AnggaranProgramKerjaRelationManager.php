@@ -38,6 +38,7 @@ use Illuminate\Support\HtmlString;
 use Filament\Schemas\Components\Tabs\Tab;
 use App\Models\CatatanAnggaran;
 use App\Models\SumberDana;
+use App\Models\AnggaranProgramKerja;
 use App\Utils\Event\EventPlanningHelper;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -667,6 +668,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->label('Sisip Pos Anggaran (Super Admin)')
                     ->icon('heroicon-m-plus-circle')
                     ->color('success')
+                    ->model(AnggaranProgramKerja::class)
                     ->visible(fn() => SuperAdminBudgetInsertionHelper::canInsertPostApproval($this->ownerRecord, auth()->user()))
                     ->modalHeading('Sisip Pos Anggaran Pasca-Approval Finance')
                     ->modalDescription('Tindakan khusus Super Admin. Menambahkan pos anggaran baru pada event yang proposalnya sudah disetujui Finance tanpa membatalkan status proposal dan tanpa menghapus data persiapan.')
@@ -750,7 +752,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                 ->live(onBlur: true),
                             Select::make('id_sumber_dana')
                                 ->label('Sumber Dana')
-                                ->relationship('sumberDana', 'nama_sumber_dana')
+                                ->relationship('sumberDana', 'sumber_dana')
                                 ->searchable()
                                 ->preload()
                                 ->default(function () {

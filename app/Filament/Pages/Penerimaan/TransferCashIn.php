@@ -77,6 +77,7 @@ class TransferCashIn extends Page implements HasActions, HasTable
             ->with([
                 'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
                 'transferCashIn',
+                'buktiPenerimaan',
             ])
             ->where('jenis_pengembalian', JenisPengembalian::TRANSFER);
 
@@ -125,6 +126,12 @@ class TransferCashIn extends Page implements HasActions, HasTable
                     ->alignCenter()
                     ->date('d M Y')
                     ->placeholder('-'),
+                TextColumn::make('buktiPenerimaan.no_bukti')
+                    ->label('No. Bukti')
+                    ->alignCenter()
+                    ->placeholder('-')
+                    ->searchable()
+                    ->sortable(),
             ])
             ->filters([
                 OrganizationSelectFilter::make('organization')
