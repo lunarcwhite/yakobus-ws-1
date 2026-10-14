@@ -407,7 +407,12 @@ class PenjadwalanGlobalApiController extends Controller
 
     public function getStatusWarnaKegiatan()
     {
-        $statuses = \App\Models\StatusWarnaKegiatan::all();
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+        $cacheKey = "penjadwalan_global:status_warna:{$cacheVersion}";
+
+        $statuses = \App\Utils\Cache\CacheStd::remember($cacheKey, function () {
+            return \App\Models\StatusWarnaKegiatan::all();
+        });
 
         return response()->json(
             [
