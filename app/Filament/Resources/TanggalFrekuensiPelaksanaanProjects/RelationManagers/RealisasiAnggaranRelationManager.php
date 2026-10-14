@@ -302,10 +302,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->color('info')
                     ->url(fn() => route('cetak.lpj', $this->getOwnerRecord()->id))
                     ->openUrlInNewTab()
-                    ->disabled(fn() => $this->getOwnerRecord()->lpj_submitted_at === null)
-                    ->tooltip(fn() => $this->getOwnerRecord()->lpj_submitted_at === null
-                        ? 'Silakan lakukan submit LPJ Event terlebih dahulu untuk mengaktifkan tombol cetak.'
-                        : 'Cetak Laporan Pertanggungjawaban (LPJ) Event'),
+                    ->tooltip('Cetak Laporan Pertanggungjawaban (LPJ) Event'),
             ])
             ->recordActions([
                 Action::make('add_notes')

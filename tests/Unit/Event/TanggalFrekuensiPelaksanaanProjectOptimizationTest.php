@@ -467,3 +467,20 @@ test('PenggunaanAnggaranRelationManager table jumlah summarizer accepts Query Bu
     expect($result->toHtml())->toContain('Sisa');
 });
 
+test('RealisasiAnggaranRelationManager cetak_lpj action is enabled without waiting for lpj_submitted_at', function () {
+    $tf = TanggalFrekuensiPelaksanaanProject::create([
+        'id_employee' => 1,
+        'lpj_submitted_at' => null,
+    ]);
+
+    $manager = new RealisasiAnggaranRelationManager();
+    $manager->ownerRecord = $tf;
+
+    $table = $manager->table(Table::make($manager));
+    $action = collect($table->getHeaderActions())->first(fn($a) => $a->getName() === 'cetak_lpj');
+
+    expect($action)->not->toBeNull();
+    expect($action->isDisabled())->toBeFalse();
+    expect($action->getUrl())->toBe(route('cetak.lpj', $tf->id));
+});
+
