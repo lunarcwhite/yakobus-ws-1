@@ -125,8 +125,14 @@ class PelaksanaanEventRelationManager extends RelationManager
                 TextColumn::make('kehadiran_peserta')
                     ->label('Kehadiran Peserta')
                     ->getStateUsing(function ($record) {
-                        $targetPeserta = $record->rincianPeserta->count();
-                        $hadirPeserta = $record->rincianPeserta->where('kehadiran', 1)->count();
+                        $targetPeserta = $record->rincianPeserta ? $record->rincianPeserta->count() : 0;
+                        $hadirPeserta = $record->rincianPeserta ? $record->rincianPeserta->where('kehadiran', 1)->count() : 0;
+
+                        if ($targetPeserta === 0 && $record->sasaranPeserta && $record->sasaranPeserta->isNotEmpty()) {
+                            $targetPeserta = (int) $record->sasaranPeserta->sum('jumlah_peserta');
+                            $hadirPeserta = (int) $record->sasaranPeserta->sum(fn($s) => $s->realisasi_peserta ?? 0);
+                        }
+
                         $persenPeserta = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100) : 0;
                         return $targetPeserta > 0 ? "{$hadirPeserta} Peserta ({$persenPeserta}%)" : '0 Peserta (0%)';
                     })

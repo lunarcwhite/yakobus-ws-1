@@ -77,6 +77,7 @@ class ProgresIndikatorEventTableWidget extends TableWidget
                 'tanggalPelaksanaanKegiatan.employee',
                 'outputKunciFrekuensiKegiatan',
                 'rincianPeserta',
+                'sasaranPeserta',
             ])
             ->where(function ($q) {
                 $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) {
@@ -236,7 +237,12 @@ class ProgresIndikatorEventTableWidget extends TableWidget
                     ->label('% Kehadiran')
                     ->getStateUsing(function (TanggalFrekuensiPelaksanaanProject $record): string {
                         $peserta = $record->rincianPeserta;
-                        $total = $peserta->count();
+                        $total = $peserta ? $peserta->count() : 0;
+                        if ($total === 0 && $record->sasaranPeserta && $record->sasaranPeserta->isNotEmpty()) {
+                            $total = (int) $record->sasaranPeserta->sum('jumlah_peserta');
+                            $hadir = (int) $record->sasaranPeserta->sum(fn($s) => $s->realisasi_peserta ?? 0);
+                            return $total > 0 ? round(($hadir / $total) * 100, 1) . '%' : '-';
+                        }
                         if ($total === 0) {
                             return '-';
                         }

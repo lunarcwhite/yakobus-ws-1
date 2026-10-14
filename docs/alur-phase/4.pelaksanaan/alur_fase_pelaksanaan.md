@@ -127,7 +127,7 @@ Aplikasi mendukung dua paradigma pelaporan kehadiran peserta:
    - **Header Action "Input Realisasi Peserta"**: Modal form dinamis untuk mengisi angka kehadiran aktual (`realisasi_peserta` pada model `SasaranPesertaEventFrekuensi` / tabel `sasaran_peserta_event_frekuensis`) per target jenjang.
    - **Header Action "Salin Target ke Realisasi"**: Aksi instan untuk menyalin target perencanaan ke realisasi jika seluruh target hadir 100%.
    - **Auto-Complete Linimasa**: Mengisi realisasi sasaran peserta otomatis menyelesaikan task linimasa *"Update kehadiran peserta"* (`status = 1`, `aktual_selesai = now()`), sama halnya seperti mengunggah bukti kehadiran (`bukti_kehadiran`).
-   - **Integrasi LPJ & Project Report**: Pada cetak dokumen laporan akhir (`project-report.blade.php`) dan export CSV (`ProjectReportCsvExportService`), jika rincian nama kosong, sistem otomatis menghitung rasio kehadiran dari agregasi target (`jumlah_peserta`) dan realisasi (`realisasi_peserta`) di `sasaranPeserta`.
+   - **Integrasi Cetak LPJ, Project Report & Monitoring**: Pada cetak LPJ Event (`CetakLpjController`), laporan evaluasi akhir (`project-report.blade.php`), widget monitoring progres indikator, dan export CSV (`ProjectReportCsvExportService`), jika rincian nama kosong, sistem otomatis menghitung rasio kehadiran dari agregasi target (`jumlah_peserta`) dan realisasi (`realisasi_peserta`) di `sasaranPeserta` lengkap dengan rincian per jenjang sasaran.
 
 ## 7. Matriks Role / Level
 

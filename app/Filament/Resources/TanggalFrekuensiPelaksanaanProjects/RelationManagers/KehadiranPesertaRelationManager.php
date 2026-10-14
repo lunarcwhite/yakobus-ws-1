@@ -112,7 +112,7 @@ class KehadiranPesertaRelationManager extends RelationManager
                     ->modalHeading('Input Realisasi Kehadiran Peserta')
                     ->modalDescription('Masukkan jumlah kehadiran aktual (realisasi) dari target sasaran peserta.')
                     ->modalSubmitActionLabel('Simpan Realisasi')
-                    ->form(function () {
+                    ->schema(function () {
                         $sasaranList = $this->getOwnerRecord()->sasaranPeserta()->with('jenjang')->get();
                         $components = [];
                         foreach ($sasaranList as $index => $sp) {
@@ -244,13 +244,15 @@ class KehadiranPesertaRelationManager extends RelationManager
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup'),
             ])
-            ->emptyStateHeading(fn() => $this->getOwnerRecord()->sasaranPeserta()->exists()
-                ? 'Peserta Tidak Dirincikan (Sistem Sasaran Global)'
-                : 'Belum Ada Data Peserta'
+            ->emptyStateHeading(
+                fn() => $this->getOwnerRecord()->sasaranPeserta()->exists()
+                    ? 'Peserta Tidak Dirincikan (Sistem Sasaran Global)'
+                    : 'Belum Ada Data Peserta'
             )
-            ->emptyStateDescription(fn() => $this->getOwnerRecord()->sasaranPeserta()->exists()
-                ? 'Kegiatan ini tidak memiliki daftar rincian peserta individual (nama per nama). Silakan gunakan tombol "Input Realisasi Peserta" di atas untuk mencatat jumlah kehadiran aktual dari target peserta.'
-                : 'Tidak ada data peserta untuk event ini.'
+            ->emptyStateDescription(
+                fn() => $this->getOwnerRecord()->sasaranPeserta()->exists()
+                    ? 'Kegiatan ini tidak memiliki daftar rincian peserta individual (nama per nama). Silakan gunakan tombol "Input Realisasi Peserta" di atas untuk mencatat jumlah kehadiran aktual dari target peserta.'
+                    : 'Tidak ada data peserta untuk event ini.'
             )
             ->emptyStateIcon('heroicon-o-users')
             ->recordActions([])

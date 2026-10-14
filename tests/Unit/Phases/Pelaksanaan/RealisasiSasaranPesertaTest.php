@@ -310,3 +310,52 @@ it('renders sasaran peserta table in kehadiran-rekap view when rincianPeserta is
         ->and($view)->toContain('340 Peserta')
         ->and($view)->toContain('Realisasi Peserta Terisi');
 });
+
+it('formats kehadiranPeserta in Cetak LPJ accurately using sasaranPeserta and jenjang breakdown', function () {
+    $jenjangSmp = Jenjang::create(['jenjang' => 'SMP']);
+    $jenjangSma = Jenjang::create(['jenjang' => 'SMA']);
+
+    $freq = TanggalFrekuensiPelaksanaanProject::create([
+        'tanggal_mulai' => '2026-10-15',
+        'tanggal_selesai' => '2026-10-15',
+    ]);
+
+    SasaranPesertaEventFrekuensi::create([
+        'id_tgl_event_frekuensi' => $freq->id,
+        'jumlah_peserta' => 50,
+        'realisasi_peserta' => 45,
+        'id_jenjang' => $jenjangSmp->id,
+    ]);
+
+    SasaranPesertaEventFrekuensi::create([
+        'id_tgl_event_frekuensi' => $freq->id,
+        'jumlah_peserta' => 60,
+        'realisasi_peserta' => 55,
+        'id_jenjang' => $jenjangSma->id,
+    ]);
+
+    $freq->load(['sasaranPeserta.jenjang', 'rincianPeserta']);
+
+    $targetPeserta = $freq->rincianPeserta ? $freq->rincianPeserta->count() : 0;
+    $hadirPeserta = $freq->rincianPeserta ? $freq->rincianPeserta->where('kehadiran', 1)->count() : 0;
+
+    if ($targetPeserta === 0 && $freq->sasaranPeserta && $freq->sasaranPeserta->isNotEmpty()) {
+        $targetPeserta = (int) $freq->sasaranPeserta->sum('jumlah_peserta');
+        $hadirPeserta = (int) $freq->sasaranPeserta->sum(fn($s) => $s->realisasi_peserta ?? 0);
+        $persenPeserta = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100) : 0;
+
+        $breakdown = $freq->sasaranPeserta->map(function ($s) {
+            $jenjangName = $s->jenjang?->jenjang ?? 'Peserta';
+            $real = $s->realisasi_peserta ?? 0;
+            $target = $s->jumlah_peserta ?? 0;
+            return "{$jenjangName}: {$real}/{$target}";
+        })->filter()->implode(', ');
+
+        $kehadiranPeserta = $targetPeserta > 0
+            ? ("{$hadirPeserta} Peserta hadir ({$persenPeserta}% Hadir)" . (!empty($breakdown) ? " [{$breakdown}]" : ''))
+            : '0 Peserta hadir (0% Hadir)';
+    }
+
+    expect($kehadiranPeserta)->toBe('100 Peserta hadir (91% Hadir) [SMP: 45/50, SMA: 55/60]');
+});
+

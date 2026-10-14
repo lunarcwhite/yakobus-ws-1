@@ -460,6 +460,7 @@ beforeEach(function () {
     if (!Schema::hasTable('jenjang')) {
         Schema::create('jenjang', function (Blueprint $table) {
             $table->id();
+            $table->string('jenjang')->nullable();
             $table->string('nama_jenjang')->nullable();
             $table->timestamps();
         });
@@ -715,6 +716,17 @@ beforeEach(function () {
             $table->string('target')->nullable();
             $table->string('tujuan_event')->nullable();
             $table->string('aktual')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('sasaran_peserta_event_frekuensis')) {
+        Schema::create('sasaran_peserta_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_event_frekuensi')->nullable();
+            $table->unsignedBigInteger('id_jenjang')->nullable();
+            $table->integer('jumlah_peserta')->nullable();
+            $table->integer('realisasi_peserta')->nullable();
             $table->timestamps();
         });
     }
@@ -1170,4 +1182,58 @@ it('sanitizes filename and streams cetak lpj successfully when event name contai
     expect($disposition)->not->toContain('\\');
     expect($disposition)->toContain('LPJ-Event-Kompetisi-DBL-Honda-Basketball-League-2026-2027.pdf');
 });
+
+test('it streams cetak lpj successfully with sasaran peserta realization and jenjang breakdown', function () {
+    $superAdmin = User::create([
+        'name' => 'Super Admin Sasaran',
+        'email' => 'superadmin_sasaran_lpj@test.com',
+        'password' => bcrypt('password'),
+    ]);
+    $superAdmin->assignRole('SUPER_ADMIN');
+
+    $org = Organization::create([
+        'nama_organization' => 'Unit SMA Sasaran',
+    ]);
+
+    $proker = ProgramKerja::create([
+        'id_organization' => $org->id,
+        'nama_program_kerja' => 'Proker SMA Sasaran',
+        'kode_program_kerja' => 'SMA-SASARAN-01',
+    ]);
+
+    $kegiatan = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event LPJ Sasaran Global',
+        'tanggal_mulai_kegiatan' => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-10',
+    ]);
+
+    $freq = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'tanggal_mulai' => '2026-08-01',
+        'tanggal_selesai' => '2026-08-10',
+    ]);
+
+    $jenjangSmp = \App\Models\Jenjang::create(['jenjang' => 'SMP']);
+    $jenjangSma = \App\Models\Jenjang::create(['jenjang' => 'SMA']);
+
+    \App\Models\SasaranPesertaEventFrekuensi::create([
+        'id_tgl_event_frekuensi' => $freq->id,
+        'id_jenjang' => $jenjangSmp->id,
+        'jumlah_peserta' => 50,
+        'realisasi_peserta' => 48,
+    ]);
+
+    \App\Models\SasaranPesertaEventFrekuensi::create([
+        'id_tgl_event_frekuensi' => $freq->id,
+        'id_jenjang' => $jenjangSma->id,
+        'jumlah_peserta' => 60,
+        'realisasi_peserta' => 52,
+    ]);
+
+    $response = $this->actingAs($superAdmin)->get("/cetak-lpj/{$freq->id}");
+    $response->assertOk();
+    $response->assertHeader('content-type', 'application/pdf');
+});
+
 
