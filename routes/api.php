@@ -44,6 +44,7 @@ Route::prefix('public')->middleware('throttle:api.public')->group(function () {
     Route::get('/units', [PenjadwalanPublicApiController::class, 'getUnits']);
     Route::get('/kelas', [PenjadwalanPublicApiController::class, 'getKelas']);
     Route::get('/status-approvals', [PenjadwalanPublicApiController::class, 'getStatusApprovals']);
+    Route::get('/status-warna', [PenjadwalanPublicApiController::class, 'getStatusWarnaKegiatan']);
     Route::get('/activities', [PenjadwalanPublicApiController::class, 'getActivities']);
     Route::get('/activities/{id}', [PenjadwalanPublicApiController::class, 'getActivity']);
     Route::get('/units/{unit_name}/activities', [PenjadwalanPublicApiController::class, 'getActivitiesByUnit']);
@@ -69,6 +70,7 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('/units', [PenjadwalanGlobalApiController::class, 'getUnits']);
     Route::get('/kelas', [PenjadwalanGlobalApiController::class, 'getKelas']);
     Route::get('/status-approvals', [PenjadwalanGlobalApiController::class, 'getStatusApprovals']);
+    Route::get('/status-warna', [PenjadwalanGlobalApiController::class, 'getStatusWarnaKegiatan']);
 
     // Activities
     Route::post('/activities/{id}/approve', [PenjadwalanApiController::class, 'approveActivity']);

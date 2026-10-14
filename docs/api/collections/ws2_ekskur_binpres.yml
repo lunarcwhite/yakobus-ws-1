@@ -1,0 +1,3114 @@
+opencollection: 1.0.0
+info:
+  name: Yakobus Kurikulum API
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ''
+      port: ''
+      auth:
+        username: ''
+        password: ''
+      bypassProxy: ''
+  environments:
+    - name: DEV
+      variables:
+        - name: BASE_URL
+          value: http://localhost:4000
+    - name: PROD
+      variables:
+        - name: BASE_URL
+          value: https://sistem-ekstrakurikuler.theprime.id
+items:
+  - info:
+      name: Bina Prestasi
+      type: folder
+      seq: 2
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: '--------- APPROVE / REJECT PERTEMUAN ----------'
+          type: http
+          seq: 2
+        http:
+          method: BR
+          url: ''
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+      - info:
+          name: Approve Laporan Pelatihan
+          type: http
+          seq: 3
+        http:
+          method: POST
+          url: '{{BASE_URL}}/api/ws1/laporan-kehadiran/approve-bp'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          body:
+            type: json
+            data: |-
+              {
+                "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                "status_before": "pending",
+                "status": "approve_finance"
+              }
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: '{{BASE_URL}}/api/ws1/laporan-kehadiran/approve-bp'
+              method: POST
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              body:
+                type: json
+                data: |-
+                  {
+                    "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                    "status_before": "pending",
+                    "status": "approve_finance"
+                  }
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '144'
+                - name: etag
+                  value: W/"90-vt9qUuajOFYA92mqgMo1hFJQ5xc"
+                - name: date
+                  value: Wed, 12 Aug 2026 03:48:56 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                    "approval_status": "approve_finance",
+                    "catatan_reject": null,
+                    "message": "Laporan disetujui"
+                  }
+      - info:
+          name: Get Laporan Pelatihan
+          type: http
+          seq: 1
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/laporan-kehadiran-pelatih-bp'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          params:
+            - name: academic_year_id
+              value: 08ef405f-fbc9-410c-83c0-bbd24e1b30b7
+              type: query
+              disabled: true
+            - name: bulan
+              value: '7'
+              type: query
+              disabled: true
+            - name: tahun
+              value: '2026'
+              type: query
+              disabled: true
+            - name: unit_id
+              value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+              type: query
+              disabled: true
+            - name: ekskul_id
+              value: ''
+              type: query
+              disabled: true
+            - name: pelatih_id
+              value: ''
+              type: query
+              disabled: true
+          body:
+            type: json
+            data: ''
+          auth:
+            type: bearer
+            token: ''
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: '{{BASE_URL}}/api/laporan-kehadiran-pelatih-bp'
+              method: GET
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              params:
+                - name: academic_year_id
+                  value: 08ef405f-fbc9-410c-83c0-bbd24e1b30b7
+                  type: query
+                  disabled: true
+                - name: bulan
+                  value: '7'
+                  type: query
+                  disabled: true
+                - name: tahun
+                  value: '2026'
+                  type: query
+                  disabled: true
+                - name: unit_id
+                  value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+                  type: query
+                  disabled: true
+                - name: ekskul_id
+                  value: ''
+                  type: query
+                  disabled: true
+                - name: pelatih_id
+                  value: ''
+                  type: query
+                  disabled: true
+              body:
+                type: json
+                data: ''
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '12937'
+                - name: etag
+                  value: W/"3289-LICYHdtxW37JqILGfRrKKtSkWNM"
+                - name: date
+                  value: Wed, 12 Aug 2026 03:47:29 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "data": [
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Sutriyani",
+                        "pelatih_id": "673e7986-63d2-4774-a73b-6757db791ff5",
+                        "pelatih": {
+                          "id": "673e7986-63d2-4774-a73b-6757db791ff5",
+                          "nama_pelatih": "Sutriyani",
+                          "kontak": "081317751197",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Astronomi",
+                        "bp_id": "63f8a0d2-56a4-466d-a223-2f44ea1cc1e9",
+                        "bp_kelas_id": "0ff805c6-d9ef-416d-9e5a-3d02a3dc6be4",
+                        "nama_kelas": "Astronomi 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 5,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=6296052a-b009-42a9-8690-7a8323d6947a",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "6296052a-b009-42a9-8690-7a8323d6947a",
+                            "monitoring_id": "de71d9c6-6cce-4ec8-b550-6706adea1e48",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 5,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=6296052a-b009-42a9-8690-7a8323d6947a",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 1
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Lorenta Nurmauli Monalisa Robasa T",
+                        "pelatih_id": "51b72b67-5214-4ad1-be52-dc0e2cd780d3",
+                        "pelatih": {
+                          "id": "51b72b67-5214-4ad1-be52-dc0e2cd780d3",
+                          "nama_pelatih": "Lorenta Nurmauli Monalisa Robasa T",
+                          "kontak": "087772972404",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Biologi",
+                        "bp_id": "58e5f43e-bcfa-4ab3-8204-6e0b2aa9061c",
+                        "bp_kelas_id": "dc407835-a079-419c-902f-1fb56d0f081f",
+                        "nama_kelas": "Biologi 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 16,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=daf7a605-3aa7-4bc7-ab32-e40bb16a2cbb",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "daf7a605-3aa7-4bc7-ab32-e40bb16a2cbb",
+                            "monitoring_id": "a3341921-e311-4a4f-a0ba-3bb0ee579ede",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 16,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=daf7a605-3aa7-4bc7-ab32-e40bb16a2cbb",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 2
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Iqra Kharismarini",
+                        "pelatih_id": "96fedc6f-4bda-4ae3-9415-41715599f8e7",
+                        "pelatih": {
+                          "id": "96fedc6f-4bda-4ae3-9415-41715599f8e7",
+                          "nama_pelatih": "Iqra Kharismarini",
+                          "kontak": "081287070452",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Ekonomi",
+                        "bp_id": "5b82ecb6-8ba2-448d-a32f-9146fd179eff",
+                        "bp_kelas_id": "146a9c05-dae2-4172-915b-b146d87bbb1b",
+                        "nama_kelas": "Ekonomi 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 9,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=c2687ec2-34d2-4107-a538-12ee33140ab7",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "c2687ec2-34d2-4107-a538-12ee33140ab7",
+                            "monitoring_id": "305a40a4-112d-432f-9060-8c1cc0d01cd0",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 9,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=c2687ec2-34d2-4107-a538-12ee33140ab7",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 3
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Dede Supriadi",
+                        "pelatih_id": "79b0d004-02c8-4313-b9ac-51cff79aa536",
+                        "pelatih": {
+                          "id": "79b0d004-02c8-4313-b9ac-51cff79aa536",
+                          "nama_pelatih": "Dede Supriadi",
+                          "kontak": "08128256133",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Fisika",
+                        "bp_id": "ac71878e-78ac-48a7-b70a-664c115c4b64",
+                        "bp_kelas_id": "342e93ff-f934-4891-ac90-0ebfff1a4bca",
+                        "nama_kelas": "Fisika 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 5,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=1042383f-2ee3-4dd4-81aa-a6acf7cf4e99",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "1042383f-2ee3-4dd4-81aa-a6acf7cf4e99",
+                            "monitoring_id": "4fbc919a-91e6-48ca-8fa8-1f11f0900f69",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 5,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=1042383f-2ee3-4dd4-81aa-a6acf7cf4e99",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 4
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Lusia Krisbiastuti",
+                        "pelatih_id": "f89d9e7d-c849-469a-842d-dfff214bc099",
+                        "pelatih": {
+                          "id": "f89d9e7d-c849-469a-842d-dfff214bc099",
+                          "nama_pelatih": "Lusia Krisbiastuti",
+                          "kontak": "0818140822",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Geografi",
+                        "bp_id": "b030dbfc-b552-4746-bf4e-83d651a447e1",
+                        "bp_kelas_id": "bb7cce11-7f69-460e-afa7-707d39b80ba3",
+                        "nama_kelas": "Geografi 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 11,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=c1cf4feb-a363-4e3e-8c80-501a74f013ff",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "c1cf4feb-a363-4e3e-8c80-501a74f013ff",
+                            "monitoring_id": "f286bced-11ce-4d03-805c-eaa6908dd98b",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 11,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=c1cf4feb-a363-4e3e-8c80-501a74f013ff",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 5
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Yulinar Simammora",
+                        "pelatih_id": "000ec3c5-85ff-4a8a-b2e0-c9c0e34d2044",
+                        "pelatih": {
+                          "id": "000ec3c5-85ff-4a8a-b2e0-c9c0e34d2044",
+                          "nama_pelatih": "Yulinar Simammora",
+                          "kontak": null,
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Informatika",
+                        "bp_id": "70ffec97-65ef-433b-a3d1-08545e661fe3",
+                        "bp_kelas_id": "ee7c8067-ae8a-40ce-bf90-f17180a1d4be",
+                        "nama_kelas": "Informatika 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 9,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=dfb021b9-feac-48e9-96d0-2cc41bc1dd80",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "dfb021b9-feac-48e9-96d0-2cc41bc1dd80",
+                            "monitoring_id": "247d9437-6ebe-47c4-804f-961ab9734b9c",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 9,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=dfb021b9-feac-48e9-96d0-2cc41bc1dd80",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 6
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Ester Elinawati Waruwu",
+                        "pelatih_id": "a7f1f503-1b4c-4a06-a9bd-4e528e3b741b",
+                        "pelatih": {
+                          "id": "a7f1f503-1b4c-4a06-a9bd-4e528e3b741b",
+                          "nama_pelatih": "Ester Elinawati Waruwu",
+                          "kontak": "085206328281",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Kimia",
+                        "bp_id": "d9ed8f74-3ca2-4d61-bbce-3a8a4666d73a",
+                        "bp_kelas_id": "b9fd538a-991c-4e8c-b895-11587f58cc9c",
+                        "nama_kelas": "Kimia 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 14,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=a7fbca27-d9d3-4046-ba57-93d89471e66e",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "a7fbca27-d9d3-4046-ba57-93d89471e66e",
+                            "monitoring_id": "3de5a50a-ceda-4439-a764-01cd10ae4c9a",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 14,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=a7fbca27-d9d3-4046-ba57-93d89471e66e",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 7
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Meiyer Imbar",
+                        "pelatih_id": "4b9d1c17-0c79-4ef6-a524-997443412e77",
+                        "pelatih": {
+                          "id": "4b9d1c17-0c79-4ef6-a524-997443412e77",
+                          "nama_pelatih": "Meiyer Imbar",
+                          "kontak": "085299642468",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Matematika",
+                        "bp_id": "2ff48519-1eec-4d78-b2cd-4612df29bed1",
+                        "bp_kelas_id": "d0ae4e6d-1d9e-4e53-8fa8-9c1c41d0d627",
+                        "nama_kelas": "Matematika 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 11,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=bda9a940-ed56-4160-bf6e-e4999eb7781a",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "bda9a940-ed56-4160-bf6e-e4999eb7781a",
+                            "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 11,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=bda9a940-ed56-4160-bf6e-e4999eb7781a",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 8
+                      }
+                    ],
+                    "summary": {
+                      "total_pelatih": 8,
+                      "total_baris": 8,
+                      "total_pertemuan": 8
+                    }
+                  }
+      - info:
+          name: Get Master Ekskur
+          type: http
+          seq: 5
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/master-binpres'
+          params:
+            - name: unit_id
+              value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+              type: query
+              disabled: true
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: '{{BASE_URL}}/api/master-binpres'
+              method: GET
+              params:
+                - name: unit_id
+                  value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+                  type: query
+                  disabled: true
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '4246'
+                - name: etag
+                  value: W/"1096-kHx7qlFmzupMcKVpJ2Z7pyz8mBU"
+                - name: date
+                  value: Wed, 12 Aug 2026 03:27:21 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "data": [
+                      {
+                        "id": "63f8a0d2-56a4-466d-a223-2f44ea1cc1e9",
+                        "nama_bp": "Astronomi",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Sosiologi",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:12:06.000Z",
+                        "updated_at": "2026-07-23T06:12:07.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "58e5f43e-bcfa-4ab3-8204-6e0b2aa9061c",
+                        "nama_bp": "Biologi",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Kelas XI-4",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:11:09.000Z",
+                        "updated_at": "2026-07-23T06:11:09.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "5b82ecb6-8ba2-448d-a32f-9146fd179eff",
+                        "nama_bp": "Ekonomi",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Mandarin",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:11:25.000Z",
+                        "updated_at": "2026-07-23T06:11:28.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "08e646af-9379-4148-92f0-0745baadbbab",
+                        "nama_bp": "Fisika",
+                        "kategori": null,
+                        "is_wajib": 1,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": null,
+                        "kuota": null,
+                        "minimal_kuota": 1,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-03-27T18:00:17.000Z",
+                        "updated_at": "2026-06-11T03:13:14.000Z",
+                        "unit": {
+                          "id": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb",
+                          "nama": "TK",
+                          "kode": "TK"
+                        }
+                      },
+                      {
+                        "id": "ac71878e-78ac-48a7-b70a-664c115c4b64",
+                        "nama_bp": "Fisika",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Kelas XI-2",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T05:52:38.000Z",
+                        "updated_at": "2026-07-23T05:52:38.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "b030dbfc-b552-4746-bf4e-83d651a447e1",
+                        "nama_bp": "Geografi",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Smartroom",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:11:49.000Z",
+                        "updated_at": "2026-07-23T06:11:50.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "70ffec97-65ef-433b-a3d1-08545e661fe3",
+                        "nama_bp": "Informatika",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Lab Komputer",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:12:28.000Z",
+                        "updated_at": "2026-07-23T06:12:29.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "d39e1745-d202-4680-8819-df46e9283f0e",
+                        "nama_bp": "Kimia",
+                        "kategori": null,
+                        "is_wajib": 1,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": null,
+                        "kuota": 10,
+                        "minimal_kuota": 5,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-06-11T03:12:37.000Z",
+                        "updated_at": "2026-07-06T10:06:32.000Z",
+                        "unit": {
+                          "id": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb",
+                          "nama": "TK",
+                          "kode": "TK"
+                        }
+                      },
+                      {
+                        "id": "d9ed8f74-3ca2-4d61-bbce-3a8a4666d73a",
+                        "nama_bp": "Kimia",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Kelas XI-3",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T05:53:03.000Z",
+                        "updated_at": "2026-07-23T05:53:03.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "2ff48519-1eec-4d78-b2cd-4612df29bed1",
+                        "nama_bp": "Matematika",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Kelas XI-1",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T05:44:32.000Z",
+                        "updated_at": "2026-07-23T05:44:36.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "daa4b43a-b8a0-4ae1-835a-1b61d7c2372a",
+                        "nama_bp": "Matematika",
+                        "kategori": null,
+                        "is_wajib": 1,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": null,
+                        "kuota": 1,
+                        "minimal_kuota": 1,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-03-27T17:59:58.000Z",
+                        "updated_at": "2026-06-11T03:12:55.000Z",
+                        "unit": {
+                          "id": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb",
+                          "nama": "TK",
+                          "kode": "TK"
+                        }
+                      }
+                    ]
+                  }
+      - info:
+          name: Reject Laporan Pelatihan
+          type: http
+          seq: 4
+        http:
+          method: POST
+          url: '{{BASE_URL}}/api/ws1/laporan-kehadiran/approve-bp'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          body:
+            type: json
+            data: |-
+              {
+                "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                "status_before": "pending",
+                "status": "reject_finance",
+                "catatan_reject": "Dokumen pendukung tidak lengkap"
+              }
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: http://localhost:4000/api/ws1/laporan-kehadiran/approve
+              method: POST
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              body:
+                type: json
+                data: |-
+                  {
+                    "monitoring_id": "76ceb591-7488-11f1-9a43-bceca0435f86",
+                    "status_before": "pending",
+                    "status": "reject_finance",
+                    "catatan_reject": "Dokumen pendukung tidak lengkap"
+                  }
+            response:
+              status: 200
+              statusText: OK
+              body:
+                type: text
+                data: |-
+                  {
+                    "monitoring_id": "76ceb591-7488-11f1-9a43-bceca0435f86",
+                    "approval_status": "reject_finance",
+                    "catatan_reject": "Dokumen pendukung tidak lengkap",
+                    "message": "Laporan ditolak"
+                  }
+  - info:
+      name: Ekstrakurikuler
+      type: folder
+      seq: 3
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: '--------- APPROVE / REJECT PERTEMUAN ----------'
+          type: http
+          seq: 2
+        http:
+          method: BR
+          url: ''
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+      - info:
+          name: Approve Laporan Pelatihan
+          type: http
+          seq: 3
+        http:
+          method: POST
+          url: '{{BASE_URL}}/api/ws1/laporan-kehadiran/approve'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          body:
+            type: json
+            data: |-
+              {
+                "monitoring_id": "76ce7884-7488-11f1-9a43-bceca0435f86",
+                "status_before": "pending",
+                "status": "approve_finance"
+              }
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: http://localhost:4000/api/ws1/laporan-kehadiran/approve
+              method: POST
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              body:
+                type: json
+                data: |-
+                  {
+                    "monitoring_id": "76ce7884-7488-11f1-9a43-bceca0435f86",
+                    "status_before": "pending",
+                    "status": "approve_finance"
+                  }
+            response:
+              status: 200
+              statusText: OK
+              body:
+                type: text
+                data: |-
+                  {
+                    "monitoring_id": "76ce7884-7488-11f1-9a43-bceca0435f86",
+                    "approval_status": "approve_finance",
+                    "catatan_reject": null,
+                    "message": "Laporan disetujui"
+                  }
+      - info:
+          name: Get Laporan Pelatihan
+          type: http
+          seq: 1
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/laporan-kehadiran-pelatih'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          params:
+            - name: academic_year_id
+              value: 08ef405f-fbc9-410c-83c0-bbd24e1b30b7
+              type: query
+              disabled: true
+            - name: bulan
+              value: '7'
+              type: query
+              disabled: true
+            - name: tahun
+              value: '2026'
+              type: query
+              disabled: true
+            - name: unit_id
+              value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+              type: query
+              disabled: true
+            - name: ekskul_id
+              value: ''
+              type: query
+              disabled: true
+            - name: pelatih_id
+              value: ''
+              type: query
+              disabled: true
+          body:
+            type: json
+            data: ''
+          auth:
+            type: bearer
+            token: ''
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: http://localhost:4000/api/laporan-kehadiran-pelatih?academic_year_id=08ef405f-fbc9-410c-83c0-bbd24e1b30b7&bulan=8&tahun=2026&unit_id=&ekskul_id=&pelatih_id=
+              method: GET
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              params:
+                - name: academic_year_id
+                  value: 08ef405f-fbc9-410c-83c0-bbd24e1b30b7
+                  type: query
+                - name: bulan
+                  value: '8'
+                  type: query
+                - name: tahun
+                  value: '2026'
+                  type: query
+                - name: unit_id
+                  value: ''
+                  type: query
+                - name: ekskul_id
+                  value: ''
+                  type: query
+                - name: pelatih_id
+                  value: ''
+                  type: query
+              body:
+                type: json
+                data: '{"email":"raihanarpe@gmail.com","password":"admin123"}'
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '3393'
+                - name: etag
+                  value: W/"d41-4x/YFlPYAO6ti8Yt6trLGhU5eDU"
+                - name: date
+                  value: Tue, 30 Jun 2026 15:56:51 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "data": [
+                      {
+                        "unit": "SMA",
+                        "bulan": "Agustus",
+                        "nama_program": "Kegiatan Ekstrakurikuler",
+                        "guru_aktor_pendukung": "Eko Dwi Purnomo",
+                        "pelatih_id": "81b5cd4b-d934-452f-9196-09348ab21ef6",
+                        "pelatih": {
+                          "id": "81b5cd4b-d934-452f-9196-09348ab21ef6",
+                          "nama_pelatih": "Eko Dwi Purnomo",
+                          "kontak": null,
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "ekstrakurikuler": "Mini Soccer",
+                        "ekskul_id": "a18a5fee-9d0a-436c-a7ba-077c46c7b20a",
+                        "ekskul_kelas_id": "aea6def6-81b8-4ad9-82f0-db3b0227eb90",
+                        "nama_kelas": "Mini Soccer 1",
+                        "tanggal_jam_p1": "04 Agu 2026 15:30:00-17:30:00",
+                        "siswa_hadir_p1": 0,
+                        "tanggal_jam_p2": "11 Agu 2026 15:30:00-17:30:00",
+                        "siswa_hadir_p2": 0,
+                        "tanggal_jam_p3": "18 Agu 2026 15:30:00-17:30:00",
+                        "siswa_hadir_p3": 0,
+                        "tanggal_jam_p4": "25 Agu 2026 15:30:00-17:30:00",
+                        "siswa_hadir_p4": 0,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/public/kehadiran-siswa?jadwal_id=c814813d-ea91-4f9a-ae58-b3940e841905",
+                        "total_pertemuan": 4,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-03",
+                            "hari": "Selasa",
+                            "jam_mulai": "15:30:00",
+                            "jam_selesai": "17:30:00",
+                            "tanggal_jam": "04 Agu 2026 15:30:00-17:30:00",
+                            "jadwal_id": "c814813d-ea91-4f9a-ae58-b3940e841905",
+                            "monitoring_id": "76ce7884-7488-11f1-9a43-bceca0435f86",
+                            "guru_piket_id": "1223322",
+                            "guru_piket_nama": "Super Administrator",
+                            "siswa_hadir": 0,
+                            "link_absensi": "/public/kehadiran-siswa?jadwal_id=c814813d-ea91-4f9a-ae58-b3940e841905",
+                            "status_pelatih": "hadir",
+                            "approval_status": "approve_finance",
+                            "catatan_reject": null,
+                            "approved_at": "2026-06-30T15:36:17.000Z",
+                            "approved_by": "ws1"
+                          },
+                          {
+                            "pertemuan_ke": 2,
+                            "tanggal": "2026-08-10",
+                            "hari": "Selasa",
+                            "jam_mulai": "15:30:00",
+                            "jam_selesai": "17:30:00",
+                            "tanggal_jam": "11 Agu 2026 15:30:00-17:30:00",
+                            "jadwal_id": "75bcecf4-1592-45bd-82e4-65a085fab104",
+                            "monitoring_id": "76ceb591-7488-11f1-9a43-bceca0435f86",
+                            "guru_piket_id": "1223322",
+                            "guru_piket_nama": "Super Administrator",
+                            "siswa_hadir": 0,
+                            "link_absensi": "/public/kehadiran-siswa?jadwal_id=75bcecf4-1592-45bd-82e4-65a085fab104",
+                            "status_pelatih": "hadir",
+                            "approval_status": "reject_finance",
+                            "catatan_reject": "Dokumen tidak lengkap",
+                            "approved_at": "2026-06-30T14:11:01.000Z",
+                            "approved_by": "ws1"
+                          },
+                          {
+                            "pertemuan_ke": 3,
+                            "tanggal": "2026-08-17",
+                            "hari": "Selasa",
+                            "jam_mulai": "15:30:00",
+                            "jam_selesai": "17:30:00",
+                            "tanggal_jam": "18 Agu 2026 15:30:00-17:30:00",
+                            "jadwal_id": "a2741b58-1197-4e59-b542-c8992c6409fb",
+                            "monitoring_id": "76cebdc2-7488-11f1-9a43-bceca0435f86",
+                            "guru_piket_id": "1223322",
+                            "guru_piket_nama": "Super Administrator",
+                            "siswa_hadir": 0,
+                            "link_absensi": "/public/kehadiran-siswa?jadwal_id=a2741b58-1197-4e59-b542-c8992c6409fb",
+                            "status_pelatih": "hadir",
+                            "approval_status": "approve_finance",
+                            "catatan_reject": null,
+                            "approved_at": "2026-06-30T14:36:56.000Z",
+                            "approved_by": "ws1"
+                          },
+                          {
+                            "pertemuan_ke": 4,
+                            "tanggal": "2026-08-24",
+                            "hari": "Selasa",
+                            "jam_mulai": "15:30:00",
+                            "jam_selesai": "17:30:00",
+                            "tanggal_jam": "25 Agu 2026 15:30:00-17:30:00",
+                            "jadwal_id": "02de9c3b-699a-421c-89c8-639e4636060b",
+                            "monitoring_id": "76cec1e8-7488-11f1-9a43-bceca0435f86",
+                            "guru_piket_id": "1223322",
+                            "guru_piket_nama": "Super Administrator",
+                            "siswa_hadir": 0,
+                            "link_absensi": "/public/kehadiran-siswa?jadwal_id=02de9c3b-699a-421c-89c8-639e4636060b",
+                            "status_pelatih": "hadir",
+                            "approval_status": "approve_finance",
+                            "catatan_reject": null,
+                            "approved_at": "2026-06-30T14:47:06.000Z",
+                            "approved_by": "ws1"
+                          }
+                        ],
+                        "no": 1
+                      }
+                    ],
+                    "summary": {
+                      "total_pelatih": 1,
+                      "total_baris": 1,
+                      "total_pertemuan": 4
+                    }
+                  }
+      - info:
+          name: Get Master Ekskur
+          type: http
+          seq: 5
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/master-ekskur?unit_id=6bbc3367-5a2f-4290-9053-3f0049b21e34'
+          params:
+            - name: unit_id
+              value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+              type: query
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+      - info:
+          name: Reject Laporan Pelatihan
+          type: http
+          seq: 4
+        http:
+          method: POST
+          url: '{{BASE_URL}}/api/ws1/laporan-kehadiran/approve'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          body:
+            type: json
+            data: |-
+              {
+                "monitoring_id": "76ceb591-7488-11f1-9a43-bceca0435f86",
+                "status_before": "pending",
+                "status": "reject_finance",
+                "catatan_reject": "Dokumen pendukung tidak lengkap"
+              }
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: http://localhost:4000/api/ws1/laporan-kehadiran/approve
+              method: POST
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              body:
+                type: json
+                data: |-
+                  {
+                    "monitoring_id": "76ceb591-7488-11f1-9a43-bceca0435f86",
+                    "status_before": "pending",
+                    "status": "reject_finance",
+                    "catatan_reject": "Dokumen pendukung tidak lengkap"
+                  }
+            response:
+              status: 200
+              statusText: OK
+              body:
+                type: text
+                data: |-
+                  {
+                    "monitoring_id": "76ceb591-7488-11f1-9a43-bceca0435f86",
+                    "approval_status": "reject_finance",
+                    "catatan_reject": "Dokumen pendukung tidak lengkap",
+                    "message": "Laporan ditolak"
+                  }
+  - info:
+      name: Global
+      type: folder
+      seq: 4
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: Get Academic Years
+          type: http
+          seq: 1
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/academic-years'
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: http://localhost:4000/api/academic-years
+              method: GET
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '247'
+                - name: etag
+                  value: W/"f7-JXg0oPWKxK+ozxoV+VUYcqI+pDw"
+                - name: date
+                  value: Tue, 30 Jun 2026 13:55:52 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "data": [
+                      {
+                        "id": "08ef405f-fbc9-410c-83c0-bbd24e1b30b7",
+                        "name": "2026/2027",
+                        "is_active": 1,
+                        "created_at": "2026-03-12T03:39:52.000Z",
+                        "updated_at": "2026-06-19T17:05:10.000Z",
+                        "start_date": "2026-08-02T17:00:00.000Z",
+                        "end_date": "2027-05-20T17:00:00.000Z"
+                      }
+                    ]
+                  }
+      - info:
+          name: Get Kurikulum Units
+          type: http
+          seq: 1
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/ws1/units'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: http://localhost:4000/api/ws1/units
+              method: GET
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '294'
+                - name: etag
+                  value: W/"126-72Loj5qNkFb5qOKV0yDbuZlC+1A"
+                - name: date
+                  value: Tue, 30 Jun 2026 13:55:25 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "data": [
+                      {
+                        "id": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb",
+                        "name": "TK",
+                        "code": "TK"
+                      },
+                      {
+                        "id": "37f94332-4f1b-4e57-a1ec-3a1529eb4646",
+                        "name": "SD",
+                        "code": "SD"
+                      },
+                      {
+                        "id": "6bbc3367-5a2f-4290-9053-3f0049b21e34",
+                        "name": "SMP",
+                        "code": "SMP"
+                      },
+                      {
+                        "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                        "name": "SMA",
+                        "code": "SMA"
+                      }
+                    ]
+                  }
+      - info:
+          name: Get Pelatih
+          type: http
+          seq: 1
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/ws1/pelatih'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          params:
+            - name: unit_id
+              value: 3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb
+              type: query
+              disabled: true
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: http://localhost:4000/api/ws1/pelatih
+              method: GET
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              params:
+                - name: unit_id
+                  value: 3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb
+                  type: query
+                  disabled: true
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '9342'
+                - name: etag
+                  value: W/"247e-ZzSeYsp+1myyZWoInqNGO5lLUNc"
+                - name: date
+                  value: Tue, 30 Jun 2026 15:56:20 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "data": [
+                      {
+                        "id": "beba7eee-4df9-4f25-9ae5-88c0472acacb",
+                        "name": "AGATHA DEA DALAMANTA",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "4105078e-2ac4-4ff1-a222-2bc616d078ad",
+                        "name": "AGNES ENDAH PRIMELASARI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "f0c63bf7-6bc2-4147-9d2e-bd0ac7a14277",
+                        "name": "Agustina Triakartanti",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "d4fae31f-c4ca-43bb-be00-922e6ac1ae3d",
+                        "name": "Agustunus Banu Hapsoro",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "efeb3c6e-ed80-48f5-b306-945fc942ea2f",
+                        "name": "Andreas Triyanto",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "fc9dbf16-d85c-4cf4-9fab-9cc77f249063",
+                        "name": "ANDRIANUS ADI PRADANA",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "a9e0b079-1c67-45aa-8428-e3e38860a5ff",
+                        "name": "ANGELA MERICI OLIVIA PUTRI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "3c51a86a-502f-4cb5-908c-38b5ed83611e",
+                        "name": "ANGGITA SITUMORANG",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "b4a3fa1b-63be-433c-9c09-2faca22aea02",
+                        "name": "ASTERIA DWI SUSANTI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "65dccfe4-0b43-49f3-99c4-142c5c90bf3d",
+                        "name": "Bambang",
+                        "kontak": "081234567890",
+                        "keterangan": null
+                      },
+                      {
+                        "id": "d56f87c8-59bc-4c79-8029-3df4a6064d23",
+                        "name": "Bapak Ibu Guru Bahasa Indonesia",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "48dbe5a5-6bec-4b3c-accf-5ec2d3b36aca",
+                        "name": "BELA ARDIANTI SIMBOLON",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "f3e0b7a1-56a1-4c4b-83d0-8e7a8d983fe3",
+                        "name": "Benediktus Sugiyo",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "427d2aef-e2bd-4072-bf61-525979c5cf96",
+                        "name": "BERNADET SUMARSIH",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "b9687ea4-92d0-4b0b-a8af-96511d53e03a",
+                        "name": "Budi",
+                        "kontak": "081234567891",
+                        "keterangan": null
+                      },
+                      {
+                        "id": "a290b07d-a74a-4b21-97f5-b94cf2657938",
+                        "name": "CH. LADY SURYANI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "067d0065-4a85-4d82-965c-3d7accd75cd0",
+                        "name": "CHORNELIUS PANDU PRASETYO",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "beee3058-33ab-4fed-984e-406cbf92fec8",
+                        "name": "CHRISTINA ASMI PAMUNGKAS",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "e5d0cdfd-825b-4868-832c-6f7be7a27e50",
+                        "name": "Coach Catur",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "28873bd9-695f-41d3-96db-8cd82d258e36",
+                        "name": "Coach Ekky",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "b89083ce-7ffc-4a0d-b8a3-59baf4eb9531",
+                        "name": "Coach Jose Andreas (Tim Rony Gunawan)",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "1a3a2f63-b016-49f7-a09a-3dc8e4f55deb",
+                        "name": "Dede Supriadi",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "8c8f5f5a-0291-44b3-a324-e89a0103b6b8",
+                        "name": "Dimitri Arditya H",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "52b34e25-451a-48c6-a85b-1929159399cb",
+                        "name": "DONDA NOVA MARLINANG SIMAMORA",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "4b339380-9410-46af-877c-623d53b4e318",
+                        "name": "Edo Simanjuntak",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "81b5cd4b-d934-452f-9196-09348ab21ef6",
+                        "name": "Eko Dwi Purnomo",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "b137ed86-1cb3-4f56-a85f-217c3a71b770",
+                        "name": "Erlangga",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "a0f34cc6-90ce-488e-889e-70a17e9fd559",
+                        "name": "FERNANDO HASUGIAN",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "79ca31f0-b9fb-4584-af3b-e3bf51b129e2",
+                        "name": "Firman",
+                        "kontak": "081234567893",
+                        "keterangan": null
+                      },
+                      {
+                        "id": "b17dc329-d4bf-40da-8194-073a0d72cf37",
+                        "name": "Flaviana Andini Octavia",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "b2d0b9e5-2c98-4e5b-bd57-69689de14552",
+                        "name": "GABRIELA SEPTIANE SUMARCELIS",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "85d7316e-9a67-49ab-ae3e-c152823e56f2",
+                        "name": "HENI SETYO PUJI LESTARI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "50a7d90f-04db-491c-9e2e-16791193c67f",
+                        "name": "I Ketut Budiyasa",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "364d4867-1fe3-4b8f-aa13-8a5beceaad96",
+                        "name": "Ibu Galuh",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "16980120-8f57-49f5-af0f-363c92b1a4c8",
+                        "name": "Ignatius Agus",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "ea608786-66c3-42bd-9ea4-15512dccfc66",
+                        "name": "IGNATIUS AGUS SILALAHI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "6b4fccfc-46ab-498f-a841-08a873f39c47",
+                        "name": "Jhonsyah Yakin Sembiring",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "51f82db4-49f8-4110-9121-c3fc11f6f520",
+                        "name": "Kak Chariesta",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "b0f90fdc-0224-4330-af5e-655dc21135bb",
+                        "name": "Kak Ica",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "f6839c31-f681-4d21-a10f-823d55c22f99",
+                        "name": "Kak Natalya Putri",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "32658293-33ab-4d37-a3eb-29695735aac4",
+                        "name": "Kak Philip",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "e52894f9-524f-41da-a9c1-bef3b0a7149f",
+                        "name": "Kak Satria",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "a8cd8b69-f8f2-444b-bf2f-78450f38cabc",
+                        "name": "Kakak Pembina Penggalang SMP",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "6ff33144-9892-4eab-b24d-9a748c69a73d",
+                        "name": "Karisya Putri",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "29252a07-c74a-4324-adef-df72f3261f1f",
+                        "name": "LISA BELA",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "63519e26-aa0c-4d7e-b5ce-38bb294e543b",
+                        "name": "LUSIA RINI",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "d17ac1fc-e888-4a0d-a6c3-da022dac0e62",
+                        "name": "LUYEN DEA JUNIAR SINAGA",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "d59645e1-7c22-408f-a00e-42178d37badb",
+                        "name": "MAGDALENA RULIANTI NADEAK",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "bc00e950-7fc7-4148-8240-610623a9e6f7",
+                        "name": "MARIA ANGGRAINI",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "21db146b-29fb-4204-a91e-1526997e4ccc",
+                        "name": "MARTHINA HARYATI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "fc810951-5a3c-4d3b-8be2-9627464ae1c4",
+                        "name": "MELANIA ENGGAL NASTITI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "e47e160c-a22b-461c-9f24-743d5f23a68d",
+                        "name": "Melinda Swasti",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "e807b07f-4ec2-4df9-a595-0471f4ee62c8",
+                        "name": "Michael Julianto",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "94f18503-9729-446f-8e2e-a341a6c45fca",
+                        "name": "Michael Julianto",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "f83fe960-64c4-4389-b054-8d871ef7f957",
+                        "name": "NELSON PANJAITAN",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "231e0591-290d-4ace-9d1f-9809305a799d",
+                        "name": "NURUL AIN",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "e02c9941-f5ed-493d-94f0-ca50f24bb38c",
+                        "name": "Pak Richard",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "544332c0-d5bf-4d65-9b1b-4ec7b5c763dd",
+                        "name": "Pembina Pramuka",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "8e8ae6b1-97c2-41ee-a294-ab2a7f779f1d",
+                        "name": "Pembina Pramuka SMA",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "e9626cb0-cc9a-40ac-ab29-5492643f8343",
+                        "name": "Pingkan Margaret",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "73b18fd4-2680-4771-8f11-106f6c32c77c",
+                        "name": "Pingkan Margareth",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "cc0be082-b2df-49e2-acfd-71e8cf0ae5c0",
+                        "name": "RAFIQ ZACKLY M",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "c35d94cd-305b-47b6-a925-9db886faefc6",
+                        "name": "RAY HIDAYAT",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "d038691e-1cd8-49e1-bd49-b70c0c41cc2f",
+                        "name": "Raylly Pratama Putra",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "16dfda76-ae33-49c8-85d7-eb9cc88d43dd",
+                        "name": "RB Yoga Kuswandono",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "4992c9be-d860-4cfe-b285-25a563aeddca",
+                        "name": "REBEKA FIBRIANA",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "68cf5d8b-f692-4499-80ad-12ef64df4a78",
+                        "name": "Rendy Martin",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "879644f2-03da-4170-96c8-796d4b590c46",
+                        "name": "Ricky Gunawan",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "f2d9c935-5fb6-4eae-b61e-5883c06a6480",
+                        "name": "Rike Elystya",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "b0095e88-dff7-46c4-88bf-512abb2b0190",
+                        "name": "Roely Bernaroelisti",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "e3decae7-1841-4bbb-82ce-dfb083f0bebf",
+                        "name": "Rosalina",
+                        "kontak": null,
+                        "keterangan": "Eksternal"
+                      },
+                      {
+                        "id": "216f2659-6f55-4d56-be06-ee9d6931de1a",
+                        "name": "SERAVINA CHELZIA WIDYANI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "b33dcb95-6405-427a-b14d-f9a61d94a682",
+                        "name": "Shaira",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "6a9eefbe-1793-4766-bb49-541e3cc1315f",
+                        "name": "SITI DESIMAYANTI HERLINA, SE.",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "c1f4ea7c-0d69-4699-819e-465aa490d648",
+                        "name": "Sri Rejeki",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "1014418c-9532-42d2-bd62-1315f7d439b6",
+                        "name": "Sri Supatmi",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "7a62e1f3-cf1f-452c-ab7f-e9f1c0933b1e",
+                        "name": "SUHENDRI, SH.",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "8af76ad7-d122-459d-86dd-d9b13b439881",
+                        "name": "TIO SADEWO",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "479b2e3b-e361-47b3-9bbc-5283027905e8",
+                        "name": "VALENTINA GALUH SUNARYATI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "46781f48-83ba-4590-bf2c-558ecad06daa",
+                        "name": "WENDY ZELDA HELLING",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "356de65e-718a-46d2-868f-d9ff14ac375b",
+                        "name": "WIDJI HASTUTI",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "2933aa31-fa05-491f-bd63-8c7a9eb392c2",
+                        "name": "WILBRORDUS WOLO M.",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "81340aed-3c49-4a2a-8db5-2bf8c38c8711",
+                        "name": "YOHANA FRANSISCA DREANA HUTRI PERTIWI",
+                        "kontak": null,
+                        "keterangan": "Internal"
+                      },
+                      {
+                        "id": "43c3b193-7b06-42c7-9b79-2ef8c0555936",
+                        "name": "Yudi",
+                        "kontak": "081234567892",
+                        "keterangan": null
+                      },
+                      {
+                        "id": "1022b6b4-34ca-4515-9584-a3b76eba9418",
+                        "name": "Yulinar Simammora",
+                        "kontak": null,
+                        "keterangan": null
+                      },
+                      {
+                        "id": "cdf00b2a-5d90-428c-b6c4-2a3354794aa8",
+                        "name": "YUNITA GRACIA",
+                        "kontak": null,
+                        "keterangan": null
+                      }
+                    ]
+                  }
+      - info:
+          name: Login
+          type: http
+          seq: 1
+        http:
+          method: POST
+          url: '{{BASE_URL}}/api/auth/login'
+          body:
+            type: json
+            data: |-
+              {
+                "email": "admin@mail.com",
+                "password": "12345678"
+              }
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+  - info:
+      name: Bina Prestasi Non Akademik
+      type: folder
+      seq: 4
+    request:
+      auth: inherit
+    items:
+      - info:
+          name: Approve Laporan Pelatihan
+          type: http
+          seq: 3
+        http:
+          method: POST
+          url: '{{BASE_URL}}/api/ws1/laporan-kehadiran/approve-bp'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          body:
+            type: json
+            data: |-
+              {
+                "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                "status_before": "pending",
+                "status": "approve_finance"
+              }
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: '{{BASE_URL}}/api/ws1/laporan-kehadiran/approve-bp'
+              method: POST
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              body:
+                type: json
+                data: |-
+                  {
+                    "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                    "status_before": "pending",
+                    "status": "approve_finance"
+                  }
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '144'
+                - name: etag
+                  value: W/"90-vt9qUuajOFYA92mqgMo1hFJQ5xc"
+                - name: date
+                  value: Wed, 12 Aug 2026 03:48:56 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                    "approval_status": "approve_finance",
+                    "catatan_reject": null,
+                    "message": "Laporan disetujui"
+                  }
+      - info:
+          name: '--------- APPROVE / REJECT PERTEMUAN ----------'
+          type: http
+          seq: 2
+        http:
+          method: BR
+          url: ''
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+      - info:
+          name: Reject Laporan Pelatihan
+          type: http
+          seq: 4
+        http:
+          method: POST
+          url: '{{BASE_URL}}/api/ws1/laporan-kehadiran/approve-bp'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          body:
+            type: json
+            data: |-
+              {
+                "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                "status_before": "pending",
+                "status": "reject_finance",
+                "catatan_reject": "Dokumen pendukung tidak lengkap"
+              }
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: http://localhost:4000/api/ws1/laporan-kehadiran/approve
+              method: POST
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              body:
+                type: json
+                data: |-
+                  {
+                    "monitoring_id": "76ceb591-7488-11f1-9a43-bceca0435f86",
+                    "status_before": "pending",
+                    "status": "reject_finance",
+                    "catatan_reject": "Dokumen pendukung tidak lengkap"
+                  }
+            response:
+              status: 200
+              statusText: OK
+              body:
+                type: text
+                data: |-
+                  {
+                    "monitoring_id": "76ceb591-7488-11f1-9a43-bceca0435f86",
+                    "approval_status": "reject_finance",
+                    "catatan_reject": "Dokumen pendukung tidak lengkap",
+                    "message": "Laporan ditolak"
+                  }
+      - info:
+          name: Get Laporan Pelatihan
+          type: http
+          seq: 1
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/laporan-kehadiran-pelatih-bpn'
+          headers:
+            - name: X-API-Key
+              value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+          params:
+            - name: academic_year_id
+              value: 08ef405f-fbc9-410c-83c0-bbd24e1b30b7
+              type: query
+              disabled: true
+            - name: bulan
+              value: '7'
+              type: query
+              disabled: true
+            - name: tahun
+              value: '2026'
+              type: query
+              disabled: true
+            - name: unit_id
+              value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+              type: query
+              disabled: true
+            - name: ekskul_id
+              value: ''
+              type: query
+              disabled: true
+            - name: pelatih_id
+              value: ''
+              type: query
+              disabled: true
+          body:
+            type: json
+            data: ''
+          auth:
+            type: bearer
+            token: ''
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: '{{BASE_URL}}/api/laporan-kehadiran-pelatih-bp'
+              method: GET
+              headers:
+                - name: X-API-Key
+                  value: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+              params:
+                - name: academic_year_id
+                  value: 08ef405f-fbc9-410c-83c0-bbd24e1b30b7
+                  type: query
+                  disabled: true
+                - name: bulan
+                  value: '7'
+                  type: query
+                  disabled: true
+                - name: tahun
+                  value: '2026'
+                  type: query
+                  disabled: true
+                - name: unit_id
+                  value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+                  type: query
+                  disabled: true
+                - name: ekskul_id
+                  value: ''
+                  type: query
+                  disabled: true
+                - name: pelatih_id
+                  value: ''
+                  type: query
+                  disabled: true
+              body:
+                type: json
+                data: ''
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '12937'
+                - name: etag
+                  value: W/"3289-LICYHdtxW37JqILGfRrKKtSkWNM"
+                - name: date
+                  value: Wed, 12 Aug 2026 03:47:29 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "data": [
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Sutriyani",
+                        "pelatih_id": "673e7986-63d2-4774-a73b-6757db791ff5",
+                        "pelatih": {
+                          "id": "673e7986-63d2-4774-a73b-6757db791ff5",
+                          "nama_pelatih": "Sutriyani",
+                          "kontak": "081317751197",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Astronomi",
+                        "bp_id": "63f8a0d2-56a4-466d-a223-2f44ea1cc1e9",
+                        "bp_kelas_id": "0ff805c6-d9ef-416d-9e5a-3d02a3dc6be4",
+                        "nama_kelas": "Astronomi 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 5,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=6296052a-b009-42a9-8690-7a8323d6947a",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "6296052a-b009-42a9-8690-7a8323d6947a",
+                            "monitoring_id": "de71d9c6-6cce-4ec8-b550-6706adea1e48",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 5,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=6296052a-b009-42a9-8690-7a8323d6947a",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 1
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Lorenta Nurmauli Monalisa Robasa T",
+                        "pelatih_id": "51b72b67-5214-4ad1-be52-dc0e2cd780d3",
+                        "pelatih": {
+                          "id": "51b72b67-5214-4ad1-be52-dc0e2cd780d3",
+                          "nama_pelatih": "Lorenta Nurmauli Monalisa Robasa T",
+                          "kontak": "087772972404",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Biologi",
+                        "bp_id": "58e5f43e-bcfa-4ab3-8204-6e0b2aa9061c",
+                        "bp_kelas_id": "dc407835-a079-419c-902f-1fb56d0f081f",
+                        "nama_kelas": "Biologi 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 16,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=daf7a605-3aa7-4bc7-ab32-e40bb16a2cbb",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "daf7a605-3aa7-4bc7-ab32-e40bb16a2cbb",
+                            "monitoring_id": "a3341921-e311-4a4f-a0ba-3bb0ee579ede",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 16,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=daf7a605-3aa7-4bc7-ab32-e40bb16a2cbb",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 2
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Iqra Kharismarini",
+                        "pelatih_id": "96fedc6f-4bda-4ae3-9415-41715599f8e7",
+                        "pelatih": {
+                          "id": "96fedc6f-4bda-4ae3-9415-41715599f8e7",
+                          "nama_pelatih": "Iqra Kharismarini",
+                          "kontak": "081287070452",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Ekonomi",
+                        "bp_id": "5b82ecb6-8ba2-448d-a32f-9146fd179eff",
+                        "bp_kelas_id": "146a9c05-dae2-4172-915b-b146d87bbb1b",
+                        "nama_kelas": "Ekonomi 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 9,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=c2687ec2-34d2-4107-a538-12ee33140ab7",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "c2687ec2-34d2-4107-a538-12ee33140ab7",
+                            "monitoring_id": "305a40a4-112d-432f-9060-8c1cc0d01cd0",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 9,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=c2687ec2-34d2-4107-a538-12ee33140ab7",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 3
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Dede Supriadi",
+                        "pelatih_id": "79b0d004-02c8-4313-b9ac-51cff79aa536",
+                        "pelatih": {
+                          "id": "79b0d004-02c8-4313-b9ac-51cff79aa536",
+                          "nama_pelatih": "Dede Supriadi",
+                          "kontak": "08128256133",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Fisika",
+                        "bp_id": "ac71878e-78ac-48a7-b70a-664c115c4b64",
+                        "bp_kelas_id": "342e93ff-f934-4891-ac90-0ebfff1a4bca",
+                        "nama_kelas": "Fisika 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 5,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=1042383f-2ee3-4dd4-81aa-a6acf7cf4e99",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "1042383f-2ee3-4dd4-81aa-a6acf7cf4e99",
+                            "monitoring_id": "4fbc919a-91e6-48ca-8fa8-1f11f0900f69",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 5,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=1042383f-2ee3-4dd4-81aa-a6acf7cf4e99",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 4
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Lusia Krisbiastuti",
+                        "pelatih_id": "f89d9e7d-c849-469a-842d-dfff214bc099",
+                        "pelatih": {
+                          "id": "f89d9e7d-c849-469a-842d-dfff214bc099",
+                          "nama_pelatih": "Lusia Krisbiastuti",
+                          "kontak": "0818140822",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Geografi",
+                        "bp_id": "b030dbfc-b552-4746-bf4e-83d651a447e1",
+                        "bp_kelas_id": "bb7cce11-7f69-460e-afa7-707d39b80ba3",
+                        "nama_kelas": "Geografi 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 11,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=c1cf4feb-a363-4e3e-8c80-501a74f013ff",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "c1cf4feb-a363-4e3e-8c80-501a74f013ff",
+                            "monitoring_id": "f286bced-11ce-4d03-805c-eaa6908dd98b",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 11,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=c1cf4feb-a363-4e3e-8c80-501a74f013ff",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 5
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Yulinar Simammora",
+                        "pelatih_id": "000ec3c5-85ff-4a8a-b2e0-c9c0e34d2044",
+                        "pelatih": {
+                          "id": "000ec3c5-85ff-4a8a-b2e0-c9c0e34d2044",
+                          "nama_pelatih": "Yulinar Simammora",
+                          "kontak": null,
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Informatika",
+                        "bp_id": "70ffec97-65ef-433b-a3d1-08545e661fe3",
+                        "bp_kelas_id": "ee7c8067-ae8a-40ce-bf90-f17180a1d4be",
+                        "nama_kelas": "Informatika 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 9,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=dfb021b9-feac-48e9-96d0-2cc41bc1dd80",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "dfb021b9-feac-48e9-96d0-2cc41bc1dd80",
+                            "monitoring_id": "247d9437-6ebe-47c4-804f-961ab9734b9c",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 9,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=dfb021b9-feac-48e9-96d0-2cc41bc1dd80",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 6
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Ester Elinawati Waruwu",
+                        "pelatih_id": "a7f1f503-1b4c-4a06-a9bd-4e528e3b741b",
+                        "pelatih": {
+                          "id": "a7f1f503-1b4c-4a06-a9bd-4e528e3b741b",
+                          "nama_pelatih": "Ester Elinawati Waruwu",
+                          "kontak": "085206328281",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Kimia",
+                        "bp_id": "d9ed8f74-3ca2-4d61-bbce-3a8a4666d73a",
+                        "bp_kelas_id": "b9fd538a-991c-4e8c-b895-11587f58cc9c",
+                        "nama_kelas": "Kimia 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 14,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=a7fbca27-d9d3-4046-ba57-93d89471e66e",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "a7fbca27-d9d3-4046-ba57-93d89471e66e",
+                            "monitoring_id": "3de5a50a-ceda-4439-a764-01cd10ae4c9a",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 14,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=a7fbca27-d9d3-4046-ba57-93d89471e66e",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 7
+                      },
+                      {
+                        "unit": "SMA",
+                        "bulan": "Juli",
+                        "nama_program": "Kegiatan Bina Prestasi",
+                        "guru_aktor_pendukung": "Meiyer Imbar",
+                        "pelatih_id": "4b9d1c17-0c79-4ef6-a524-997443412e77",
+                        "pelatih": {
+                          "id": "4b9d1c17-0c79-4ef6-a524-997443412e77",
+                          "nama_pelatih": "Meiyer Imbar",
+                          "kontak": "085299642468",
+                          "jenis": null,
+                          "transport": false
+                        },
+                        "bina_prestasi": "Matematika",
+                        "bp_id": "2ff48519-1eec-4d78-b2cd-4612df29bed1",
+                        "bp_kelas_id": "d0ae4e6d-1d9e-4e53-8fa8-9c1c41d0d627",
+                        "nama_kelas": "Matematika 1",
+                        "tanggal_jam_p1": "08 Agu 2026 10:00:00-11:30:00",
+                        "siswa_hadir_p1": 11,
+                        "tanggal_jam_p2": null,
+                        "siswa_hadir_p2": null,
+                        "tanggal_jam_p3": null,
+                        "siswa_hadir_p3": null,
+                        "tanggal_jam_p4": null,
+                        "siswa_hadir_p4": null,
+                        "tanggal_jam_p5": null,
+                        "siswa_hadir_p5": null,
+                        "tanggal_jam_p6": null,
+                        "siswa_hadir_p6": null,
+                        "tanggal_jam_p7": null,
+                        "siswa_hadir_p7": null,
+                        "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=bda9a940-ed56-4160-bf6e-e4999eb7781a",
+                        "total_pertemuan": 1,
+                        "detail_pertemuan": [
+                          {
+                            "pertemuan_ke": 1,
+                            "tanggal": "2026-08-08",
+                            "hari": "Sabtu",
+                            "jam_mulai": "10:00:00",
+                            "jam_selesai": "11:30:00",
+                            "tanggal_jam": "08 Agu 2026 10:00:00-11:30:00",
+                            "jadwal_id": "bda9a940-ed56-4160-bf6e-e4999eb7781a",
+                            "monitoring_id": "e7c6c74c-33f6-4c60-8fb4-f471f4e8ca7e",
+                            "guru_piket_id": "46d0a831-1cb3-440e-bd96-0e904c8726ea",
+                            "guru_piket_nama": "PIket Bina Prestasi Akademik SMA",
+                            "siswa_hadir": 11,
+                            "link_absensi": "/?public=kehadiran-siswa-bp&jadwal_id=bda9a940-ed56-4160-bf6e-e4999eb7781a",
+                            "status_pelatih": "hadir",
+                            "approval_status": "pending",
+                            "catatan_reject": null,
+                            "approved_at": null,
+                            "approved_by": null,
+                            "submitted_at": "2026-08-12 03:32:27",
+                            "approved_kepala_unit_at": "2026-08-12 03:44:30"
+                          }
+                        ],
+                        "no": 8
+                      }
+                    ],
+                    "summary": {
+                      "total_pelatih": 8,
+                      "total_baris": 8,
+                      "total_pertemuan": 8
+                    }
+                  }
+      - info:
+          name: Get Master Ekskur
+          type: http
+          seq: 5
+        http:
+          method: GET
+          url: '{{BASE_URL}}/api/master-bpn'
+          params:
+            - name: unit_id
+              value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+              type: query
+              disabled: true
+          auth: inherit
+        settings:
+          encodeUrl: true
+          timeout: 0
+          followRedirects: true
+          maxRedirects: 5
+        examples:
+          - name: Success
+            request:
+              url: '{{BASE_URL}}/api/master-binpres'
+              method: GET
+              params:
+                - name: unit_id
+                  value: 6bbc3367-5a2f-4290-9053-3f0049b21e34
+                  type: query
+                  disabled: true
+            response:
+              status: 200
+              statusText: OK
+              headers:
+                - name: x-powered-by
+                  value: Express
+                - name: access-control-allow-origin
+                  value: '*'
+                - name: content-type
+                  value: application/json; charset=utf-8
+                - name: content-length
+                  value: '4246'
+                - name: etag
+                  value: W/"1096-kHx7qlFmzupMcKVpJ2Z7pyz8mBU"
+                - name: date
+                  value: Wed, 12 Aug 2026 03:27:21 GMT
+                - name: connection
+                  value: keep-alive
+                - name: keep-alive
+                  value: timeout=5
+              body:
+                type: json
+                data: |-
+                  {
+                    "data": [
+                      {
+                        "id": "63f8a0d2-56a4-466d-a223-2f44ea1cc1e9",
+                        "nama_bp": "Astronomi",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Sosiologi",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:12:06.000Z",
+                        "updated_at": "2026-07-23T06:12:07.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "58e5f43e-bcfa-4ab3-8204-6e0b2aa9061c",
+                        "nama_bp": "Biologi",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Kelas XI-4",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:11:09.000Z",
+                        "updated_at": "2026-07-23T06:11:09.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "5b82ecb6-8ba2-448d-a32f-9146fd179eff",
+                        "nama_bp": "Ekonomi",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Mandarin",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:11:25.000Z",
+                        "updated_at": "2026-07-23T06:11:28.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "08e646af-9379-4148-92f0-0745baadbbab",
+                        "nama_bp": "Fisika",
+                        "kategori": null,
+                        "is_wajib": 1,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": null,
+                        "kuota": null,
+                        "minimal_kuota": 1,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-03-27T18:00:17.000Z",
+                        "updated_at": "2026-06-11T03:13:14.000Z",
+                        "unit": {
+                          "id": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb",
+                          "nama": "TK",
+                          "kode": "TK"
+                        }
+                      },
+                      {
+                        "id": "ac71878e-78ac-48a7-b70a-664c115c4b64",
+                        "nama_bp": "Fisika",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Kelas XI-2",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T05:52:38.000Z",
+                        "updated_at": "2026-07-23T05:52:38.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "b030dbfc-b552-4746-bf4e-83d651a447e1",
+                        "nama_bp": "Geografi",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Smartroom",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:11:49.000Z",
+                        "updated_at": "2026-07-23T06:11:50.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "70ffec97-65ef-433b-a3d1-08545e661fe3",
+                        "nama_bp": "Informatika",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Lab Komputer",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T06:12:28.000Z",
+                        "updated_at": "2026-07-23T06:12:29.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "d39e1745-d202-4680-8819-df46e9283f0e",
+                        "nama_bp": "Kimia",
+                        "kategori": null,
+                        "is_wajib": 1,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": null,
+                        "kuota": 10,
+                        "minimal_kuota": 5,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-06-11T03:12:37.000Z",
+                        "updated_at": "2026-07-06T10:06:32.000Z",
+                        "unit": {
+                          "id": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb",
+                          "nama": "TK",
+                          "kode": "TK"
+                        }
+                      },
+                      {
+                        "id": "d9ed8f74-3ca2-4d61-bbce-3a8a4666d73a",
+                        "nama_bp": "Kimia",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Kelas XI-3",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T05:53:03.000Z",
+                        "updated_at": "2026-07-23T05:53:03.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "2ff48519-1eec-4d78-b2cd-4612df29bed1",
+                        "nama_bp": "Matematika",
+                        "kategori": null,
+                        "is_wajib": 0,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": "Ruang Kelas XI-1",
+                        "kuota": null,
+                        "minimal_kuota": 0,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-07-23T05:44:32.000Z",
+                        "updated_at": "2026-07-23T05:44:36.000Z",
+                        "unit": {
+                          "id": "c8867c56-af7d-4fdd-a6ac-cc0fa081ed95",
+                          "nama": "SMA",
+                          "kode": "SMA"
+                        }
+                      },
+                      {
+                        "id": "daa4b43a-b8a0-4ae1-835a-1b61d7c2372a",
+                        "nama_bp": "Matematika",
+                        "kategori": null,
+                        "is_wajib": 1,
+                        "is_pilihan_1": 0,
+                        "is_pilihan_2": 0,
+                        "tempat_pelaksanaan": null,
+                        "kuota": 1,
+                        "minimal_kuota": 1,
+                        "deskripsi": null,
+                        "is_active": 1,
+                        "created_at": "2026-03-27T17:59:58.000Z",
+                        "updated_at": "2026-06-11T03:12:55.000Z",
+                        "unit": {
+                          "id": "3f10a1c3-5991-4d38-a364-f4cc9f3e6cbb",
+                          "nama": "TK",
+                          "kode": "TK"
+                        }
+                      }
+                    ]
+                  }
+bundled: true
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+    exportedAt: '2026-08-13T03:22:29.249Z'
+    exportedUsing: Bruno

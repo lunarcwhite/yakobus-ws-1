@@ -49,7 +49,7 @@ class PenjadwalanPublicApiController extends Controller
                 'penjadwalanAktivitas.kategori',
                 'penjadwalanAktivitas.unit',
                 'penjadwalanAktivitas.organisasi',
-                'penjadwalanAktivitas.tanggalPelaksanaanKegiatan',
+                'penjadwalanAktivitas.tanggalPelaksanaanKegiatan.statusWarnaKegiatan',
                 'penjadwalanAktivitas.approvals.unit',
             ];
 
@@ -72,6 +72,18 @@ class PenjadwalanPublicApiController extends Controller
 
                 if ($request->has('kategori') && $request->kategori) {
                     $q->where('kategori', $request->kategori);
+                }
+
+                if ($request->filled('id_status_warna_kegiatan')) {
+                    $q->whereHas('tanggalPelaksanaanKegiatan', function ($sq) use ($request) {
+                        $sq->where('id_status_warna_kegiatan', $request->id_status_warna_kegiatan);
+                    });
+                }
+
+                if ($request->filled('status_warna')) {
+                    $q->whereHas('tanggalPelaksanaanKegiatan.statusWarnaKegiatan', function ($sq) use ($request) {
+                        $sq->where('status', 'like', '%' . $request->status_warna . '%');
+                    });
                 }
 
                 $isPendidikan = $request->input('kategori_organization') === KategoriOrganization::Pendidikan;
@@ -195,6 +207,27 @@ class PenjadwalanPublicApiController extends Controller
                     'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
                     'units' => $units,
                     'activity' => $activity,
+                    'id_status_warna_kegiatan' => $activity->tanggalPelaksanaanKegiatan?->id_status_warna_kegiatan,
+                    'status_warna' => $activity->tanggalPelaksanaanKegiatan?->statusWarnaKegiatan ? [
+                        'id' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->id,
+                        'status' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->status,
+                        'kode_hex' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->kode_hex,
+                        'makna' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->makna,
+                        'masuk_grid' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->masuk_grid,
+                        'dihitung_sebagai_hari_terdampak' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->dihitung_sebagai_hari_terdampak,
+                        'contoh' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->contoh,
+                        'cara_baca' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->cara_baca,
+                    ] : null,
+                    'statusWarna' => $activity->tanggalPelaksanaanKegiatan?->statusWarnaKegiatan ? [
+                        'id' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->id,
+                        'status' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->status,
+                        'kode_hex' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->kode_hex,
+                        'makna' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->makna,
+                        'masuk_grid' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->masuk_grid,
+                        'dihitung_sebagai_hari_terdampak' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->dihitung_sebagai_hari_terdampak,
+                        'contoh' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->contoh,
+                        'cara_baca' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->cara_baca,
+                    ] : null,
                     'sasaranPeserta' => $activity->sasaranPesertaEvent->map(function ($sasaran) {
                         return [
                             'jumlah_peserta' => $sasaran->jumlah_peserta,
@@ -425,6 +458,7 @@ class PenjadwalanPublicApiController extends Controller
             'penjadwalanAktivitas.kategori',
             'penjadwalanAktivitas.unit',
             'penjadwalanAktivitas.organisasi',
+            'penjadwalanAktivitas.tanggalPelaksanaanKegiatan.statusWarnaKegiatan',
             'penjadwalanAktivitas.sasaranPesertaEvent.jenjang',
             'penjadwalanAktivitas.sasaranPesertaEvent.satuanPeserta',
         ])->findOrFail($id);
@@ -476,6 +510,27 @@ class PenjadwalanPublicApiController extends Controller
             'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
             'units' => $units->toArray(),
             'activity' => $activity,
+            'id_status_warna_kegiatan' => $activity->tanggalPelaksanaanKegiatan?->id_status_warna_kegiatan,
+            'status_warna' => $activity->tanggalPelaksanaanKegiatan?->statusWarnaKegiatan ? [
+                'id' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->id,
+                'status' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->status,
+                'kode_hex' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->kode_hex,
+                'makna' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->makna,
+                'masuk_grid' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->masuk_grid,
+                'dihitung_sebagai_hari_terdampak' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->dihitung_sebagai_hari_terdampak,
+                'contoh' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->contoh,
+                'cara_baca' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->cara_baca,
+            ] : null,
+            'statusWarna' => $activity->tanggalPelaksanaanKegiatan?->statusWarnaKegiatan ? [
+                'id' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->id,
+                'status' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->status,
+                'kode_hex' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->kode_hex,
+                'makna' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->makna,
+                'masuk_grid' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->masuk_grid,
+                'dihitung_sebagai_hari_terdampak' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->dihitung_sebagai_hari_terdampak,
+                'contoh' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->contoh,
+                'cara_baca' => $activity->tanggalPelaksanaanKegiatan->statusWarnaKegiatan->cara_baca,
+            ] : null,
             'sasaranPeserta' => $activity->sasaranPesertaEvent->map(function ($sasaran) {
                 return [
                     'jumlah_peserta' => $sasaran->jumlah_peserta,
@@ -1078,6 +1133,22 @@ class PenjadwalanPublicApiController extends Controller
                 'end_date' => $endDate,
             ],
             'data' => $data,
+        ], 200);
+    }
+
+    public function getStatusWarnaKegiatan()
+    {
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+        $cacheKey = "penjadwalan_global:status_warna:{$cacheVersion}";
+
+        $statuses = \App\Utils\Cache\CacheStd::remember($cacheKey, function () {
+            return \App\Models\StatusWarnaKegiatan::all();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Get status warna kegiatan successfully',
+            'data' => $statuses,
         ], 200);
     }
 }

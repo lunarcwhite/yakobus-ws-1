@@ -100,7 +100,13 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                     }
                                 },
                             ])
-                            ->helperText('Pilih tanggal/sesi pelaksanaan target pencairan ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.')
+                            ->helperText(function () {
+                                $frek = StatusFrekuensi::fromValue($this->ownerRecord?->frekuensi);
+                                if ($frek && $frek->isMultiTanggal()) {
+                                    return 'Pilih sesi/periode target. Perhatian: Pada kegiatan berkala (' . $frek->getLabel() . '), ajukan pencairan khusus untuk periode ini saja. Jangan menggabungkan kebutuhan bulan-bulan berikutnya dalam 1 pengajuan agar rekonsiliasi LPJ per bulan akurat dan tidak terjadi selisih sisa/defisit.';
+                                }
+                                return 'Pilih tanggal/sesi pelaksanaan target pencairan ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.';
+                            })
                             ->default(function () {
                                 if ($this->ownerRecord?->id) {
                                     $today = Carbon::today();

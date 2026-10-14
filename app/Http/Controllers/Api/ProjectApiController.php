@@ -76,7 +76,7 @@ class ProjectApiController extends Controller
     {
         try {
 
-            $query = ProgramKerja::with(['organization', 'tahunPelajaran', 'tanggalPelaksanaanKegiatan'])
+            $query = ProgramKerja::with(['organization', 'tahunPelajaran', 'tanggalPelaksanaanKegiatan.statusWarnaKegiatan'])
                 ->orderBy('created_at', 'desc')
                 ->whereHas('prokerPengembanganPembinaanHR');
 
@@ -86,6 +86,18 @@ class ProjectApiController extends Controller
 
             if ($request->filled('status_approval')) {
                 $query->where('status_approval', $request->status_approval);
+            }
+
+            if ($request->filled('id_status_warna_kegiatan')) {
+                $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($request) {
+                    $q->where('id_status_warna_kegiatan', $request->id_status_warna_kegiatan);
+                });
+            }
+
+            if ($request->filled('status_warna')) {
+                $query->whereHas('tanggalPelaksanaanKegiatan.statusWarnaKegiatan', function ($q) use ($request) {
+                    $q->where('status', 'like', '%' . $request->status_warna . '%');
+                });
             }
 
             $projects = $query->get();
@@ -112,6 +124,14 @@ class ProjectApiController extends Controller
                             'tanggal_mulai_kegiatan' => $kegiatan->tanggal_mulai_kegiatan,
                             'tanggal_selesai_kegiatan' => $kegiatan->tanggal_selesai_kegiatan,
                             'nama_event_dengan_tanggal' => $kegiatan->nama_event_dengan_tanggal,
+                            'id_status_warna_kegiatan' => $kegiatan->id_status_warna_kegiatan,
+                            'status_warna' => $kegiatan->statusWarnaKegiatan ? [
+                                'id' => $kegiatan->statusWarnaKegiatan->id,
+                                'status' => $kegiatan->statusWarnaKegiatan->status,
+                                'kode_hex' => $kegiatan->statusWarnaKegiatan->kode_hex,
+                                'makna' => $kegiatan->statusWarnaKegiatan->makna,
+                                'masuk_grid' => $kegiatan->statusWarnaKegiatan->masuk_grid,
+                            ] : null,
                         ];
                     }),
                 ];
@@ -226,11 +246,23 @@ class ProjectApiController extends Controller
     {
         try {
 
-            $query = ProgramKerja::with('tanggalPelaksanaanKegiatan')
+            $query = ProgramKerja::with('tanggalPelaksanaanKegiatan.statusWarnaKegiatan')
                 ->orderBy('created_at', 'desc');
 
             if ($request->filled('status_approval')) {
                 $query->where('status_approval', $request->status_approval);
+            }
+
+            if ($request->filled('id_status_warna_kegiatan')) {
+                $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($request) {
+                    $q->where('id_status_warna_kegiatan', $request->id_status_warna_kegiatan);
+                });
+            }
+
+            if ($request->filled('status_warna')) {
+                $query->whereHas('tanggalPelaksanaanKegiatan.statusWarnaKegiatan', function ($q) use ($request) {
+                    $q->where('status', 'like', '%' . $request->status_warna . '%');
+                });
             }
 
             $projects = $query->get();
@@ -252,7 +284,7 @@ class ProjectApiController extends Controller
     {
 
         try {
-            $project = ProgramKerja::with('tanggalPelaksanaanKegiatan')->find($id);
+            $project = ProgramKerja::with('tanggalPelaksanaanKegiatan.statusWarnaKegiatan')->find($id);
 
             if (! $project) {
                 return response()->json(['success' => false, 'message' => 'Project not found'], 404);
@@ -412,6 +444,14 @@ class ProjectApiController extends Controller
                 'nama_kegiatan' => $kegiatan->nama_kegiatan,
                 'tanggal_mulai' => $this->formatDateTime($kegiatan->tanggal_mulai_kegiatan),
                 'tanggal_selesai' => $this->formatDateTime($kegiatan->tanggal_selesai_kegiatan),
+                'id_status_warna_kegiatan' => $kegiatan->id_status_warna_kegiatan,
+                'status_warna' => $kegiatan->statusWarnaKegiatan ? [
+                    'id' => $kegiatan->statusWarnaKegiatan->id,
+                    'status' => $kegiatan->statusWarnaKegiatan->status,
+                    'kode_hex' => $kegiatan->statusWarnaKegiatan->kode_hex,
+                    'makna' => $kegiatan->statusWarnaKegiatan->makna,
+                    'masuk_grid' => $kegiatan->statusWarnaKegiatan->masuk_grid,
+                ] : null,
             ];
         });
 

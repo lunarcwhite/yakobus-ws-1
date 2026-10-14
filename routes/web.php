@@ -24,6 +24,7 @@ Route::get('/admin/api/v1/sso/notifications', [\App\Http\Controllers\Sso\SsoNoti
 
 Route::get('/excel/seeder', [UtilityController::class, 'downloadSeederExcel']);
 Route::get('/excel/hari_libur', [UtilityController::class, 'downloadHariLiburExcel']);
+Route::get('/excel/status_warna_kegiatan', [UtilityController::class, 'downloadStatusWarnaKegiatanExcel']);
 
 // Interactive Live API Documentation (Scalar)
 Route::get('/docs/api', [\App\Http\Controllers\Web\ApiDocumentationController::class, 'index'])->name('api.docs');

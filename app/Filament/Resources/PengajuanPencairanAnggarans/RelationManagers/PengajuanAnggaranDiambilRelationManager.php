@@ -84,6 +84,13 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                                 $parent = $this->getOwnerRecord();
                                 $alreadyTaken = $parent->pengajuanAnggaranDiambil()->sum('jumlah_anggaran_yang_diambil');
                                 $alreadyReturned = $parent->pengembalianCashIns()->sum('jumlah_yang_dikembalikan');
+                                if ($parent->id_tgl_frekuensi) {
+                                    $alreadyReturned += (float) \App\Models\CashIn::withoutGlobalScopes()
+                                        ->where('id_tanggal_frekuensi_pelaksanaan_project', $parent->id_tgl_frekuensi)
+                                        ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN)
+                                        ->whereNull('id_pengajuan_pencairan_anggaran')
+                                        ->sum('jumlah_yang_dikembalikan');
+                                }
                                 return max(0, $parent->total_pencairan - $alreadyTaken - $alreadyReturned);
                             })
                             ->live(onBlur: true)
@@ -94,7 +101,15 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                                     $parent = $this->getOwnerRecord();
                                     // Max yang bisa diambil = total_pencairan − sudah dikembalikan (CashIn pencairan).
                                     // Cegah PIC ambil kembali cash yang sudah di-return ke kas (sisa negatif).
-                                    $max = $parent->total_pencairan - $parent->pengembalianCashIns()->sum('jumlah_yang_dikembalikan');
+                                    $alreadyReturned = $parent->pengembalianCashIns()->sum('jumlah_yang_dikembalikan');
+                                    if ($parent->id_tgl_frekuensi) {
+                                        $alreadyReturned += (float) \App\Models\CashIn::withoutGlobalScopes()
+                                            ->where('id_tanggal_frekuensi_pelaksanaan_project', $parent->id_tgl_frekuensi)
+                                            ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN)
+                                            ->whereNull('id_pengajuan_pencairan_anggaran')
+                                            ->sum('jumlah_yang_dikembalikan');
+                                    }
+                                    $max = $parent->total_pencairan - $alreadyReturned;
 
                                     $alreadyTaken = $parent->pengajuanAnggaranDiambil()
                                         ->when($record, fn($q) => $q->where('id', '!=', $record->id))

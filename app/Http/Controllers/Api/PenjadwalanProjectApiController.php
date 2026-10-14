@@ -94,6 +94,7 @@ class PenjadwalanProjectApiController extends Controller
             'tanggalPelaksanaanKegiatan.sasaranPeserta.satuanPeserta',
             'tanggalPelaksanaanKegiatan.programKerja.organization',
             'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
+            'tanggalPelaksanaanKegiatan.statusWarnaKegiatan',
         ])->findOrFail($id);
 
         $kegiatan = $event->tanggalPelaksanaanKegiatan;
@@ -168,6 +169,28 @@ class PenjadwalanProjectApiController extends Controller
                 'units' => $units,
 
                 'kegiatan' => $kegiatan,
+
+                'id_status_warna_kegiatan' => $kegiatan->id_status_warna_kegiatan,
+                'status_warna' => $kegiatan->statusWarnaKegiatan ? [
+                    'id' => $kegiatan->statusWarnaKegiatan->id,
+                    'status' => $kegiatan->statusWarnaKegiatan->status,
+                    'kode_hex' => $kegiatan->statusWarnaKegiatan->kode_hex,
+                    'makna' => $kegiatan->statusWarnaKegiatan->makna,
+                    'masuk_grid' => $kegiatan->statusWarnaKegiatan->masuk_grid,
+                    'dihitung_sebagai_hari_terdampak' => $kegiatan->statusWarnaKegiatan->dihitung_sebagai_hari_terdampak,
+                    'contoh' => $kegiatan->statusWarnaKegiatan->contoh,
+                    'cara_baca' => $kegiatan->statusWarnaKegiatan->cara_baca,
+                ] : null,
+                'statusWarna' => $kegiatan->statusWarnaKegiatan ? [
+                    'id' => $kegiatan->statusWarnaKegiatan->id,
+                    'status' => $kegiatan->statusWarnaKegiatan->status,
+                    'kode_hex' => $kegiatan->statusWarnaKegiatan->kode_hex,
+                    'makna' => $kegiatan->statusWarnaKegiatan->makna,
+                    'masuk_grid' => $kegiatan->statusWarnaKegiatan->masuk_grid,
+                    'dihitung_sebagai_hari_terdampak' => $kegiatan->statusWarnaKegiatan->dihitung_sebagai_hari_terdampak,
+                    'contoh' => $kegiatan->statusWarnaKegiatan->contoh,
+                    'cara_baca' => $kegiatan->statusWarnaKegiatan->cara_baca,
+                ] : null,
 
                 'sasaranPeserta' => $kegiatan->sasaranPeserta->map(function ($sasaran) {
                     return [
@@ -266,6 +289,7 @@ class PenjadwalanProjectApiController extends Controller
             'tanggalPelaksanaanKegiatan.sasaranPeserta.jenjang',
             'tanggalPelaksanaanKegiatan.sasaranPeserta.satuanPeserta',
             'tanggalPelaksanaanKegiatan.anggaranProgramKerja',
+            'tanggalPelaksanaanKegiatan.statusWarnaKegiatan',
         ]);
 
         $query->whereHas('tanggalPelaksanaanKegiatan', function ($q) use ($request, $user) {
@@ -320,6 +344,67 @@ class PenjadwalanProjectApiController extends Controller
             if ($request->has('status_approval') && $request->filled('status_approval')) {
                 $q->whereHas('programKerja', function ($sq) use ($request) {
                     $sq->where('status_approval', $request->status_approval);
+                });
+            }
+
+            // Filter / Toggle Status Warna Kegiatan
+            if ($request->has('id_status_warna_kegiatan') && $request->input('id_status_warna_kegiatan') !== null && $request->input('id_status_warna_kegiatan') !== '') {
+                $statusWarnaIds = $this->parseFilterArray($request->input('id_status_warna_kegiatan'));
+                if (!empty($statusWarnaIds)) {
+                    $q->whereIn('id_status_warna_kegiatan', $statusWarnaIds);
+                }
+            } elseif ($request->has('status_warna_id') && $request->input('status_warna_id') !== null && $request->input('status_warna_id') !== '') {
+                $statusWarnaIds = $this->parseFilterArray($request->input('status_warna_id'));
+                if (!empty($statusWarnaIds)) {
+                    $q->whereIn('id_status_warna_kegiatan', $statusWarnaIds);
+                }
+            }
+
+            if ($request->has('status_warna') && $request->input('status_warna') !== null && $request->input('status_warna') !== '') {
+                $statusWarnaNames = $this->parseFilterArray($request->input('status_warna'));
+                if (!empty($statusWarnaNames)) {
+                    $q->whereHas('statusWarnaKegiatan', function ($sq) use ($statusWarnaNames) {
+                        $sq->where(function ($w) use ($statusWarnaNames) {
+                            foreach ($statusWarnaNames as $name) {
+                                $w->orWhere('status', 'like', '%' . trim($name) . '%');
+                            }
+                        });
+                    });
+                }
+            }
+
+            if ($request->filled('exclude_id_status_warna')) {
+                $excludeIds = $this->parseFilterArray($request->input('exclude_id_status_warna'));
+                if (!empty($excludeIds)) {
+                    $q->whereNotIn('id_status_warna_kegiatan', $excludeIds);
+                }
+            }
+
+            if ($request->filled('exclude_status_warna') || $request->filled('hide_status_warna')) {
+                $excludeNames = $this->parseFilterArray($request->input('exclude_status_warna') ?? $request->input('hide_status_warna'));
+                if (!empty($excludeNames)) {
+                    $q->whereDoesntHave('statusWarnaKegiatan', function ($sq) use ($excludeNames) {
+                        $sq->where(function ($w) use ($excludeNames) {
+                            foreach ($excludeNames as $name) {
+                                $w->orWhere('status', 'like', '%' . trim($name) . '%');
+                            }
+                        });
+                    });
+                }
+            }
+
+            if ($request->has('masuk_grid') && $request->input('masuk_grid') !== null && $request->input('masuk_grid') !== '') {
+                $onlyGrid = filter_var($request->input('masuk_grid'), FILTER_VALIDATE_BOOLEAN);
+                if ($onlyGrid) {
+                    $q->whereHas('statusWarnaKegiatan', function ($sq) {
+                        $sq->where('masuk_grid', 'like', 'Ya%');
+                    });
+                }
+            }
+
+            if ($request->has('show_abu_abu') && filter_var($request->input('show_abu_abu'), FILTER_VALIDATE_BOOLEAN) === false) {
+                $q->whereDoesntHave('statusWarnaKegiatan', function ($sq) {
+                    $sq->where('status', 'like', '%ABU-ABU%');
                 });
             }
         });
@@ -433,6 +518,29 @@ class PenjadwalanProjectApiController extends Controller
 
                 'kegiatan' => $kegiatan,
 
+                // Status Warna Kegiatan
+                'id_status_warna_kegiatan' => $kegiatan->id_status_warna_kegiatan,
+                'status_warna' => $kegiatan->statusWarnaKegiatan ? [
+                    'id' => $kegiatan->statusWarnaKegiatan->id,
+                    'status' => $kegiatan->statusWarnaKegiatan->status,
+                    'kode_hex' => $kegiatan->statusWarnaKegiatan->kode_hex,
+                    'makna' => $kegiatan->statusWarnaKegiatan->makna,
+                    'masuk_grid' => $kegiatan->statusWarnaKegiatan->masuk_grid,
+                    'dihitung_sebagai_hari_terdampak' => $kegiatan->statusWarnaKegiatan->dihitung_sebagai_hari_terdampak,
+                    'contoh' => $kegiatan->statusWarnaKegiatan->contoh,
+                    'cara_baca' => $kegiatan->statusWarnaKegiatan->cara_baca,
+                ] : null,
+                'statusWarna' => $kegiatan->statusWarnaKegiatan ? [
+                    'id' => $kegiatan->statusWarnaKegiatan->id,
+                    'status' => $kegiatan->statusWarnaKegiatan->status,
+                    'kode_hex' => $kegiatan->statusWarnaKegiatan->kode_hex,
+                    'makna' => $kegiatan->statusWarnaKegiatan->makna,
+                    'masuk_grid' => $kegiatan->statusWarnaKegiatan->masuk_grid,
+                    'dihitung_sebagai_hari_terdampak' => $kegiatan->statusWarnaKegiatan->dihitung_sebagai_hari_terdampak,
+                    'contoh' => $kegiatan->statusWarnaKegiatan->contoh,
+                    'cara_baca' => $kegiatan->statusWarnaKegiatan->cara_baca,
+                ] : null,
+
                 'approvals' => $approvals->isEmpty() ? (object) [] : $approvals,
                 'units' => $units,
 
@@ -478,5 +586,19 @@ class PenjadwalanProjectApiController extends Controller
                 'is_active' => $parent->is_active
             ]
         ], 200);
+    }
+
+    private function parseFilterArray($value): array
+    {
+        if (is_array($value)) {
+            return array_filter($value, fn($v) => $v !== null && $v !== '');
+        }
+        if (is_string($value) && str_contains($value, ',')) {
+            return array_filter(array_map('trim', explode(',', $value)), fn($v) => $v !== '');
+        }
+        if ($value !== null && $value !== '') {
+            return [trim((string) $value)];
+        }
+        return [];
     }
 }

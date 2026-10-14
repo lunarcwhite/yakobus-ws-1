@@ -45,5 +45,6 @@ class DatabaseSeeder extends Seeder
         $this->call(BackupPermissionSeeder::class);
         $this->call(MessageTemplateSeeder::class);
         $this->call(PengurusYayasanSeeder::class);
+        $this->call(StatusWarnaKegiatanSeeder::class);
     }
 }

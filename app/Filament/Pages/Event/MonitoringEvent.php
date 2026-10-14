@@ -34,7 +34,9 @@ use UnitEnum;
 use App\Models\Employee;
 use Filament\Forms\Components\Select;
 use App\Enums\StatusActiveEvent;
+use App\Imports\StatusWarnaKegiatanImport;
 use App\Services\CreateUserForEmployee;
+use EightyNine\ExcelImport\ExcelImportAction;
 
 
 class MonitoringEvent extends Page implements HasTable
@@ -92,6 +94,20 @@ class MonitoringEvent extends Page implements HasTable
                         ->success()
                         ->send();
                 }),
+            ExcelImportAction::make('import_status_warna_kegiatan')
+                ->use(StatusWarnaKegiatanImport::class)
+                ->sampleFileExcel(
+                    url: url('excel/status_warna_kegiatan'),
+                    sampleButtonLabel: 'Download Sample Excel',
+                    customiseActionUsing: fn(Action $action) => $action->color('secondary')
+                        ->icon('heroicon-m-clipboard'),
+                )
+                ->label('Import Status Warna')
+                ->modalHeading('Import Status Warna Kegiatan')
+                ->modalDescription('Upload file Excel dengan kolom "event" dan "warna" untuk memperbarui status warna kegiatan.')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('info')
+                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
             Action::make('export_jadwal')
                 ->label('Export Jadwal Pelaksanaan')
                 ->color('success')
@@ -193,6 +209,7 @@ class MonitoringEvent extends Page implements HasTable
     {
         $query = TanggalPelaksanaanKegiatan::with([
             'programKerja',
+            'statusWarnaKegiatan',
         ])->withExists(['tanggalFrekuensiPelaksanaanProject as has_duplicates' => function ($subQuery) {
             $subQuery->select('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
                 ->groupBy('id_tanggal_pelaksanaan_kegiatan', 'tanggal_mulai')
@@ -218,6 +235,19 @@ class MonitoringEvent extends Page implements HasTable
                     ->alignCenter(),
                 TextColumn::make('nama_kegiatan')
                     ->label('Event')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('statusWarnaKegiatan.status')
+                    ->label('Status Warna')
+                    ->badge()
+                    ->color(fn($record) => match (true) {
+                        str_contains(strtolower($record->statusWarnaKegiatan?->status ?? ''), 'merah') => 'danger',
+                        str_contains(strtolower($record->statusWarnaKegiatan?->status ?? ''), 'biru') => 'info',
+                        str_contains(strtolower($record->statusWarnaKegiatan?->status ?? ''), 'kuning') => 'warning',
+                        str_contains(strtolower($record->statusWarnaKegiatan?->status ?? ''), 'abu') => 'gray',
+                        default => 'secondary',
+                    })
+                    ->placeholder('-')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('programKerja.organization.nama_organization')

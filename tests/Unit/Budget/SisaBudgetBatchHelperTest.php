@@ -13,6 +13,7 @@ use App\Models\PengajuanAnggaranDiambil;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\ProgramKerja;
 use App\Models\RincianItemPencairanAnggaran;
+use App\Models\RealisasiAnggaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\SisaBudgetHelper;
@@ -219,6 +220,7 @@ beforeEach(function () {
     if (!Schema::hasTable('cash_ins')) {
         Schema::create('cash_ins', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
             $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
             $table->unsignedBigInteger('id_rincian_pencairan_anggaran')->nullable();
             $table->decimal('jumlah_yang_dikembalikan', 15, 2)->default(0);
@@ -483,4 +485,78 @@ test('repeater options exclude budget items already selected in sibling rows', f
     expect($optionsRow1Updated)->toHaveKey($apk1->id);
     expect($optionsRow1Updated)->not->toHaveKey($apk2->id);
     expect($optionsRow1Updated)->toHaveKey($apk3->id);
+});
+
+test('getSisaBudgetUmumBatch restores available budget when cash in is returned from LPJ approval', function () {
+    $event = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Rapat Bulanan',
+        'frekuensi' => \App\Enums\StatusFrekuensi::Bulanan->value,
+    ]);
+
+    $frekuensiJan = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-01-01',
+        'tanggal_selesai' => '2026-01-31',
+    ]);
+
+    $frekuensiFeb = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-02-01',
+        'tanggal_selesai' => '2026-02-28',
+    ]);
+
+    $item1 = ItemAnggaran::create(['nama_item_anggaran' => 'Konsumsi Bulanan']);
+    $apk = AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => $item1->id,
+        'harga_satuan' => 2000000,
+        'total_budget_line' => 2000000,
+    ]);
+
+    // Pencairan Januari sebesar 1.000.000
+    $pencairanJan = PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_tgl_frekuensi' => $frekuensiJan->id,
+        'total_pencairan' => 1000000,
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+    ]);
+
+    RincianItemPencairanAnggaran::create([
+        'id_pencairan_anggaran' => $pencairanJan->id,
+        'id_anggaran' => $apk->id,
+        'jumlah_pengajuan' => 1000000,
+    ]);
+
+    // Realisasi belanja Januari hanya 800.000
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensiJan->id,
+        'id_anggaran_program_kerja' => $apk->id,
+        'id_item_anggaran' => $item1->id,
+        'total' => 800000,
+    ]);
+
+    // Sebelum CashIn LPJ: sisa = 2.000.000 - 1.000.000 = 1.000.000
+    SisaBudgetHelper::clearRuntimeCache();
+    $batchBefore = SisaBudgetHelper::getSisaBudgetUmumBatch($event->id);
+    expect($batchBefore[$apk->id]['sisa'])->toBe(1000000.0);
+
+    // Keuangan approve LPJ Januari dan membuat CashIn LPJ sisa 200.000 (id_pengajuan_pencairan_anggaran is NULL)
+    CashIn::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensiJan->id,
+        'id_pengajuan_pencairan_anggaran' => null,
+        'jumlah_yang_dikembalikan' => 200000,
+        'sumber_pengembalian' => 'lpj',
+    ]);
+
+    // Setelah CashIn LPJ: sisa harus pulih menjadi 2.000.000 - (1.000.000 - 200.000) = 1.200.000
+    SisaBudgetHelper::clearRuntimeCache();
+    $batchAfter = SisaBudgetHelper::getSisaBudgetUmumBatch($event->id);
+    expect($batchAfter[$apk->id]['sisa'])->toBe(1200000.0);
+    expect(SisaBudgetHelper::getSisaBudgetUmum(null, $apk->id))->toBe(1200000.0);
+
+    // ViewPencairan summary juga harus merefleksikan cash in LPJ
+    ViewPencairan::clearSummaryCache();
+    $summary = ViewPencairan::getPencairanSummary($event);
+    expect($summary['budget_left'])->toBe(1200000.0);
+    expect($summary['cash_in'])->toBe(200000.0);
 });

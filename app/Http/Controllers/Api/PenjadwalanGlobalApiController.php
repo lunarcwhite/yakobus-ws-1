@@ -404,4 +404,23 @@ class PenjadwalanGlobalApiController extends Controller
             200,
         );
     }
+
+    public function getStatusWarnaKegiatan()
+    {
+        $cacheVersion = \App\Utils\Cache\CacheStd::getPenjadwalanGlobalCacheVersion();
+        $cacheKey = "penjadwalan_global:status_warna:{$cacheVersion}";
+
+        $statuses = \App\Utils\Cache\CacheStd::remember($cacheKey, function () {
+            return \App\Models\StatusWarnaKegiatan::all();
+        });
+
+        return response()->json(
+            [
+                'success' => true,
+                'message' => 'Get status warna kegiatan successfully',
+                'data' => $statuses,
+            ],
+            200,
+        );
+    }
 }

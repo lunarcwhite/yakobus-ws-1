@@ -55,6 +55,7 @@ class TanggalPelaksanaanKegiatan extends Model
     protected $fillable = [
         'id_program_kerja',
         'id_employee',
+        'id_status_warna_kegiatan',
         'nama_kegiatan',
         'tanggal_mulai_kegiatan',
         'tanggal_selesai_kegiatan',
@@ -66,6 +67,11 @@ class TanggalPelaksanaanKegiatan extends Model
         'nama_sub_kegiatan',
         'is_active',
     ];
+
+    public function statusWarnaKegiatan()
+    {
+        return $this->belongsTo(StatusWarnaKegiatan::class, 'id_status_warna_kegiatan', 'id');
+    }
 
     public function programKerja()
     {
