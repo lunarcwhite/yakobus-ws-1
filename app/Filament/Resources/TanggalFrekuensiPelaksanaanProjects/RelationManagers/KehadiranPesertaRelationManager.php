@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
 
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
@@ -13,6 +14,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\RincianPesertaEventFrekuensi;
+use App\Models\SasaranPesertaEventFrekuensi;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -35,11 +37,15 @@ class KehadiranPesertaRelationManager extends RelationManager
     public static function getTabComponent(Model $ownerRecord, string $pageClass): Tab
     {
         $hasProof = !empty($ownerRecord->bukti_kehadiran);
+        $hasRealisasiSasaran = $ownerRecord->sasaranPeserta()->whereNotNull('realisasi_peserta')->exists();
+        $hasRincianKehadiran = $ownerRecord->rincianPeserta()->exists() && $ownerRecord->rincianPeserta()->where('kehadiran', 1)->exists();
+
+        $isDone = $hasProof || $hasRealisasiSasaran || $hasRincianKehadiran;
 
         return Tab::make('Kehadiran Peserta')
-            ->badge($hasProof ? '✓' : 'i')
-            ->badgeColor($hasProof ? 'success' : 'gray')
-            ->badgeTooltip($hasProof ? 'Bukti kehadiran sudah diunggah' : 'Belum mengunggah bukti kehadiran')
+            ->badge($isDone ? '✓' : 'i')
+            ->badgeColor($isDone ? 'success' : 'gray')
+            ->badgeTooltip($isDone ? 'Kehadiran peserta sudah diisi atau bukti terunggah' : 'Belum mengisi kehadiran atau mengunggah bukti')
             ->icon('heroicon-o-check-badge');
     }
 
@@ -97,11 +103,86 @@ class KehadiranPesertaRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
+                Action::make('update_realisasi_peserta')
+                    ->label(fn() => $this->getOwnerRecord()->sasaranPeserta()->whereNotNull('realisasi_peserta')->exists() ? 'Update Realisasi Peserta' : 'Input Realisasi Peserta')
+                    ->icon('heroicon-m-pencil-square')
+                    ->color('primary')
+                    ->hidden(fn() => $this->isReadOnly())
+                    ->visible(fn() => $this->getOwnerRecord()->sasaranPeserta()->exists())
+                    ->modalHeading('Input Realisasi Kehadiran Peserta')
+                    ->modalDescription('Masukkan jumlah kehadiran aktual (realisasi) dari target sasaran peserta.')
+                    ->modalSubmitActionLabel('Simpan Realisasi')
+                    ->form(function () {
+                        $sasaranList = $this->getOwnerRecord()->sasaranPeserta()->with('jenjang')->get();
+                        $components = [];
+                        foreach ($sasaranList as $index => $sp) {
+                            $label = ($sp->jenjang?->jenjang ? "Jenjang {$sp->jenjang->jenjang}" : "Sasaran #" . ($index + 1))
+                                . " — Target: {$sp->jumlah_peserta} Peserta";
+                            $components[] = TextInput::make("realisasi_{$sp->id}")
+                                ->label($label)
+                                ->numeric()
+                                ->minValue(0)
+                                ->default($sp->realisasi_peserta ?? $sp->jumlah_peserta)
+                                ->required()
+                                ->helperText("Target yang direncanakan: {$sp->jumlah_peserta} orang.");
+                        }
+                        return $components;
+                    })
+                    ->fillForm(function () {
+                        $sasaranList = $this->getOwnerRecord()->sasaranPeserta()->get();
+                        $data = [];
+                        foreach ($sasaranList as $sp) {
+                            $data["realisasi_{$sp->id}"] = $sp->realisasi_peserta ?? $sp->jumlah_peserta;
+                        }
+                        return $data;
+                    })
+                    ->action(function (array $data) {
+                        $sasaranList = $this->getOwnerRecord()->sasaranPeserta()->get();
+                        foreach ($sasaranList as $sp) {
+                            if (array_key_exists("realisasi_{$sp->id}", $data)) {
+                                $sp->update([
+                                    'realisasi_peserta' => (int) $data["realisasi_{$sp->id}"],
+                                ]);
+                            }
+                        }
+                        $this->updateLinimasa();
+
+                        Notification::make()
+                            ->title('Realisasi peserta berhasil disimpan')
+                            ->success()
+                            ->send();
+                    }),
+
+                Action::make('salin_target_peserta')
+                    ->label('Salin Target ke Realisasi')
+                    ->icon('heroicon-m-clipboard-document-check')
+                    ->color('gray')
+                    ->hidden(fn() => $this->isReadOnly())
+                    ->visible(fn() => $this->getOwnerRecord()->sasaranPeserta()->exists())
+                    ->requiresConfirmation()
+                    ->modalHeading('Salin Target ke Realisasi Peserta?')
+                    ->modalDescription('Apakah Anda yakin ingin menyalin seluruh jumlah target peserta ke kolom realisasi?')
+                    ->action(function () {
+                        $sasaranList = $this->getOwnerRecord()->sasaranPeserta()->get();
+                        foreach ($sasaranList as $sp) {
+                            $sp->update([
+                                'realisasi_peserta' => $sp->jumlah_peserta,
+                            ]);
+                        }
+                        $this->updateLinimasa();
+
+                        Notification::make()
+                            ->title('Target peserta berhasil disalin ke realisasi')
+                            ->success()
+                            ->send();
+                    }),
+
                 Action::make('check_all')
                     ->label('Check All')
                     ->icon('heroicon-m-check')
                     ->color('info')
                     ->hidden(fn() => $this->isReadOnly())
+                    ->visible(fn() => $this->getOwnerRecord()->rincianPeserta()->exists())
                     ->requiresConfirmation()
                     ->modalHeading('Ceklis Semua Kehadiran?')
                     ->modalDescription('Apakah Anda yakin ingin menceklis kehadiran untuk seluruh peserta?')
@@ -163,6 +244,15 @@ class KehadiranPesertaRelationManager extends RelationManager
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup'),
             ])
+            ->emptyStateHeading(fn() => $this->getOwnerRecord()->sasaranPeserta()->exists()
+                ? 'Peserta Tidak Dirincikan (Sistem Sasaran Global)'
+                : 'Belum Ada Data Peserta'
+            )
+            ->emptyStateDescription(fn() => $this->getOwnerRecord()->sasaranPeserta()->exists()
+                ? 'Kegiatan ini tidak memiliki daftar rincian peserta individual (nama per nama). Silakan gunakan tombol "Input Realisasi Peserta" di atas untuk mencatat jumlah kehadiran aktual dari target peserta.'
+                : 'Tidak ada data peserta untuk event ini.'
+            )
+            ->emptyStateIcon('heroicon-o-users')
             ->recordActions([])
             ->toolbarActions([]);
     }
@@ -171,6 +261,8 @@ class KehadiranPesertaRelationManager extends RelationManager
     {
         $record = $this->getOwnerRecord();
         $hasProof = !empty($record->bukti_kehadiran);
+        $hasRealisasiSasaran = $record->sasaranPeserta()->whereNotNull('realisasi_peserta')->exists();
+        $isCompleted = $hasProof || $hasRealisasiSasaran;
 
         $employeeId = $record->id_employee ?? auth()->user()?->employee?->id;
 
@@ -190,8 +282,8 @@ class KehadiranPesertaRelationManager extends RelationManager
                 'rencana_mulai' => $minTanggal,
                 'rencana_selesai' => $maxTanggal,
                 'output' => 'Daftar kehadiran peserta terupdate',
-                'status' => $hasProof ? 1 : 0,
-                'aktual_selesai' => $hasProof ? now() : null,
+                'status' => $isCompleted ? 1 : 0,
+                'aktual_selesai' => $isCompleted ? now() : null,
                 'slug' => "{$record->id}/pelaksanaan?relation=kehadiran_peserta",
             ]
         );

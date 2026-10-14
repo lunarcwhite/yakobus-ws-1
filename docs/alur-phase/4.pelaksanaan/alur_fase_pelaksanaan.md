@@ -115,6 +115,20 @@ Untuk mengatasi kelelahan pengisian tanggal per baris pada rundown harian:
 2. **Batch Tanggal per Hari (Opsi B)**: Tersedia Header Action *"Set Tanggal Aktual per Hari"* untuk memindahkan seluruh sesi pada suatu hari rencana ke tanggal aktual baru hanya dengan sekali klik.
 3. **Smart Autofill Target ke Realisasi (Opsi C)**: Tersedia Header Action *"Salin Target ke Realisasi"* dan Bulk Action *"Salin Target ke Aktual"* untuk menyalin jam dan tanggal target ke realisasi aktual bagi seluruh sesi atau hari tertentu secara instan.
 
+### Fitur Pengisian Realisasi Peserta (Mode Rincian vs Mode Sasaran Global)
+
+Aplikasi mendukung dua paradigma pelaporan kehadiran peserta:
+1. **Mode A: Peserta Dirincikan (Detail Nama)**:
+   - Digunakan jika PIC telah merincikan nama peserta di fase persiapan (`rincianPeserta`).
+   - Tampilan menyediakan tabel nama individual lengkap dengan kolom ceklis kehadiran (`kehadiran`), tombol *"Check All"*, dan ringkasan persentase kehadiran per kategori/jenjang.
+2. **Mode B: Peserta Tidak Dirincikan (Sistem Sasaran Global)**:
+   - Digunakan untuk kegiatan berskala massal/umum di mana peserta tidak dirincikan nama-per-nama di persiapan (`rincianPeserta` kosong, tetapi `sasaranPeserta` ada).
+   - Tampilan `KehadiranPesertaRelationManager` menampilkan tabel *Rekap Target & Realisasi Peserta* berbasis jenjang sasaran dengan kolom: *Jenjang Sasaran*, *Target Peserta*, *Realisasi Kehadiran*, dan *Persentase*.
+   - **Header Action "Input Realisasi Peserta"**: Modal form dinamis untuk mengisi angka kehadiran aktual (`realisasi_peserta` pada model `SasaranPesertaEventFrekuensi` / tabel `sasaran_peserta_event_frekuensis`) per target jenjang.
+   - **Header Action "Salin Target ke Realisasi"**: Aksi instan untuk menyalin target perencanaan ke realisasi jika seluruh target hadir 100%.
+   - **Auto-Complete Linimasa**: Mengisi realisasi sasaran peserta otomatis menyelesaikan task linimasa *"Update kehadiran peserta"* (`status = 1`, `aktual_selesai = now()`), sama halnya seperti mengunggah bukti kehadiran (`bukti_kehadiran`).
+   - **Integrasi LPJ & Project Report**: Pada cetak dokumen laporan akhir (`project-report.blade.php`) dan export CSV (`ProjectReportCsvExportService`), jika rincian nama kosong, sistem otomatis menghitung rasio kehadiran dari agregasi target (`jumlah_peserta`) dan realisasi (`realisasi_peserta`) di `sasaranPeserta`.
+
 ## 7. Matriks Role / Level
 
 | Role / Akses | Navigasi / Tindakan |

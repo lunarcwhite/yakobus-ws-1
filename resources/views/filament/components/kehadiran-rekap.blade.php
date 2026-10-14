@@ -10,6 +10,15 @@
             ->get() : collect([]);
     }
     $hasProof = $record && !empty($record->bukti_kehadiran);
+    $sasaranPesertas = $record ? $record->sasaranPeserta()->with('jenjang')->get() : collect([]);
+    $hasSasaranPeserta = $sasaranPesertas->isNotEmpty();
+    $hasRealisasiSasaran = $hasSasaranPeserta && $sasaranPesertas->whereNotNull('realisasi_peserta')->isNotEmpty();
+
+    $totalSasaranTarget = $sasaranPesertas->sum('jumlah_peserta');
+    $totalSasaranRealisasi = $sasaranPesertas->sum(fn($s) => $s->realisasi_peserta ?? 0);
+    $persenSasaranTotal = $totalSasaranTarget > 0 && $hasRealisasiSasaran 
+        ? round(($totalSasaranRealisasi / $totalSasaranTarget) * 100) 
+        : null;
 @endphp
 
 <div class="rekap-container">
@@ -134,6 +143,20 @@
             color: #9ca3af;
         }
 
+        .rekap-table tfoot td {
+            padding: 12px;
+            font-weight: 600;
+            background-color: rgba(249, 250, 251, 0.7);
+            border-top: 2px solid #e5e7eb;
+            color: #111827;
+        }
+
+        .dark .rekap-table tfoot td {
+            background-color: rgba(31, 41, 55, 0.6);
+            border-top-color: #4b5563;
+            color: #f3f4f6;
+        }
+
         .rekap-table tr:hover {
             background-color: rgba(249, 250, 251, 0.5);
         }
@@ -169,6 +192,16 @@
         .dark .badge-primary {
             background-color: rgba(30, 64, 175, 0.3);
             color: #60a5fa;
+        }
+
+        .badge-warning {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+
+        .dark .badge-warning {
+            background-color: rgba(217, 119, 6, 0.2);
+            color: #fcd34d;
         }
 
         .rekap-empty {
@@ -225,9 +258,15 @@
             <svg class="rekap-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
             </svg>
-            Rekap Jumlah Kehadiran
+            @if($rekap->isNotEmpty())
+                Rekap Jumlah Kehadiran Peserta (Rincian)
+            @elseif($hasSasaranPeserta)
+                Rekap Target & Realisasi Peserta
+            @else
+                Rekap Kehadiran Peserta
+            @endif
         </h3>
-        @if(isset($this) && method_exists($this, 'viewDetailPelaksanaanAction'))
+        @if(isset($this) && method_exists($this, 'viewDetailPelaksanaanAction') && $rekap->isNotEmpty())
             <button type="button" 
                 class="rekap-action-btn"
                 x-on:click="$wire.mountAction('viewDetailPelaksanaan', { tab: 'peserta' })"
@@ -250,45 +289,123 @@
                 <strong>Bukti Kehadiran Terunggah:</strong> Kegiatan linimasa <em>"Update kehadiran peserta"</em> telah berstatus <strong>Selesai</strong> (Aktual Selesai: Ya).
             </div>
         </div>
+    @elseif($hasRealisasiSasaran)
+        <div class="linimasa-notice linimasa-notice-success">
+            <svg class="linimasa-notice-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+                <strong>Realisasi Peserta Terisi:</strong> Realisasi kehadiran peserta telah dicatat (Total: <strong>{{ number_format($totalSasaranRealisasi, 0, ',', '.') }}</strong> dari <strong>{{ number_format($totalSasaranTarget, 0, ',', '.') }}</strong> peserta). Kegiatan linimasa <em>"Update kehadiran peserta"</em> berstatus <strong>Selesai</strong>.
+            </div>
+        </div>
     @else
         <div class="linimasa-notice linimasa-notice-info">
             <svg class="linimasa-notice-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div>
-                <strong>Syarat Penyelesaian Linimasa:</strong> Silakan klik tombol <strong>"Upload Bukti Kehadiran"</strong> di atas untuk mengunggah berkas bukti absensi peserta agar kegiatan <em>"Update kehadiran peserta"</em> di linimasa otomatis berstatus <strong>Selesai (Aktual Selesai: Ya)</strong>.
+                @if($hasSasaranPeserta)
+                    <strong>Pencatatan Kehadiran:</strong> Silakan klik tombol <strong>"Input Realisasi Peserta"</strong> atau <strong>"Salin Target ke Realisasi"</strong> di atas untuk mencatat realisasi kehadiran peserta, atau unggah berkas bukti absensi via <strong>"Upload Bukti Kehadiran"</strong> agar kegiatan linimasa selesai.
+                @else
+                    <strong>Syarat Penyelesaian Linimasa:</strong> Silakan klik tombol <strong>"Upload Bukti Kehadiran"</strong> di atas untuk mengunggah berkas bukti absensi peserta agar kegiatan <em>"Update kehadiran peserta"</em> di linimasa otomatis berstatus <strong>Selesai (Aktual Selesai: Ya)</strong>.
+                @endif
             </div>
         </div>
     @endif
 
-    @if($rekap->isEmpty())
-    <p class="rekap-empty">Belum ada data peserta untuk menghitung rekap.</p>
+    @if($rekap->isNotEmpty())
+        {{-- Mode A: Peserta Dirincikan (Detail Nama) --}}
+        <div class="rekap-table-wrapper">
+            <table class="rekap-table">
+                <thead>
+                    <tr>
+                        <th>Kategori</th>
+                        <th>Jenjang</th>
+                        <th style="text-align: center;">Target</th>
+                        <th style="text-align: center;">Aktual Kehadiran</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($rekap as $item)
+                    <tr>
+                        <td style="font-weight: 500; color: inherit;">{{ $item->kategoriAktor?->kategori ?? '-' }}</td>
+                        <td>{{ $item->jenjang ?? '-' }}</td>
+                        <td style="text-align: center; font-weight: 600;">{{ $item->target }}</td>
+                        <td style="text-align: center;">
+                            <span class="rekap-badge {{ $item->aktual == $item->target ? 'badge-success' : 'badge-primary' }}">
+                                {{ $item->aktual }}
+                            </span>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @elseif($hasSasaranPeserta)
+        {{-- Mode B: Peserta Tidak Dirincikan (Sistem Sasaran Global) --}}
+        <div class="rekap-table-wrapper">
+            <table class="rekap-table">
+                <thead>
+                    <tr>
+                        <th>Jenjang Sasaran</th>
+                        <th style="text-align: center;">Target Peserta</th>
+                        <th style="text-align: center;">Realisasi Kehadiran</th>
+                        <th style="text-align: center;">Persentase</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($sasaranPesertas as $sp)
+                    @php
+                        $hasItemRealisasi = $sp->realisasi_peserta !== null;
+                        $itemPersen = $hasItemRealisasi && $sp->jumlah_peserta > 0
+                            ? round(($sp->realisasi_peserta / $sp->jumlah_peserta) * 100)
+                            : null;
+                    @endphp
+                    <tr>
+                        <td style="font-weight: 500; color: inherit;">
+                            Jenjang {{ $sp->jenjang?->jenjang ?? '-' }}
+                        </td>
+                        <td style="text-align: center; font-weight: 600;">
+                            {{ number_format($sp->jumlah_peserta ?? 0, 0, ',', '.') }} Peserta
+                        </td>
+                        <td style="text-align: center;">
+                            @if($hasItemRealisasi)
+                                <span class="rekap-badge {{ $sp->realisasi_peserta >= $sp->jumlah_peserta ? 'badge-success' : 'badge-primary' }}">
+                                    {{ number_format($sp->realisasi_peserta, 0, ',', '.') }} Peserta
+                                </span>
+                            @else
+                                <span class="rekap-badge badge-warning">
+                                    Belum diisi
+                                </span>
+                            @endif
+                        </td>
+                        <td style="text-align: center; font-weight: 500;">
+                            {{ $itemPersen !== null ? "{$itemPersen}%" : '-' }}
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>Total Keseluruhan</td>
+                        <td style="text-align: center;">{{ number_format($totalSasaranTarget, 0, ',', '.') }} Peserta</td>
+                        <td style="text-align: center;">
+                            @if($hasRealisasiSasaran)
+                                <span class="rekap-badge {{ $totalSasaranRealisasi >= $totalSasaranTarget ? 'badge-success' : 'badge-primary' }}">
+                                    {{ number_format($totalSasaranRealisasi, 0, ',', '.') }} Peserta
+                                </span>
+                            @else
+                                <span class="rekap-badge badge-warning">Belum diisi</span>
+                            @endif
+                        </td>
+                        <td style="text-align: center;">
+                            {{ $persenSasaranTotal !== null ? "{$persenSasaranTotal}%" : '-' }}
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
     @else
-    <div class="rekap-table-wrapper">
-        <table class="rekap-table">
-            <thead>
-                <tr>
-                    <th>Kategori</th>
-                    <th>Jenjang</th>
-                    <th style="text-align: center;">Target</th>
-                    <th style="text-align: center;">Aktual Kehadiran</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($rekap as $item)
-                <tr>
-                    <td style="font-weight: 500; color: inherit;">{{ $item->kategoriAktor?->kategori ?? '-' }}</td>
-                    <td>{{ $item->jenjang ?? '-' }}</td>
-                    <td style="text-align: center; font-weight: 600;">{{ $item->target }}</td>
-                    <td style="text-align: center;">
-                        <span class="rekap-badge {{ $item->aktual == $item->target ? 'badge-success' : 'badge-primary' }}">
-                            {{ $item->aktual }}
-                        </span>
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+        <p class="rekap-empty">Belum ada data sasaran atau rincian peserta untuk event ini.</p>
     @endif
 </div>
