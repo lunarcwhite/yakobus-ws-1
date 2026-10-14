@@ -123,8 +123,7 @@ class KehadiranPesertaRelationManager extends RelationManager
                                 ->numeric()
                                 ->minValue(0)
                                 ->default($sp->realisasi_peserta ?? $sp->jumlah_peserta)
-                                ->required()
-                                ->helperText("Target yang direncanakan: {$sp->jumlah_peserta} orang.");
+                                ->required();
                         }
                         return $components;
                     })
