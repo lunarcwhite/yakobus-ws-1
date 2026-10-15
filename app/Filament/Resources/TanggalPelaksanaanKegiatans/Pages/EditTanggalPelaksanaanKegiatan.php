@@ -98,6 +98,9 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
 
     protected function beforeSave(): void
     {
+        @ini_set('max_execution_time', 180);
+        @set_time_limit(180);
+
         // Cek konflik jadwal terlebih dahulu (sebelum proses desain)
         if (!$this->ignoreConflicts) {
             $record = $this->getRecord();
