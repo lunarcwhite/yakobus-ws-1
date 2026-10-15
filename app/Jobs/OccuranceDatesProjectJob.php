@@ -14,6 +14,7 @@ class OccuranceDatesProjectJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public $kegiatan;
+    public int $timeout = 180;
 
     /**
      * Create a new job instance.

@@ -198,12 +198,25 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
         })->toArray();
 
         if ($isEventBerulang) {
-            $frekuensis = $record->tanggalFrekuensiPelaksanaanProject;
-
-            foreach ($frekuensis as $frekuensi) {
-                // Delete existing ones to prevent duplicates on edit!
-                $frekuensi->sasaranPeserta()->delete();
-                $frekuensi->sasaranPeserta()->createMany($peserta);
+            $frekuensiIds = $record->tanggalFrekuensiPelaksanaanProject()->pluck('id')->all();
+            if (!empty($frekuensiIds)) {
+                \App\Models\SasaranPesertaEventFrekuensi::whereIn('id_tgl_event_frekuensi', $frekuensiIds)->delete();
+                if (!empty($peserta)) {
+                    $insertData = [];
+                    $now = now();
+                    foreach ($frekuensiIds as $fId) {
+                        foreach ($peserta as $p) {
+                            $insertData[] = array_merge($p, [
+                                'id_tgl_event_frekuensi' => $fId,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ]);
+                        }
+                    }
+                    foreach (array_chunk($insertData, 200) as $chunk) {
+                        \App\Models\SasaranPesertaEventFrekuensi::insert($chunk);
+                    }
+                }
             }
 
             // Ambil data agregat dari relasi HANYA DENGAN 1 QUERY
@@ -249,7 +262,7 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             $hasFrekuensi = $record->tanggalFrekuensiPelaksanaanProject()->exists();
 
             if ($this->datesChanged || !$hasFrekuensi) {
-                OccuranceDatesProjectJob::dispatch($record);
+                OccuranceDatesProjectJob::dispatch($record)->afterCommit();
             } elseif ($this->timesChanged) {
                 $record->tanggalFrekuensiPelaksanaanProject()->update([
                     'jam_mulai' => $record->jam_mulai,
@@ -302,6 +315,14 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
                 ->title('Kuartal Event Berubah')
                 ->body("Periode pelaksanaan event berpindah dari {$oldName} ke {$newName}.")
                 ->info()
+                ->send();
+        }
+
+        if ($this->datesChanged && !$isEventBerulang) {
+            \Filament\Notifications\Notification::make()
+                ->title('Pembaruan Jadwal Dimulai')
+                ->body('Perubahan tanggal pelaksanaan event sedang disinkronisasikan ke seluruh jadwal frekuensi di belakang layar.')
+                ->success()
                 ->send();
         }
     }
