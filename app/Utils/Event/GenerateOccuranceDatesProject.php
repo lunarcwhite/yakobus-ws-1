@@ -13,6 +13,9 @@ class GenerateOccuranceDatesProject
 {
     public function execute(TanggalPelaksanaanKegiatan $kegiatan): void
     {
+        @ini_set('max_execution_time', 180);
+        @set_time_limit(180);
+
         if (! $kegiatan->tanggal_mulai_kegiatan || ! $kegiatan->tanggal_selesai_kegiatan) {
             return;
         }
@@ -162,8 +165,9 @@ class GenerateOccuranceDatesProject
             ->get();
 
         $validFrequencies = [];
+        $newRecordsToInsert = [];
 
-        // 1. Update existing in-place or create new ones
+        // 1. Update existing in-place or collect new ones for bulk insert
         foreach ($dates as $index => $date) {
             $formattedDate = $date->format('Y-m-d');
             
@@ -186,7 +190,7 @@ class GenerateOccuranceDatesProject
                 }
                 $validFrequencies[] = $freq;
             } else {
-                $newFreq = TanggalFrekuensiPelaksanaanProject::create([
+                $newRecordsToInsert[] = [
                     'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
                     'tanggal_mulai' => $formattedDate,
                     'tanggal_selesai' => $formattedDate,
@@ -194,8 +198,20 @@ class GenerateOccuranceDatesProject
                     'jam_selesai' => $kegiatan->jam_selesai,
                     'id_employee' => $kegiatan->id_employee,
                     'lokasi_kegiatan' => $kegiatan->lokasi_kegiatan,
-                ]);
-                $validFrequencies[] = $newFreq;
+                ];
+            }
+        }
+
+        if (!empty($newRecordsToInsert)) {
+            $now = now();
+            foreach ($newRecordsToInsert as &$row) {
+                $row['created_at'] = $now;
+                $row['updated_at'] = $now;
+            }
+            unset($row);
+
+            foreach (array_chunk($newRecordsToInsert, 200) as $chunk) {
+                TanggalFrekuensiPelaksanaanProject::insert($chunk);
             }
         }
 

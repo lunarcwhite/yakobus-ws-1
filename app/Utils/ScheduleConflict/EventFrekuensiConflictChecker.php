@@ -377,7 +377,7 @@ class EventFrekuensiConflictChecker
     /**
      * Menjalankan pengecekan terhadap semua provider.
      */
-    private function findConflicts(array $mySlots, array $myJenjangIds, int $excludeEventId, int $priority): array
+    protected function findConflicts(array $mySlots, array $myJenjangIds, int $excludeEventId, int $priority): array
     {
         [$minDt, $maxDt] = $this->minMax($mySlots);
 
@@ -390,23 +390,32 @@ class EventFrekuensiConflictChecker
         ];
 
         // 1. Cek Event lain (melalui TanggalFrekuensiPelaksanaanProject)
-        $conflictingFrekuensiRows = TanggalFrekuensiPelaksanaanProject::query()
-            ->where('id_tanggal_pelaksanaan_kegiatan', '!=', $excludeEventId)
-            ->where(function ($q) use ($minDt, $maxDt) {
-                $q->whereBetween('tanggal_mulai', [$minDt->toDateString(), $maxDt->toDateString()])
-                    ->orWhereBetween('tanggal_selesai', [$minDt->toDateString(), $maxDt->toDateString()])
-                    ->orWhere(function ($q2) use ($minDt, $maxDt) {
-                        $q2->where('tanggal_mulai', '<=', $minDt->toDateString())
-                            ->where('tanggal_selesai', '>=', $maxDt->toDateString());
-                    });
-            })
-            ->with([
-                'tanggalPelaksanaanKegiatan.sasaranPeserta',
-                'tanggalPelaksanaanKegiatan.programKerja.organization',
-                'tanggalPelaksanaanKegiatan.employee',
-                'tanggalPelaksanaanKegiatan.programKerja.kategoriOutcome.penjadwalanKategori'
-            ])
-            ->get();
+        // Optimasi: jika event ini tidak memiliki peserta jenjang, tidak mungkin bentrok peserta.
+        // Jika memiliki peserta, filter langsung di SQL agar tidak me-load belasan ribu baris database.
+        if (empty($myJenjangIds)) {
+            $conflictingFrekuensiRows = collect();
+        } else {
+            $conflictingFrekuensiRows = TanggalFrekuensiPelaksanaanProject::query()
+                ->where('id_tanggal_pelaksanaan_kegiatan', '!=', $excludeEventId)
+                ->where(function ($q) use ($minDt, $maxDt) {
+                    $q->whereBetween('tanggal_mulai', [$minDt->toDateString(), $maxDt->toDateString()])
+                        ->orWhereBetween('tanggal_selesai', [$minDt->toDateString(), $maxDt->toDateString()])
+                        ->orWhere(function ($q2) use ($minDt, $maxDt) {
+                            $q2->where('tanggal_mulai', '<=', $minDt->toDateString())
+                                ->where('tanggal_selesai', '>=', $maxDt->toDateString());
+                        });
+                })
+                ->whereHas('tanggalPelaksanaanKegiatan.sasaranPeserta', function ($spq) use ($myJenjangIds) {
+                    $spq->whereIn('id_jenjang', $myJenjangIds);
+                })
+                ->with([
+                    'tanggalPelaksanaanKegiatan.sasaranPeserta',
+                    'tanggalPelaksanaanKegiatan.programKerja.organization',
+                    'tanggalPelaksanaanKegiatan.employee',
+                    'tanggalPelaksanaanKegiatan.programKerja.kategoriOutcome.penjadwalanKategori'
+                ])
+                ->get();
+        }
 
         $groupedMySlots = $this->groupSlotsByDate($mySlots);
 
@@ -694,6 +703,10 @@ class EventFrekuensiConflictChecker
         Carbon $minDt,
         Carbon $maxDt
     ) {
+        if (empty($participantJenjangIds)) {
+            return collect();
+        }
+
         return PenjadwalanAktivitas::query()
             ->whereHas('sasaranPesertaEvent', fn($q) => $q->whereIn('id_jenjang', $participantJenjangIds))
             ->whereHas('kategori_relation', fn($q) => $q->where('priority', '<=', $priority))

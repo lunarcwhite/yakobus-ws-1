@@ -29,6 +29,11 @@ class TestableConflictChecker extends EventFrekuensiConflictChecker
     {
         return $this->getCandidateSlotsForRange($groupedSlots, $startDate, $endDate);
     }
+
+    public function callFindConflicts(array $mySlots, array $myJenjangIds, int $excludeEventId, int $priority): array
+    {
+        return $this->findConflicts($mySlots, $myJenjangIds, $excludeEventId, $priority);
+    }
 }
 
 beforeEach(function () {
@@ -83,6 +88,26 @@ beforeEach(function () {
         $table->id();
         $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
         $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::dropIfExists('pj_holidays');
+    Schema::create('pj_holidays', function (Blueprint $table) {
+        $table->id();
+        $table->string('name')->nullable();
+        $table->date('start_date')->nullable();
+        $table->date('end_date')->nullable();
+        $table->text('description')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::dropIfExists('pj_foundation_days');
+    Schema::create('pj_foundation_days', function (Blueprint $table) {
+        $table->id();
+        $table->string('name')->nullable();
+        $table->date('start_date')->nullable();
+        $table->date('end_date')->nullable();
+        $table->text('description')->nullable();
         $table->timestamps();
     });
 });
@@ -231,3 +256,18 @@ test('OccuranceDatesProjectJob has extended timeout and executes generator', fun
     $freqCount = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatan->id)->count();
     expect($freqCount)->toBe(1);
 });
+
+test('EventFrekuensiConflictChecker findConflicts returns empty event conflicts when myJenjangIds is empty', function () {
+    $checker = new TestableConflictChecker();
+
+    $slot = new Slot(
+        startAt: Carbon::parse('2026-05-01 08:00:00'),
+        endAt: Carbon::parse('2026-05-01 10:00:00'),
+        sourceType: 'event'
+    );
+
+    $conflicts = $checker->callFindConflicts([$slot], [], 999, 1);
+
+    expect($conflicts['event'])->toBeEmpty();
+});
+
