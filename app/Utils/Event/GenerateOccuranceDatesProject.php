@@ -169,12 +169,21 @@ class GenerateOccuranceDatesProject
             
             if (isset($existing[$index])) {
                 $freq = $existing[$index];
-                $freq->update([
-                    'tanggal_mulai' => $formattedDate,
-                    'tanggal_selesai' => $formattedDate,
-                    'jam_mulai' => $kegiatan->jam_mulai,
-                    'jam_selesai' => $kegiatan->jam_selesai,
-                ]);
+                $needsUpdate = (
+                    $freq->tanggal_mulai != $formattedDate ||
+                    $freq->tanggal_selesai != $formattedDate ||
+                    $freq->jam_mulai != $kegiatan->jam_mulai ||
+                    $freq->jam_selesai != $kegiatan->jam_selesai
+                );
+
+                if ($needsUpdate) {
+                    $freq->update([
+                        'tanggal_mulai' => $formattedDate,
+                        'tanggal_selesai' => $formattedDate,
+                        'jam_mulai' => $kegiatan->jam_mulai,
+                        'jam_selesai' => $kegiatan->jam_selesai,
+                    ]);
+                }
                 $validFrequencies[] = $freq;
             } else {
                 $newFreq = TanggalFrekuensiPelaksanaanProject::create([
@@ -183,6 +192,8 @@ class GenerateOccuranceDatesProject
                     'tanggal_selesai' => $formattedDate,
                     'jam_mulai' => $kegiatan->jam_mulai,
                     'jam_selesai' => $kegiatan->jam_selesai,
+                    'id_employee' => $kegiatan->id_employee,
+                    'lokasi_kegiatan' => $kegiatan->lokasi_kegiatan,
                 ]);
                 $validFrequencies[] = $newFreq;
             }
@@ -190,17 +201,19 @@ class GenerateOccuranceDatesProject
 
         // 2. Handle excess frequencies
         if ($existing->count() > count($dates)) {
-            $firstValidId = $validFrequencies[0]->id;
-            
-            for ($i = count($dates); $i < $existing->count(); $i++) {
-                $excess = $existing[$i];
-                
+            $firstValidId = $validFrequencies[0]->id ?? $existing->first()?->id;
+            $excessSlice = $existing->slice(count($dates));
+            $excessIds = $excessSlice->pluck('id')->filter()->all();
+
+            if (!empty($excessIds)) {
                 // Re-map any associated budget requests to the first valid frequency
-                \App\Models\PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $excess->id)
-                    ->update(['id_tgl_frekuensi' => $firstValidId]);
-                
-                // Now safe to delete
-                $excess->delete();
+                if ($firstValidId) {
+                    \App\Models\PengajuanPencairanAnggaran::whereIn('id_tgl_frekuensi', $excessIds)
+                        ->update(['id_tgl_frekuensi' => $firstValidId]);
+                }
+
+                // Batch delete all excess frequencies in one query
+                TanggalFrekuensiPelaksanaanProject::whereIn('id', $excessIds)->delete();
             }
         }
     }

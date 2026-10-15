@@ -408,6 +408,8 @@ class EventFrekuensiConflictChecker
             ])
             ->get();
 
+        $groupedMySlots = $this->groupSlotsByDate($mySlots);
+
         foreach ($conflictingFrekuensiRows as $frekRow) {
             $otherEvent = $frekRow->tanggalPelaksanaanKegiatan;
             if (!$otherEvent) {
@@ -425,9 +427,14 @@ class EventFrekuensiConflictChecker
                 continue;
             }
 
+            $candidateSlots = $this->getCandidateSlotsForRange($groupedMySlots, $frekRow->tanggal_mulai, $frekRow->tanggal_selesai);
+            if (empty($candidateSlots)) {
+                continue;
+            }
+
             $otherSlot = $this->buildSlotFromFrekRow($frekRow);
 
-            foreach ($mySlots as $mySlot) {
+            foreach ($candidateSlots as $mySlot) {
                 if (OverlapEngine::overlaps($mySlot, $otherSlot, 0)) {
                     $eventKey = $frekRow->id_tanggal_pelaksanaan_kegiatan;
                     if (!isset($conflicts['event'][$eventKey])) {
@@ -464,7 +471,12 @@ class EventFrekuensiConflictChecker
             }
 
             foreach ($actSlots as $as) {
-                foreach ($mySlots as $mySlot) {
+                $candSlots = $this->getCandidateSlotsForRange($groupedMySlots, $as->startAt->toDateString(), $as->endAt->toDateString());
+                if (empty($candSlots)) {
+                    continue;
+                }
+
+                foreach ($candSlots as $mySlot) {
                     if (OverlapEngine::overlaps($mySlot, $as, 0)) {
                         $actKey = $act->id;
                         if (!isset($conflicts['activity'][$actKey])) {
@@ -712,12 +724,43 @@ class EventFrekuensiConflictChecker
             $startDate = $slot->startAt->toDateString();
             $endDate = $slot->endAt->toDateString();
 
-            $grouped[$startDate][] = $slot;
-            if ($startDate !== $endDate) {
-                $grouped[$endDate][] = $slot;
+            if ($startDate === $endDate) {
+                $grouped[$startDate][] = $slot;
+            } else {
+                $cur = $slot->startAt->copy()->startOfDay();
+                $end = $slot->endAt->copy()->startOfDay();
+                while ($cur->lte($end)) {
+                    $grouped[$cur->toDateString()][] = $slot;
+                    $cur->addDay();
+                }
             }
         }
         return $grouped;
+    }
+
+    /**
+     * Mengambil slot kandidat yang beririsan dengan rentang tanggal tertentu.
+     */
+    protected function getCandidateSlotsForRange(array $groupedSlots, string $startDate, string $endDate): array
+    {
+        if ($startDate === $endDate) {
+            return $groupedSlots[$startDate] ?? [];
+        }
+
+        $candidates = [];
+        $cur = Carbon::parse($startDate)->startOfDay();
+        $end = Carbon::parse($endDate)->startOfDay();
+        while ($cur->lte($end)) {
+            $ds = $cur->toDateString();
+            if (isset($groupedSlots[$ds])) {
+                foreach ($groupedSlots[$ds] as $s) {
+                    $candidates[] = $s;
+                }
+            }
+            $cur->addDay();
+        }
+
+        return $candidates;
     }
 
     /**
