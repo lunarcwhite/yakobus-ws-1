@@ -15,13 +15,18 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use App\Filament\Filters\OrganizationSelectFilter;
+use App\Filament\Support\Concerns\HasRecordAccessControl;
+use App\Utils\Database\QueryUtils;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class EkstrakurikulerWs4Resource extends Resource
 {
+    use HasRecordAccessControl;
+
     protected static ?string $model = EkstrakurikulerWs4::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::AcademicCap;
@@ -35,6 +40,17 @@ class EkstrakurikulerWs4Resource extends Resource
     protected static ?string $modelLabel = 'Ekstrakurikuler WS4';
 
     protected static ?string $recordTitleAttribute = 'extracurricular_name';
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        $details = [];
+
+        if ($record->organization?->nama_organization) {
+            $details['Unit'] = $record->organization->nama_organization;
+        }
+
+        return $details;
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -83,7 +99,7 @@ class EkstrakurikulerWs4Resource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with('organization'))
+            ->modifyQueryUsing(fn ($query) => QueryUtils::applyAccessControl($query->with('organization')))
             ->recordTitleAttribute('extracurricular_name')
             ->columns([
                 TextColumn::make('organization.nama_organization')

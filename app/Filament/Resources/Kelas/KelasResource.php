@@ -19,6 +19,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use App\Filament\Support\Concerns\HasRecordAccessControl;
 use App\Utils\Database\QueryUtils;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class KelasResource extends Resource
@@ -32,6 +33,17 @@ class KelasResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'Penjadwalan';
 
     protected static ?string $recordTitleAttribute = 'nama_kelas';
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        $details = [];
+
+        if ($record->organization?->nama_organization) {
+            $details['Unit'] = $record->organization->nama_organization;
+        }
+
+        return $details;
+    }
 
     public static function shouldRegisterNavigation(): bool
     {

@@ -28,7 +28,7 @@ class ApprovalProposalResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Approval Proposal';
 
-    protected static ?string $recordTitleAttribute = 'tanggalPelaksanaanKegiatan.nama_kegiatan';
+    // protected static ?string $recordTitleAttribute = 'tanggalPelaksanaanKegiatan.nama_kegiatan';
 
     protected static ?int $navigationSort = 1;
 

@@ -2,6 +2,7 @@
 
 use App\Filament\Resources\AnggaranProgramKerjas\AnggaranProgramKerjaResource;
 use App\Filament\Resources\Ekstrakurikulers\EkstrakurikulerResource;
+use App\Filament\Resources\EkstrakurikulerWs4\EkstrakurikulerWs4Resource;
 use App\Filament\Resources\HonorBinaPrestasiAkademiks\HonorBinaPrestasiAkademikResource;
 use App\Filament\Resources\HonorBinaPrestasiNonAkademiks\HonorBinaPrestasiNonAkademikResource;
 use App\Filament\Resources\HonorEkskurs\HonorEkskurResource;
@@ -21,6 +22,7 @@ use App\Filament\Resources\Siswas\SiswaResource;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\AnggaranProgramKerja;
 use App\Models\Ekstrakurikuler;
+use App\Models\EkstrakurikulerWs4;
 use App\Models\Employee;
 use App\Models\HonorBinaPrestasiAkademik;
 use App\Models\HonorBinaPrestasiNonAkademik;
@@ -47,6 +49,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\Models\Permission;
 
 beforeEach(function () {
     // Setup SQLite In-Memory schema
@@ -133,12 +136,38 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('permissions')) {
+        Schema::create('permissions', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('model_has_roles')) {
         Schema::create('model_has_roles', function (Blueprint $table) {
             $table->unsignedBigInteger('role_id');
             $table->string('model_type');
             $table->unsignedBigInteger('model_id');
             $table->primary(['role_id', 'model_id', 'model_type']);
+        });
+    }
+
+    if (!Schema::hasTable('model_has_permissions')) {
+        Schema::create('model_has_permissions', function (Blueprint $table) {
+            $table->unsignedBigInteger('permission_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->primary(['permission_id', 'model_id', 'model_type']);
+        });
+    }
+
+    if (!Schema::hasTable('role_has_permissions')) {
+        Schema::create('role_has_permissions', function (Blueprint $table) {
+            $table->unsignedBigInteger('permission_id');
+            $table->unsignedBigInteger('role_id');
+            $table->primary(['permission_id', 'role_id']);
         });
     }
 
@@ -350,11 +379,29 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('ekstrakurikuler_ws4')) {
+        Schema::create('ekstrakurikuler_ws4', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('extracurricular_id')->nullable();
+            $table->string('extracurricular_name')->nullable();
+            $table->integer('total_class')->default(0);
+            $table->unsignedBigInteger('school_year_id')->nullable();
+            $table->unsignedBigInteger('employee_id')->nullable();
+            $table->string('employee_name')->nullable();
+            $table->string('position')->nullable();
+            $table->timestamps();
+        });
+    }
+
     // Seed roles
     Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
-    Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+    $roleKU = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
+
+    $perm = Permission::firstOrCreate(['name' => 'View:TanggalPelaksanaanKegiatan', 'guard_name' => 'web']);
+    $roleKU->givePermissionTo($perm);
 });
 
 test('HasRecordAccessControl scopes ProgramKerjaResource route binding to user organizations', function () {
@@ -758,6 +805,95 @@ test('special roles PLH, KEUANGAN, and YAYASAN with assigned organization can ac
     expect((clone $queryKu)->where('id', $prokerSMP->id)->exists())->toBeTrue()
         ->and((clone $queryKu)->where('id', $prokerSMA->id)->exists())->toBeFalse();
 });
+
+test('HasRecordAccessControl scopes getGlobalSearchEloquentQuery to user organizations', function () {
+    $orgSMP = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMP']));
+    $orgSMA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $userSMP = User::create(['name' => 'Kepala SMP Global', 'email' => 'ku_smp_global@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $userSMP->assignRole('KEPALA_UNIT');
+    $userSMP->organizations()->attach($orgSMP->id);
+
+    $prokerSMP = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Refleksi SMP', 'id_organization' => $orgSMP->id]));
+    $prokerSMA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Refleksi SMA', 'id_organization' => $orgSMA->id]));
+
+    $eventSMP = TanggalPelaksanaanKegiatan::withoutEvents(fn() => TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Refleksi Harian SMP', 'id_program_kerja' => $prokerSMP->id]));
+    $eventSMA = TanggalPelaksanaanKegiatan::withoutEvents(fn() => TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Refleksi Harian SMA', 'id_program_kerja' => $prokerSMA->id]));
+
+    $ws4SMP = EkstrakurikulerWs4::withoutEvents(fn() => EkstrakurikulerWs4::create(['id_organization' => $orgSMP->id, 'extracurricular_name' => 'Robotik SMP']));
+    $ws4SMA = EkstrakurikulerWs4::withoutEvents(fn() => EkstrakurikulerWs4::create(['id_organization' => $orgSMA->id, 'extracurricular_name' => 'Robotik SMA']));
+
+    Auth::login($userSMP);
+
+    // 1. ProgramKerjaResource global search query
+    $searchProker = ProgramKerjaResource::getGlobalSearchEloquentQuery();
+    expect((clone $searchProker)->where('id', $prokerSMP->id)->exists())->toBeTrue()
+        ->and((clone $searchProker)->where('id', $prokerSMA->id)->exists())->toBeFalse();
+
+    // 2. TanggalPelaksanaanKegiatanResource global search query
+    $searchEvent = TanggalPelaksanaanKegiatanResource::getGlobalSearchEloquentQuery();
+    expect((clone $searchEvent)->where('id', $eventSMP->id)->exists())->toBeTrue()
+        ->and((clone $searchEvent)->where('id', $eventSMA->id)->exists())->toBeFalse();
+
+    // 3. EkstrakurikulerWs4Resource global search query
+    $searchWs4 = EkstrakurikulerWs4Resource::getGlobalSearchEloquentQuery();
+    expect((clone $searchWs4)->where('id', $ws4SMP->id)->exists())->toBeTrue()
+        ->and((clone $searchWs4)->where('id', $ws4SMA->id)->exists())->toBeFalse();
+});
+
+test('getGlobalSearchResults respects ACL and prevents cross-unit data leakage', function () {
+    $orgCCD = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'CCD']));
+    $orgSMA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'SMA']));
+
+    $userCCD = User::create(['name' => 'Head of CCD', 'email' => 'hd_ccd_test@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $userCCD->assignRole('KEPALA_UNIT');
+    $userCCD->organizations()->attach($orgCCD->id);
+
+    $prokerCCD = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Refleksi Harian CCD', 'id_organization' => $orgCCD->id]));
+    $prokerSMA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Refleksi Harian SMA', 'id_organization' => $orgSMA->id]));
+
+    $eventCCD = TanggalPelaksanaanKegiatan::withoutEvents(fn() => TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Refleksi Harian TK KB', 'id_program_kerja' => $prokerCCD->id]));
+    $eventSMA = TanggalPelaksanaanKegiatan::withoutEvents(fn() => TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Refleksi Harian Unit SMA', 'id_program_kerja' => $prokerSMA->id]));
+
+    Auth::login($userCCD);
+
+    $results = TanggalPelaksanaanKegiatanResource::getGlobalSearchResults('Refleksi Harian');
+
+    $resultTitles = $results->map(fn($r) => $r->title)->all();
+    expect($resultTitles)->toContain('Refleksi Harian TK KB')
+        ->and($resultTitles)->not->toContain('Refleksi Harian Unit SMA');
+});
+
+test('SUPER_ADMIN bypasses global search ACL and retrieves results from all units', function () {
+    $orgA = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'Unit A']));
+    $orgB = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'Unit B']));
+
+    $superAdmin = User::create(['name' => 'Global Admin', 'email' => 'global_admin@yakobus.sch.id', 'password' => bcrypt('password')]);
+    $superAdmin->assignRole('SUPER_ADMIN');
+
+    $prokerA = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Olimpiade Unit A', 'id_organization' => $orgA->id]));
+    $prokerB = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Olimpiade Unit B', 'id_organization' => $orgB->id]));
+
+    Auth::login($superAdmin);
+
+    $query = ProgramKerjaResource::getGlobalSearchEloquentQuery();
+    expect((clone $query)->where('id', $prokerA->id)->exists())->toBeTrue()
+        ->and((clone $query)->where('id', $prokerB->id)->exists())->toBeTrue();
+});
+
+test('Global search result details include Unit and Project details properly', function () {
+    $org = Organization::withoutEvents(fn() => Organization::create(['nama_organization' => 'CCD']));
+    $proker = ProgramKerja::withoutEvents(fn() => ProgramKerja::create(['nama_program_kerja' => 'Refleksi Harian', 'id_organization' => $org->id]));
+    $event = TanggalPelaksanaanKegiatan::withoutEvents(fn() => TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Refleksi Harian TK', 'id_program_kerja' => $proker->id]));
+
+    $eventDetails = TanggalPelaksanaanKegiatanResource::getGlobalSearchResultDetails($event);
+    expect($eventDetails)->toHaveKey('Unit', 'CCD')
+        ->and($eventDetails)->toHaveKey('Project', 'Refleksi Harian');
+
+    $prokerDetails = ProgramKerjaResource::getGlobalSearchResultDetails($proker);
+    expect($prokerDetails)->toHaveKey('Unit', 'CCD');
+});
+
 
 
 

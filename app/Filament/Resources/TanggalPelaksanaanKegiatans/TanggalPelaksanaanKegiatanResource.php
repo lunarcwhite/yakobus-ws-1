@@ -27,11 +27,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use App\Filament\Support\Concerns\HasRecordAccessControl;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class TanggalPelaksanaanKegiatanResource extends Resource
 {
-    use HasRecordAccessControl;
+    use HasRecordAccessControl {
+        HasRecordAccessControl::getGlobalSearchEloquentQuery as traitGetGlobalSearchEloquentQuery;
+    }
 
     protected static ?string $accessControlRelation = 'programKerja';
     protected static bool $accessControlWithCollaboration = true;
@@ -40,6 +44,27 @@ class TanggalPelaksanaanKegiatanResource extends Resource
     protected static ?string $model = TanggalPelaksanaanKegiatan::class;
 
     protected static ?string $recordTitleAttribute = 'nama_kegiatan';
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return static::traitGetGlobalSearchEloquentQuery()->with(['programKerja.organization']);
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        $details = [];
+
+        if ($record->programKerja?->organization?->nama_organization) {
+            $details['Unit'] = $record->programKerja->organization->nama_organization;
+        }
+
+        if ($record->programKerja?->nama_program_kerja) {
+            $details['Project'] = $record->programKerja->nama_program_kerja;
+        }
+
+        return $details;
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::BookOpen;
 
     protected static string|UnitEnum|null $navigationGroup = 'Perencanaan Project';

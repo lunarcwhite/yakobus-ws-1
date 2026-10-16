@@ -35,7 +35,7 @@ class PenjadwalanAktivitasResource extends Resource
 
     protected static ?string $pluralLabel = 'Event';
 
-    protected static ?string $recordTitleAttribute = 'nama';
+    // protected static ?string $recordTitleAttribute = 'nama';
 
     public static function form(Schema $schema): Schema
     {

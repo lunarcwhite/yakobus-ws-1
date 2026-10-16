@@ -62,4 +62,26 @@ trait HasRecordAccessControl
             static::accessControlWithInvolvement()
         );
     }
+
+    /**
+     * Override query untuk Global Search di topbar Filament.
+     * Mencegah kebocoran data unit lain pada Global Search (Global Search ACL / Anti-IDOR).
+     */
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        $query = parent::getGlobalSearchEloquentQuery();
+
+        if (! static::shouldApplyRecordAccessControl()) {
+            return $query;
+        }
+
+        return QueryUtils::applyAccessControl(
+            $query,
+            static::accessControlRelation(),
+            static::accessControlWithCollaboration(),
+            false,
+            static::accessControlWithInvolvement()
+        );
+    }
 }
+
