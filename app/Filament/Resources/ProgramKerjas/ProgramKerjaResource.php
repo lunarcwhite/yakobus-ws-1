@@ -16,11 +16,15 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use App\Filament\Support\Concerns\HasRecordAccessControl;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class ProgramKerjaResource extends Resource
 {
-    use HasRecordAccessControl;
+    use HasRecordAccessControl {
+        HasRecordAccessControl::getGlobalSearchEloquentQuery as traitGetGlobalSearchEloquentQuery;
+    }
 
     protected static bool $accessControlWithCollaboration = true;
     protected static bool $accessControlWithInvolvement = true;
@@ -38,6 +42,22 @@ class ProgramKerjaResource extends Resource
     protected static ?string $pluralLabel = 'Project';
 
     protected static ?string $recordTitleAttribute = 'nama_program_kerja';
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return static::traitGetGlobalSearchEloquentQuery()->with(['organization']);
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        $details = [];
+
+        if ($record->organization?->nama_organization) {
+            $details['Unit'] = $record->organization->nama_organization;
+        }
+
+        return $details;
+    }
 
     public static function shouldRegisterNavigation(): bool
     {

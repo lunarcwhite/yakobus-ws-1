@@ -16,6 +16,7 @@ use App\Filament\Support\Concerns\HasRecordAccessControl;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class SiswaResource extends Resource
@@ -29,6 +30,17 @@ class SiswaResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
 
     protected static ?string $recordTitleAttribute = 'nama_lengkap';
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        $details = [];
+
+        if ($record->organization?->nama_organization) {
+            $details['Unit'] = $record->organization->nama_organization;
+        }
+
+        return $details;
+    }
 
     public static function form(Schema $schema): Schema
     {

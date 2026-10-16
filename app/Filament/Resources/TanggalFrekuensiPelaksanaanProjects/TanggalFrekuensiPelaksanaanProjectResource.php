@@ -32,7 +32,9 @@ use UnitEnum;
 
 class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 {
-    use HasRecordAccessControl;
+    use HasRecordAccessControl {
+        HasRecordAccessControl::getGlobalSearchEloquentQuery as traitGetGlobalSearchEloquentQuery;
+    }
 
     protected static ?string $accessControlRelation = 'tanggalPelaksanaanKegiatan.programKerja';
     protected static bool $accessControlWithCollaboration = true;
@@ -84,7 +86,7 @@ class TanggalFrekuensiPelaksanaanProjectResource extends Resource
 
     public static function getGlobalSearchEloquentQuery(): Builder
     {
-        return parent::getGlobalSearchEloquentQuery()->with(['tanggalPelaksanaanKegiatan']);
+        return static::traitGetGlobalSearchEloquentQuery()->with(['tanggalPelaksanaanKegiatan']);
     }
 
     public static function form(Schema $schema): Schema

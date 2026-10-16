@@ -16,6 +16,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use App\Filament\Support\Concerns\HasRecordAccessControl;
 use App\Utils\Database\QueryUtils;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class EkstrakurikulerResource extends Resource
@@ -33,6 +34,17 @@ class EkstrakurikulerResource extends Resource
     protected static ?string $modelLabel = 'Ekstrakurikuler';
 
     protected static ?string $recordTitleAttribute = 'nama_ekskul';
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        $details = [];
+
+        if ($record->organization?->nama_organization) {
+            $details['Unit'] = $record->organization->nama_organization;
+        }
+
+        return $details;
+    }
 
     public static function form(Schema $schema): Schema
     {
