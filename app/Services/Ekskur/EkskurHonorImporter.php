@@ -309,7 +309,7 @@ class EkskurHonorImporter
                             'unit' => $row['unit'] ?? null,
                             'fee' => $fee,
                             'id_organization' => $idOrganization,
-                            'link_absensi' => $row['link_absensi'] ?? null,
+                            'link_absensi' => $detail['link_absensi'] ?? $row['link_absensi'] ?? null,
                             'api_approval_status' => $detail['approval_status'] ?? null,
                             'catatan_reject_api' => $detail['catatan_reject'] ?? null,
                             'pelatih_id' => $pelatihId,
@@ -416,7 +416,7 @@ class EkskurHonorImporter
                         'unit' => $row['unit'] ?? null,
                         'fee' => $fee,
                         'id_organization' => $idOrganization,
-                        'link_absensi' => $row['link_absensi'] ?? null,
+                        'link_absensi' => $detail['link_absensi'] ?? $row['link_absensi'] ?? null,
                         'monitoring_id' => $monitoringId,
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,
@@ -428,6 +428,10 @@ class EkskurHonorImporter
                         $honorPayload['jenis_pelatih'] = $jenisPelatih;
                     }
                     $honor = HonorEkskur::create($honorPayload);
+
+                    // Daftarkan ke in-memory existingHonorGroup agar jika ada baris kembar di payload yang sama, tidak terduplikasi
+                    $existingGroup = $existingHonorGroup->get($monitoringId) ?? collect();
+                    $existingHonorGroup->put($monitoringId, $existingGroup->push($honor));
 
                     if ($assignTransport) {
                         if ($idEmployee) {
