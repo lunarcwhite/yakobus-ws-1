@@ -343,3 +343,31 @@ test('SyncHonorWs2Job defines WithoutOverlapping middleware to prevent concurren
         ->and($middleware[0])->toBeInstanceOf(\Illuminate\Queue\Middleware\WithoutOverlapping::class);
 });
 
+test('SyncHonorWs2Job throws descriptive exception if ngrok endpoint is offline', function () {
+    $user = User::create([
+        'name' => 'Finance Staff Ngrok',
+        'email' => 'financer_ngrok@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    Http::fake([
+        'https://ws2-test.test/api/laporan-kehadiran-pelatih' => Http::response(
+            'The endpoint xyz.ngrok-free.app is offline. ERR_NGROK_3200',
+            404
+        ),
+        'https://ws2-test.test/api/laporan-kehadiran-pelatih-bp' => Http::response(['status' => 'success', 'data' => []], 200),
+        'https://ws2-test.test/api/laporan-kehadiran-pelatih-bpn' => Http::response(['status' => 'success', 'data' => []], 200),
+        'https://ws2-test.test/api/laporan-kehadiran-guru-pm' => Http::response(['status' => 'success', 'data' => []], 200),
+    ]);
+
+    $job = new SyncHonorWs2Job($user->id);
+
+    try {
+        $job->handle();
+        $this->fail('Harusnya melempar exception saat ngrok offline.');
+    } catch (\Throwable $e) {
+        expect($e->getMessage())->toContain('Endpoint tunnel ngrok sedang offline');
+    }
+});
+
+
