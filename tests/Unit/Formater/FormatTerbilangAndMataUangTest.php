@@ -52,4 +52,12 @@ test('FormatAngkaJadiMataUang formats currency values accurately', function () {
     $htmlSnippet = FormatAngkaJadiMataUang::rupiahHtml(500000, 'Anggaran');
     expect($htmlSnippet)->toContain('Anggaran:')
         ->and($htmlSnippet)->toContain('Rp 500.000');
+
+    // Decimal amounts preservation
+    expect(FormatAngkaJadiMataUang::rupiah(100000.92))->toBe('Rp 100.000,92')
+        ->and(FormatAngkaJadiMataUang::rupiah(-100000.92))->toBe('Rp -100.000,92')
+        ->and(FormatAngkaJadiMataUang::rupiah(1250.5))->toBe('Rp 1.250,5')
+        ->and(FormatAngkaJadiMataUang::rupiah(1250.12345))->toBe('Rp 1.250,12345')
+        ->and(FormatAngkaJadiMataUang::rupiah(100000))->toBe('Rp 100.000');
 });
+

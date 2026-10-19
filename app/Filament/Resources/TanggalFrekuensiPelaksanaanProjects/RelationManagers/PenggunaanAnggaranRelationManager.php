@@ -23,6 +23,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Actions\Action;
 use Filament\Actions\ReplicateAction;
 use Illuminate\Database\Eloquent\Builder;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 
 class PenggunaanAnggaranRelationManager extends RelationManager
 {
@@ -261,9 +262,9 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                                     ->sum('total_pencairan');
                                 $sisaAnggaran = $totalPengajuan - $totalPenggunaan;
 
-                                $formatPengajuan = 'Rp ' . number_format($totalPengajuan, 0, ',', '.');
-                                $formatPenggunaan = 'Rp ' . number_format($totalPenggunaan, 0, ',', '.');
-                                $formatSisa = 'Rp ' . number_format($sisaAnggaran, 0, ',', '.');
+                                $formatPengajuan = FormatAngkaJadiMataUang::rupiah($totalPengajuan);
+                                $formatPenggunaan = FormatAngkaJadiMataUang::rupiah($totalPenggunaan);
+                                $formatSisa = FormatAngkaJadiMataUang::rupiah($sisaAnggaran);
 
                                 $sisaColor = $sisaAnggaran >= 0 ? '#16a34a' : '#dc2626';
 
