@@ -4,6 +4,9 @@ namespace App\Utils\Cache;
 
 use Closure;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -11,6 +14,115 @@ class CacheStd
 {
     public const PREFIX = 'app';
     public const DEFAULT_TTL_MINUTES = 15; // karena kamu bilang sering dipakai
+
+    /**
+     * Set of version keys that have been scheduled for update after the current active database transaction commits.
+     * Prevents duplicate writes and lock contention on MySQL's cache table during bulk database operations.
+     *
+     * @var array<string, bool>
+     */
+    protected static array $deferredVersionKeys = [];
+
+    /**
+     * Track whether the rollback listener has been registered.
+     */
+    protected static bool $rollbackListenerRegistered = false;
+
+    /**
+     * Pastikan listener rollback terpasang agar jika DB transaction rollback,
+     * deferred keys yang tertunda otomatis dibersihkan dan tidak memblokir update selanjutnya.
+     */
+    protected static function ensureRollbackListener(): void
+    {
+        if (!static::$rollbackListenerRegistered) {
+            static::$rollbackListenerRegistered = true;
+            try {
+                Event::listen(\Illuminate\Database\Events\TransactionRolledBack::class, function () {
+                    static::$deferredVersionKeys = [];
+                });
+            } catch (Throwable $e) {
+                // Abaikan jika Event facade belum ready
+            }
+        }
+    }
+
+    /**
+     * Reset daftar deferred version keys (berguna terutama untuk unit test isolation).
+     */
+    public static function resetDeferredVersionKeys(): void
+    {
+        static::$deferredVersionKeys = [];
+    }
+
+    /**
+     * Dapatkan versi cache untuk suatu key tertentu secara aman tanpa lock database.
+     * Menggunakan non-locking consistent read (Cache::get) terlebih dahulu.
+     */
+    public static function getVersionKey(string $key): string
+    {
+        try {
+            $val = Cache::get($key);
+            if ($val !== null && $val !== '') {
+                return (string) $val;
+            }
+        } catch (Throwable $e) {
+            // fallback jika koneksi database/cache driver sedang bermasalah
+        }
+
+        $uuid = (string) Str::uuid();
+        static::updateVersionKey($key, $uuid);
+
+        return $uuid;
+    }
+
+    /**
+     * Perbarui versi cache dengan UUID baru (atau nilai tertentu).
+     * Jika sedang berada di dalam DB transaction (DB::transactionLevel() > 0):
+     * - Defer update ke DB::afterCommit()
+     * - Melakukan deduplikasi sehingga ribuan pemanggilan dalam 1 transaksi hanya menghasilkan 1 kali write ke tabel cache.
+     * - Mencegah lock contention & lock wait timeout (MySQL Error 1205) pada tabel cache.
+     */
+    public static function updateVersionKey(string $key, ?string $value = null): void
+    {
+        try {
+            if (DB::transactionLevel() > 0) {
+                static::ensureRollbackListener();
+
+                if (isset(static::$deferredVersionKeys[$key])) {
+                    return;
+                }
+
+                static::$deferredVersionKeys[$key] = true;
+
+                DB::afterCommit(function () use ($key, $value) {
+                    unset(static::$deferredVersionKeys[$key]);
+                    static::safePutVersion($key, $value);
+                });
+
+                return;
+            }
+        } catch (Throwable $e) {
+            // Fallback jika DB facade tidak dapat diakses
+        }
+
+        unset(static::$deferredVersionKeys[$key]);
+        static::safePutVersion($key, $value);
+    }
+
+    /**
+     * Tulis versi cache ke cache store dengan try-catch agar jika terjadi
+     * kegagalan driver atau deadlock sementara tidak menggagalkan proses bisnis utama / background job.
+     */
+    public static function safePutVersion(string $key, ?string $value = null): void
+    {
+        $val = $value ?? (string) Str::uuid();
+
+        try {
+            Cache::forever($key, $val);
+        } catch (Throwable $e) {
+            Log::warning("CacheStd: gagal memperbarui version key [{$key}]: " . $e->getMessage());
+        }
+    }
 
     /**
      * Buat key yang konsisten.
@@ -158,7 +270,7 @@ class CacheStd
     public static function getCacheVersion(?int $organizationId = null): string
     {
         $key = $organizationId ? "cache_version_org_{$organizationId}" : "cache_version_global";
-        return (string) Cache::rememberForever($key, fn() => (string) Str::uuid());
+        return static::getVersionKey($key);
     }
 
     /**
@@ -167,140 +279,163 @@ class CacheStd
     public static function incrementCacheVersion(?int $organizationId = null): void
     {
         $key = $organizationId ? "cache_version_org_{$organizationId}" : "cache_version_global";
-        Cache::put($key, (string) Str::uuid());
+        static::updateVersionKey($key);
     }
 
     public static function getActivitiesCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_activities', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_activities');
     }
 
     public static function incrementActivitiesCacheVersion(): void
     {
-        Cache::put('cache_version_activities', (string) Str::uuid());
+        static::updateVersionKey('cache_version_activities');
     }
 
     public static function getProjectsCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_projects', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_projects');
     }
 
     public static function incrementProjectsCacheVersion(): void
     {
-        Cache::put('cache_version_projects', (string) Str::uuid());
+        static::updateVersionKey('cache_version_projects');
     }
 
     public static function getKelasSchedulesCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_kelas_schedules', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_kelas_schedules');
     }
 
     public static function incrementKelasSchedulesCacheVersion(): void
     {
-        Cache::put('cache_version_kelas_schedules', (string) Str::uuid());
+        static::updateVersionKey('cache_version_kelas_schedules');
     }
 
     public static function getPenjadwalanGlobalCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_penjadwalan_global', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_penjadwalan_global');
     }
 
     public static function incrementPenjadwalanGlobalCacheVersion(): void
     {
-        Cache::put('cache_version_penjadwalan_global', (string) Str::uuid());
+        static::updateVersionKey('cache_version_penjadwalan_global');
     }
 
     public static function getEkskurRatesCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_ekskur_rates', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_ekskur_rates');
     }
 
     public static function incrementEkskurRatesCacheVersion(): void
     {
-        Cache::put('cache_version_ekskur_rates', (string) Str::uuid());
+        static::updateVersionKey('cache_version_ekskur_rates');
     }
 
     public static function getTransportFeeCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_transport_fee', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_transport_fee');
     }
 
     public static function incrementTransportFeeCacheVersion(): void
     {
-        Cache::put('cache_version_transport_fee', (string) Str::uuid());
+        static::updateVersionKey('cache_version_transport_fee');
     }
 
     public static function getEkskurHonorCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_ekskur_honor', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_ekskur_honor');
     }
 
     public static function incrementEkskurHonorCacheVersion(): void
     {
-        Cache::put('cache_version_ekskur_honor', (string) Str::uuid());
+        static::updateVersionKey('cache_version_ekskur_honor');
     }
 
     public static function getBinaPrestasiAkademikHonorCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_bina_prestasi_akademik_honor', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_bina_prestasi_akademik_honor');
     }
 
     public static function incrementBinaPrestasiAkademikHonorCacheVersion(): void
     {
-        Cache::put('cache_version_bina_prestasi_akademik_honor', (string) Str::uuid());
+        static::updateVersionKey('cache_version_bina_prestasi_akademik_honor');
     }
 
     public static function getBinaPrestasiAkademikRatesCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_bina_prestasi_akademik_rates', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_bina_prestasi_akademik_rates');
     }
 
     public static function incrementBinaPrestasiAkademikRatesCacheVersion(): void
     {
-        Cache::put('cache_version_bina_prestasi_akademik_rates', (string) Str::uuid());
+        static::updateVersionKey('cache_version_bina_prestasi_akademik_rates');
     }
 
     public static function getBinaPrestasiNonAkademikHonorCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_bina_prestasi_non_akademik_honor', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_bina_prestasi_non_akademik_honor');
     }
 
     public static function incrementBinaPrestasiNonAkademikHonorCacheVersion(): void
     {
-        Cache::put('cache_version_bina_prestasi_non_akademik_honor', (string) Str::uuid());
+        static::updateVersionKey('cache_version_bina_prestasi_non_akademik_honor');
     }
 
     public static function getBinaPrestasiNonAkademikRatesCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_bina_prestasi_non_akademik_rates', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_bina_prestasi_non_akademik_rates');
     }
 
     public static function incrementBinaPrestasiNonAkademikRatesCacheVersion(): void
     {
-        Cache::put('cache_version_bina_prestasi_non_akademik_rates', (string) Str::uuid());
+        static::updateVersionKey('cache_version_bina_prestasi_non_akademik_rates');
     }
 
     public static function getPendalamanMateriHonorCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_pendalaman_materi_honor', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_pendalaman_materi_honor');
     }
 
     public static function incrementPendalamanMateriHonorCacheVersion(): void
     {
-        Cache::put('cache_version_pendalaman_materi_honor', (string) Str::uuid());
+        static::updateVersionKey('cache_version_pendalaman_materi_honor');
     }
 
     public static function getPendalamanMateriRatesCacheVersion(): string
     {
-        return (string) Cache::rememberForever('cache_version_pendalaman_materi_rates', fn() => (string) Str::uuid());
+        return static::getVersionKey('cache_version_pendalaman_materi_rates');
     }
 
     public static function incrementPendalamanMateriRatesCacheVersion(): void
     {
-        Cache::put('cache_version_pendalaman_materi_rates', (string) Str::uuid());
+        static::updateVersionKey('cache_version_pendalaman_materi_rates');
     }
 
     public static function clearProgramKerjaCache(int $organizationId, ?int $tahun = null): void
+    {
+        try {
+            if (DB::transactionLevel() > 0) {
+                $dedupKey = "clear_progja_{$organizationId}_{$tahun}";
+                if (isset(static::$deferredVersionKeys[$dedupKey])) {
+                    return;
+                }
+                static::$deferredVersionKeys[$dedupKey] = true;
+
+                DB::afterCommit(function () use ($organizationId, $tahun, $dedupKey) {
+                    unset(static::$deferredVersionKeys[$dedupKey]);
+                    static::doClearProgramKerjaCache($organizationId, $tahun);
+                });
+                return;
+            }
+        } catch (Throwable $e) {
+            // fallback
+        }
+
+        static::doClearProgramKerjaCache($organizationId, $tahun);
+    }
+
+    protected static function doClearProgramKerjaCache(int $organizationId, ?int $tahun = null): void
     {
         // Increment the cache versions to instantly invalidate versioned caches
         static::incrementCacheVersion($organizationId);
@@ -314,25 +449,25 @@ class CacheStd
         ]));
 
         // Clear Plafon Guard cache
-        Cache::forget("plafon_guard_{$organizationId}_all_5");
-        Cache::forget("plafon_guard_{$organizationId}_all_5.0");
+        static::forget("plafon_guard_{$organizationId}_all_5");
+        static::forget("plafon_guard_{$organizationId}_all_5.0");
         foreach ($years as $y) {
-            Cache::forget("plafon_guard_{$organizationId}_{$y}_5");
-            Cache::forget("plafon_guard_{$organizationId}_{$y}_5.0");
+            static::forget("plafon_guard_{$organizationId}_{$y}_5");
+            static::forget("plafon_guard_{$organizationId}_{$y}_5.0");
         }
 
         // Clear Org Issues cache
-        Cache::forget("org_issues_{$organizationId}_all_4_6");
+        static::forget("org_issues_{$organizationId}_all_4_6");
         foreach ($years as $y) {
-            Cache::forget("org_issues_{$organizationId}_{$y}_4_6");
+            static::forget("org_issues_{$organizationId}_{$y}_4_6");
         }
 
         // Clear Grand Total Owner cache
         $filters1 = ['organization_id' => $organizationId];
-        Cache::forget('grand_total_owner_' . md5(json_encode($filters1)));
+        static::forget('grand_total_owner_' . md5(json_encode($filters1)));
 
         $filters2 = ['organization_id' => null];
-        Cache::forget('grand_total_owner_' . md5(json_encode($filters2)));
+        static::forget('grand_total_owner_' . md5(json_encode($filters2)));
 
         $canCalculateValues = [4, 6, 1, 3]; // StatusApproval::canCalculateAnggaran()
         $filters3 = [
@@ -340,7 +475,7 @@ class CacheStd
             'tahun' => null,
             'status_approval' => $canCalculateValues,
         ];
-        Cache::forget('grand_total_owner_' . md5(json_encode($filters3)));
+        static::forget('grand_total_owner_' . md5(json_encode($filters3)));
 
         foreach ($years as $y) {
             $filters3Y = [
@@ -348,7 +483,7 @@ class CacheStd
                 'tahun' => $y,
                 'status_approval' => $canCalculateValues,
             ];
-            Cache::forget('grand_total_owner_' . md5(json_encode($filters3Y)));
+            static::forget('grand_total_owner_' . md5(json_encode($filters3Y)));
         }
     }
 }

@@ -81,6 +81,11 @@ class SyncHonorWs2Job implements ShouldQueue
                         throw new \RuntimeException("Koneksi WS-2 ({$key}) gagal: " . $res->getMessage());
                     }
                     if (! $res->successful()) {
+                        $body = $res->body();
+                        if (str_contains($body, 'ERR_NGROK') || str_contains($body, 'ngrok-free.app')) {
+                            throw new \RuntimeException("Koneksi WS-2 ({$key}) gagal: Endpoint tunnel ngrok sedang offline ({$ws2Url}). Silakan aktifkan tunnel ngrok atau nonaktifkan WS2_URL_LOCAL di .env lalu restart queue worker.");
+                        }
+
                         throw new \RuntimeException("API WS-2 ({$key}) mengembalikan status: " . $res->status());
                     }
                 }
