@@ -4,7 +4,11 @@ use App\Enums\JenisPengembalian;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\CashIns\Schemas\CashInForm;
+use App\Filament\Resources\CashIns\Schemas\CashInInfolist;
+use App\Filament\Resources\CashIns\Pages\ViewCashIn;
 use App\Filament\Resources\Defisits\Schemas\DefisitForm;
+use App\Filament\Resources\Defisits\Schemas\DefisitInfolist;
+use App\Filament\Resources\Defisits\Pages\ViewDefisit;
 use App\Models\ApprovalLpj;
 use App\Models\ApprovalProposal;
 use App\Models\BuktiPenerimaan;
@@ -19,6 +23,8 @@ use App\Models\RealisasiAnggaran;
 use App\Models\TahunPelajaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\TransferCashIn;
+use App\Models\TransferDefisit;
 use App\Utils\Budget\LpjBudgetHelper;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -180,6 +186,7 @@ beforeEach(function () {
             $table->date('tanggal_selesai')->nullable();
             $table->time('jam_mulai')->nullable();
             $table->time('jam_selesai')->nullable();
+            $table->timestamp('lpj_submitted_at')->nullable();
             $table->timestamps();
         });
     }
@@ -211,6 +218,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->string('jenis_pencairan_anggaran')->nullable();
             $table->string('keterangan_kebutuhan_anggaran')->nullable();
+            $table->date('tanggal_dibutuhkan')->nullable();
             $table->double('total_pencairan')->default(0);
             $table->integer('status_approval')->default(0);
             $table->timestamps();
@@ -1043,3 +1051,212 @@ test('event search in CashInForm and DefisitForm finds events with empty sub-act
     // 4. Verify optionsLimit is set to 300
     expect($selectField->getOptionsLimit())->toBe(300);
 });
+
+test('CashInInfolist and DefisitInfolist closures execute and enrich view details properly', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027']);
+    $org = Organization::create(['nama_organization' => 'TK', 'anggaran_organization' => 50000000]);
+    $proker = ProgramKerja::create(['id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id, 'nama_program_kerja' => 'Proker Edukasi']);
+    $kegiatan = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Sains dan keterampilan',
+        'frekuensi' => \App\Enums\StatusFrekuensi::Bulanan->value,
+    ]);
+    $frekuensi = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'nama_sub_kegiatan' => 'Eksperimen Air',
+        'tanggal_mulai' => '2026-09-07',
+        'tanggal_selesai' => '2026-09-07',
+        'lpj_submitted_at' => now(),
+    ]);
+
+    $approvalLpj = ApprovalLpj::create([
+        'id_tgl_frekuensi' => $frekuensi->id,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+    ]);
+
+    $pencairan = PengajuanPencairanAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensi->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'total_pencairan' => 1000000,
+        'tanggal_dibutuhkan' => '2026-09-05',
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+        'keterangan_kebutuhan_anggaran' => 'Bahan peraga',
+    ]);
+
+    $buktiPenerimaan = BuktiPenerimaan::create([
+        'no_bukti' => 'BKM/20260907/001',
+        'tanggal' => '2026-09-07',
+        'keterangan' => 'Penerimaan sisa belanja',
+    ]);
+
+    $buktiPengeluaran = BuktiPengeluaran::create([
+        'no_bukti' => 'BKK/20260907/001',
+        'tanggal' => '2026-09-07',
+        'keterangan' => 'Penggantian defisit belanja',
+    ]);
+
+    $cashIn = CashIn::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+        'id_pengajuan_pencairan_anggaran' => $pencairan->id,
+        'id_bukti_penerimaan' => $buktiPenerimaan->id,
+        'jumlah_yang_dikembalikan' => 250000,
+        'jenis_pengembalian' => JenisPengembalian::TRANSFER,
+        'tanggal_pengembalian' => '2026-09-08',
+        'sumber_pengembalian' => 'lpj',
+        'no_lpj' => '001/CIN-TK/2627/IX/2026',
+    ]);
+
+    $transferCashIn = TransferCashIn::create([
+        'id_cash_in' => $cashIn->id,
+        'nama_bank' => 'BCA',
+        'atas_nama' => 'Bendahara TK',
+        'rekening_tujuan' => '1234567890',
+        'tanggal_transfer' => '2026-09-08',
+    ]);
+
+    $defisit = Defisit::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+        'id_pengajuan_pencairan_anggaran' => $pencairan->id,
+        'id_bukti_pengeluaran' => $buktiPengeluaran->id,
+        'jumlah_defisit' => 114995,
+        'jenis_pembayaran' => JenisPengembalian::CASH,
+        'tanggal_pembayaran' => '2026-09-10',
+        'sumber_defisit' => 'lpj',
+        'no_lpj' => '001/DEF-TK/2627/IX/2026',
+    ]);
+
+    $livewire = new StandaloneTestLivewireComponent();
+
+    // 1. Test CashInInfolist closures
+    $cashInSchema = CashInInfolist::configure(Schema::make($livewire)->record($cashIn));
+    $cashInSections = $cashInSchema->getComponents();
+    expect($cashInSections)->toHaveCount(6);
+
+    // Section 1: Detail Cash In
+    $sec1Entries = $cashInSections[0]->getDefaultChildComponents();
+    foreach ($sec1Entries as $e) {
+        $e->container($cashInSchema);
+    }
+    $projectEntry = collect($sec1Entries)->first(fn($e) => method_exists($e, 'getName') && $e->getName() === 'project_kegiatan');
+    $projectText = $projectEntry->getState();
+    expect($projectText)->toContain('【TK】')
+        ->and($projectText)->toContain('Sains dan keterampilan')
+        ->and($projectText)->toContain('Eksperimen Air');
+
+    $nominalEntry = collect($sec1Entries)->first(fn($e) => method_exists($e, 'getName') && $e->getName() === 'jumlah_yang_dikembalikan');
+    expect((float) $nominalEntry->getState())->toBe(250000.0);
+
+    // Section 2: Info Kegiatan & Program Kerja
+    $sec2Entries = $cashInSections[1]->getDefaultChildComponents();
+    foreach ($sec2Entries as $e) {
+        $e->container($cashInSchema);
+    }
+    $jadwalEntry = collect($sec2Entries)->first(fn($e) => method_exists($e, 'getName') && $e->getName() === 'jadwal_pelaksanaan');
+    $jadwalText = $jadwalEntry->getState();
+    expect($jadwalText)->toContain('07 Sep 2026');
+
+    $lpjEntry = collect($sec2Entries)->first(fn($e) => method_exists($e, 'getName') && $e->getName() === 'status_lpj');
+    $lpjText = $lpjEntry->getState();
+    expect($lpjText)->toBe(StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR->getLabel());
+
+    // Section 3: Bukti Penerimaan (BKM)
+    $sec3 = $cashInSections[2];
+    $sec3Visible = $sec3->isVisible();
+    if (is_callable($sec3Visible)) {
+        $sec3Visible = $sec3Visible($cashIn);
+    }
+    expect($sec3Visible)->toBeTrue();
+
+    // Section 4: Pencairan Terkait
+    $sec4 = $cashInSections[3];
+    $sec4Visible = $sec4->isVisible();
+    if (is_callable($sec4Visible)) {
+        $sec4Visible = $sec4Visible($cashIn);
+    }
+    expect($sec4Visible)->toBeTrue();
+
+    // Section 5: Transfer Detail
+    $sec5 = $cashInSections[4];
+    $sec5Visible = $sec5->isVisible();
+    if (is_callable($sec5Visible)) {
+        $sec5Visible = $sec5Visible($cashIn);
+    }
+    expect($sec5Visible)->toBeTrue();
+
+    // 2. Test DefisitInfolist closures (Defisit jenis_pembayaran CASH hides Detail Transfer section -> 5 sections)
+    $defisitSchema = DefisitInfolist::configure(Schema::make($livewire)->record($defisit));
+    $defisitSections = $defisitSchema->getComponents();
+    expect($defisitSections)->toHaveCount(5);
+
+    $defSec1Entries = $defisitSections[0]->getDefaultChildComponents();
+    foreach ($defSec1Entries as $e) {
+        $e->container($defisitSchema);
+    }
+    $defProjectEntry = collect($defSec1Entries)->first(fn($e) => method_exists($e, 'getName') && $e->getName() === 'project_kegiatan');
+    $defProjectText = $defProjectEntry->getState();
+    expect($defProjectText)->toContain('Sains dan keterampilan');
+
+    $defJumlahEntry = collect($defSec1Entries)->first(fn($e) => method_exists($e, 'getName') && $e->getName() === 'jumlah_defisit');
+    expect((float) $defJumlahEntry->getState())->toBe(114995.0);
+
+    // Section 3: Bukti Pengeluaran (BKK)
+    $defSec3 = $defisitSections[2];
+    $defSec3Visible = $defSec3->isVisible();
+    if (is_callable($defSec3Visible)) {
+        $defSec3Visible = $defSec3Visible($defisit);
+    }
+    expect($defSec3Visible)->toBeTrue();
+});
+
+test('ViewCashIn and ViewDefisit have proper header actions for print and LPJ view', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027']);
+    $org = Organization::create(['nama_organization' => 'TK']);
+    $proker = ProgramKerja::create(['id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id, 'nama_program_kerja' => 'Proker View']);
+    $kegiatan = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Kegiatan View']);
+    $frekuensi = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'nama_sub_kegiatan' => 'Sesi View',
+    ]);
+
+    $buktiPenerimaan = BuktiPenerimaan::create(['no_bukti' => 'BKM-TEST-1', 'tanggal' => now()]);
+    $buktiPengeluaran = BuktiPengeluaran::create(['no_bukti' => 'BKK-TEST-1', 'tanggal' => now()]);
+
+    $cashIn = CashIn::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+        'id_bukti_penerimaan' => $buktiPenerimaan->id,
+        'jumlah_yang_dikembalikan' => 100000,
+        'jenis_pengembalian' => JenisPengembalian::CASH,
+    ]);
+
+    $defisit = Defisit::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+        'id_bukti_pengeluaran' => $buktiPengeluaran->id,
+        'jumlah_defisit' => 50000,
+        'jenis_pembayaran' => JenisPengembalian::CASH,
+    ]);
+
+    $viewCashIn = new ViewCashIn();
+    $viewCashIn->record = $cashIn;
+    $refCashIn = new \ReflectionMethod($viewCashIn, 'getHeaderActions');
+    $refCashIn->setAccessible(true);
+    $cashInActions = $refCashIn->invoke($viewCashIn);
+
+    $actionNames = array_map(fn($a) => $a->getName(), $cashInActions);
+    expect($actionNames)->toContain('edit')
+        ->and($actionNames)->toContain('cetak')
+        ->and($actionNames)->toContain('cetak_bkm')
+        ->and($actionNames)->toContain('view_lpj');
+
+    $viewDefisit = new ViewDefisit();
+    $viewDefisit->record = $defisit;
+    $refDefisit = new \ReflectionMethod($viewDefisit, 'getHeaderActions');
+    $refDefisit->setAccessible(true);
+    $defisitActions = $refDefisit->invoke($viewDefisit);
+
+    $defActionNames = array_map(fn($a) => $a->getName(), $defisitActions);
+    expect($defActionNames)->toContain('edit')
+        ->and($defActionNames)->toContain('cetak')
+        ->and($defActionNames)->toContain('cetak_bkk')
+        ->and($defActionNames)->toContain('view_lpj');
+});
+
