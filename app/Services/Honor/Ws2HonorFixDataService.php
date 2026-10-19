@@ -103,12 +103,36 @@ class Ws2HonorFixDataService
                     ],
                 ]);
 
+            if (! $response->successful() && in_array($response->status(), [400, 405], true)) {
+                $postResponse = Http::timeout(30)
+                    ->withHeaders([
+                        'Accept' => 'application/json',
+                        'X-API-Key' => $apiKey,
+                        'Content-Type' => 'application/json',
+                    ])
+                    ->post($apiUrl, [
+                        'monitoring_ids' => $cleanIds,
+                    ]);
+
+                if ($postResponse->successful()) {
+                    $response = $postResponse;
+                }
+            }
+
             if (! $response->successful()) {
-                throw new RuntimeException("API WS-2 ({$category}) mengembalikan status error {$response->status()}: " . $response->body());
+                $body = $response->body();
+                if (str_contains($body, 'ERR_NGROK') || str_contains($body, 'ngrok-free.app')) {
+                    throw new RuntimeException("Koneksi WS-2 gagal ({$category}): Endpoint tunnel ngrok sedang offline ({$apiUrl}). Silakan aktifkan tunnel ngrok atau nonaktifkan WS2_URL_LOCAL di .env.");
+                }
+
+                throw new RuntimeException("API WS-2 ({$category}) mengembalikan status error {$response->status()}: " . $body);
             }
 
             $rows = $response->json('data') ?? [];
             if (empty($rows)) {
+                Log::warning("Ws2HonorFixDataService: WS-2 tidak mengembalikan data untuk monitoring_ids yang diminta ({$category}).", [
+                    'monitoring_ids' => $cleanIds,
+                ]);
                 return 0;
             }
 

@@ -56,6 +56,15 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::create('notifications', function (Blueprint $table) {
+        $table->uuid('id')->primary();
+        $table->string('type');
+        $table->morphs('notifiable');
+        $table->text('data');
+        $table->timestamp('read_at')->nullable();
+        $table->timestamps();
+    });
+
     if (! Schema::hasTable('roles')) {
         Schema::create('roles', function (Blueprint $table) {
             $table->id();
@@ -865,5 +874,42 @@ test('ApprovalHonorKeuangan selectTab and updatedActiveTab dynamically update ta
     expect($queryRejected->getBindings())->toContain(\App\Enums\StatusApprovalProposal::DIREJECT_FINANCE->value);
 });
 
+test('ApprovalHonorKeuangan dispatchFixDataWs2 executes synchronously when queue is sync and does not get stuck in processing', function () {
+    config(['queue.default' => 'sync']);
 
+    $user = \App\Models\User::create([
+        'name' => 'Finance Sync Queue Tester',
+        'email' => 'sync_queue_tester@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    test()->actingAs($user);
 
+    Http::fake([
+        'https://ws2-test.test/api/laporan-kehadiran-pelatih/fix-data*' => Http::response([
+            'data' => [],
+            'summary' => ['total_pertemuan' => 0],
+        ], 200),
+    ]);
+
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $page->bootedInteractsWithTable();
+
+    $page->dispatchFixDataWs2(['ekskur' => ['uuid-test-sync-1']], 'Memulai penarikan...');
+
+    expect($page->isSyncing)->toBeFalse();
+    expect(cache()->has("ws2_sync_status_{$user->id}"))->toBeFalse();
+});
+
+test('Ws2HonorFixDataService throws descriptive exception if ngrok endpoint is offline', function () {
+    Http::fake([
+        'https://ws2-test.test/api/laporan-kehadiran-pelatih/fix-data*' => Http::response(
+            'The endpoint test.ngrok-free.app is offline. ERR_NGROK_3200',
+            404
+        ),
+    ]);
+
+    $service = new Ws2HonorFixDataService();
+
+    expect(fn() => $service->importByMonitoringIds('ekskur', 'mon-ngrok-1'))
+        ->toThrow(\RuntimeException::class, 'Endpoint tunnel ngrok sedang offline');
+});

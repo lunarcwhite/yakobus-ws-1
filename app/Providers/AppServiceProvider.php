@@ -168,6 +168,9 @@ class AppServiceProvider extends ServiceProvider
             $this->prefix('Rp ')
                 ->mask(RawJs::make("\$money(\$input, '.', ',', {$precision})"))
                 ->stripCharacters(',')
+                ->formatStateUsing(function ($state) use ($precision) {
+                    return AppServiceProvider::normalizeMoneyValue($state, $precision);
+                })
                 ->dehydrateStateUsing(function ($state) use ($precision) {
                     if (blank($state)) {
                         return null;
@@ -194,6 +197,11 @@ class AppServiceProvider extends ServiceProvider
             $this->prefix('Rp ')
                 ->mask(RawJs::make("\$money(\$input, '.', ',', {$precision})"))
                 ->inputMode('decimal')
+                ->getStateUsing(function ($record) use ($precision) {
+                    $state = data_get($record, $this->getName());
+
+                    return AppServiceProvider::normalizeMoneyValue($state, $precision);
+                })
                 ->updateStateUsing(function ($record, $state) use ($precision) {
                     if (blank($state)) {
                         $value = null;
@@ -344,5 +352,42 @@ class AppServiceProvider extends ServiceProvider
                 ->by($request->ip())
                 ->response($standardThrottledResponse);
         });
+    }
+
+    /**
+     * Normalize money decimal representation for display and input masks.
+     * Strips unnecessary trailing zeros and decimal points if whole number.
+     */
+    public static function normalizeMoneyValue(mixed $state, int $precision = 5): ?string
+    {
+        if (blank($state)) {
+            return null;
+        }
+
+        if (is_array($state) || is_object($state)) {
+            return null;
+        }
+
+        $clean = str_replace(',', '', (string) $state);
+
+        if (! is_numeric($clean)) {
+            return (string) $state;
+        }
+
+        $val = (float) $clean;
+
+        if ($precision <= 0) {
+            return (string) (int) round($val);
+        }
+
+        $rounded = round($val, $precision);
+        $formatted = number_format($rounded, $precision, '.', '');
+        $trimmed = rtrim(rtrim($formatted, '0'), '.');
+
+        if ($trimmed === '' || $trimmed === '-0') {
+            return '0';
+        }
+
+        return $trimmed;
     }
 }

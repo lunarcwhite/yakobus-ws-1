@@ -1203,13 +1203,21 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             return;
         }
 
-        SyncHonorWs2Job::dispatch($userId);
-        $this->isSyncing = true;
-
         cache()->put("ws2_sync_status_{$userId}", [
             'status' => 'processing',
+            'type' => 'sync',
             'started_at' => now()->toIso8601String(),
         ], 600);
+
+        SyncHonorWs2Job::dispatch($userId);
+
+        $currentStatus = cache()->get("ws2_sync_status_{$userId}");
+        if ($currentStatus && in_array($currentStatus['status'] ?? '', ['completed', 'failed'], true)) {
+            $this->checkSyncStatus();
+            return;
+        }
+
+        $this->isSyncing = true;
 
         Notification::make()
             ->title('Sinkronisasi Dimulai')
@@ -1225,14 +1233,21 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             return;
         }
 
-        FixDataWs2Job::dispatch($userId, $targets);
-        $this->isSyncing = true;
-
         cache()->put("ws2_sync_status_{$userId}", [
             'status' => 'processing',
             'type' => 'fix_data',
             'started_at' => now()->toIso8601String(),
         ], 600);
+
+        FixDataWs2Job::dispatch($userId, $targets);
+
+        $currentStatus = cache()->get("ws2_sync_status_{$userId}");
+        if ($currentStatus && in_array($currentStatus['status'] ?? '', ['completed', 'failed'], true)) {
+            $this->checkSyncStatus();
+            return;
+        }
+
+        $this->isSyncing = true;
 
         Notification::make()
             ->title('Penarikan Data Dimulai')
@@ -1266,11 +1281,19 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
             if ($type === 'fix_data') {
                 $total = $statusData['total'] ?? 0;
-                Notification::make()
-                    ->title('Penarikan Data WS-2 Selesai')
-                    ->body("Berhasil memperbarui {$total} sesi pertemuan dari WS-2. Data dengan status pending di WS-2 kini berada di tab Pending.")
-                    ->success()
-                    ->send();
+                if ($total > 0) {
+                    Notification::make()
+                        ->title('Penarikan Data WS-2 Selesai')
+                        ->body("Berhasil memperbarui {$total} sesi pertemuan dari WS-2. Data dengan status pending di WS-2 kini berada di tab Pending.")
+                        ->success()
+                        ->send();
+                } else {
+                    Notification::make()
+                        ->title('Penarikan Data Selesai (Tidak Ada Perubahan)')
+                        ->body('WS-2 tidak mengembalikan data baru untuk monitoring ID terpilih atau status data di WS-2 belum ada perubahan/resubmit.')
+                        ->warning()
+                        ->send();
+                }
             } else {
                 $counts = $statusData['counts'] ?? [];
                 $ekskur = $counts['ekskur'] ?? 0;

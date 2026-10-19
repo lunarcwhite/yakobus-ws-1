@@ -418,6 +418,11 @@ test('RealisasiAnggaranRelationManager table total summarizer accepts Query Buil
         'id_employee' => 1,
     ]);
 
+    DB::table('realisasi_anggarans')->insert([
+        'id_tgl_frekuensi' => $tf->id,
+        'total' => 100000.92,
+    ]);
+
     $manager = new RealisasiAnggaranRelationManager();
     $manager->ownerRecord = $tf;
 
@@ -433,16 +438,24 @@ test('RealisasiAnggaranRelationManager table total summarizer accepts Query Buil
     expect($usingClosure)->not->toBeNull();
 
     // Filament table summary row evaluates with \Illuminate\Database\Query\Builder
-    $query = DB::table('realisasi_anggarans');
+    $query = DB::table('realisasi_anggarans')->where('id_tgl_frekuensi', $tf->id);
     $result = Closure::bind($usingClosure, $manager, RealisasiAnggaranRelationManager::class)($query);
 
     expect($result)->toBeInstanceOf(\Illuminate\Support\HtmlString::class);
-    expect($result->toHtml())->toContain('SURPLUS / DEFISIT');
+    $html = $result->toHtml();
+    expect($html)->toContain('SURPLUS / DEFISIT');
+    expect($html)->toContain('Rp 100.000,92');
+    expect($html)->not->toContain('Rp 100.001');
 });
 
 test('PenggunaanAnggaranRelationManager table jumlah summarizer accepts Query Builder without TypeError', function () {
     $tf = TanggalFrekuensiPelaksanaanProject::create([
         'id_employee' => 1,
+    ]);
+
+    DB::table('penggunaan_anggarans')->insert([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $tf->id,
+        'jumlah' => 75000.50,
     ]);
 
     $manager = new PenggunaanAnggaranRelationManager();
@@ -460,11 +473,13 @@ test('PenggunaanAnggaranRelationManager table jumlah summarizer accepts Query Bu
     expect($usingClosure)->not->toBeNull();
 
     // Filament table summary row evaluates with \Illuminate\Database\Query\Builder
-    $query = DB::table('penggunaan_anggarans');
+    $query = DB::table('penggunaan_anggarans')->where('id_tanggal_frekuensi_pelaksanaan_project', $tf->id);
     $result = Closure::bind($usingClosure, $manager, PenggunaanAnggaranRelationManager::class)($query);
 
     expect($result)->toBeInstanceOf(\Illuminate\Support\HtmlString::class);
-    expect($result->toHtml())->toContain('Sisa');
+    $html = $result->toHtml();
+    expect($html)->toContain('Sisa');
+    expect($html)->toContain('Rp 75.000,5');
 });
 
 test('RealisasiAnggaranRelationManager cetak_lpj action is enabled without waiting for lpj_submitted_at', function () {

@@ -993,6 +993,53 @@ test('dropdown filtering for defisit requires cicil lpj, and cash_in allows cici
         ->and($cardB->toHtml())->toContain('Realisasi LPJ');
 });
 
+test('event search in CashInForm and DefisitForm finds events with empty sub-activity by activity name, organization, or Indonesian month name', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027']);
+    $org = Organization::create(['nama_organization' => 'TK', 'anggaran_organization' => 50000000]);
+    $proker = ProgramKerja::create(['id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id, 'nama_program_kerja' => 'Proker TK']);
+    $kegiatan = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Sains dan keterampilan',
+        'frekuensi' => \App\Enums\StatusFrekuensi::Bulanan->value,
+    ]);
+    ApprovalProposal::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+    ]);
 
+    // Sub kegiatan nama is empty (just like real event in DB)
+    $frekuensi = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'nama_sub_kegiatan' => '',
+        'tanggal_mulai' => '2026-09-07',
+        'tanggal_selesai' => '2026-09-07',
+    ]);
 
+    PengajuanPencairanAnggaran::create([
+        'id_tgl_frekuensi' => $frekuensi->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'total_pencairan' => 500000,
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+    ]);
 
+    $livewire = new StandaloneTestLivewireComponent();
+    $cashInSchema = CashInForm::configure(Schema::make($livewire)->model(CashIn::class));
+    $cashInFields = $cashInSchema->getComponents()[0]->getDefaultChildComponents();
+    $selectField = collect($cashInFields)->first(fn($c) => method_exists($c, 'getName') && $c->getName() === 'id_tanggal_frekuensi_pelaksanaan_project');
+
+    // 1. Search by activity name 'sains' -> must return the event even though nama_sub_kegiatan is empty
+    $searchSains = $selectField->getSearchResults('sains');
+    expect($searchSains)->toHaveKey($frekuensi->id);
+
+    // 2. Search by unit name 'TK'
+    $searchTK = $selectField->getSearchResults('TK');
+    expect($searchTK)->toHaveKey($frekuensi->id);
+
+    // 3. Search by Indonesian month 'september'
+    $searchBulan = $selectField->getSearchResults('september');
+    expect($searchBulan)->toHaveKey($frekuensi->id);
+
+    // 4. Verify optionsLimit is set to 300
+    expect($selectField->getOptionsLimit())->toBe(300);
+});

@@ -27,6 +27,7 @@ use Filament\Tables\Columns\Summarizers\Summarizer;
 use Illuminate\Support\HtmlString;
 use Illuminate\Database\Eloquent\Builder;
 use App\Utils\Budget\LpjBudgetHelper;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Notifications\Notification;
 
@@ -265,9 +266,9 @@ class RealisasiAnggaranRelationManager extends RelationManager
                                 $diff = $totalAnggaran - $totalRealisasi;
 
                                 // Format
-                                $formatAnggaran = 'Rp ' . number_format($totalAnggaran, 0, ',', '.');
-                                $formatRealisasi = 'Rp ' . number_format($totalRealisasi, 0, ',', '.');
-                                $formatDiff = 'Rp ' . number_format($diff, 0, ',', '.');
+                                $formatAnggaran = FormatAngkaJadiMataUang::rupiah($totalAnggaran);
+                                $formatRealisasi = FormatAngkaJadiMataUang::rupiah($totalRealisasi);
+                                $formatDiff = FormatAngkaJadiMataUang::rupiah($diff);
 
                                 $diffColor = $diff >= 0 ? '#16a34a' : '#dc2626';
 
@@ -378,13 +379,13 @@ class RealisasiAnggaranRelationManager extends RelationManager
                                 Placeholder::make('harga_satuan')
                                     ->label('Harga Satuan')
                                     ->content(function (Model $record) {
-                                        return 'Rp ' . number_format($record->harga_satuan, 0, ',', '.');
+                                        return FormatAngkaJadiMataUang::rupiah($record->harga_satuan);
                                     }),
 
                                 Placeholder::make('total')
                                     ->label('Total Realisasi')
                                     ->content(function (Model $record) {
-                                        return new HtmlString('<strong>Rp ' . number_format($record->total, 0, ',', '.') . '</strong>');
+                                        return new HtmlString('<strong>' . FormatAngkaJadiMataUang::rupiah($record->total) . '</strong>');
                                     }),
                             ]),
                         \Filament\Forms\Components\Repeater::make('catatanRealisasi')
@@ -528,13 +529,13 @@ class RealisasiAnggaranRelationManager extends RelationManager
                                 Placeholder::make('harga_satuan')
                                     ->label('Harga Satuan')
                                     ->content(function (Model $record) {
-                                        return 'Rp ' . number_format($record->harga_satuan, 0, ',', '.');
+                                        return FormatAngkaJadiMataUang::rupiah($record->harga_satuan);
                                     }),
 
                                 Placeholder::make('total')
                                     ->label('Total Realisasi')
                                     ->content(function (Model $record) {
-                                        return new HtmlString('<strong>Rp ' . number_format($record->total, 0, ',', '.') . '</strong>');
+                                        return new HtmlString('<strong>' . FormatAngkaJadiMataUang::rupiah($record->total) . '</strong>');
                                     }),
                             ]),
                         \Filament\Forms\Components\Repeater::make('catatanRealisasi')
