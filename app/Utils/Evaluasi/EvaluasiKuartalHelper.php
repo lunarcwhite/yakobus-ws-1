@@ -112,17 +112,21 @@ class EvaluasiKuartalHelper
     /**
      * Menghitung 5 metrik ringkasan eksekutif dengan pengawalan ACL QueryUtils.
      */
-    public static function getSummaryMetrics(string $quartal = 'Q1', ?int $orgId = null, ?int $tpId = null, ?User $user = null): array
+    public static function getSummaryMetrics(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null): array
     {
         $user = $user ?? Auth::user();
         $allowedOrgIds = self::resolveAllowedOrgIds($user);
 
-        // Jika user dibatasi unit tertentu, pastikan orgId dikawal ke unit yang diizinkan
+        $targetOrgIds = is_array($orgId)
+            ? array_values(array_filter(array_map('intval', $orgId)))
+            : ($orgId && $orgId > 0 ? [(int) $orgId] : []);
+
+        // Jika user dibatasi unit tertentu, pastikan targetOrgIds dikawal ke unit yang diizinkan
         if ($allowedOrgIds !== null) {
-            if ($orgId && in_array($orgId, $allowedOrgIds, true)) {
-                // Sesuai unit miliknya
+            if (!empty($targetOrgIds)) {
+                $targetOrgIds = array_values(array_intersect($targetOrgIds, $allowedOrgIds));
             } else {
-                $orgId = !empty($allowedOrgIds) ? $allowedOrgIds[0] : -1;
+                $targetOrgIds = $allowedOrgIds;
             }
         }
 
@@ -134,8 +138,8 @@ class EvaluasiKuartalHelper
         $eventsQuery = TanggalPelaksanaanKegiatan::query()
             ->whereBetween('tanggal_mulai_kegiatan', [$start, $end]);
 
-        if ($orgId && $orgId > 0) {
-            $eventsQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+        if (!empty($targetOrgIds)) {
+            $eventsQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $targetOrgIds));
         } elseif ($allowedOrgIds !== null) {
             if (!empty($allowedOrgIds)) {
                 $eventsQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $allowedOrgIds));
@@ -379,18 +383,22 @@ class EvaluasiKuartalHelper
         string $pillar,
         string $filterType = 'all',
         string $quartal = 'Q1',
-        ?int $orgId = null,
+        array|int|null $orgId = null,
         ?int $tpId = null,
         ?User $user = null
     ): array {
         $user = $user ?? Auth::user();
         $allowedOrgIds = self::resolveAllowedOrgIds($user);
 
+        $targetOrgIds = is_array($orgId)
+            ? array_values(array_filter(array_map('intval', $orgId)))
+            : ($orgId && $orgId > 0 ? [(int) $orgId] : []);
+
         if ($allowedOrgIds !== null) {
-            if ($orgId && in_array($orgId, $allowedOrgIds, true)) {
-                // Sesuai unit
+            if (!empty($targetOrgIds)) {
+                $targetOrgIds = array_values(array_intersect($targetOrgIds, $allowedOrgIds));
             } else {
-                $orgId = !empty($allowedOrgIds) ? $allowedOrgIds[0] : -1;
+                $targetOrgIds = $allowedOrgIds;
             }
         }
 
@@ -402,8 +410,8 @@ class EvaluasiKuartalHelper
         $eventsQuery = TanggalPelaksanaanKegiatan::query()
             ->whereBetween('tanggal_mulai_kegiatan', [$start, $end]);
 
-        if ($orgId && $orgId > 0) {
-            $eventsQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+        if (!empty($targetOrgIds)) {
+            $eventsQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $targetOrgIds));
         } elseif ($allowedOrgIds !== null) {
             if (!empty($allowedOrgIds)) {
                 $eventsQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $allowedOrgIds));
@@ -948,10 +956,24 @@ class EvaluasiKuartalHelper
     /**
      * Menghitung matriks komparasi per unit untuk Kuartal tertentu dengan pengawalan ACL QueryUtils.
      */
-    public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null, ?array $allowedOrgIds = null, ?User $user = null): array
+    public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null, array|int|null $allowedOrgIds = null, ?User $user = null): array
     {
         $user = $user ?? Auth::user();
-        $resolvedAllowed = $allowedOrgIds ?? self::resolveAllowedOrgIds($user);
+        $userAllowed = self::resolveAllowedOrgIds($user);
+
+        $targetOrgIds = is_array($allowedOrgIds)
+            ? array_values(array_filter(array_map('intval', $allowedOrgIds)))
+            : ($allowedOrgIds && $allowedOrgIds > 0 ? [(int) $allowedOrgIds] : null);
+
+        if ($userAllowed !== null) {
+            if ($targetOrgIds !== null && !empty($targetOrgIds)) {
+                $resolvedAllowed = array_values(array_intersect($targetOrgIds, $userAllowed));
+            } else {
+                $resolvedAllowed = $userAllowed;
+            }
+        } else {
+            $resolvedAllowed = $targetOrgIds;
+        }
 
         $period = self::getQuartalPeriod($quartal, $tpId);
         $start = $period['start'];
@@ -1109,16 +1131,20 @@ class EvaluasiKuartalHelper
     /**
      * Generate file Excel laporan kuartal secara dinamis dan mengembalikan path file.
      */
-    public static function generateExcelFile(string $quartal = 'Q1', ?int $orgId = null, ?int $tpId = null, ?User $user = null): string
+    public static function generateExcelFile(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null): string
     {
         $user = $user ?? Auth::user();
         $allowedOrgIds = self::resolveAllowedOrgIds($user);
 
+        $targetOrgIds = is_array($orgId)
+            ? array_values(array_filter(array_map('intval', $orgId)))
+            : ($orgId && $orgId > 0 ? [(int) $orgId] : []);
+
         if ($allowedOrgIds !== null) {
-            if ($orgId && in_array($orgId, $allowedOrgIds, true)) {
-                // Sesuai unit
+            if (!empty($targetOrgIds)) {
+                $targetOrgIds = array_values(array_intersect($targetOrgIds, $allowedOrgIds));
             } else {
-                $orgId = !empty($allowedOrgIds) ? $allowedOrgIds[0] : -1;
+                $targetOrgIds = $allowedOrgIds;
             }
         }
 
@@ -1204,7 +1230,7 @@ class EvaluasiKuartalHelper
         $sheetRekap->getStyle('A4:V4')->applyFromArray($headerStyle);
         $sheetRekap->getStyle('A5:V5')->applyFromArray($subHeaderStyle);
 
-        $rekap = self::getRekapPerUnit($quartal, $tpId, $allowedOrgIds, $user);
+        $rekap = self::getRekapPerUnit($quartal, $tpId, !empty($targetOrgIds) ? $targetOrgIds : $allowedOrgIds, $user);
         $row = 6;
         $no = 1;
         foreach ($rekap as $u) {

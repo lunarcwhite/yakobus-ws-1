@@ -550,3 +550,62 @@ it('tracks unsubmitted budgeted events and zero-budget events accurately in prop
     expect($itemZero['status_label'])->toContain('Non-Anggaran');
 });
 
+it('supports multi-select unit filtering across summary, rekap, drilldown, and excel', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org1 = Organization::create(['nama_organization' => 'Unit TK', 'is_active' => true, 'is_tampilkan' => true]);
+    $org2 = Organization::create(['nama_organization' => 'Unit SD', 'is_active' => true, 'is_tampilkan' => true]);
+    $org3 = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+
+    $proker1 = ProgramKerja::create(['nama_program_kerja' => 'Proker TK', 'id_organization' => $org1->id, 'id_tahun_pelajaran' => $tp->id]);
+    $proker2 = ProgramKerja::create(['nama_program_kerja' => 'Proker SD', 'id_organization' => $org2->id, 'id_tahun_pelajaran' => $tp->id]);
+    $proker3 = ProgramKerja::create(['nama_program_kerja' => 'Proker SMA', 'id_organization' => $org3->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event TK',
+        'id_program_kerja' => $proker1->id,
+        'tanggal_mulai_kegiatan' => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-02',
+    ]);
+    TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event SD',
+        'id_program_kerja' => $proker2->id,
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-11',
+    ]);
+    TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event SMA',
+        'id_program_kerja' => $proker3->id,
+        'tanggal_mulai_kegiatan' => '2026-08-20',
+        'tanggal_selesai_kegiatan' => '2026-08-21',
+    ]);
+
+    // 1. Array of multiple units: TK and SD
+    $summary = EvaluasiKuartalHelper::getSummaryMetrics('Q1', [$org1->id, $org2->id], $tp->id);
+    expect($summary['total_events'])->toBe(2);
+
+    // 2. Empty array = All units
+    $summaryAll = EvaluasiKuartalHelper::getSummaryMetrics('Q1', [], $tp->id);
+    expect($summaryAll['total_events'])->toBe(3);
+
+    // 3. Rekap per unit with multi-select
+    $rekapMulti = EvaluasiKuartalHelper::getRekapPerUnit('Q1', $tp->id, [$org1->id, $org3->id]);
+    expect(array_keys($rekapMulti))->toEqualCanonicalizing([$org1->id, $org3->id]);
+
+    // 4. Drilldown with multi-select
+    $drill = EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', [$org2->id], $tp->id);
+    expect($drill['items'])->toHaveCount(1);
+    expect($drill['items'][0]['nama_kegiatan'])->toBe('Event SD');
+
+    // 5. Excel export with multi-select
+    $excelPath = EvaluasiKuartalHelper::generateExcelFile('Q1', [$org1->id, $org2->id], $tp->id);
+    expect(file_exists($excelPath))->toBeTrue();
+    @unlink($excelPath);
+});
+

@@ -454,8 +454,24 @@ it('strictly confines view to single unit for KEPALA_UNIT while PLH and SUPER_AD
     Livewire::test(DashboardEvaluasiKuartal::class)
         ->assertSuccessful()
         ->assertSee('Unit SMA')
-        ->assertSee('Unit TK')
-        ->assertSee('Semua Unit/Divisi');
+        ->assertSee('Unit TK');
+
+    // 3. Multi-select filtering: PLH selects only SMA
+    $compSmaOnly = Livewire::test(DashboardEvaluasiKuartal::class)
+        ->set('filters.id_organization', [(string) $orgSma->id])
+        ->assertSuccessful();
+
+    $rekapSmaOnly = $compSmaOnly->get('rekapPerUnit');
+    expect(array_keys($rekapSmaOnly))->toBe([$orgSma->id]);
+    expect(collect($rekapSmaOnly)->pluck('nama')->all())->toBe(['Unit SMA']);
+
+    // 4. Multi-select filtering: PLH selects both SMA and TK
+    $compBoth = Livewire::test(DashboardEvaluasiKuartal::class)
+        ->set('filters.id_organization', [(string) $orgSma->id, (string) $orgTk->id])
+        ->assertSuccessful();
+
+    $rekapBoth = $compBoth->get('rekapPerUnit');
+    expect(array_keys($rekapBoth))->toEqualCanonicalizing([$orgSma->id, $orgTk->id]);
 });
 
 it('mounts viewDetail action and renders modal with audit source, accountability reason, and drill-down items', function () {
