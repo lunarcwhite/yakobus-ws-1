@@ -89,7 +89,24 @@ class EventTargetPickerHelper
 
         if (filled($search)) {
             $search = trim($search);
-            $query->where(function (Builder $q) use ($search) {
+            $searchLower = strtolower($search);
+
+            $monthMap = [
+                'januari' => '01', 'jan' => '01',
+                'februari' => '02', 'feb' => '02',
+                'maret' => '03', 'mar' => '03',
+                'april' => '04', 'apr' => '04',
+                'mei' => '05', 'may' => '05',
+                'juni' => '06', 'jun' => '06',
+                'juli' => '07', 'jul' => '07',
+                'agustus' => '08', 'agu' => '08', 'agt' => '08',
+                'september' => '09', 'sep' => '09',
+                'oktober' => '10', 'okt' => '10', 'oct' => '10',
+                'november' => '11', 'nov' => '11',
+                'desember' => '12', 'des' => '12', 'dec' => '12',
+            ];
+
+            $query->where(function (Builder $q) use ($search, $searchLower, $monthMap) {
                 $q->where('nama_sub_kegiatan', 'like', "%{$search}%")
                     ->orWhere('tanggal_mulai', 'like', "%{$search}%")
                     ->orWhere('tanggal_selesai', 'like', "%{$search}%")
@@ -102,6 +119,14 @@ class EventTargetPickerHelper
                                     });
                             });
                     });
+
+                foreach ($monthMap as $mName => $mNum) {
+                    if (str_contains($searchLower, $mName)) {
+                        $q->orWhereMonth('tanggal_mulai', (int) $mNum)
+                          ->orWhereMonth('tanggal_selesai', (int) $mNum);
+                        break;
+                    }
+                }
             });
         }
 
