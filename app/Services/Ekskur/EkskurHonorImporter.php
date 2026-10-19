@@ -429,6 +429,10 @@ class EkskurHonorImporter
                     }
                     $honor = HonorEkskur::create($honorPayload);
 
+                    // Daftarkan ke in-memory existingHonorGroup agar jika ada baris kembar di payload yang sama, tidak terduplikasi
+                    $existingGroup = $existingHonorGroup->get($monitoringId) ?? collect();
+                    $existingHonorGroup->put($monitoringId, $existingGroup->push($honor));
+
                     if ($assignTransport) {
                         if ($idEmployee) {
                             $transportByEmpDate["{$idEmployee}_{$tanggal}"][] = $honor->id;
