@@ -125,3 +125,94 @@ test('database monetary columns persist 5-digit decimal without truncation', fun
         ->and((float) $fresh->total)->toBe(9876.54321);
 });
 
+test('AppServiceProvider normalizeMoneyValue removes trailing zeros and whole number decimals', function () {
+    // Whole numbers from MySQL decimal(18, 5)
+    expect(\App\Providers\AppServiceProvider::normalizeMoneyValue('48750.00000'))->toBe('48750')
+        ->and(\App\Providers\AppServiceProvider::normalizeMoneyValue('1,500,000.00000'))->toBe('1500000')
+        ->and(\App\Providers\AppServiceProvider::normalizeMoneyValue('850000.00000'))->toBe('850000')
+        ->and(\App\Providers\AppServiceProvider::normalizeMoneyValue('0.00000'))->toBe('0')
+        ->and(\App\Providers\AppServiceProvider::normalizeMoneyValue(0))->toBe('0');
+
+    // Numbers with actual decimals
+    expect(\App\Providers\AppServiceProvider::normalizeMoneyValue('1250.50000'))->toBe('1250.5')
+        ->and(\App\Providers\AppServiceProvider::normalizeMoneyValue('1250.54321'))->toBe('1250.54321')
+        ->and(\App\Providers\AppServiceProvider::normalizeMoneyValue('100.12000'))->toBe('100.12');
+
+    // Blank and null handling
+    expect(\App\Providers\AppServiceProvider::normalizeMoneyValue(''))->toBeNull()
+        ->and(\App\Providers\AppServiceProvider::normalizeMoneyValue(null))->toBeNull();
+
+    // Custom precision
+    expect(\App\Providers\AppServiceProvider::normalizeMoneyValue('100.75', 0))->toBe('101')
+        ->and(\App\Providers\AppServiceProvider::normalizeMoneyValue('100.12345', 2))->toBe('100.12');
+});
+
+test('TextInput moneyInput normalizes initial state on hydration to avoid trailing zeros', function () {
+    $input = TextInput::make('harga_satuan')->moneyInput();
+
+    $livewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas {
+        use \Filament\Schemas\Concerns\InteractsWithSchemas;
+
+        public function render()
+        {
+            return '<div></div>';
+        }
+    };
+    $container = \Filament\Schemas\Schema::make($livewire);
+    $input->container($container);
+
+    // Simulate MySQL DECIMAL value loaded into form state
+    $input->state('48750.00000');
+    $input->callAfterStateHydrated();
+    expect($input->getState())->toBe('48750');
+
+    // Decimal value with trailing zeros
+    $input->state('1250.50000');
+    $input->callAfterStateHydrated();
+    expect($input->getState())->toBe('1250.5');
+
+    // Real decimal value
+    $input->state('1250.12345');
+    $input->callAfterStateHydrated();
+    expect($input->getState())->toBe('1250.12345');
+});
+
+test('TextInputColumn moneyInput getState returns normalized value without trailing zeros', function () {
+    $column = TextInputColumn::make('harga_satuan')->moneyInput();
+    $getStateCallback = invade($column)->getStateUsing;
+
+    $record = new class extends Model {
+        protected $guarded = [];
+    };
+
+    // MySQL DECIMAL with trailing zeroes
+    $record->harga_satuan = '48750.00000';
+    $ret1 = $column->evaluate($getStateCallback, ['record' => $record]);
+    expect($ret1)->toBe('48750');
+
+    // Another whole number
+    $record->harga_satuan = '1500000.00000';
+    $ret2 = $column->evaluate($getStateCallback, ['record' => $record]);
+    expect($ret2)->toBe('1500000');
+
+    // Decimal with trailing zeroes
+    $record->harga_satuan = '1250.50000';
+    $ret3 = $column->evaluate($getStateCallback, ['record' => $record]);
+    expect($ret3)->toBe('1250.5');
+
+    // Decimal with 5 digits
+    $record->harga_satuan = '1250.12345';
+    $ret4 = $column->evaluate($getStateCallback, ['record' => $record]);
+    expect($ret4)->toBe('1250.12345');
+
+    // Zero
+    $record->harga_satuan = '0.00000';
+    $ret5 = $column->evaluate($getStateCallback, ['record' => $record]);
+    expect($ret5)->toBe('0');
+
+    // Null
+    $record->harga_satuan = null;
+    $ret6 = $column->evaluate($getStateCallback, ['record' => $record]);
+    expect($ret6)->toBeNull();
+});
+
