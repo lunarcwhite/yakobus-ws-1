@@ -273,13 +273,12 @@ class ArchiveLaporanKehadiranPelatihEkskur extends Page implements HasForms
                     $ex->delete();
                 }
 
-                $dates = collect($row['detail_pertemuan'] ?? [])
-                    ->pluck('tanggal')
-                    ->filter()
-                    ->values()
-                    ->toArray();
+                foreach ($row['detail_pertemuan'] ?? [] as $detail) {
+                    $tanggal = $detail['tanggal'] ?? null;
+                    if (!$tanggal) {
+                        continue;
+                    }
 
-                foreach ($dates as $tanggal) {
                     $honor = HonorEkskur::create([
                         'bulan' => $this->bulan,
                         'ekstrakurikuler' => $row['ekstrakurikuler'],
@@ -291,7 +290,7 @@ class ArchiveLaporanKehadiranPelatihEkskur extends Page implements HasForms
                         'unit' => $row['unit'] ?? null,
                         'fee' => $fee,
                         'id_organization' => $idOrganization,
-                        'link_absensi' => $row['link_absensi'] ?? null,
+                        'link_absensi' => $detail['link_absensi'] ?? $row['link_absensi'] ?? null,
                     ]);
 
                     $pengajuanHonor = $honor->pengajuanHonor;

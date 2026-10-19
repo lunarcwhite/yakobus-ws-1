@@ -1041,3 +1041,73 @@ test('EkskurHonorImporter handles multiple distinct sessions on same date for sa
     expect($p2->transport)->toBeFalse();
 });
 
+it('EkskurHonorImporter uses specific link_absensi for each meeting session instead of parent link', function () {
+    $org = Organization::create(['nama_organization' => 'SMP']);
+    $proker = ProgramKerja::create([
+        'name' => 'Kegiatan Ekstrakurikuler',
+        'id_organization' => $org->id,
+    ]);
+    Ekstrakurikuler::create([
+        'nama_ekskul' => 'Futsal',
+        'ekskur_api_id' => 'ekskul-futsal-01',
+        'id_program_kerja' => $proker->id,
+        'fee_pertemuan' => 150000,
+    ]);
+    Employee::create(['nama' => 'Coach Futsal', 'pelatih_id' => 'coach-futsal-01']);
+
+    $payloadWithLinks = [
+        [
+            'unit' => 'SMP',
+            'bulan' => 'Agustus',
+            'nama_program' => 'Kegiatan Ekstrakurikuler',
+            'guru_aktor_pendukung' => 'Coach Futsal',
+            'pelatih_id' => 'coach-futsal-01',
+            'pelatih' => ['id' => 'coach-futsal-01', 'nama_pelatih' => 'Coach Futsal', 'transport' => true],
+            'ekstrakurikuler' => 'Futsal',
+            'ekskul_id' => 'ekskul-futsal-01',
+            'link_absensi' => '/kehadiran?jadwal_id=parent-fallback-link',
+            'detail_pertemuan' => [
+                [
+                    'monitoring_id' => 'mon-futsal-sesi-1',
+                    'tanggal' => '2026-08-01',
+                    'link_absensi' => '/kehadiran?jadwal_id=sesi-1-unique-uuid',
+                    'approved_kepala_unit_at' => '2026-08-02 10:00:00',
+                    'approval_status' => 'pending',
+                ],
+                [
+                    'monitoring_id' => 'mon-futsal-sesi-2',
+                    'tanggal' => '2026-08-08',
+                    'link_absensi' => '/kehadiran?jadwal_id=sesi-2-unique-uuid',
+                    'approved_kepala_unit_at' => '2026-08-09 10:00:00',
+                    'approval_status' => 'pending',
+                ],
+            ],
+        ],
+    ];
+
+    EkskurHonorImporter::import(['rows' => $payloadWithLinks]);
+
+    $h1 = HonorEkskur::where('monitoring_id', 'mon-futsal-sesi-1')->first();
+    $h2 = HonorEkskur::where('monitoring_id', 'mon-futsal-sesi-2')->first();
+
+    expect($h1)->not->toBeNull();
+    expect($h2)->not->toBeNull();
+    expect($h1->link_absensi)->toBe('/kehadiran?jadwal_id=sesi-1-unique-uuid');
+    expect($h2->link_absensi)->toBe('/kehadiran?jadwal_id=sesi-2-unique-uuid');
+    expect($h1->link_absensi)->not->toBe($h2->link_absensi);
+
+    // Test saat update / fix data (tarik ulang data terpilih)
+    $payloadUpdated = $payloadWithLinks;
+    $payloadUpdated[0]['detail_pertemuan'][0]['link_absensi'] = '/kehadiran?jadwal_id=sesi-1-updated';
+    $payloadUpdated[0]['detail_pertemuan'][1]['link_absensi'] = '/kehadiran?jadwal_id=sesi-2-updated';
+
+    EkskurHonorImporter::import(['rows' => $payloadUpdated, 'is_fix_data' => true]);
+
+    $h1Fresh = HonorEkskur::where('monitoring_id', 'mon-futsal-sesi-1')->first();
+    $h2Fresh = HonorEkskur::where('monitoring_id', 'mon-futsal-sesi-2')->first();
+
+    expect($h1Fresh->link_absensi)->toBe('/kehadiran?jadwal_id=sesi-1-updated');
+    expect($h2Fresh->link_absensi)->toBe('/kehadiran?jadwal_id=sesi-2-updated');
+});
+
+
