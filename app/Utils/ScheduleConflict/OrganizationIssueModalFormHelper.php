@@ -173,7 +173,7 @@ class OrganizationIssueModalFormHelper
                         if (!$kegiatanId) {
                             return new HtmlString("
                                 <div style='padding:14px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:12px;color:#1e40af;font-weight:700;'>
-                                    💡 Silakan pilih Kegiatan yang ingin dicek jadwal bentroknya.
+                                    💡 Silakan pilih Kegiatan untuk memeriksa jadwal yang beririsan.
                                 </div>
                             ");
                         }
@@ -211,7 +211,7 @@ class OrganizationIssueModalFormHelper
                         if (!$hasConflict || empty($conflicts)) {
                             return new HtmlString("
                                 <div style='padding:14px;border:1px solid #86efac;background:#f0fdf4;border-radius:12px;color:#166534;font-weight:700;'>
-                                    ✅ Tidak ada bentrok jadwal terdeteksi untuk kegiatan ini.
+                                    ✅ Tidak ada jadwal beririsan terdeteksi untuk kegiatan ini.
                                 </div>
                             ");
                         }

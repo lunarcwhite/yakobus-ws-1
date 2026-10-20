@@ -893,7 +893,7 @@ class ProgramKerjaTabs
                             'activity' => 'Activity',
                             'school_hours' => 'Jam Sekolah',
                             'holiday' => 'Hari Libur',
-                            'foundation' => 'Foundation Board Days',
+                            'foundation' => 'Agenda Yayasan',
                             'other' => 'Lainnya',
                         ];
 
@@ -983,7 +983,7 @@ class ProgramKerjaTabs
                                                             TextEntry::make('participant_jenjang_name')
                                                                 ->hiddenLabel()
                                                                 ->visible(fn($state) => ! empty($state))
-                                                                ->formatStateUsing(fn($state) => "Bentrok untuk: {$state}")
+                                                                ->formatStateUsing(fn($state) => "Jadwal beririsan untuk: {$state}")
                                                                 ->columnSpanFull(),
                                                         ])
                                                         ->columnSpanFull(),

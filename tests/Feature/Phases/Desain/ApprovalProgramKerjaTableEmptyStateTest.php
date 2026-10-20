@@ -189,6 +189,7 @@ test('ApprovalProgramKerjaPLHSTable defines empty state and lihatProker tooltip 
     $actions = $configuredTable->getActions();
     $lihatProkerAction = collect($actions)->first(fn($action) => $action->getName() === 'lihatProker');
     expect($lihatProkerAction)->not->toBeNull();
+    expect($lihatProkerAction->getLabel())->toBe('Lihat Project untuk Approval');
 
     // Test closure tooltip when belum_diapprove_count == 0
     $orgZero = new Organization(['nama_organization' => 'Unit SD']);

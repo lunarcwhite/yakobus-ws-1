@@ -343,7 +343,7 @@ class ViewPencairan extends ViewRecord
                     ->schema([
                         TextEntry::make('info_batas')
                             ->hiddenLabel()
-                            ->state('Perhatian: Saat melakukan submit pengajuan dari tab Draft, pastikan "Tanggal Dibutuhkan" memenuhi syarat berikut: Ambil Tunai (Cash) minimal 3 hari kerja (≤ Rp 1.000.000) atau 7 hari kerja (> Rp 1.000.000) dari hari ini, dan Transfer minimal 1 hari kerja dari hari ini.')
+                            ->state('Perhatian: Saat melakukan submit pengajuan dari tab Draft, pastikan "Tanggal Dibutuhkan" memenuhi syarat berikut: Cash minimal 3 hari kerja (≤ Rp 1.000.000) atau 7 hari kerja (> Rp 1.000.000) dari hari ini, dan Transfer minimal 1 hari kerja dari hari ini.')
                             ->color('warning')
                     ])
                     ->columnSpanFull(),

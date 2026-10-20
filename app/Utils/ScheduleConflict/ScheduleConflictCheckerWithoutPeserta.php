@@ -390,7 +390,7 @@ class ScheduleConflictCheckerWithoutPeserta
         $dateStyle =
             'font-size: 0.85em; color: #9CA3AF; margin-left: 6px; margin-bottom: 4px; display: block;';
 
-        $html = "<p style='margin-bottom: 10px;'>Pada rentang tanggal <strong>{$data['range_string']}</strong> terdapat bentrok jadwal:</p>";
+        $html = "<p style='margin-bottom: 10px;'>Pada rentang tanggal <strong>{$data['range_string']}</strong> terdapat jadwal beririsan:</p>";
 
         $fmt = fn($s, $e) => FormatRangeTanggal::format($s, $e);
 
@@ -403,7 +403,7 @@ class ScheduleConflictCheckerWithoutPeserta
                     )}</span></li>",
                 )
                 ->implode('');
-            $html .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Tanggal Penting Foundation Board:</span><ul style='{$listStyle}'>$items</ul></div>";
+            $html .= "<div style='{$boxStyle}'><span style='{$titleStyle}'>Agenda Yayasan:</span><ul style='{$listStyle}'>$items</ul></div>";
         }
         if ($data['programs']->isNotEmpty()) {
             $items = $data['programs']
@@ -452,7 +452,7 @@ class ScheduleConflictCheckerWithoutPeserta
 
         $final = "<div style='{$containerStyle}'>
                     <span style='{$titleStyle}'>⚠️ Perhatian: Konflik Jadwal Terdeteksi</span>
-                    <span style='{$descStyle}'>Terdapat bentrok jadwal pada tanggal yang Anda pilih.:</span>
+                    <span style='{$descStyle}'>Terdapat jadwal beririsan pada tanggal yang Anda pilih.:</span>
                     <hr style='border: 0; border-top: 1px solid #fbd38d; margin: 5px 0;'>
                     {$html}
                 </div>";

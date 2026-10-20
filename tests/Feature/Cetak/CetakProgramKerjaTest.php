@@ -459,6 +459,45 @@ beforeEach(function () {
     SumberDana::firstOrCreate(['slug' => 'bos'], ['nama' => 'BOS', 'nama_sumber_dana' => 'BOS']);
 });
 
+test('official print templates render Executive Director in actual pdf outputs', function (string $template) {
+    $user = User::create(['name' => 'Print terminology admin', 'email' => 'print-terminology@example.com']);
+    $user->assignRole('SUPER_ADMIN');
+    $this->actingAs($user);
+
+    $data = ['tahunAjaran' => '2026/2027', 'programKerjas' => collect()];
+    if ($template === 'cetak.group-cek') {
+        $data = ['record' => (object) [
+            'no_cek' => 'TEST-POLA3', 'tanggal' => '2026-10-20',
+            'pengajuanPencairanAnggaran' => collect(),
+        ]];
+    } elseif ($template === 'cetak.transfer-pengajuan') {
+        $data = ['record' => (object) [
+            'id' => 17, 'tanggal_dibutuhkan' => '2026-10-20',
+            'id_tgl_frekuensi' => null, 'id_tanggal_pelaksanaan_kegiatan' => null,
+            'rincianItemPencairanAnggaran' => collect(), 'total_pencairan' => 3000000,
+            'ifJenisPengajuanPencairanAnggaranIsTransfer' => (object) [
+                'atas_nama' => 'PIC Test', 'nama_bank' => 'Bank Test', 'no_rekening' => '000017',
+                'pengajuanAnggaranTransfer' => (object) ['bank_sumber' => 'Bank Test', 'tanggal_pembayaran' => '2026-10-20'],
+            ],
+        ]];
+    }
+
+    $html = view($template, $data)->render();
+    expect(strtoupper($html))->toContain('EXECUTIVE DIRECTOR')->not->toContain('PELAKSANA HARIAN');
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'landscape');
+    $bytes = $pdf->output();
+    expect($bytes)->toStartWith('%PDF-')
+        ->and($pdf->getDomPDF()->getCanvas()->get_page_count())->toBeGreaterThan(0);
+    $directory = storage_path('framework/testing/pola3');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    file_put_contents($directory . '/' . str_replace('.', '-', $template) . '.pdf', $bytes);
+})->with([
+    'investment' => ['pdf.program-kerja-investasi'],
+    'background' => ['pdf.rekap-program-kerja-latar-belakang'],
+    'cash cheque' => ['cetak.group-cek'],
+    'transfer' => ['cetak.transfer-pengajuan'],
+]);
+
 test('it redirects unauthenticated user to login for cetak-rekap', function () {
     $response = $this->get(route('program-kerja.cetak-rekap'));
     $response->assertRedirect('/login');

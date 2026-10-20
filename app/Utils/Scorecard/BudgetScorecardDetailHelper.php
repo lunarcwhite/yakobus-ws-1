@@ -941,7 +941,7 @@ class BudgetScorecardDetailHelper
             'badge_color' => 'success',
             'summary' => [
                 ['label' => 'Total Cash In', 'value' => FormatAngkaJadiMataUang::rupiah($totalCashIn), 'color' => 'success'],
-                ['label' => 'Pengembalian Tunai (Cash)', 'value' => FormatAngkaJadiMataUang::rupiah($cashInStats['cash']), 'color' => 'info'],
+                ['label' => 'Pengembalian Cash', 'value' => FormatAngkaJadiMataUang::rupiah($cashInStats['cash']), 'color' => 'info'],
                 ['label' => 'Pengembalian Transfer Bank', 'value' => FormatAngkaJadiMataUang::rupiah($cashInStats['transfer']), 'color' => 'primary'],
                 ['label' => 'Jumlah Transaksi', 'value' => (int) $unitsRaw->sum('cash_in_count') . ' Transaksi', 'color' => 'gray'],
             ],
@@ -1022,7 +1022,7 @@ class BudgetScorecardDetailHelper
             'badge_color' => 'danger',
             'summary' => [
                 ['label' => 'Total Penggantian Defisit', 'value' => FormatAngkaJadiMataUang::rupiah($totalDefisit), 'color' => 'danger'],
-                ['label' => 'Penggantian Tunai (Cash)', 'value' => FormatAngkaJadiMataUang::rupiah($defisitStats['cash']), 'color' => 'warning'],
+                ['label' => 'Penggantian Cash', 'value' => FormatAngkaJadiMataUang::rupiah($defisitStats['cash']), 'color' => 'warning'],
                 ['label' => 'Penggantian Transfer Bank', 'value' => FormatAngkaJadiMataUang::rupiah($defisitStats['transfer']), 'color' => 'info'],
                 ['label' => 'Jumlah Transaksi', 'value' => (int) $unitsRaw->sum('defisit_count') . ' Transaksi', 'color' => 'gray'],
             ],

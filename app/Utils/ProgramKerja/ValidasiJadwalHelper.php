@@ -51,7 +51,7 @@ class ValidasiJadwalHelper
             $line = $c['text'] ?? ($c['label'] ?? '-');
 
             if (!empty($c['participant_jenjang_name'])) {
-                $line .= " (Bentrok untuk: {$c['participant_jenjang_name']})";
+                $line .= " (Jadwal beririsan untuk: {$c['participant_jenjang_name']})";
             }
 
             $detailText .= "- {$line}\n";

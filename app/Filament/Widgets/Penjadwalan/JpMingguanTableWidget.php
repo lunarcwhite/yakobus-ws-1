@@ -20,7 +20,7 @@ class JpMingguanTableWidget extends TableWidget
     protected static ?string $chartId = 'JpMingguanTableWidget';
 
     protected static ?int $sort = 2;
-    protected static ?string $heading = 'Monitoring JP & Gangguan Jadwal (Minggu Ini)';
+    protected static ?string $heading = 'Monitoring JP & Jadwal Beririsan (Minggu Ini)';
     protected int | string | array $columnSpan = 'full';
 
     protected string $view = 'filament.widgets.custom-table-widget';
@@ -118,7 +118,7 @@ class JpMingguanTableWidget extends TableWidget
 
                 // Kolom Peringatan Bentrok
                 Tables\Columns\TextColumn::make('status_gangguan')
-                    ->label('Bentrokan Jadwal Non-KBM')
+                    ->label('Jadwal Beririsan Non-KBM')
                     ->state(function (Kelas $record) {
                         $jpService = app(JpCalculator::class);
                         [$weekStart, $weekEnd] = $this->getWeeklyRange($record);
@@ -129,21 +129,21 @@ class JpMingguanTableWidget extends TableWidget
                             $weekEnd
                         );
 
-                        return $adaGangguan ? 'Ada Bentrok' : 'Aman';
+                        return $adaGangguan ? 'Jadwal Beririsan' : 'Aman';
                     })
                     ->badge()
                     ->alignCenter()
                     ->color(fn(string $state): string => match ($state) {
                         'Aman' => 'success',
-                        'Ada Bentrok' => 'danger',
+                        'Jadwal Beririsan' => 'danger',
                     })
                     ->icon(fn(string $state): string => match ($state) {
                         'Aman' => 'heroicon-m-check-badge',
-                        'Ada Bentrok' => 'heroicon-m-x-circle',
+                        'Jadwal Beririsan' => 'heroicon-m-x-circle',
                     })
                     ->tooltip(function (Kelas $record, string $state) {
                         if ($state === 'Aman') {
-                            return 'Jadwal aman. Tidak ada bentrokan antara program penunjang dengan jam pelajaran utama (KBM).';
+                            return 'Jadwal aman. Tidak ada irisan jadwal antara program penunjang dengan jam pelajaran utama (KBM).';
                         }
                         
                         $jpService = app(JpCalculator::class);
@@ -151,10 +151,10 @@ class JpMingguanTableWidget extends TableWidget
                         $bentrokList = $jpService->getGangguanPembelajaranPerMinggu($record->id, $weekStart, $weekEnd);
                         
                         if (!empty($bentrokList)) {
-                            return 'Bentrokan terdeteksi dengan kegiatan: ' . implode(', ', $bentrokList);
+                            return 'Jadwal beririsan terdeteksi dengan kegiatan: ' . implode(', ', $bentrokList);
                         }
                         
-                        return 'Ada bentrokan antara Jam Belajar Utama (KBM) dengan Kegiatan Penunjang: P2 (Ujian, Retret, Outbound), P3 (Event/Lomba Sekolah), atau P4 (Sosialisasi/Pertemuan) yang menyita jam belajar efektif.';
+                        return 'Ada irisan jadwal antara Jam Belajar Utama (KBM) dengan Kegiatan Penunjang: P2 (Ujian, Retret, Outbound), P3 (Event/Lomba Sekolah), atau P4 (Sosialisasi/Pertemuan) yang menyita jam belajar efektif.';
                     }),
 
                 // Kolom Supply Mingguan
@@ -183,7 +183,7 @@ class JpMingguanTableWidget extends TableWidget
                     })
                     ->alignCenter()
                     ->color('warning')
-                    ->tooltip('Total jam pelajaran (JP) yang dibutuhkan minggu ini (bertambah jika ada jam KBM yang terpotong/bentrok dengan kegiatan lain).'),
+                    ->tooltip('Total jam pelajaran (JP) yang dibutuhkan minggu ini (bertambah jika ada jam KBM yang terpotong/beririsan dengan kegiatan lain).'),
 
                 // Kolom Status Kecukupan JP (Selisih)
                 Tables\Columns\TextColumn::make('status_kecukupan')
@@ -220,7 +220,7 @@ class JpMingguanTableWidget extends TableWidget
                     })
                     ->tooltip(function (float $state) {
                         if ($state < 0) {
-                            return 'Kekurangan Jam Pelajaran (JP) efektif minggu ini karena adanya bentrokan atau pemotongan jadwal.';
+                            return 'Kekurangan Jam Pelajaran (JP) efektif minggu ini karena adanya irisan jadwal atau pemotongan jadwal.';
                         } elseif ($state > 0) {
                             return 'Kelebihan Jam Pelajaran (JP) efektif tersedia dibandingkan kebutuhan KBM minggu ini.';
                         }

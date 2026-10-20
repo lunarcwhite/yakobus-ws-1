@@ -44,10 +44,10 @@ class KalenderAkademikForm
                         ->label('Pilih Project yang akan ditampilkan'),
                 ]),
 
-                Section::make('Potensi Bentrok Jadwal')->schema([
+                Section::make('Potensi Jadwal Beririsan')->schema([
                     Toggle::make('show_conflicts')
                         ->default(true)
-                        ->label('Tampilkan potensi bentrok jadwal'),
+                        ->label('Tampilkan potensi jadwal beririsan'),
                 ]),
             ]);
     }

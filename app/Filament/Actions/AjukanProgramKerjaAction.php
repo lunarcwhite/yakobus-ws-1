@@ -107,7 +107,7 @@ class AjukanProgramKerjaAction
                             ');
                         }),
                     Select::make('conflict_page')
-                        ->label('Pilih Event Bentrok')
+                        ->label('Pilih Event Beririsan')
                         ->options($conflictOptions)
                         ->default(1)
                         ->selectablePlaceholder(false)
@@ -135,7 +135,7 @@ class AjukanProgramKerjaAction
 
                 // Tentukan target status & phase berdasarkan organisasi
                 $targetStatus = $isFastTrack ? StatusApproval::DIAJUKAN_KE_PLH : StatusApproval::DIAJUKAN;
-                $targetPhase  = $isFastTrack ? 'Diajukan Langsung ke Pelaksana Harian (ED)' : 'Diajukan';
+                $targetPhase  = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
 
                 try {
                     // Gunakan DB Transaction agar Catatan dan Status tersimpan secara atomik (bersamaan)

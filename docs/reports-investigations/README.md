@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-20 | [Perbaikan istilah Pola 3](2026-10-20-perbaikan-pola-3-istilah.md) | Lima istilah disetujui dan konsistensi Executive Director, closure dan keluaran PDF | Selesai untuk istilah / 1.087 test, 5.785 assertion lulus; warna/ikon menunggu keputusan |
 | 2026-10-20 | [Audit Pola 3: istilah dan visual](2026-10-20-laporan-audit-pola-3-istilah-visual.md) | Istilah, status LPJ, jabatan, warna, ikon; pisahkan perbaikan selesai dan sisa Pola 2 | Audit selesai / Lima istilah disetujui, warna dan ikon belum diputuskan |
 | 2026-10-20 | [Filter proposal tab Planning](2026-10-20-perbaikan-filter-proposal-tab-planning.md) | Filter opsional Proposal Disetujui, keterangan snapshot Design/data Planning, pembatasan project | Selesai / 1.076 test, 5.738 assertion lulus |
 | 2026-10-20 | [Audit Pola 2: label dan definisi angka](2026-10-20-laporan-audit-pola-2-label-definisi-angka.md) | Sisa label Planning/Preparation/Reporting, definisi serapan, sumber dana, jadwal dan panduan; pisahkan hasil Pola 1 | Audit statis / Menunggu keputusan bisnis |

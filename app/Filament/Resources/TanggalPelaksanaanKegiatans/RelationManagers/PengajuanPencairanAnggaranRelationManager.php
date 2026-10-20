@@ -129,7 +129,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->label('Tanggal Dibutuhkan')
                             ->displayFormat('d M Y')
                             ->native(false)
-                            ->helperText('Perhatian: Tanggal kebutuhan Ambil Tunai (Cash) minimal 3 hari kerja (≤ Rp 1.000.000) atau 7 hari kerja (> Rp 1.000.000), dan Transfer minimal 1 hari kerja dari hari ini saat disubmit.')
+                            ->helperText('Perhatian: Tanggal kebutuhan Cash minimal 3 hari kerja (≤ Rp 1.000.000) atau 7 hari kerja (> Rp 1.000.000), dan Transfer minimal 1 hari kerja dari hari ini saat disubmit.')
                             ->required(),
                         Textarea::make('keterangan_kebutuhan_anggaran')
                             ->label('Keterangan')

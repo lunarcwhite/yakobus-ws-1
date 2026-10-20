@@ -254,7 +254,7 @@
                     <td>
                         <div style="margin-bottom: 60px;">Disetujui Oleh,</div>
                         <div class="signature-name">( .................................... )</div>
-                        <div style="font-size: 8pt; margin-top: 5px;">PELAKSANA HARIAN (ED)</div>
+                        <div style="font-size: 8pt; margin-top: 5px;">EXECUTIVE DIRECTOR</div>
                     </td>
                     <td>
                         <div style="margin-bottom: 60px;">Disetujui Oleh,</div>

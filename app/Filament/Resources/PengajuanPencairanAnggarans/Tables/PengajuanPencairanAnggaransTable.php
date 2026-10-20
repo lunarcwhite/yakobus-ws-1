@@ -184,7 +184,7 @@ class PengajuanPencairanAnggaransTable
                                 return 'Menunggu hari kerja (Batas waktu terlewat)';
                             }
 
-                            return 'Terlewat ' . abs($terlewat) . ' hari kerja (Eskalasi ke Pelaksana Harian (ED))';
+                            return 'Terlewat ' . abs($terlewat) . ' hari kerja (Eskalasi ke Executive Director)';
                         }
 
                         // 4. Jika MASIH DALAM masa deadline (Hitung sisa hari)

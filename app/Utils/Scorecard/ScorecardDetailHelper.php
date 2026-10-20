@@ -171,7 +171,7 @@ class ScorecardDetailHelper
 
         return [
             'key' => 'approval_ed',
-            'title' => 'Antrean Approval Pelaksana Harian (ED)',
+            'title' => 'Antrean Approval Executive Director',
             'subtitle' => 'Daftar program kerja yang telah disetujui Kepala Unit dan menunggu persetujuan PLH',
             'badge' => "{$totalCount} Menunggu Review",
             'badge_color' => $totalCount > 0 ? 'danger' : 'success',

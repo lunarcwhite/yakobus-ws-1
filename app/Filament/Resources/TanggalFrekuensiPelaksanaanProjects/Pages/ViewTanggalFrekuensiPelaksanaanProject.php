@@ -381,7 +381,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             'Daftar SDM Non Panitia' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists(),
                             'Daftar Kebutuhan' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists(),
                             'Rundown event' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists(),
-                            'Jadwal Bentrok' => true,
+                            'Jadwal Beririsan' => true,
                         ];
 
                         $visibleTabs = [];

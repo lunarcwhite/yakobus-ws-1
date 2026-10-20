@@ -67,7 +67,7 @@ class ScorecardStatsWidget extends BaseWidget implements HasActions, HasForms
                 ->description('Project diajukan ke PLH')
                 ->descriptionIcon($stats['approval_ed']['count'] > 0 ? 'heroicon-m-exclamation-circle' : 'heroicon-m-check-circle')
                 ->extraAttributes([
-                    'x-on:click' => "\$wire.mountAction('viewScorecardDetail', { key: 'approval_ed', heading: 'Antrean Approval Pelaksana Harian (ED)' })",
+                    'x-on:click' => "\$wire.mountAction('viewScorecardDetail', { key: 'approval_ed', heading: 'Antrean Approval Executive Director' })",
                     'title' => 'Klik untuk melihat antrean project menunggu approval PLH',
                 ]);
         }

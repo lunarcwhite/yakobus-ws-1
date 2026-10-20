@@ -453,7 +453,7 @@ it('returns correct structure for approval_ed key', function () {
     $data = ScorecardDetailHelper::getDetailData('approval_ed');
 
     expect($data['key'])->toBe('approval_ed');
-    expect($data['title'])->toContain('Approval Pelaksana Harian');
+    expect($data['title'])->toContain('Approval Executive Director');
     expect($data['items'])->toHaveCount(1);
     expect($data['items'][0]['nama'])->toBe('Proker Math Club');
     expect($data['items'][0]['unit'])->toBe('Unit SMP');

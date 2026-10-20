@@ -919,7 +919,7 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Total Pengembalian</th>
-                                <th>Tunai (Cash)</th>
+                                <th>Cash</th>
                                 <th>Transfer Bank</th>
                                 <th>Jumlah Transaksi</th>
                                 <th style="width: 20%;">% Porsi dari Total</th>
@@ -989,7 +989,7 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Total Penggantian Defisit</th>
-                                <th>Tunai (Cash)</th>
+                                <th>Cash</th>
                                 <th>Transfer Bank</th>
                                 <th>Jumlah Transaksi</th>
                                 <th style="width: 20%;">% Porsi dari Total</th>

@@ -272,7 +272,7 @@
             <thead>
                 <tr>
                     <th colspan="2" width="40%">YAYASAN</th>
-                    <th width="20%">Pelaksana Harian (ED)</th>
+                    <th width="20%">Executive Director</th>
                     <th width="20%">Dibuat Oleh</th>
                     <th width="20%">No. Cek Giro</th>
                 </tr>

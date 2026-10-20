@@ -324,7 +324,7 @@ function buildPreviewHtml(d) {
     const conflictsBlock =
         d.showConflicts && d.conflicts && d.conflicts.length
             ? `
-    <h3 class="sub" style="margin-top:18px;">Potensi Bentrok Jadwal</h3>
+    <h3 class="sub" style="margin-top:18px;">Potensi Jadwal Beririsan</h3>
     <table class="data compact">
       <thead><tr><th style="width:28%;">Periode</th><th>Kegiatan yang Berimpit</th></tr></thead>
       <tbody>${d.conflicts

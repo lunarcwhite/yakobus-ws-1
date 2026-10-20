@@ -195,8 +195,8 @@ class OrganizationApprovalIssueChecker
         $activeCategories = [];
         $categoryMeta = [
             'holiday'      => ['title' => 'Hari Libur / Cuti Bersama',        'accent' => '#dc2626', 'pillBg' => '#fee2e2', 'text' => '#7f1d1d'],
-            'foundation'   => ['title' => 'Tanggal Penting Foundation Board', 'accent' => '#ea580c', 'pillBg' => '#ffedd5', 'text' => '#7c2d12'],
-            'school_hours' => ['title' => 'Bentrok Jam Sekolah',              'accent' => '#7c3aed', 'pillBg' => '#f3e8ff', 'text' => '#4c1d95'],
+            'foundation'   => ['title' => 'Agenda Yayasan', 'accent' => '#ea580c', 'pillBg' => '#ffedd5', 'text' => '#7c2d12'],
+            'school_hours' => ['title' => 'Jadwal Beririsan dengan Jam Sekolah',              'accent' => '#7c3aed', 'pillBg' => '#f3e8ff', 'text' => '#4c1d95'],
             'event'        => ['title' => 'Konflik Jadwal Event',             'accent' => '#f59e0b', 'pillBg' => '#fef3c7', 'text' => '#78350f'],
             'other'        => ['title' => 'Lainnya',                          'accent' => '#4b5563', 'pillBg' => '#f3f4f6', 'text' => '#374151'],
         ];
@@ -267,7 +267,7 @@ class OrganizationApprovalIssueChecker
 
             $jenjang = $c['participant_jenjang_name'] ?? null;
             $jenjangLine = $jenjang
-                ? ("<div style='margin-top:6px;font-size:12px;color:#6b7280;'><b>Bentrok untuk:</b> " . e($jenjang) . "</div>")
+                ? ("<div style='margin-top:6px;font-size:12px;color:#6b7280;'><b>Jadwal beririsan untuk:</b> " . e($jenjang) . "</div>")
                 : "";
 
             if ($key === 'event') {

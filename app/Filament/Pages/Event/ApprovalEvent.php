@@ -279,7 +279,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             ->send();
                     }),
                 Action::make('eskalasi_ke_ed')
-                    ->label('Eskalasi ke Pelaksana Harian (ED)')
+                    ->label('Eskalasi ke Executive Director')
                     ->color('warning')
                     ->button()
                     ->icon('heroicon-o-arrow-up-circle')
@@ -293,7 +293,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
                         Notification::make()
                             ->title('Berhasil!')
-                            ->body('Proposal berhasil dieskalasikan ke Pelaksana Harian (ED).')
+                            ->body('Proposal berhasil dieskalasikan ke Executive Director.')
                             ->warning()
                             ->send();
                     }),
@@ -400,10 +400,10 @@ class ApprovalEvent extends Page implements HasActions, HasTable
 
                         if ($user->hasRole('PLH')) {
                             $status = StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR;
-                            $notifBody = 'Proposal direject oleh Pelaksana Harian (ED) dengan catatan (PIC & Kepala Unit dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Executive Director dengan catatan (PIC & Kepala Unit dinotifikasi).';
                         } elseif ($user->hasRole('YAYASAN')) {
                             $status = StatusApprovalProposal::DIREJECT_YAYASAN;
-                            $notifBody = 'Proposal direject oleh Yayasan dengan catatan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).';
+                            $notifBody = 'Proposal direject oleh Yayasan dengan catatan (PIC, Kepala Unit & Executive Director dinotifikasi).';
                         } else {
                             $notifBody = 'Proposal direject oleh Finance dengan catatan (PIC & Kepala Unit dinotifikasi).';
                         }

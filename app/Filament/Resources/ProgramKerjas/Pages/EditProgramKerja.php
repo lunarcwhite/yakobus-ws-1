@@ -133,7 +133,7 @@ class EditProgramKerja extends EditRecord
                             ');
                         }),
                     \Filament\Forms\Components\Select::make('conflict_page')
-                        ->label('Pilih Event Bentrok')
+                        ->label('Pilih Event Beririsan')
                         ->options($conflictOptions)
                         ->default(1)
                         ->selectablePlaceholder(false)

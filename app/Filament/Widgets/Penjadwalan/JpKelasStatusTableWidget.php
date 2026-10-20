@@ -102,7 +102,7 @@ class JpKelasStatusTableWidget extends TableWidget
                         fn($state, $record) =>
                         floatval($state) > app(JpCalculator::class)->hitungJpSupplyPerKelas($record->id) ? 'danger' : 'primary'
                     )
-                    ->tooltip('Total jam pelajaran (JP) yang dibutuhkan (termasuk penambahan JP akibat adanya bentrokan dengan acara/kegiatan lain).'),
+                    ->tooltip('Total jam pelajaran (JP) yang dibutuhkan (termasuk penambahan JP akibat adanya irisan jadwal dengan acara/kegiatan lain).'),
 
                 // Icon Column: Indikator peringatan bentrok jadwal minggu ini
                 // Tables\Columns\IconColumn::make('status_gangguan')

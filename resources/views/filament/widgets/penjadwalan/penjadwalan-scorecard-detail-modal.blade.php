@@ -356,7 +356,7 @@
                             @elseif($type === 'jp_demand')
                                 <th style="text-align: right;">Supply JP</th>
                                 <th style="text-align: right;">Demand JP</th>
-                                <th style="text-align: right;">Bentrok JP</th>
+                                <th style="text-align: right;">JP Beririsan</th>
                                 <th style="text-align: center;">Status</th>
                             @elseif($type === 'jp_balance')
                                 <th style="text-align: right;">Supply JP</th>
