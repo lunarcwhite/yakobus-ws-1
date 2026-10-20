@@ -5,9 +5,6 @@
     $tabs = $data['filter_tabs'] ?? [];
     $activeFilter = $data['active_filter'] ?? 'all';
     $items = $data['items'] ?? [];
-    $cntTotalItems = count($items);
-    $cntLpjDone = collect($items)->where('is_lpj_submitted', true)->count();
-    $cntLpjPending = collect($items)->where('is_lpj_submitted', false)->count();
 @endphp
 
 <div class="eval-modal-root" x-data="{ currentTab: '{{ $activeFilter }}', lpjFilter: 'all' }">
@@ -501,7 +498,6 @@
                         :class="{ 'active': lpjFilter === 'all' }"
                         x-on:click="lpjFilter = 'all'">
                     <span>Semua Data</span>
-                    <span class="eval-lpj-badge">{{ $cntTotalItems }}</span>
                 </button>
                 <button type="button"
                         class="eval-lpj-btn btn-submitted"
@@ -509,7 +505,6 @@
                         x-on:click="lpjFilter = 'submitted'">
                     <span class="status-dot dot-success"></span>
                     <span>Sudah Submit LPJ</span>
-                    <span class="eval-lpj-badge">{{ $cntLpjDone }}</span>
                 </button>
                 <button type="button"
                         class="eval-lpj-btn btn-unsubmitted"
@@ -517,7 +512,6 @@
                         x-on:click="lpjFilter = 'unsubmitted'">
                     <span class="status-dot dot-warning"></span>
                     <span>Belum Submit LPJ</span>
-                    <span class="eval-lpj-badge">{{ $cntLpjPending }}</span>
                 </button>
             </div>
         </div>
