@@ -98,3 +98,33 @@ test('tujuan event frekuensi marks linimasa completed when all attachments are u
     Carbon::setTestNow();
 });
 
+test('ViewPelaksanaan mount activates output_kunci relation tab when relation query is passed', function () {
+    $freq = new TanggalFrekuensiPelaksanaanProject();
+    $freq->id = 123;
+
+    request()->merge(['relation' => 'output_kunci']);
+
+    $page = Mockery::mock(\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPelaksanaan::class)->shouldAllowMockingProtectedMethods()->makePartial();
+    $page->shouldReceive('resolveRecord')->andReturn($freq);
+    $page->shouldReceive('authorizeAccess')->andReturnNull();
+
+    $page->mount(123);
+
+    expect($page->activeRelationManager)->toBe('output_kunci');
+});
+
+test('ViewPersiapan mount activates relation tab when relation query is passed', function () {
+    $freq = new TanggalFrekuensiPelaksanaanProject();
+    $freq->id = 123;
+
+    request()->merge(['relation' => 'panitia']);
+
+    $page = Mockery::mock(\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiapan::class)->shouldAllowMockingProtectedMethods()->makePartial();
+    $page->shouldReceive('resolveRecord')->andReturn($freq);
+    $page->shouldReceive('authorizeAccess')->andReturnNull();
+
+    $page->mount(123);
+
+    expect($page->activeRelationManager)->toBe('panitia');
+});
+

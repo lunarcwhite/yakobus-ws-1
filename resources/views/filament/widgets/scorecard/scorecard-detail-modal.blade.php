@@ -130,6 +130,35 @@
             border-color: var(--sc-primary-text);
         }
 
+        .sc-kpi-card-link {
+            color: inherit;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .sc-kpi-card-link:hover {
+            border-color: var(--sc-success-text);
+            box-shadow: 0 0 0 2px var(--sc-success-bg);
+            transform: translateY(-1px);
+        }
+
+        .sc-kpi-card-link:focus-visible {
+            outline: 2px solid var(--sc-primary-text);
+            outline-offset: 2px;
+        }
+
+        .sc-kpi-link-hint {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            margin-top: 2px;
+            color: var(--sc-primary-text);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.35px;
+            text-transform: uppercase;
+        }
+
         .sc-kpi-label {
             font-size: 11px;
             font-weight: 600;
@@ -207,6 +236,63 @@
             background-color: var(--sc-row-hover);
         }
 
+        .sc-row-clickable {
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .sc-row-clickable:hover td {
+            background-color: rgba(37, 99, 235, 0.06) !important;
+        }
+
+        .dark .sc-row-clickable:hover td {
+            background-color: rgba(96, 165, 250, 0.1) !important;
+        }
+
+        .sc-table-link {
+            color: var(--sc-primary-text);
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.15s ease, text-decoration 0.15s ease;
+        }
+
+        .sc-table-link:hover {
+            text-decoration: underline;
+        }
+
+        .sc-btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            background-color: var(--sc-primary-bg);
+            color: var(--sc-primary-text);
+            border: 1px solid var(--sc-primary-border);
+            text-decoration: none;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .sc-btn-action:hover {
+            background-color: var(--sc-primary-text);
+            color: #ffffff;
+        }
+
+        .dark .sc-btn-action {
+            background-color: rgba(37, 99, 235, 0.2);
+            color: #93c5fd;
+            border-color: rgba(96, 165, 250, 0.3);
+        }
+
+        .dark .sc-btn-action:hover {
+            background-color: #3b82f6;
+            color: #ffffff;
+            border-color: #3b82f6;
+        }
+
         /* Progress Bar */
         .sc-progress-bar-bg {
             width: 100%;
@@ -250,6 +336,8 @@
         .sc-footer-actions {
             display: flex;
             justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 8px;
             margin-top: 6px;
             padding-top: 12px;
             border-top: 1px solid var(--sc-border);
@@ -280,6 +368,18 @@
             height: 15px;
         }
 
+        .sc-cta-button-secondary {
+            background-color: var(--sc-success-bg);
+            color: var(--sc-success-text);
+            border: 1px solid var(--sc-success-border);
+            box-shadow: none;
+        }
+
+        .sc-cta-button-secondary:hover {
+            background-color: var(--sc-success-text);
+            color: #ffffff;
+        }
+
         .sc-mono {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
             font-size: 12px;
@@ -287,12 +387,15 @@
     </style>
 
     @php
+        $key = $key ?? ($data['key'] ?? '');
         $subtitle = $data['subtitle'] ?? '';
         $badge = $data['badge'] ?? '';
         $badgeColor = $data['badge_color'] ?? 'primary';
         $summary = $data['summary'] ?? [];
         $ctaUrl = $data['cta_url'] ?? null;
         $ctaLabel = $data['cta_label'] ?? 'Buka Halaman Terkait';
+        $secondaryCtaUrl = $data['secondary_cta_url'] ?? null;
+        $secondaryCtaLabel = $data['secondary_cta_label'] ?? 'Buka Rekap Honor';
     @endphp
 
     <!-- Subtitle & Badge Header -->
@@ -309,12 +412,26 @@
     @if(!empty($summary))
         <div class="sc-summary-grid">
             @foreach($summary as $stat)
-                <div class="sc-kpi-card">
-                    <span class="sc-kpi-label">{{ $stat['label'] }}</span>
-                    <span class="sc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
-                        {{ $stat['value'] }}
-                    </span>
-                </div>
+                @php $statUrl = $stat['url'] ?? null; @endphp
+                @if($statUrl)
+                    <a href="{{ $statUrl }}" target="_blank" rel="noopener" class="sc-kpi-card sc-kpi-card-link"
+                        title="{{ $stat['link_label'] ?? 'Buka halaman terkait' }}">
+                        <span class="sc-kpi-label">{{ $stat['label'] }}</span>
+                        <span class="sc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
+                            {{ $stat['value'] }}
+                        </span>
+                        <span class="sc-kpi-link-hint">
+                            {{ $stat['link_label'] ?? 'Buka halaman terkait' }} ↗
+                        </span>
+                    </a>
+                @else
+                    <div class="sc-kpi-card">
+                        <span class="sc-kpi-label">{{ $stat['label'] }}</span>
+                        <span class="sc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
+                            {{ $stat['value'] }}
+                        </span>
+                    </div>
+                @endif
             @endforeach
         </div>
     @endif
@@ -353,13 +470,35 @@
                                 <th>PIC</th>
                                 <th>Status</th>
                                 <th>Tanggal Dibuat</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['items'] as $item)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
+                                <tr class="{{ !empty($item['url']) ? 'sc-row-clickable' : '' }}"
+                                    @if(!empty($item['url']))
+                                        x-on:click="window.open('{{ $item['url'] }}', '_blank')"
+                                        title="Buka detail program kerja"
+                                    @endif
+                                >
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['nama'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['nama'] }}
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['unit'] }}
+                                        @endif
+                                    </td>
                                     <td>{{ $item['pic'] }}</td>
                                     <td>
                                         <span class="sc-badge sc-badge-{{ $item['status_color'] }}">
@@ -367,6 +506,16 @@
                                         </span>
                                     </td>
                                     <td class="sc-mono" style="color: var(--sc-text-muted);">{{ $item['created_at'] }}</td>
+                                    <td style="text-align: center;" x-on:click.stop>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka di tab baru">
+                                                <span>Buka</span>
+                                                <span>↗</span>
+                                            </a>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -390,13 +539,35 @@
                                 <th>Jadwal Kegiatan</th>
                                 <th>Total Anggaran</th>
                                 <th>Tanggal Diajukan</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['items'] as $item)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
+                                <tr class="{{ !empty($item['url']) ? 'sc-row-clickable' : '' }}"
+                                    @if(!empty($item['url']))
+                                        x-on:click="window.open('{{ $item['url'] }}', '_blank')"
+                                        title="Buka antrean approval"
+                                    @endif
+                                >
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['nama'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['nama'] }}
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['unit'] }}
+                                        @endif
+                                    </td>
                                     <td>{{ $item['pic'] }}</td>
                                     <td style="font-size: 12px; color: var(--sc-text-muted);">
                                         {{ $item['jadwal_kegiatan'] ?? '-' }}
@@ -405,6 +576,16 @@
                                         {{ $item['total_anggaran'] }}
                                     </td>
                                     <td class="sc-mono" style="color: var(--sc-text-muted);">{{ $item['tanggal'] }}</td>
+                                    <td style="text-align: center;" x-on:click.stop>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka review di tab baru">
+                                                <span>Buka</span>
+                                                <span>↗</span>
+                                            </a>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -474,19 +655,47 @@
                                 <th>Frekuensi</th>
                                 <th>Jadwal Pelaksanaan</th>
                                 <th>Status Perencanaan</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['items'] as $ev)
-                                <tr>
+                                <tr class="{{ !empty($ev['url']) ? 'sc-row-clickable' : '' }}"
+                                    @if(!empty($ev['url']))
+                                        x-on:click="window.open('{{ $ev['url'] }}', '_blank')"
+                                        title="Buka detail kegiatan"
+                                    @endif
+                                >
                                     <td style="font-weight: 600;">
-                                        <div>{{ $ev['nama'] }}</div>
+                                        @if(!empty($ev['url']))
+                                            <a href="{{ $ev['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $ev['nama'] }}
+                                            </a>
+                                        @else
+                                            {{ $ev['nama'] }}
+                                        @endif
                                         @if(!empty($ev['sub_kegiatan']))
                                             <div style="font-size: 11px; font-weight: 400; color: var(--sc-text-muted);">{{ $ev['sub_kegiatan'] }}</div>
                                         @endif
                                     </td>
-                                    <td>{{ $ev['proker'] }}</td>
-                                    <td>{{ $ev['unit'] }}</td>
+                                    <td>
+                                        @if(!empty($ev['proker_url']))
+                                            <a href="{{ $ev['proker_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $ev['proker'] }}
+                                            </a>
+                                        @else
+                                            {{ $ev['proker'] }}
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(!empty($ev['unit_url']))
+                                            <a href="{{ $ev['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $ev['unit'] }}
+                                            </a>
+                                        @else
+                                            {{ $ev['unit'] }}
+                                        @endif
+                                    </td>
                                     <td style="font-size: 12px; color: var(--sc-text-muted);">{{ $ev['pic'] ?? '-' }}</td>
                                     <td>
                                         <span class="sc-badge sc-badge-gray" style="font-size: 11px; padding: 2px 8px;">
@@ -502,6 +711,16 @@
                                         <span class="sc-badge sc-badge-{{ $ev['status_color'] }}">
                                             {{ $ev['status_label'] }}
                                         </span>
+                                    </td>
+                                    <td style="text-align: center;" x-on:click.stop>
+                                        @if(!empty($ev['url']))
+                                            <a href="{{ $ev['url'] }}" target="_blank" class="sc-btn-action" title="Buka kegiatan di tab baru">
+                                                <span>Buka</span>
+                                                <span>↗</span>
+                                            </a>
+                                        @else
+                                            -
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -581,13 +800,35 @@
                                 <th>Unit</th>
                                 <th>Jumlah Indikator</th>
                                 <th style="width: 30%;">% Capaian Outcome</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['items'] as $proker)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $proker['nama'] }}</td>
-                                    <td>{{ $proker['unit'] }}</td>
+                                <tr class="{{ !empty($proker['url']) ? 'sc-row-clickable' : '' }}"
+                                    @if(!empty($proker['url']))
+                                        x-on:click="window.open('{{ $proker['url'] }}', '_blank')"
+                                        title="Buka program kerja"
+                                    @endif
+                                >
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($proker['url']))
+                                            <a href="{{ $proker['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $proker['nama'] }}
+                                            </a>
+                                        @else
+                                            {{ $proker['nama'] }}
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(!empty($proker['unit_url']))
+                                            <a href="{{ $proker['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $proker['unit'] }}
+                                            </a>
+                                        @else
+                                            {{ $proker['unit'] }}
+                                        @endif
+                                    </td>
                                     <td class="sc-mono" style="text-align: center;">{{ $proker['indikator_count'] }}</td>
                                     <td>
                                         <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin-bottom: 2px;">
@@ -596,6 +837,16 @@
                                         <div class="sc-progress-bar-bg">
                                             <div class="sc-progress-bar-fill fill-{{ $proker['color'] }}" style="width: {{ min(100, $proker['pct']) }}%;"></div>
                                         </div>
+                                    </td>
+                                    <td style="text-align: center;" x-on:click.stop>
+                                        @if(!empty($proker['url']))
+                                            <a href="{{ $proker['url'] }}" target="_blank" class="sc-btn-action" title="Buka program kerja di tab baru">
+                                                <span>Buka</span>
+                                                <span>↗</span>
+                                            </a>
+                                        @else
+                                            -
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -625,14 +876,44 @@
                                 <th>Jadwal Pelaksanaan</th>
                                 <th>Nominal Dicairkan</th>
                                 <th>Tanggal Pengajuan</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['pencairan'] as $item)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
-                                    <td>{{ $item['proker'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
+                                <tr class="{{ !empty($item['url']) ? 'sc-row-clickable' : '' }}"
+                                    @if(!empty($item['url']))
+                                        x-on:click="window.open('{{ $item['url'] }}', '_blank')"
+                                        title="Buka pengajuan pencairan"
+                                    @endif
+                                >
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['nama'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['nama'] }}
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['proker_url']))
+                                            <a href="{{ $item['proker_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['proker'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['proker'] }}
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['unit'] }}
+                                        @endif
+                                    </td>
                                     <td>
                                         <span class="sc-badge sc-badge-gray" style="font-size: 11px; padding: 2px 8px;">
                                             {{ $item['frekuensi'] ?? '-' }}
@@ -645,6 +926,16 @@
                                     </td>
                                     <td class="sc-mono" style="font-weight: 700; color: var(--sc-primary-text);">{{ $item['nominal'] }}</td>
                                     <td class="sc-mono" style="color: var(--sc-text-muted);">{{ $item['tanggal'] }}</td>
+                                    <td style="text-align: center;" x-on:click.stop>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka pengajuan pencairan">
+                                                <span>Buka</span>
+                                                <span>↗</span>
+                                            </a>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -665,16 +956,48 @@
                                 <th>Unit</th>
                                 <th>Bulan</th>
                                 <th>Total Honor</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['honor'] as $item)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $item['nama'] }}</td>
+                                <tr class="{{ !empty($item['url']) ? 'sc-row-clickable' : '' }}"
+                                    @if(!empty($item['url']))
+                                        x-on:click="window.open('{{ $item['url'] }}', '_blank')"
+                                        title="Buka pengajuan honor"
+                                    @endif
+                                >
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['nama'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['nama'] }}
+                                        @endif
+                                    </td>
                                     <td>{{ $item['proker'] }}</td>
-                                    <td>{{ $item['unit'] }}</td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            {{ $item['unit'] }}
+                                        @endif
+                                    </td>
                                     <td>{{ $item['bulan'] }}</td>
                                     <td class="sc-mono" style="font-weight: 700; color: var(--sc-warning-text);">{{ $item['nominal'] }}</td>
+                                    <td style="text-align: center;" x-on:click.stop>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka pengajuan honor">
+                                                <span>Buka</span>
+                                                <span>↗</span>
+                                            </a>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -691,14 +1014,24 @@
     @endif
 
     <!-- Footer Action -->
-    @if($ctaUrl)
+    @if($ctaUrl || $secondaryCtaUrl)
         <div class="sc-footer-actions">
-            <a href="{{ $ctaUrl }}" target="_blank" class="sc-cta-button">
-                <span>{{ $ctaLabel }}</span>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                </svg>
-            </a>
+            @if($secondaryCtaUrl)
+                <a href="{{ $secondaryCtaUrl }}" target="_blank" rel="noopener" class="sc-cta-button sc-cta-button-secondary">
+                    <span>{{ $secondaryCtaLabel }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                    </svg>
+                </a>
+            @endif
+            @if($ctaUrl)
+                <a href="{{ $ctaUrl }}" target="_blank" rel="noopener" class="sc-cta-button">
+                    <span>{{ $ctaLabel }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                    </svg>
+                </a>
+            @endif
         </div>
     @endif
 </div>

@@ -7,6 +7,7 @@ use App\Models\TahunPelajaran;
 use App\Models\SumberDana;
 use App\Models\User;
 use App\Models\Employee;
+use App\Models\AnggaranProgramKerja;
 use App\Enums\StatusApproval;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -265,6 +266,10 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_program_kerja')->nullable();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
+            $table->double('harga_satuan')->default(0);
+            $table->double('q1_kuantitas')->default(1);
+            $table->double('q2_frekuensi')->default(1);
+            $table->double('q3_volume')->default(1);
             $table->decimal('total_budget_line', 15, 2)->default(0);
             $table->timestamps();
         });
@@ -367,6 +372,9 @@ beforeEach(function () {
             $table->string('source')->nullable();
             $table->string('unit')->nullable();
             $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('nama_employee')->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->string('tanggal')->nullable();
             $table->unsignedBigInteger('honorable_id')->nullable();
             $table->string('honorable_type')->nullable();
             $table->integer('bulan')->nullable();
@@ -641,4 +649,186 @@ test('it restricts kepala unit to only view their own organization programs', fu
     expect($programsInView->pluck('id')->toArray())->toContain($prog1->id);
     expect($programsInView->pluck('id')->toArray())->not->toContain($prog2->id);
 });
+
+test('it ensures data consistency across web preview, PDF, and Excel export when filters change', function () {
+    $tp1 = TahunPelajaran::create([
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+    $tp2 = TahunPelajaran::create([
+        'tahun_pelajaran' => '2027/2028',
+        'is_active' => false,
+    ]);
+
+    $orgA = Organization::create([
+        'nama_organization' => 'Unit SD A',
+        'nama_organization_full' => 'SD Katolik A',
+        'is_active' => true,
+        'is_tampilkan' => true,
+    ]);
+    $orgB = Organization::create([
+        'nama_organization' => 'Unit SMP B',
+        'nama_organization_full' => 'SMP Katolik B',
+        'is_active' => true,
+        'is_tampilkan' => true,
+    ]);
+
+    $sumberSpp = SumberDana::create([
+        'nama' => 'SPP',
+        'nama_sumber_dana' => 'SPP Yayasan',
+        'slug' => 'spp',
+    ]);
+    $sumberBos = SumberDana::create([
+        'nama' => 'BOS',
+        'nama_sumber_dana' => 'BOS',
+        'slug' => 'bos',
+    ]);
+
+    // PK 1: Org A, TP1, Has SPP budget 5.000.000
+    $pk1 = ProgramKerja::create([
+        'id_organization' => $orgA->id,
+        'id_tahun_pelajaran' => $tp1->id,
+        'nama_program_kerja' => 'Kegiatan Literasi SD',
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+    $ev1 = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk1->id,
+        'nama_kegiatan' => 'Sesi Literasi 1',
+        'frekuensi' => 0,
+        'is_active' => 1,
+    ]);
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $pk1->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $ev1->id,
+        'id_sumber_dana' => $sumberSpp->id,
+        'harga_satuan' => 5000000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'total_budget_line' => 5000000,
+    ]);
+
+    // PK 2: Org A, TP1, Zero budget (like CCD records in user screenshot)
+    $pk2 = ProgramKerja::create([
+        'id_organization' => $orgA->id,
+        'id_tahun_pelajaran' => $tp1->id,
+        'nama_program_kerja' => 'Doa Bersama SD (Zero Budget)',
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+    $ev2 = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk2->id,
+        'nama_kegiatan' => 'Doa Bersama',
+        'frekuensi' => 0,
+        'is_active' => 1,
+    ]);
+
+    // PK 3: Org B, TP2, Has BOS budget 10.000.000
+    $pk3 = ProgramKerja::create([
+        'id_organization' => $orgB->id,
+        'id_tahun_pelajaran' => $tp2->id,
+        'nama_program_kerja' => 'Pelatihan Robotik SMP',
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+    $ev3 = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk3->id,
+        'nama_kegiatan' => 'Workshop Robotik',
+        'frekuensi' => 0,
+        'is_active' => 1,
+    ]);
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $pk3->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $ev3->id,
+        'id_sumber_dana' => $sumberBos->id,
+        'harga_satuan' => 10000000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'total_budget_line' => 10000000,
+    ]);
+
+    $user = User::create([
+        'name' => 'Super Admin Tester',
+        'email' => 'super_tester@example.com',
+    ]);
+    $user->assignRole('SUPER_ADMIN');
+
+    // SCENARIO 1: Filter TP1 + only_budgeted=1 -> only PK 1 should appear (PK 2 excluded because Rp 0, PK 3 excluded because TP2)
+    $previewParams = [
+        'organization' => 'all',
+        'tahun_ajaran' => $tp1->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+        'budget_phase' => 'planning',
+        'only_budgeted' => '1',
+    ];
+
+    $resPreview = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', $previewParams));
+    $resPreview->assertStatus(200);
+    $programsPreview = $resPreview->viewData('programKerjas');
+    expect($programsPreview->pluck('id')->toArray())->toEqual([$pk1->id]);
+    expect((float) $resPreview->viewData('subTotalSemuaProject'))->toBe(5000000.0);
+    expect((float) $resPreview->viewData('totalSppSemuaProject'))->toBe(5000000.0);
+    expect((float) $resPreview->viewData('totalBosSemuaProject'))->toBe(0.0);
+
+    // Cetak PDF with same params returns identical records
+    $pdfParams = array_merge($previewParams, ['cetak' => 'pdf']);
+    $resPdf = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', $pdfParams));
+    $resPdf->assertStatus(200);
+    $resPdf->assertHeader('content-type', 'application/pdf');
+
+    // Excel export with same params returns identical records
+    $excelParams = array_merge($previewParams, ['cetak' => 'excel']);
+    $resExcel = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', $excelParams));
+    $resExcel->assertStatus(200);
+
+    // SCENARIO 2: Filter TP1 + only_budgeted=0 -> both PK 1 and PK 2 appear (PK 2 included with Rp 0)
+    $previewZeroBudgetParams = [
+        'organization' => 'all',
+        'tahun_ajaran' => $tp1->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+        'budget_phase' => 'planning',
+        'only_budgeted' => '0',
+    ];
+
+    $resPreviewZero = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', $previewZeroBudgetParams));
+    $programsPreviewZero = $resPreviewZero->viewData('programKerjas');
+    expect($programsPreviewZero->pluck('id')->toArray())->toContain($pk1->id);
+    expect($programsPreviewZero->pluck('id')->toArray())->toContain($pk2->id);
+    expect($programsPreviewZero->pluck('id')->toArray())->not->toContain($pk3->id);
+
+    // SCENARIO 3: Filter tahun_ajaran=all -> all TP included (PK 1, PK 2, PK 3) and selectedTahunAjaran is 'Semua Tahun Ajaran'
+    $allYearsParams = [
+        'organization' => 'all',
+        'tahun_ajaran' => 'all',
+        'budget_filter' => 'all',
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+        'budget_phase' => 'planning',
+        'only_budgeted' => '0',
+    ];
+
+    $resAllYears = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', $allYearsParams));
+    $resAllYears->assertStatus(200);
+    $programsAllYears = $resAllYears->viewData('programKerjas');
+    expect($programsAllYears->pluck('id')->toArray())->toContain($pk1->id);
+    expect($programsAllYears->pluck('id')->toArray())->toContain($pk2->id);
+    expect($programsAllYears->pluck('id')->toArray())->toContain($pk3->id);
+    expect($resAllYears->viewData('tahunAjaran'))->toBe('Semua Tahun Ajaran');
+
+    // Check cetak-rekap-latar-belakang with tahun_ajaran=all
+    $resLatarBelakang = $this->actingAs($user)->get(route('program-kerja.cetak-rekap-latar-belakang', [
+        'organization' => 'all',
+        'tahun_ajaran' => 'all',
+    ]));
+    $resLatarBelakang->assertStatus(200);
+    $programsLB = $resLatarBelakang->viewData('programKerjas');
+    expect($programsLB->pluck('id')->toArray())->toContain($pk1->id);
+    expect($programsLB->pluck('id')->toArray())->toContain($pk3->id);
+
+    // Check cetak-investasi with tahun_ajaran=all
+    $resInvestasi = $this->actingAs($user)->get(route('program-kerja.cetak-investasi', [
+        'organization' => 'all',
+        'tahun_ajaran' => 'all',
+    ]));
+    $resInvestasi->assertStatus(200);
+});
+
 

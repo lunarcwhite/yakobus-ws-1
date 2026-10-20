@@ -9,12 +9,12 @@ Dokumen ini merupakan panduan terpadu mengenai seluruh berkas koleksi API (*API 
 
 | Nama Berkas | Format | Target Klien / Modul | Deskripsi Singkat |
 |---|---|---|---|
-| [`openapi_ws1.yml`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/openapi_ws1.yml) | **OpenAPI 3.0.3 (YAML)** | Core WS-1 / Scalar UI | Spesifikasi resmi seluruh endpoint WS-1: Webhook WS-4, Webhook WS-2, Honor, Project, Anggaran, SSO, Penjadwalan, dan Status Warna Kegiatan. |
-| [`public_api_collection.json`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/public_api_collection.json) | **Postman Collection v2.1** | Frontend / Guest / Dashboard | Koleksi endpoint publik (tanpa login) untuk membaca master data (Status Warna, Kategori, Hari Libur, Hari Pondasi, Unit, Kelas, Status Approvals) dan jadwal aktivitas kalender. |
-| [`ws_1ekskur_honor_api.json`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/ws_1ekskur_honor_api.json) | **Postman Collection v2.1** | Finance & Integrasi WS-2 | Endpoint konsumsi data honor pelatih, verifikasi presensi, master tarif fee & transport, dan rekapitulasi gaji bulanan. |
-| [`ws2_ekskur_binpres.yml`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/ws2_ekskur_binpres.yml) | **OpenAPI 3.0 / Bruno (YAML)** | Integrasi WS-2 (Ekskul & Binpres) | Spesifikasi webhook sinkronisasi dua arah untuk kegiatan Ekstrakurikuler dan Bina Prestasi (Akademik & Non-Akademik). |
-| [`HR Yakobus.postman_collection.json`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/HR%20Yakobus.postman_collection.json) | **Postman Collection v2.1** | Integrasi WS-4 (HR & Kepegawaian) | Koleksi endpoint untuk pengujian data pegawai, multi-unit cabang, penugasan MPP, dan wali kelas dari sistem HR. |
-| [`Yakobus Kurikulum API.yml`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/Yakobus%20Kurikulum%20API.yml) | **OpenAPI 3.0 (YAML)** | Kurikulum & Akademik | Spesifikasi teknis perhitungan Jam Pelajaran (JP), Jam Istirahat, dan Penjadwalan Efektif Kelas. |
+| [`openapi_ws1.yml`](openapi_ws1.yml) | **OpenAPI 3.0.3 (YAML)** | Core WS-1 / Scalar UI | Spesifikasi resmi seluruh endpoint WS-1: Webhook WS-4, Webhook WS-2, Honor, Project, Anggaran, SSO, Penjadwalan, dan Status Warna Kegiatan. |
+| [`public_api_collection.json`](public_api_collection.json) | **Postman Collection v2.1** | Frontend / Guest / Dashboard | Koleksi endpoint publik (tanpa login) untuk membaca master data (Status Warna, Kategori, Hari Libur, Hari Pondasi, Unit, Kelas, Status Approvals) dan jadwal aktivitas kalender. |
+| [`ws_1ekskur_honor_api.json`](ws_1ekskur_honor_api.json) | **Postman Collection v2.1** | Finance & Integrasi WS-2 | Endpoint konsumsi data honor pelatih, verifikasi presensi, master tarif fee & transport, dan rekapitulasi gaji bulanan. |
+| [`ws2_ekskur_binpres.yml`](ws2_ekskur_binpres.yml) | **OpenAPI 3.0 / Bruno (YAML)** | Integrasi WS-2 (Ekskul & Binpres) | Spesifikasi webhook sinkronisasi dua arah untuk kegiatan Ekstrakurikuler dan Bina Prestasi (Akademik & Non-Akademik). |
+| [`HR Yakobus.postman_collection.json`](HR%20Yakobus.postman_collection.json) | **Postman Collection v2.1** | Integrasi WS-4 (HR & Kepegawaian) | Koleksi endpoint untuk pengujian data pegawai, multi-unit cabang, penugasan MPP, dan wali kelas dari sistem HR. |
+| [`Yakobus Kurikulum API.yml`](Yakobus%20Kurikulum%20API.yml) | **OpenAPI 3.0 (YAML)** | Kurikulum & Akademik | Spesifikasi teknis perhitungan Jam Pelajaran (JP), Jam Istirahat, dan Penjadwalan Efektif Kelas. |
 
 ---
 
@@ -35,14 +35,14 @@ Dokumen ini merupakan panduan terpadu mengenai seluruh berkas koleksi API (*API 
 | `ws4_client_secret` | `your-ws4-client-secret` | Client Secret Webhook WS-4 |
 
 ### B. Dokumentasi Interaktif Scalar (Tanpa Perlu Import)
-Aplikasi WS-1 telah dilengkapi dengan antarmuka dokumentasi web interaktif berbasis **Scalar** yang langsung membaca berkas [`openapi_ws1.yml`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/openapi_ws1.yml):
+Aplikasi WS-1 telah dilengkapi dengan antarmuka dokumentasi web interaktif berbasis **Scalar** yang langsung membaca berkas [`openapi_ws1.yml`](openapi_ws1.yml):
 - Buka browser dan arahkan ke: `http://localhost:8000/docs/api`
 - Seluruh endpoint, skema data, contoh curl, dan fitur *Try It Out* dapat langsung digunakan secara visual.
 
 ### C. Pengujian via Bruno
 1. Buka aplikasi **Bruno**.
 2. Pilih **Open Collection** atau **Import Collection** ➔ pilih format **OpenAPI V3**.
-3. Pilih berkas [`openapi_ws1.yml`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/openapi_ws1.yml) atau [`ws2_ekskur_binpres.yml`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/ws2_ekskur_binpres.yml).
+3. Pilih berkas [`openapi_ws1.yml`](openapi_ws1.yml) atau [`ws2_ekskur_binpres.yml`](ws2_ekskur_binpres.yml).
 
 ---
 

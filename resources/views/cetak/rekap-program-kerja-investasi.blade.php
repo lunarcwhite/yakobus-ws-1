@@ -349,11 +349,7 @@
         <div class="preview-section">
             <div class="preview-header">
                 <div class="preview-title">Preview Data</div>
-                @if (Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']))
                 <div class="data-count">{{ $programKerjas->count() }} Data</div>
-                @else
-                <div class="data-count">{{ $programKerjas->where('id_organization', Auth::user()->id_organization)->count() }} Data</div>
-                @endif
             </div>
 
             <div class="table-container">
@@ -378,12 +374,7 @@
                         $totalBos = 0;
                         $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
                         $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id');
-
-                        $filteredPrograms = Auth::user()->hasRole(['PLH', 'SUPER_ADMIN'])
-                        ? $programKerjas
-                        : $programKerjas->where('id_organization', Auth::user()->id_organization);
-
-                        $no = 1;
+                        $filteredPrograms = $programKerjas;
                         @endphp
 
                         @forelse($filteredPrograms as $index => $programKerja)
@@ -391,7 +382,7 @@
                         $viewUrl = \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $programKerja->id]);
                         @endphp
                         <tr class="main-row clickable-row" @if($programKerja->anggaranProgramKerja->isNotEmpty()) style="border-bottom: none; cursor: pointer;" @else style="cursor: pointer;" @endif onclick="window.location.href='{{ $viewUrl }}'">
-                            <td class="text-center">{{ Auth::user()->hasRole(['PLH', 'SUPER_ADMIN']) ? ($index + 1) : $no++ }}</td>
+                            <td class="text-center">{{ $index + 1 }}</td>
                             <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                             <td>
                                 <a href="{{ $viewUrl }}" style="color: #667eea; text-decoration: none; font-weight: 600;" onclick="event.stopPropagation();"><strong>{{ $programKerja->nama_program_kerja }}</strong></a>
@@ -472,9 +463,9 @@
                         @endforelse
 
                         @php
-                        $displayUnit = Auth::user()->hasRole(['PLH', 'SUPER_ADMIN'])
-                        ? 'semua unit/division'
-                        : (Auth::user()->organization->nama_organization ?? 'Unit Tidak Diketahui');
+                        $displayUnit = ($filterOrganization !== 'all' && $organizations->firstWhere('id', $filterOrganization))
+                            ? $organizations->firstWhere('id', $filterOrganization)->nama_organization
+                            : 'semua unit/divisi';
                         @endphp
                         <tr>
                             <td colspan="3" class="text-right"><strong>TOTAL</strong></td>
@@ -496,44 +487,30 @@
 
     <script>
         function resetForm() {
-            document.getElementById('organization').value = 'all';
-            document.getElementById('status_approval').value = 'all';
-            document.getElementById('budget_phase').value = 'all';
-            document.getElementById('filterForm').submit();
+            window.location.href = "{{ route('program-kerja.cetak-investasi') }}";
+        }
+
+        function getExportUrl(format) {
+            const form = document.getElementById('filterForm');
+            const url = new URL(form.action);
+            const formData = new FormData(form);
+
+            for (const [key, value] of formData.entries()) {
+                if (value !== '') {
+                    url.searchParams.set(key, value);
+                }
+            }
+
+            url.searchParams.set('cetak', format);
+            return url.toString();
         }
 
         function cetakPDF() {
-            const form = document.getElementById('filterForm');
-            const organization = document.getElementById('organization').value;
-            const statusApproval = document.getElementById('status_approval').value;
-            const budgetPhase = document.getElementById('budget_phase').value;
-
-            // Buat URL dengan parameter cetak=pdf
-            const url = new URL(form.action);
-            url.searchParams.set('organization', organization);
-            url.searchParams.set('status_approval', statusApproval);
-            url.searchParams.set('budget_phase', budgetPhase);
-            url.searchParams.set('cetak', 'pdf');
-
-            // Buka di tab baru
-            window.open(url.toString(), '_blank');
+            window.open(getExportUrl('pdf'), '_blank');
         }
 
         function exportExcel() {
-            const form = document.getElementById('filterForm');
-            const organization = document.getElementById('organization').value;
-            const statusApproval = document.getElementById('status_approval').value;
-            const budgetPhase = document.getElementById('budget_phase').value;
-
-            // Buat URL dengan parameter cetak=excel
-            const url = new URL(form.action);
-            url.searchParams.set('organization', organization);
-            url.searchParams.set('status_approval', statusApproval);
-            url.searchParams.set('budget_phase', budgetPhase);
-            url.searchParams.set('cetak', 'excel');
-
-            // Buka di tab baru / trigger download
-            window.open(url.toString(), '_blank');
+            window.open(getExportUrl('excel'), '_blank');
         }
     </script>
 </body>

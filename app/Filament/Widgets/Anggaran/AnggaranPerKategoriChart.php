@@ -59,7 +59,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
     protected function getHeading(): string
     {
-        $orgId = $this->filters['organization_id'] ?? null;
+        $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
@@ -87,7 +87,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
     protected function getSubheading(): ?string
     {
-        $orgId = $this->filters['organization_id'] ?? null;
+        $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
 
         if (blank($orgId)) {
             return "Distribusi budget category seluruh unit/division";
@@ -99,7 +99,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
     protected function getOptions(): array
     {
-        $orgId = $this->filters['organization_id'] ?? null;
+        $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);

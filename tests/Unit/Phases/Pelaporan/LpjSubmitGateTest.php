@@ -77,6 +77,11 @@ test('canSubmitLpj returns false when output kunci linimasa task is incomplete',
     expect($details['can_submit'])->toBeFalse()
         ->and($freq->canSubmitLpj())->toBeFalse()
         ->and($freq->getLpjSubmitBlockReasonSummary())->toContain('Kegiatan linimasa "Update Output Kunci" belum aktual selesai');
+
+    $outputReason = collect($details['reasons'])->firstWhere('key', 'output_kunci');
+    expect($outputReason)->not->toBeNull()
+        ->and($outputReason['action_url'])->toContain('pelaksanaan?relation=output_kunci')
+        ->and($outputReason['action_url'])->not->toContain('?tab=Output+Kunci');
 });
 
 test('canSubmitLpj returns true and null block summary when all conditions are fulfilled', function () {

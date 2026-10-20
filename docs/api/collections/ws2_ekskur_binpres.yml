@@ -2100,7 +2100,7 @@ items:
             data: |-
               {
                 "email": "admin@mail.com",
-                "password": "12345678"
+                "password": "********"
               }
           auth: inherit
         settings:

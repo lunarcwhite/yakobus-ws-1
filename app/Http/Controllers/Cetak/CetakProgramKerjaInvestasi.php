@@ -38,7 +38,9 @@ class CetakProgramKerjaInvestasi extends Controller
         $filterBudgetPhase = $request->input('budget_phase', 'all');
 
         // HANYA ambil Program Kerja yang memiliki ProgramKerjaInvestasi
-        $query = ProgramKerja::has('programKerjaInvestasi')->with([
+        $query = ProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+            ->has('programKerjaInvestasi')
+            ->with([
             'organization',
             'aktor.employee',
             'aktor.darci',
@@ -122,10 +124,6 @@ class CetakProgramKerjaInvestasi extends Controller
             $tahunPelajaranObj = TahunPelajaran::find($filterTahunAjaran);
             if ($tahunPelajaranObj) {
                 $selectedTahunAjaran = $tahunPelajaranObj->tahun_pelajaran ?? '2026/2027';
-            }
-        } else {
-            if ($latestTahunPelajaran) {
-                $selectedTahunAjaran = $latestTahunPelajaran->tahun_pelajaran;
             }
         }
 

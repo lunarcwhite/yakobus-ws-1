@@ -7,15 +7,19 @@ use App\Models\KegiatanOutputKunci;
 use App\Models\LinimasaProgramKerja;
 use App\Models\Organization;
 use App\Models\Outcome;
+use App\Models\OutputKunciFrekuensiKegiatan;
 use App\Models\OutputOutcome;
 use App\Models\ProgramKerja;
 use App\Models\QuartalDate;
+use App\Models\RincianPesertaEventFrekuensi;
+use App\Models\SasaranPesertaEventFrekuensi;
 use App\Models\TahunPelajaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Evaluasi\EvaluasiKuartalHelper;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -168,6 +172,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->date('tanggal_mulai')->nullable();
             $table->date('tanggal_selesai')->nullable();
+            $table->dateTime('pelaksanaan_submitted_at')->nullable();
             $table->dateTime('lpj_submitted_at')->nullable();
             $table->timestamps();
         });
@@ -233,6 +238,39 @@ beforeEach(function () {
             $table->nullableMorphs('subject', 'subject');
             $table->string('event')->nullable();
             $table->json('properties')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('output_kunci_frekuensi_kegiatans')) {
+        Schema::create('output_kunci_frekuensi_kegiatans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->unsignedBigInteger('id_output_outcome')->nullable();
+            $table->string('target')->nullable();
+            $table->text('output_kunci')->nullable();
+            $table->string('attachment')->nullable();
+            $table->text('aktual')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rincian_peserta_event_frekuensis')) {
+        Schema::create('rincian_peserta_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->string('nama_peserta')->nullable();
+            $table->boolean('kehadiran')->default(false);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('sasaran_peserta_event_frekuensis')) {
+        Schema::create('sasaran_peserta_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_event_frekuensi')->nullable();
+            $table->integer('jumlah_peserta')->default(0);
+            $table->integer('realisasi_peserta')->nullable();
             $table->timestamps();
         });
     }
@@ -548,5 +586,247 @@ it('tracks unsubmitted budgeted events and zero-budget events accurately in prop
     $itemZero = collect($budgetDrill['items'])->firstWhere('nama_kegiatan', 'Event Rutin Non Biaya');
     expect($itemZero['type'])->toBe('zero_budget');
     expect($itemZero['status_label'])->toContain('Non-Anggaran');
+});
+
+it('supports multi-select unit filtering across summary, rekap, drilldown, and excel', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org1 = Organization::create(['nama_organization' => 'Unit TK', 'is_active' => true, 'is_tampilkan' => true]);
+    $org2 = Organization::create(['nama_organization' => 'Unit SD', 'is_active' => true, 'is_tampilkan' => true]);
+    $org3 = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+
+    $proker1 = ProgramKerja::create(['nama_program_kerja' => 'Proker TK', 'id_organization' => $org1->id, 'id_tahun_pelajaran' => $tp->id]);
+    $proker2 = ProgramKerja::create(['nama_program_kerja' => 'Proker SD', 'id_organization' => $org2->id, 'id_tahun_pelajaran' => $tp->id]);
+    $proker3 = ProgramKerja::create(['nama_program_kerja' => 'Proker SMA', 'id_organization' => $org3->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event TK',
+        'id_program_kerja' => $proker1->id,
+        'tanggal_mulai_kegiatan' => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-02',
+    ]);
+    TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event SD',
+        'id_program_kerja' => $proker2->id,
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-11',
+    ]);
+    TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event SMA',
+        'id_program_kerja' => $proker3->id,
+        'tanggal_mulai_kegiatan' => '2026-08-20',
+        'tanggal_selesai_kegiatan' => '2026-08-21',
+    ]);
+
+    // 1. Array of multiple units: TK and SD
+    $summary = EvaluasiKuartalHelper::getSummaryMetrics('Q1', [$org1->id, $org2->id], $tp->id);
+    expect($summary['total_events'])->toBe(2);
+
+    // 2. Empty array = All units
+    $summaryAll = EvaluasiKuartalHelper::getSummaryMetrics('Q1', [], $tp->id);
+    expect($summaryAll['total_events'])->toBe(3);
+
+    // 3. Rekap per unit with multi-select
+    $rekapMulti = EvaluasiKuartalHelper::getRekapPerUnit('Q1', $tp->id, [$org1->id, $org3->id]);
+    expect(array_keys($rekapMulti))->toEqualCanonicalizing([$org1->id, $org3->id]);
+
+    // 4. Drilldown with multi-select
+    $drill = EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', [$org2->id], $tp->id);
+    expect($drill['items'])->toHaveCount(1);
+    expect($drill['items'][0]['nama_kegiatan'])->toBe('Event SD');
+
+    // 5. Excel export with multi-select
+    $excelPath = EvaluasiKuartalHelper::generateExcelFile('Q1', [$org1->id, $org2->id], $tp->id);
+    expect(file_exists($excelPath))->toBeTrue();
+    @unlink($excelPath);
+});
+
+it('calculates output pillar with % deleted, % unattached LPJ outputs, and % hybrid attendance', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker SMA Output', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Output Kunci & Peserta',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-02',
+    ]);
+
+    $freq = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-08-01',
+        'tanggal_selesai' => '2026-08-02',
+        'lpj_submitted_at' => '2026-08-10 10:00:00',
+    ]);
+
+    // 1. Output kunci di perencanaan: 2 aktif
+    KegiatanOutputKunci::create([
+        'id_tgl_event' => $event->id,
+        'output_kunci' => 'Sertifikat Pelatihan',
+        'target' => '50 Lembar',
+    ]);
+    KegiatanOutputKunci::create([
+        'id_tgl_event' => $event->id,
+        'output_kunci' => 'Modul Panduan',
+        'target' => '1 Buku',
+    ]);
+
+    // 1 output dihapus di activity_log
+    DB::table('activity_log')->insert([
+        'subject_type' => KegiatanOutputKunci::class,
+        'event' => 'deleted',
+        'properties' => json_encode(['old' => ['id_tgl_event' => $event->id, 'output_kunci' => 'Spanduk Kegiatan']]),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // 2. Output pada frekuensi LPJ: 1 dengan attachment, 1 tanpa attachment (50% unattached)
+    OutputKunciFrekuensiKegiatan::create([
+        'id_tgl_frekuensi' => $freq->id,
+        'output_kunci' => 'Sertifikat Pelatihan',
+        'attachment' => 'output-kunci-attachments/sertif.pdf',
+    ]);
+    OutputKunciFrekuensiKegiatan::create([
+        'id_tgl_frekuensi' => $freq->id,
+        'output_kunci' => 'Modul Panduan',
+        'attachment' => null, // unattached
+    ]);
+
+    // 3. Kehadiran peserta: 10 peserta, 8 hadir (80%)
+    for ($i = 1; $i <= 10; $i++) {
+        RincianPesertaEventFrekuensi::create([
+            'id_tgl_frekuensi' => $freq->id,
+            'nama_peserta' => "Peserta {$i}",
+            'kehadiran' => $i <= 8,
+        ]);
+    }
+
+    // 4. Event 2: Belum submit pelaksanaan (tidak boleh dihitung pada scorecard output)
+    $eventUnsubmitted = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Belum Submit Pelaksanaan',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-15',
+        'tanggal_selesai_kegiatan' => '2026-08-16',
+    ]);
+    $freqUnsubmitted = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventUnsubmitted->id,
+        'tanggal_mulai' => '2026-08-15',
+        'tanggal_selesai' => '2026-08-16',
+        'pelaksanaan_submitted_at' => null,
+        'lpj_submitted_at' => null,
+    ]);
+    for ($i = 1; $i <= 20; $i++) {
+        RincianPesertaEventFrekuensi::create([
+            'id_tgl_frekuensi' => $freqUnsubmitted->id,
+            'nama_peserta' => "Peserta Unsubmitted {$i}",
+            'kehadiran' => true,
+        ]);
+    }
+    OutputKunciFrekuensiKegiatan::create([
+        'id_tgl_frekuensi' => $freqUnsubmitted->id,
+        'output_kunci' => 'Draft Output Unsubmitted',
+        'attachment' => null,
+    ]);
+
+    $summary = EvaluasiKuartalHelper::getSummaryMetrics('Q1', null, $tp->id);
+
+    // Verifikasi 3 metrik output HANYA menghitung event yang sudah submit pelaksanaan
+    expect($summary['outputs']['submitted_events_count'])->toBe(1);
+    expect($summary['outputs']['pct_kehadiran'])->toBe(80.0);
+    expect($summary['outputs']['total_hadir_peserta'])->toBe(8); // Peserta dari event unsubmitted (20) diabaikan
+    expect($summary['outputs']['total_target_peserta'])->toBe(10); // Target dari event unsubmitted diabaikan
+
+    expect($summary['outputs']['pct_unattached'])->toBe(50.0);
+    expect($summary['outputs']['unattached_outputs'])->toBe(1); // Output unattached dari event unsubmitted diabaikan
+    expect($summary['outputs']['total_lpj_outputs'])->toBe(2);
+
+    // Total registered = 2 active + 1 deleted = 3. 1 deleted / 3 = 33.3%
+    expect($summary['outputs']['deleted_count'])->toBe(1);
+    expect($summary['outputs']['pct_deleted'])->toBe(33.3);
+
+    // Drilldown
+    $drill = EvaluasiKuartalHelper::getDrillDownData('output', 'all', 'Q1', null, $tp->id);
+    expect($drill['title'])->toContain('Audit Capaian Program Berbasis Output');
+    expect($drill['source_info']['rumus'])->toContain('Submit Pelaksanaan');
+    expect($drill['stats']['Event Submit Pelaksanaan'])->toBe('1 Event');
+    expect($drill['filter_tabs'])->toHaveKeys(['all', 'tanpa_dokumen', 'kehadiran', 'dihapus']);
+    expect(count($drill['items']))->toBeGreaterThanOrEqual(3);
+
+    $kehadiranItem = collect($drill['items'])->firstWhere('type', 'kehadiran');
+    expect($kehadiranItem)->not->toBeNull();
+    expect($kehadiranItem['action_label'])->toBe('Lihat Presensi');
+    expect($kehadiranItem['url'])->toContain((string) $freq->id);
+    expect($kehadiranItem['url'])->toContain('pelaksanaan?relation=kehadiran_peserta');
+
+    // Rekap per unit
+    $rekap = EvaluasiKuartalHelper::getRekapPerUnit('Q1', $tp->id);
+    expect($rekap[$org->id]['output_kehadiran_pct'])->toEqual(80);
+    expect($rekap[$org->id]['output_unattached'])->toBe(1);
+    expect($rekap[$org->id]['output_deleted'])->toBe(1);
+    expect($rekap[$org->id]['output_submitted_events'])->toBe(1);
+});
+
+it('tracks is_lpj_submitted accurately across all drilldown pillars for filtering', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker SMA', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    // Event 1: LPJ Submitted
+    $evDone = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event LPJ Selesai',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-07-10',
+        'tanggal_selesai_kegiatan' => '2026-07-12',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evDone->id,
+        'tanggal_mulai' => '2026-07-10',
+        'tanggal_selesai' => '2026-07-12',
+        'lpj_submitted_at' => '2026-07-20 10:00:00',
+    ]);
+
+    // Event 2: LPJ NOT Submitted
+    $evPending = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event LPJ Belum Selesai',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-12',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evPending->id,
+        'tanggal_mulai' => '2026-08-10',
+        'tanggal_selesai' => '2026-08-12',
+        'lpj_submitted_at' => null,
+    ]);
+
+    $drillProposal = EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', null, $tp->id);
+    $itemDone = collect($drillProposal['items'])->firstWhere('nama_kegiatan', 'Event LPJ Selesai');
+    $itemPending = collect($drillProposal['items'])->firstWhere('nama_kegiatan', 'Event LPJ Belum Selesai');
+
+    expect($itemDone)->not->toBeNull();
+    expect($itemPending)->not->toBeNull();
+    expect($itemDone['is_lpj_submitted'])->toBeTrue();
+    expect($itemPending['is_lpj_submitted'])->toBeFalse();
 });
 

@@ -3,9 +3,9 @@
 > Dokumentasi **produksi** fase Persiapan: ketiadaan *state machine* eksplisit untuk kelengkapan task (menggunakan kalkulasi progres dinamis), *state machine* `StatusApprovalPencairanAnggaran` untuk pencairan dana, manajemen Cash In, serta sinkronisasi pencairan.
 >
 > Pasangan:
-> - [`alur_fase_perencanaan.md`](alur_fase_perencanaan.md) = fase sebelumnya. Gate masuk Persiapan: Event/frekuensi memiliki `status_perencanaan = APPROVED`.
+> - [`alur_fase_perencanaan.md`](../2.perencanaan/alur_fase_perencanaan.md) = fase sebelumnya. Gate masuk Persiapan: Event/frekuensi memiliki `status_perencanaan = APPROVED`.
 > - [`alur_pengajuan_anggaran_tambahan.md`](alur_pengajuan_anggaran_tambahan.md) = alur pengajuan anggaran tambahan non-proposal (approval Kepala Unit & ED, auto-sync LPJ).
-> - [`event_transition.md`](event_transition.md) = **konsumsi** skor fase (`getPersiapanScore`: progres linimasa fase 'Preparation').
+> - [`event_transition.md`](../event_transition.md) = **konsumsi** skor fase (`getPersiapanScore`: progres linimasa fase 'Preparation').
 
 ## 1. Konteks
 

@@ -60,7 +60,7 @@ Seluruh request ke prefix `/api/webhooks/ws4/*` wajib menyertakan header:
 - **URL**: `POST /api/webhooks/ws4/employees`
 - **Alias**: `POST /api/webhooks/ws4/pegawai`
 - **Deskripsi**: Mengambil seluruh master data karyawan dari endpoint `/employees/all` WS-4. Menjalankan pencocokan multi-tier (Primary WS-4 ID -> NIK/Fallback -> Email -> Nama+Unit), menyinkronkan status keaktifan (`is_active`), status ikatan kerja (`employment_status`), relasi multi-unit (`branch_assignments` -> `employee_organization`), serta normalisasi seluruh riwayat penugasan/jabatan ke tabel `employee_positions` dengan mekanisme *Smart Upsert & Prune*.
-- **Dokumentasi Detail**: Lihat [alur_sinkronisasi_pegawai_dan_posisi.md](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/alur-phase/alur_sinkronisasi_pegawai_dan_posisi.md).
+- **Dokumentasi Detail**: Lihat [alur_sinkronisasi_pegawai_dan_posisi.md](../../alur-phase/alur_sinkronisasi_pegawai_dan_posisi.md).
 
 #### 3. Sinkronisasi Organisasi / Unit Cabang (`/organizations`)
 - **URL**: `POST /api/webhooks/ws4/organizations`

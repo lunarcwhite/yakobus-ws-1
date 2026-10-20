@@ -477,7 +477,27 @@
                         <option value="realisasi" {{ in_array($filterBudgetPhase, ['realisasi', 'reporting']) ? 'selected' : '' }}>Realisasi (Reporting)</option>
                     </select>
                 </div>
-        </div>
+                <div class="form-group">
+                    <label for="only_budgeted">Hanya yang Beranggaran?</label>
+                    <select name="only_budgeted" id="only_budgeted">
+                        <option value="0" {{ ($filterOnlyBudgeted ?? '0') == '0' ? 'selected' : '' }}>Semua Project</option>
+                        <option value="1" {{ ($filterOnlyBudgeted ?? '') == '1' ? 'selected' : '' }}>Hanya Project Beranggaran (&gt; Rp 0)</option>
+                    </select>
+                </div>
+            </div>
+
+            @if(request()->filled('strict_planning'))
+                <input type="hidden" name="strict_planning" value="{{ request('strict_planning') }}">
+            @endif
+            @if(request()->filled('approved_preparation'))
+                <input type="hidden" name="approved_preparation" value="{{ request('approved_preparation') }}">
+            @endif
+            @if(request()->filled('approved_reporting'))
+                <input type="hidden" name="approved_reporting" value="{{ request('approved_reporting') }}">
+            @endif
+            @if(request()->filled('only_approved_plh'))
+                <input type="hidden" name="only_approved_plh" value="{{ request('only_approved_plh') }}">
+            @endif
 
         <div class="btn-container">
             <button type="button" class="btn btn-secondary" onclick="resetForm()">
@@ -519,16 +539,11 @@
     $idSpp = \App\Models\SumberDana::where('slug', 'spp')->value('id');
     $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id');
 
-    $userOrgIds = Auth::user()->organizationIds();
-    $filteredPrograms = !Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT'])
-        ? $programKerjas
-        : (!empty($userOrgIds) ? $programKerjas->whereIn('id_organization', $userOrgIds) : $programKerjas->where('id_organization', Auth::user()->id_organization));
-
     $totalBudget = 0;
     $totalSpp = 0;
     $totalBos = 0;
 
-    foreach ($filteredPrograms as $item) {
+    foreach ($programKerjas as $item) {
         if (isset($item->has_custom_budget) && $item->has_custom_budget) {
             $totalAnggaranBaris = $item->custom_total_budget;
             $valSpp = $item->custom_val_spp;
@@ -554,7 +569,7 @@
     <div class="preview-section">
         <div class="preview-header">
             <div class="preview-title">Preview Data</div>
-            <div class="data-count">{{ $filteredPrograms->count() }} Data</div>
+            <div class="data-count">{{ $programKerjas->count() }} Data</div>
         </div>
 
         <!-- Informasi Total Budget (Dibawah Kalimat Preview Data) -->
@@ -582,9 +597,9 @@
                 <div class="budget-card-value">Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</div>
                 <div class="budget-card-subtext">
                     @if($hasExtraHonor)
-                        {{ $filteredPrograms->count() }} Project (Rp {{ number_format($totalBudget, 0, ',', '.') }}) + Honor Unit (Rp {{ number_format($unitHonors, 0, ',', '.') }})
+                        {{ $programKerjas->count() }} Project (Rp {{ number_format($totalBudget, 0, ',', '.') }}) + Honor Unit (Rp {{ number_format($unitHonors, 0, ',', '.') }})
                     @else
-                        {{ $filteredPrograms->count() }} Project Terdata
+                        {{ $programKerjas->count() }} Project Terdata
                     @endif
                 </div>
             </div>
@@ -623,29 +638,37 @@
                 <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b;">Subtotal Project</span>
                     <span style="display: block; font-size: 15px; font-weight: 700; color: #1e293b; margin-top: 2px;">Rp {{ number_format($totalBudget, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.3;">Akumulasi RAB Project (sudah termasuk honor kegiatan &amp; narasumber)</span>
                 </div>
                 @if(($unitHonors ?? 0) > 0)
-                <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;">
-                    <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b;">Honor Terpusat Unit</span>
+                <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;" title="Honor non-event rutin bulanan (Bina Prestasi Akademik, Non-Akademik & Pendalaman Materi) yang disetujui Keuangan. Di luar honor kegiatan/narasumber yang sudah melekat di Subtotal Project.">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
+                        <span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #4f46e5;">Honor Terpusat (Bina Prestasi &amp; PM)</span>
+                        <span style="font-size: 10px; cursor: help; color: #4338ca; background: #e0e7ff; border-radius: 9999px; padding: 1px 6px; font-weight: 600;" title="Honor rutin bulanan non-event (Bina Prestasi Akademik, Non-Akademik & Pendalaman Materi) unit SMP & SMA yang disetujui Finance. Honor kegiatan lainnya sudah melekat di Subtotal Project.">Non-Event</span>
+                    </div>
                     <span style="display: block; font-size: 15px; font-weight: 700; color: #4f46e5; margin-top: 2px;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.3;">Rutin bulanan disetujui Keuangan (di luar RAB project)</span>
                 </div>
                 @endif
                 @if($isPreparation)
                 <div style="background: #eff6ff; border-radius: 8px; padding: 10px 14px; border: 1px solid #bfdbfe;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #1d4ed8;">Total Pencairan (Gross)</span>
                     <span style="display: block; font-size: 15px; font-weight: 700; color: #1e40af; margin-top: 2px;">Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 10.5px; color: #1d4ed8; margin-top: 4px; line-height: 1.3;">Pencairan project + honor terpusat unit</span>
                 </div>
                 @endif
                 @if(($totalCashIn ?? 0) > 0)
                 <div style="background: #f0fdf4; border-radius: 8px; padding: 10px 14px; border: 1px solid #bbf7d0;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #166534;">Total Cash In</span>
                     <span style="display: block; font-size: 15px; font-weight: 700; color: #15803d; margin-top: 2px;">- Rp {{ number_format($totalCashIn, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 10.5px; color: #166534; margin-top: 4px; line-height: 1.3;">Pengembalian sisa dana panitia kegiatan</span>
                 </div>
                 @endif
                 @if(($totalDefisit ?? 0) > 0)
                 <div style="background: #fef2f2; border-radius: 8px; padding: 10px 14px; border: 1px solid #fecaca;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #991b1b;">Total Defisit</span>
                     <span style="display: block; font-size: 15px; font-weight: 700; color: #b91c1c; margin-top: 2px;">+ Rp {{ number_format($totalDefisit, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 10.5px; color: #991b1b; margin-top: 4px; line-height: 1.3;">Klaim penggantian kelebihan biaya LPJ</span>
                 </div>
                 @endif
                 <div style="background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border-radius: 8px; padding: 10px 14px; border: 1px solid #cbd5e1;">
@@ -667,7 +690,20 @@
                             Rp {{ number_format($sisaBudgetTersedia ?? max(0, ($totalPlanningSemuaProject ?? $totalBudget) - ($danaKeluarBersih ?? 0)), 0, ',', '.') }}
                         @endif
                     </span>
+                    <span style="display: block; font-size: 10.5px; color: #475569; margin-top: 4px; line-height: 1.3;">
+                        @if(($filterBudgetPhase ?? 'all') === 'preparation')
+                            Total pencairan bersih setelah cash in &amp; defisit
+                        @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
+                            Akumulasi realisasi LPJ + honor terpusat
+                        @else
+                            Sisa plafon yayasan setelah dikurangi realisasi &amp; honor
+                        @endif
+                    </span>
                 </div>
+            </div>
+            <div style="margin-top: 14px; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #6366f1; border-radius: 6px; font-size: 11.5px; color: #334155; line-height: 1.5;">
+                <strong style="color: #4338ca;">ℹ️ Penjelasan Komponen Honor:</strong>
+                Honorarium narasumber, juri lomba, pembicara seminar, pelatih kegiatan, dan transport/fee panitia <strong>sudah melekat di dalam Subtotal Project</strong> pada masing-masing RAB program kerja. Kolom <strong>Honor Terpusat (Bina Prestasi &amp; PM)</strong> secara khusus mencatat alokasi honor rutin bulanan non-event unit (SMP &amp; SMA) yang diajukan terpusat per bulan dan telah disetujui Keuangan.
             </div>
         </div>
         @endif
@@ -693,12 +729,12 @@
                     $no = 1;
                     @endphp
 
-                    @forelse($filteredPrograms as $index => $programKerja)
+                    @forelse($programKerjas as $index => $programKerja)
                     @php
                     $viewUrl = \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $programKerja->id]);
                     @endphp
                     <tr class="clickable-row" onclick="window.location.href='{{ $viewUrl }}'" style="cursor: pointer;">
-                        <td class="text-center">{{ Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT']) ? ($index + 1) : $no++ }}</td>
+                        <td class="text-center">{{ $index + 1 }}</td>
                         <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                         <td>
                             <a href="{{ $viewUrl }}" style="color: #667eea; text-decoration: none; font-weight: 600;" onclick="event.stopPropagation();">{{ $programKerja->nama_program_kerja }}</a>
@@ -765,7 +801,7 @@
                         <td><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
                         <td><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
                         <td><strong>Rp 0</strong></td>
-                        <td colspan="4"><span style="font-size: 11px; color: #64748b; font-style: italic;">Alokasi honor terpusat unit (SMP &amp; SMA)</span></td>
+                        <td colspan="4"><span style="font-size: 11px; color: #64748b; font-style: italic;">Honor rutin bulanan non-event (SMP &amp; SMA) disetujui Keuangan &mdash; di luar RAB project</span></td>
                     </tr>
                     <tr style="background-color: #f1f5f9; font-size: 13.5px;">
                         <td colspan="3" class="text-right">
@@ -802,52 +838,25 @@
 
     <script>
         function resetForm() {
-            document.getElementById('organization').value = 'all';
-            document.getElementById('status_approval').value = 'all';
-            document.getElementById('investasi').value = 'all';
-            document.getElementById('budget_phase').value = 'all';
-            // document.getElementById('tahun_ajaran').value = 'all';
-            document.getElementById('filterForm').submit();
+            window.location.href = "{{ route('program-kerja.cetak-rekap') }}";
+        }
+
+        function getExportUrl(format) {
+            const form = document.getElementById('filterForm');
+            const formData = new FormData(form);
+            const params = new URLSearchParams(formData);
+            params.set('cetak', format);
+            const url = new URL(form.action, window.location.origin);
+            url.search = params.toString();
+            return url.toString();
         }
 
         function cetakPDF() {
-            const form = document.getElementById('filterForm');
-            const organization = document.getElementById('organization').value;
-            const statusApproval = document.getElementById('status_approval').value;
-            const investasi = document.getElementById('investasi').value;
-            const budgetPhase = document.getElementById('budget_phase').value;
-            // const tahunAjaran = document.getElementById('tahun_ajaran').value;
-
-            // Buat URL dengan parameter cetak=pdf
-            const url = new URL(form.action);
-            url.searchParams.set('organization', organization);
-            url.searchParams.set('status_approval', statusApproval);
-            url.searchParams.set('investasi', investasi);
-            url.searchParams.set('budget_phase', budgetPhase);
-            // url.searchParams.set('tahun_ajaran', tahunAjaran);
-            url.searchParams.set('cetak', 'pdf');
-
-            // Buka di tab baru
-            window.open(url.toString(), '_blank');
+            window.open(getExportUrl('pdf'), '_blank');
         }
 
         function exportExcel() {
-            const form = document.getElementById('filterForm');
-            const organization = document.getElementById('organization').value;
-            const statusApproval = document.getElementById('status_approval').value;
-            const investasi = document.getElementById('investasi').value;
-            const budgetPhase = document.getElementById('budget_phase').value;
-
-            // Buat URL dengan parameter cetak=excel
-            const url = new URL(form.action);
-            url.searchParams.set('organization', organization);
-            url.searchParams.set('status_approval', statusApproval);
-            url.searchParams.set('investasi', investasi);
-            url.searchParams.set('budget_phase', budgetPhase);
-            url.searchParams.set('cetak', 'excel');
-
-            // Buka di tab baru / trigger download
-            window.open(url.toString(), '_blank');
+            window.open(getExportUrl('excel'), '_blank');
         }
     </script>
 </body>

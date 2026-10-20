@@ -86,7 +86,7 @@ WS-2 memvalidasi API Key yang cocok dengan konfigurasi WS-1:
 
 > [!NOTE]
 > Untuk rincian lengkap arsitektur sinkronisasi pegawai, strategi pencocokan 4-tier, penanganan pelatih eksternal, dan normalisasi tabel `employee_positions`, silakan merujuk ke dokumen:
-> 📄 **[Alur Sinkronisasi Pegawai & Posisi (`alur_sinkronisasi_pegawai_dan_posisi.md`)](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/alur-phase/alur_sinkronisasi_pegawai_dan_posisi.md)**.
+> 📄 **[Alur Sinkronisasi Pegawai & Posisi (`alur_sinkronisasi_pegawai_dan_posisi.md`)](alur_sinkronisasi_pegawai_dan_posisi.md)**.
 
 #### Contoh Request WS-4 (cURL):
 ```bash

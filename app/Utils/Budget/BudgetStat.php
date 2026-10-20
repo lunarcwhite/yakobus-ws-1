@@ -498,17 +498,27 @@ class BudgetStat
     }
 
     /**
-     * Mengambil dan memetakan Honor Ekstrakurikuler ke budget phase (Persiapan dan Pelaporan).
-     * Jika pelatih dan tanggal yang sama ada di beberapa unit berbeda (bentrok),
-     * budget transport diambil/dibebankan ke unit adiknya (TK > SD > SMP > SMA).
+     * Mengambil dan memproses seluruh record HonorEkskur dengan resolusi bentrok transport
+     * pelatih antar-unit (TK < SD < SMP < SMA) serta filter otorisasi ACL.
+     * Setiap item memiliki properti runtime ->calculated_amount.
      */
-    public static function getHonorEkskurBudgetPhases(array $filters = []): Collection
+    public static function getResolvedHonorEkskurs(array $filters = []): Collection
     {
         $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
         $kategoriHonorId = SisaBudgetHelper::kategoriHonorId();
 
         // Jika filter kategori aktif dan bukan kategori honor, lewati
         if (!empty($filters['kategori_id']) && $kategoriHonorId && (int) $filters['kategori_id'] !== (int) $kategoriHonorId) {
+            return collect();
+        }
+
+        if (!empty($filters['only_bos']) || !empty($filters['only_investasi'])) {
+            return collect();
+        }
+
+        $honorEkskurTable = (new \App\Models\HonorEkskur)->getTable();
+
+        if (!\Illuminate\Support\Facades\Schema::hasTable($honorEkskurTable) || !\Illuminate\Support\Facades\Schema::hasTable('pengajuan_honors')) {
             return collect();
         }
 
@@ -523,7 +533,7 @@ class BudgetStat
                 });
         }
 
-        if (isset($filters['status_approval']) && $filters['status_approval'] !== '') {
+        if (isset($filters['status_approval']) && $filters['status_approval'] !== '' && $filters['status_approval'] !== 'all') {
             $query->whereHas('programKerja', function ($q) use ($filters) {
                 $q->where('status_approval', $filters['status_approval']);
             });
@@ -685,6 +695,17 @@ class BudgetStat
             });
         }
 
+        return $filteredHonors;
+    }
+
+    /**
+     * Mengambil dan memetakan Honor Ekstrakurikuler ke budget phase (Persiapan dan Pelaporan).
+     * Jika pelatih dan tanggal yang sama ada di beberapa unit berbeda (bentrok),
+     * budget transport diambil/dibebankan ke unit adiknya (TK > SD > SMP > SMA).
+     */
+    public static function getHonorEkskurBudgetPhases(array $filters = []): Collection
+    {
+        $filteredHonors = self::getResolvedHonorEkskurs($filters);
         if ($filteredHonors->isEmpty()) {
             return collect();
         }
@@ -723,6 +744,20 @@ class BudgetStat
                 'pelaporan' => $totalAmount,
             ];
         })->values();
+    }
+
+    /**
+     * Mendapatkan total honor ekskur per program kerja (disertai resolusi bentrok transport).
+     * Digunakan oleh export rekapan program kerja agar nilainya sama persis dengan scorecard.
+     *
+     * @param array $filters
+     * @return Collection<int, float> (Key: id_program_kerja, Value: total nominal honor)
+     */
+    public static function getHonorEkskurBudgetPerProgramKerja(array $filters = []): Collection
+    {
+        return self::getResolvedHonorEkskurs($filters)
+            ->groupBy('id_program_kerja')
+            ->map(fn($group) => (float) $group->sum('calculated_amount'));
     }
 
     /**
@@ -871,154 +906,13 @@ class BudgetStat
         $totalsPerUnit = collect();
 
         // 1. Honor Ekskur per unit (dengan resolusi transport hierarki adik)
-        $ekskurQuery = \App\Models\HonorEkskur::query()
-            ->with(['pengajuanHonor', 'programKerja.organization', 'organization', 'employee']);
-
-        if (!empty($filters['tahun_pelajaran'])) {
-            $ekskurQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                ->whereHas('programKerja', function ($q) use ($filters) {
-                    $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                      ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
-                });
-        }
-
-        if (isset($filters['status_approval']) && $filters['status_approval'] !== '') {
-            $ekskurQuery->whereHas('programKerja', function ($q) use ($filters) {
-                $q->where('status_approval', $filters['status_approval']);
-            });
-        }
-
-        if ($approvedReporting) {
-            $ekskurQuery->whereHas('pengajuanHonor', function ($q) {
-                $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
-            });
-        } else {
-            $ekskurQuery->whereDoesntHave('pengajuanHonor', function ($q) {
-                $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
-            });
-        }
-
-        if (!empty($filters['bulan'])) {
-            $b = $filters['bulan'];
-            $ekskurQuery->where(function ($q) use ($b) {
-                $q->where('bulan', $b)
-                  ->orWhereHas('pengajuanHonor', fn($ph) => $ph->where('bulan', $b));
-            });
-        }
-
-        $ekskurHonors = $ekskurQuery->get();
-
-        if ($ekskurHonors->isNotEmpty()) {
-            $feeTransportVal = (float) (\App\Models\FeeTransport::first()?->jumlah ?? 60000);
-
-            $getCoachKey = function ($h) {
-                if (!empty($h->id_employee)) return 'emp_' . $h->id_employee;
-                if (!empty($h->pelatih_id)) return 'pel_' . $h->pelatih_id;
-                $name = $h->pengajuanHonor?->nama_employee ?? $h->guru_pendukung_api ?? $h->employee?->nama ?? '';
-                if (!empty($name)) return 'name_' . strtolower(trim($name));
-                return 'honor_' . $h->id;
-            };
-
-            $getDateKey = function ($h) {
-                if ($h->tanggal_pertemuan) return Carbon::parse($h->tanggal_pertemuan)->format('Y-m-d');
-                if ($h->pengajuanHonor?->tanggal) {
-                    try { return Carbon::parse($h->pengajuanHonor->tanggal)->format('Y-m-d'); } catch (\Throwable $e) {}
-                }
-                return null;
-            };
-
-            $getUnitRank = function ($h) {
-                $orgId = $h->id_organization ?? $h->programKerja?->id_organization;
-                $unitName = $h->unit ?? $h->organization?->nama_organization ?? $h->programKerja?->organization?->nama_organization;
-                return self::getUnitHierarchyRank($orgId, $unitName);
-            };
-
-            $datedGroups = [];
-            $undatedHonors = [];
-
-            foreach ($ekskurHonors as $h) {
-                $dateKey = $getDateKey($h);
-                if ($dateKey) {
-                    $coachKey = $getCoachKey($h);
-                    $datedGroups["{$coachKey}|{$dateKey}"][] = $h;
-                } else {
-                    $undatedHonors[] = $h;
-                }
-            }
-
-            foreach ($datedGroups as $group) {
-                $hasTransport = false;
-                foreach ($group as $h) {
-                    $ph = $h->pengajuanHonor;
-                    $fee = (float) ($h->fee ?? $ph?->fee ?? 0);
-                    $total = (float) ($ph?->total_amount ?? $fee);
-                    if (($ph && $ph->transport) || ($total - $fee) >= ($feeTransportVal - 1)) {
-                        $hasTransport = true;
-                        break;
-                    }
-                }
-
-                usort($group, function ($a, $b) use ($getUnitRank) {
-                    $rankA = $getUnitRank($a);
-                    $rankB = $getUnitRank($b);
-                    if ($rankA !== $rankB) {
-                        return $rankA <=> $rankB;
-                    }
-                    return $a->id <=> $b->id;
-                });
-
-                foreach ($group as $index => $h) {
-                    $fee = (float) ($h->fee ?? $h->pengajuanHonor?->fee ?? 0);
-                    $h->calculated_amount = ($index === 0 && $hasTransport) ? ($fee + $feeTransportVal) : $fee;
-                }
-            }
-
-            foreach ($undatedHonors as $h) {
-                $h->calculated_amount = (float) ($h->pengajuanHonor?->total_amount ?? $h->fee ?? 0);
-            }
-
-            $targetOrgId = !empty($filters['organization_id']) ? (int) $filters['organization_id'] : null;
-            $allowedOrgIds = QueryUtils::getAllowedOrganizationIds();
-
-            if ($targetOrgId !== null) {
-                if ($allowedOrgIds !== null && !in_array($targetOrgId, $allowedOrgIds, true)) {
-                    $ekskurHonors = collect();
-                } else {
-                    $ekskurHonors = $ekskurHonors->filter(function ($h) use ($targetOrgId) {
-                        $hOrgId = (int) ($h->id_organization ?? $h->programKerja?->id_organization ?? 0);
-                        return $hOrgId === $targetOrgId;
-                    });
-                }
-            } elseif ($allowedOrgIds !== null) {
-                $ekskurHonors = $ekskurHonors->filter(function ($h) use ($allowedOrgIds) {
-                    $hOrgId = (int) ($h->id_organization ?? $h->programKerja?->id_organization ?? 0);
-                    return in_array($hOrgId, $allowedOrgIds, true);
-                });
-            }
-
-            $user = auth()->user();
-            $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN']);
-
-            if ($isPurePic) {
-                $employeeId = $user->employee?->id;
-                $ekskurHonors = $ekskurHonors->filter(function ($h) use ($employeeId) {
-                    if (!$employeeId || !$h->programKerja) {
-                        return false;
-                    }
-                    return $h->programKerja->aktor()
-                        ->where('id_employee', $employeeId)
-                        ->where('id_peran', \App\Slug\PicProject::getId())
-                        ->exists();
-                });
-            }
-
-            foreach ($ekskurHonors as $h) {
-                $unitName = $h->organization?->nama_organization 
-                    ?? $h->programKerja?->organization?->nama_organization 
-                    ?? $h->unit 
-                    ?? 'Lainnya';
-                $totalsPerUnit[$unitName] = ($totalsPerUnit[$unitName] ?? 0.0) + (float) ($h->calculated_amount ?? 0);
-            }
+        $ekskurHonors = self::getResolvedHonorEkskurs($filters);
+        foreach ($ekskurHonors as $h) {
+            $unitName = $h->organization?->nama_organization 
+                ?? $h->programKerja?->organization?->nama_organization 
+                ?? $h->unit 
+                ?? 'Lainnya';
+            $totalsPerUnit[$unitName] = ($totalsPerUnit[$unitName] ?? 0.0) + (float) ($h->calculated_amount ?? 0);
         }
 
         // 2. Bina Prestasi & Pendalaman Materi per unit
@@ -1097,6 +991,39 @@ class BudgetStat
             $unitName = $eh->organization?->nama_organization ?? $eh->unit ?? 'Lainnya';
             $totalsPerUnit[$unitName] = ($totalsPerUnit[$unitName] ?? 0.0) + (float) $eh->total_amount;
         }
+    }
+
+    /**
+     * Total honor submissions (event + non-event) untuk filter yang sama dengan scorecard.
+     *
+     * Dipakai oleh modal Preparation dan Reporting agar metrik honor memakai basis
+     * pengajuan honor yang sama, sehingga kedua modal menampilkan angka identik.
+     */
+    public static function getHonorSubmissionsTotal(array $filters = []): float
+    {
+        $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
+
+        $eventHonorQuery = \App\Models\HonorNonEkskur::query()
+            ->whereIn(
+                'id_anggaran_program_kerja',
+                self::getBudgetStats($filters)->select('anggaran_program_kerja.id')
+            )
+            ->whereHas('pengajuanHonor', function ($q) use ($approvedReporting) {
+                if ($approvedReporting) {
+                    $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+                } else {
+                    $q->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
+                }
+            });
+
+        if (!empty($filters['tahun_pelajaran'])) {
+            $eventHonorQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+
+        $eventHonor = (float) $eventHonorQuery->sum('jumlah_honor');
+        $nonEventHonor = (float) self::getNonEventHonorBudgetPhasesPerUnit($filters)->sum();
+
+        return $eventHonor + $nonEventHonor;
     }
 
     public static function getBudgetPhasesPerCategory(array $filters = []): Collection

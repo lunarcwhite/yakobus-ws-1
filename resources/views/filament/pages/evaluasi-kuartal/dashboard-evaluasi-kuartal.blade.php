@@ -137,43 +137,69 @@
                 </div>
             </div>
 
-            <!-- CARD 3: OUTPUT KUNCI -->
+            <!-- CARD 3: CAPAIAN PROGRAM BERBASIS OUTPUT -->
             <div class="kpi-card"
-                 x-on:click="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'all', heading: 'Audit Ketepatan & Keterpakaian Output Desain', subheading: 'Penelusuran output dari fase desain apakah benar teradopsi ke event di lapangan, diabaikan, atau dihapus' })"
-                 title="Klik kartu untuk melihat audit rincian keterpakaian output">
+                 x-on:click="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'all', heading: 'Audit Capaian Program Berbasis Output & Partisipasi', subheading: 'Pemeriksaan tingkat kehadiran peserta, kelengkapan dokumen luaran LPJ, dan riwayat penghapusan output' })"
+                 title="Klik kartu untuk melihat audit rincian capaian output & dokumen">
                 <div class="kpi-header">
                     <div class="kpi-icon icon-output">🎯</div>
-                    <span class="kpi-badge {{ $summary['outputs']['pct_used'] >= 75 ? 'badge-success' : 'badge-warning' }}">
-                        {{ $summary['outputs']['pct_used'] }}% Terpakai
+                    <span class="kpi-badge {{ $summary['outputs']['pct_kehadiran'] >= 80 ? 'badge-success' : ($summary['outputs']['pct_kehadiran'] >= 60 ? 'badge-warning' : 'badge-danger') }}">
+                        {{ $summary['outputs']['pct_kehadiran'] }}% Kehadiran
                     </span>
                 </div>
-                <h3 class="kpi-title">Keterpakaian Output Desain</h3>
-                <div class="kpi-main-metric">
-                    <span class="metric-num">{{ $summary['outputs']['used_design'] }}</span>
-                    <span class="metric-total">/ {{ $summary['outputs']['total_design'] }} Output Desain</span>
+                <h3 class="kpi-title">Capaian Program Berbasis Output</h3>
+
+                <!-- INFO SUMBER DATA SUBMIT PELAKSANAAN -->
+                <div class="kpi-source-note">
+                    <span class="source-icon">ℹ️</span>
+                    <span>Dihitung dari event yang sudah submit pelaksanaan</span>
                 </div>
+
+                <!-- TIGA MINI-METRIK SEJAJAR -->
+                <div class="kpi-mini-grid">
+                    <div class="mini-metric-item" title="Tingkat kehadiran peserta pada kegiatan">
+                        <span class="mini-metric-label">Kehadiran Peserta</span>
+                        <span class="mini-metric-num text-success">{{ $summary['outputs']['pct_kehadiran'] }}%</span>
+                        <span class="mini-metric-sub">{{ number_format($summary['outputs']['total_hadir_peserta']) }}/{{ number_format($summary['outputs']['total_target_peserta']) }} Hadir</span>
+                    </div>
+                    <div class="mini-metric-item" title="Output tersubmit tanpa dokumen luaran (upload file attachment)">
+                        <span class="mini-metric-label">Tanpa Dokumen Luaran</span>
+                        <span class="mini-metric-num {{ $summary['outputs']['unattached_outputs'] > 0 ? 'text-danger' : 'text-success' }}">{{ $summary['outputs']['pct_unattached'] }}%</span>
+                        <span class="mini-metric-sub">{{ $summary['outputs']['unattached_outputs'] }}/{{ $summary['outputs']['total_lpj_outputs'] }} Output</span>
+                    </div>
+                    <div class="mini-metric-item" title="Output kunci yang dihapus dari perencanaan event">
+                        <span class="mini-metric-label">Output Dihapus</span>
+                        <span class="mini-metric-num {{ $summary['outputs']['deleted_count'] > 0 ? 'text-danger' : 'text-muted' }}">{{ $summary['outputs']['pct_deleted'] }}%</span>
+                        <span class="mini-metric-sub">{{ $summary['outputs']['deleted_count'] }} Terhapus (Log)</span>
+                    </div>
+                </div>
+
+                <div class="kpi-context-hint">
+                    dari <strong>{{ $summary['outputs']['submitted_events_count'] ?? 0 }} Event</strong> telah submit pelaksanaan (dari {{ $summary['total_events'] }} event terdaftar)
+                </div>
+
                 <div class="kpi-breakdown">
                     <div class="breakdown-row text-success"
-                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'used', heading: 'Output Desain Terpakai di Event' })"
-                         title="Klik untuk filter output terpakai">
-                        <span>Digunakan di Event</span>
-                        <strong>{{ $summary['outputs']['used_design'] }} ({{ $summary['outputs']['pct_used'] }}%)</strong>
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'kehadiran', heading: 'Rincian Kehadiran Peserta Event' })"
+                         title="Klik untuk filter kehadiran peserta">
+                        <span>Kehadiran Peserta</span>
+                        <strong>{{ $summary['outputs']['pct_kehadiran'] }}% ({{ number_format($summary['outputs']['total_hadir_peserta']) }} Hadir)</strong>
                     </div>
-                    <div class="breakdown-row text-warning"
-                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'unused', heading: 'Output Desain Tidak Terpakai (Diabaikan)' })"
-                         title="Klik untuk filter output diabaikan">
-                        <span>Tidak Terpakai / Diabaikan</span>
-                        <strong>{{ $summary['outputs']['unused_design'] }} ({{ $summary['outputs']['pct_unused'] }}%)</strong>
+                    <div class="breakdown-row {{ $summary['outputs']['unattached_outputs'] > 0 ? 'text-danger' : 'text-success' }}"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'tanpa_dokumen', heading: 'Output Tersubmit Tanpa Dokumen Luaran (Upload File Attachment) ⚠️' })"
+                         title="Klik untuk filter output tersubmit tanpa dokumen luaran (upload file attachment)">
+                        <span>Output Tersubmit Tanpa Dokumen Luaran ⚠️</span>
+                        <strong>{{ $summary['outputs']['unattached_outputs'] }} Output ({{ $summary['outputs']['pct_unattached'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-danger"
-                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'deleted', heading: 'Output Kunci Dihapus Pasca-Desain (Audit Log) ⚠️' })"
-                         title="Klik untuk filter log penghapusan output">
-                        <span>Dihapus Pasca-Desain (Log)</span>
-                        <strong>{{ $summary['outputs']['deleted_count'] }} Output</strong>
+                    <div class="breakdown-row {{ $summary['outputs']['deleted_count'] > 0 ? 'text-danger' : 'text-muted' }}"
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'dihapus', heading: 'Output Kunci Dihapus Pasca-Desain (Audit Log) ⚠️' })"
+                         title="Klik untuk filter riwayat output dihapus">
+                        <span>Output Dihapus (Log)</span>
+                        <strong>{{ $summary['outputs']['deleted_count'] }} Output ({{ $summary['outputs']['pct_deleted'] }}%)</strong>
                     </div>
                 </div>
                 <div class="card-drilldown-hint">
-                    <span>🔍</span> Klik untuk audit sumber data &amp; alasan
+                    <span>🔍</span> Klik untuk audit rincian capaian output &amp; dokumen
                 </div>
             </div>
 
@@ -282,7 +308,7 @@
                             <th rowspan="2" class="th-center">Total Event</th>
                             <th colspan="3" class="th-group group-prop">1. Waktu Pengajuan Proposal</th>
                             <th colspan="3" class="th-group group-budget">2. Perubahan Anggaran</th>
-                            <th colspan="2" class="th-group group-output">3. Output Desain</th>
+                            <th colspan="3" class="th-group group-output" title="Indikator dihitung khusus dari event yang telah submit pelaksanaan">3. Capaian Berbasis Output *</th>
                             <th colspan="3" class="th-group group-lini">4. Disiplin Linimasa Task</th>
                             <th colspan="3" class="th-group group-lpj">5. Kepatuhan LPJ (H+30)</th>
                         </tr>
@@ -296,8 +322,9 @@
                             <th class="th-sub">Tambah</th>
                             <th class="th-sub">Kurang</th>
                             <!-- Output -->
-                            <th class="th-sub">Terpakai</th>
-                            <th class="th-sub">Diabaikan</th>
+                            <th class="th-sub">% Hadir</th>
+                            <th class="th-sub th-danger">Tanpa Dok</th>
+                            <th class="th-sub th-danger">Dihapus</th>
                             <!-- Linimasa -->
                             <th class="th-sub">On-Time</th>
                             <th class="th-sub">Telat</th>
@@ -345,13 +372,15 @@
                                     {{ $u['budget_kurang'] }}
                                 </td>
 
-                                <!-- 3. Output -->
+                                <!-- 3. Output & Partisipasi -->
                                 <td class="td-center text-success">
-                                    {{ $u['output_used'] }}
-                                    <small>({{ round(($u['output_used'] / max(1, $u['output_design'])) * 100) }}%)</small>
+                                    <strong>{{ $u['output_kehadiran_pct'] }}%</strong>
                                 </td>
-                                <td class="td-center text-warning">
-                                    {{ $u['output_unused'] }}
+                                <td class="td-center {{ $u['output_unattached'] > 0 ? 'cell-danger' : 'text-muted' }}">
+                                    <strong>{{ $u['output_unattached'] }}</strong>
+                                </td>
+                                <td class="td-center {{ $u['output_deleted'] > 0 ? 'cell-danger' : 'text-muted' }}">
+                                    <strong>{{ $u['output_deleted'] }}</strong>
                                 </td>
 
                                 <!-- 4. Linimasa -->
@@ -379,11 +408,16 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="16" class="td-empty">Tidak ada data pelaksanaan untuk kuartal ini.</td>
+                                <td colspan="17" class="td-empty">Tidak ada data pelaksanaan untuk kuartal ini.</td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            <div class="table-footnote">
+                <span class="footnote-asterisk">*</span>
+                <span><strong>Catatan Capaian Berbasis Output:</strong> Data tingkat kehadiran peserta, kelengkapan dokumen luaran, dan output dihapus dihitung khusus dari event/frekuensi yang telah berstatus <strong>Submit Pelaksanaan</strong>.</span>
             </div>
         </div>
     </div>
@@ -577,6 +611,51 @@
             font-size: 0.85rem;
             color: #64748b;
         }
+
+        /* 3 Mini Metrics Sejajar */
+        .kpi-mini-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.35rem;
+            background: rgba(0, 0, 0, 0.02);
+            border: 1px solid var(--border-color, #e2e8f0);
+            border-radius: 0.65rem;
+            padding: 0.6rem 0.4rem;
+            margin-bottom: 0.25rem;
+        }
+        .dark .kpi-mini-grid {
+            background: rgba(255, 255, 255, 0.03);
+            border-color: #334155;
+        }
+        .mini-metric-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 0.15rem;
+        }
+        .mini-metric-label {
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: #64748b;
+            line-height: 1.2;
+        }
+        .dark .mini-metric-label {
+            color: #94a3b8;
+        }
+        .mini-metric-num {
+            font-size: 1.2rem;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+        .mini-metric-sub {
+            font-size: 0.65rem;
+            color: #64748b;
+            line-height: 1.2;
+        }
+        .dark .mini-metric-sub {
+            color: #94a3b8;
+        }
         .kpi-context-hint {
             font-size: 0.725rem;
             color: #64748b;
@@ -754,6 +833,59 @@
             text-align: center;
             padding: 2rem;
             color: #94a3b8;
+        }
+
+        .kpi-source-note {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.715rem;
+            font-weight: 500;
+            color: #0369a1;
+            background-color: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 0.375rem;
+            padding: 0.2rem 0.5rem;
+            margin-top: -0.25rem;
+            margin-bottom: 0.35rem;
+            width: fit-content;
+            line-height: 1.25;
+        }
+        .dark .kpi-source-note {
+            color: #7dd3fc;
+            background-color: rgba(3, 105, 161, 0.2);
+            border-color: rgba(56, 189, 248, 0.3);
+        }
+        .kpi-source-note .source-icon {
+            font-size: 0.8rem;
+            line-height: 1;
+        }
+
+        .table-footnote {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.35rem;
+            margin-top: 0.75rem;
+            font-size: 0.75rem;
+            color: #64748b;
+            line-height: 1.4;
+            padding: 0.5rem 0.75rem;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+        }
+        .dark .table-footnote {
+            color: #94a3b8;
+            background-color: #1e293b;
+            border-color: #334155;
+        }
+        .table-footnote .footnote-asterisk {
+            color: #d97706;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+        .dark .table-footnote .footnote-asterisk {
+            color: #fbbf24;
         }
     </style>
 </x-filament-panels::page>

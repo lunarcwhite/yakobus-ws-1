@@ -86,7 +86,7 @@
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $unitHonors }}</td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $unitHonors }}</td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">0</td>
-            <td colspan="3" style="border: 1px solid #000000;"></td>
+            <td colspan="3" style="border: 1px solid #000000; font-style: italic; font-size: 8pt; color: #64748b;">Honor rutin bulanan non-event (SMP &amp; SMA) disetujui Keuangan &mdash; di luar RAB project</td>
         </tr>
         <tr>
             <td colspan="3" style="border: 1px solid #000000; text-align: right; font-weight: bold;">
@@ -116,7 +116,7 @@
         </tr>
         @if(($unitHonors ?? 0) > 0)
         <tr>
-            <td colspan="3" style="font-size: 9pt;">Honorarium Terpusat Unit (Bina Prestasi &amp; Pendalaman Materi):</td>
+            <td colspan="3" style="font-size: 9pt;">Honorarium Terpusat (Bina Prestasi &amp; Pendalaman Materi Non-Event):</td>
             <td style="font-size: 9pt; font-weight: bold; text-align: right;">+ {{ $unitHonors }}</td>
             <td colspan="5"></td>
         </tr>
@@ -155,6 +155,9 @@
                 @endif
             </td>
             <td colspan="5"></td>
+        </tr>
+        <tr>
+            <td colspan="9" style="font-size: 8pt; font-style: italic; color: #64748b;">*Catatan: Honor narasumber, juri, dan pelatih kegiatan sudah melekat di dalam Subtotal Anggaran Project. Baris Honor Terpusat hanya mencatat pengajuan honor rutin non-event bulanan (SMP &amp; SMA) yang disetujui Keuangan.</td>
         </tr>
         @endif
         <tr>

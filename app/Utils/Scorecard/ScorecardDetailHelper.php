@@ -22,6 +22,18 @@ use Carbon\Carbon;
 
 class ScorecardDetailHelper
 {
+    /**
+     * Helper aman untuk menghasilkan URL tanpa melempar exception bila route tidak terdefinisi/gagal.
+     */
+    public static function safeUrl(\Closure $callback): ?string
+    {
+        try {
+            return $callback();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public static function getDetailData(string $key): array
     {
         return match ($key) {
@@ -73,6 +85,8 @@ class ScorecardDetailHelper
         // 10 Recent projects
         $items = $allProjects->take(10)->map(function ($p) {
             $picName = ProgramKerjaPicPicker::get($p) ?? '-';
+            $pUrl = self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $p->id]));
+            $uUrl = $p->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $p->organization->nama_organization])) : null;
 
             return [
                 'id' => $p->id,
@@ -82,6 +96,8 @@ class ScorecardDetailHelper
                 'status_label' => $p->status_approval instanceof StatusApproval ? $p->status_approval->getLabel() : (StatusApproval::tryFrom((int)$p->status_approval)?->getLabel() ?? '-'),
                 'status_color' => $p->status_approval instanceof StatusApproval ? $p->status_approval->getColor() : (StatusApproval::tryFrom((int)$p->status_approval)?->getColor() ?? 'gray'),
                 'created_at' => $p->created_at ? $p->created_at->translatedFormat('d M Y') : '-',
+                'url' => $pUrl,
+                'unit_url' => $uUrl,
             ];
         })->all();
 
@@ -134,6 +150,10 @@ class ScorecardDetailHelper
                 }
             }
 
+            $itemUrl = self::safeUrl(fn() => \App\Filament\Resources\ApprovalProgramKerjaPLHS\ApprovalProgramKerjaPLHResource::getUrl('index', ['tableSearch' => $p->nama_program_kerja]));
+            $prokerUrl = self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $p->id]));
+            $unitUrl = $p->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ApprovalProgramKerjaPLHS\ApprovalProgramKerjaPLHResource::getUrl('index', ['tableSearch' => $p->organization->nama_organization])) : null;
+
             return [
                 'id' => $p->id,
                 'nama' => $p->nama_program_kerja,
@@ -142,6 +162,9 @@ class ScorecardDetailHelper
                 'total_anggaran' => FormatAngkaJadiMataUang::rupiah($totalAnggaran),
                 'jadwal_kegiatan' => !empty($jadwalEvents) ? implode('; ', $jadwalEvents) : '-',
                 'tanggal' => $p->updated_at ? $p->updated_at->translatedFormat('d M Y H:i') : '-',
+                'url' => $itemUrl ?? $prokerUrl,
+                'proker_url' => $prokerUrl,
+                'unit_url' => $unitUrl,
                 'review_url' => \App\Filament\Resources\ApprovalProgramKerjaPLHS\ApprovalProgramKerjaPLHResource::getUrl('index'),
             ];
         })->all();
@@ -189,6 +212,10 @@ class ScorecardDetailHelper
                 }
             }
 
+            $itemUrl = self::safeUrl(fn() => \App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource::getUrl('index', ['tableSearch' => $p->nama_program_kerja]));
+            $prokerUrl = self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $p->id]));
+            $unitUrl = $p->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource::getUrl('index', ['tableSearch' => $p->organization->nama_organization])) : null;
+
             return [
                 'id' => $p->id,
                 'nama' => $p->nama_program_kerja,
@@ -197,6 +224,9 @@ class ScorecardDetailHelper
                 'total_anggaran' => FormatAngkaJadiMataUang::rupiah($totalAnggaran),
                 'jadwal_kegiatan' => !empty($jadwalEvents) ? implode('; ', $jadwalEvents) : '-',
                 'tanggal' => $p->updated_at ? $p->updated_at->translatedFormat('d M Y H:i') : '-',
+                'url' => $itemUrl ?? $prokerUrl,
+                'proker_url' => $prokerUrl,
+                'unit_url' => $unitUrl,
                 'review_url' => \App\Filament\Resources\ApprovalProgramKerjas\ApprovalProgramKerjaResource::getUrl('index'),
             ];
         })->all();
@@ -352,6 +382,10 @@ class ScorecardDetailHelper
                 $picName = ProgramKerjaPicPicker::get($proker);
             }
 
+            $itemUrl = $kegiatan ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $kegiatan->id])) : null;
+            $prokerUrl = $proker ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $proker->id])) : null;
+            $unitUrl = $proker?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $proker->organization->nama_organization])) : null;
+
             return [
                 'id' => $ev->id,
                 'nama' => $kegiatan?->nama_kegiatan ?? 'Unnamed Activity',
@@ -365,6 +399,9 @@ class ScorecardDetailHelper
                 'tanggal_tooltip' => $jadwalTooltip,
                 'status_label' => $statusLabel,
                 'status_color' => $statusColor,
+                'url' => $itemUrl ?? $prokerUrl,
+                'proker_url' => $prokerUrl,
+                'unit_url' => $unitUrl,
             ];
         })->all();
 
@@ -471,6 +508,9 @@ class ScorecardDetailHelper
                 $rendahCount++;
             }
 
+            $prokerUrl = self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $p->id]));
+            $unitUrl = $p->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $p->organization->nama_organization])) : null;
+
             return [
                 'id' => $p->id,
                 'nama' => $p->nama_program_kerja,
@@ -478,6 +518,8 @@ class ScorecardDetailHelper
                 'indikator_count' => $p->indikatorOutcome->count(),
                 'pct' => round((float) $pct, 1),
                 'color' => $pct >= 70 ? 'success' : ($pct >= 40 ? 'warning' : 'danger'),
+                'url' => $prokerUrl,
+                'unit_url' => $unitUrl,
             ];
         })->sortByDesc('pct')->take(15)->values()->all();
 
@@ -536,6 +578,10 @@ class ScorecardDetailHelper
                     : (StatusFrekuensi::tryFrom((int)$kegiatan->frekuensi)?->getLabel() ?? '-');
             }
 
+            $itemUrl = self::safeUrl(fn() => \App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource::getUrl('view', ['record' => $item->id]));
+            $prokerUrl = $proker ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $proker->id])) : null;
+            $unitUrl = $proker?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource::getUrl('index', ['tableSearch' => $proker->organization->nama_organization])) : null;
+
             return [
                 'id' => $item->id,
                 'nama' => $kegiatan?->nama_kegiatan ?? 'Unnamed Activity',
@@ -547,6 +593,9 @@ class ScorecardDetailHelper
                 'jadwal_tooltip' => $jadwalTooltip,
                 'nominal' => FormatAngkaJadiMataUang::rupiah($item->total_pencairan),
                 'tanggal' => $item->updated_at ? $item->updated_at->translatedFormat('d M Y') : '-',
+                'url' => $itemUrl,
+                'proker_url' => $prokerUrl,
+                'unit_url' => $unitUrl,
             ];
         })->all();
 
@@ -565,6 +614,9 @@ class ScorecardDetailHelper
         $totalNominalHonor = (float) $honorList->sum('total_amount');
 
         $itemsHonor = $honorList->take(10)->map(function ($item) {
+            $unitUrl = $item->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\PengajuanHonors\PengajuanHonorResource::getUrl('index', ['tableSearch' => $item->organization->nama_organization])) : null;
+            $honorUrl = self::safeUrl(fn() => \App\Filament\Resources\PengajuanHonors\PengajuanHonorResource::getUrl('index', ['tableSearch' => $item->nama_employee ?? '']));
+
             return [
                 'id' => $item->id,
                 'nama' => $item->nama_employee ?? $item->employee?->nama ?? 'Guru / Pelatih',
@@ -572,11 +624,22 @@ class ScorecardDetailHelper
                 'unit' => $item->organization?->nama_organization ?? $item->unit ?? '-',
                 'nominal' => FormatAngkaJadiMataUang::rupiah($item->total_amount),
                 'bulan' => $item->bulan ? Carbon::create()->month((int)$item->bulan)->translatedFormat('F') : '-',
+                'url' => $honorUrl,
+                'unit_url' => $unitUrl,
             ];
         })->all();
 
         $totalCount = $countPencairan + $countHonor;
         $totalNominalSemua = $totalNominalPencairan + $totalNominalHonor;
+
+        $honorPrintUrl = self::safeUrl(fn() => route('honor.cetak-rekap', [
+            'format' => 'per-kegiatan',
+            'organization' => 'all',
+            'bulan' => 'all',
+            'status' => 'pending_finance',
+            'in_out' => 'all',
+            'source' => 'all',
+        ]));
 
         return [
             'key' => 'approval_keuangan',
@@ -588,12 +651,20 @@ class ScorecardDetailHelper
                 ['label' => 'Total Antrean', 'value' => $totalCount, 'color' => $totalCount > 0 ? 'danger' : 'success'],
                 ['label' => 'Total Pengajuan', 'value' => FormatAngkaJadiMataUang::rupiah($totalNominalSemua), 'color' => 'primary'],
                 ['label' => 'Pengajuan Pencairan', 'value' => "{$countPencairan} (" . FormatAngkaJadiMataUang::rupiah($totalNominalPencairan) . ")", 'color' => 'info'],
-                ['label' => 'Pengajuan Honor', 'value' => "{$countHonor} (" . FormatAngkaJadiMataUang::rupiah($totalNominalHonor) . ")", 'color' => 'warning'],
+                [
+                    'label' => 'Pengajuan Honor',
+                    'value' => "{$countHonor} (" . FormatAngkaJadiMataUang::rupiah($totalNominalHonor) . ")",
+                    'color' => 'warning',
+                    'url' => $honorPrintUrl,
+                    'link_label' => 'Buka Rekap Honor',
+                ],
             ],
             'pencairan' => $itemsPencairan,
             'honor' => $itemsHonor,
             'cta_url' => \App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource::getUrl('index'),
             'cta_label' => 'Buka Halaman Pencairan Dana',
+            'secondary_cta_url' => $honorPrintUrl,
+            'secondary_cta_label' => 'Buka Rekap Honor (Menunggu Finance)',
         ];
     }
 }

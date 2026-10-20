@@ -1,18 +1,18 @@
 # Alur & Arsitektur Unified Notification Center (Pusat Notifikasi & Tindakan Topbar)
 
 > **Dokumen Terkait:**  
-> - Roadmap Enterprise: [docs/plan/gap-analysis-dan-roadmap-fitur-enterprise.md](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/plan/gap-analysis-dan-roadmap-fitur-enterprise.md)  
-> - Peta Relasi Dokumen: [docs/plan/keterkaitan-alur-phase-dan-plan.md](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/plan/keterkaitan-alur-phase-dan-plan.md)  
-> - Standar Arsitektur & Styling: [AGENTS.md](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/AGENTS.md)  
-> - Service Backend: [`App\Services\Notification\NotificationHubService`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/Notification/NotificationHubService.php)  
-> - Komponen Livewire: [`App\Livewire\Topbar\UnifiedNotificationCenter`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Livewire/Topbar/UnifiedNotificationCenter.php)  
-> - Blade View & Drawer: [`unified-notification-center.blade.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/resources/views/livewire/topbar/unified-notification-center.blade.php)  
+> - Roadmap Enterprise: [docs/plan/gap-analysis-dan-roadmap-fitur-enterprise.md](../plan/gap-analysis-dan-roadmap-fitur-enterprise.md)  
+> - Peta Relasi Dokumen: [docs/plan/keterkaitan-alur-phase-dan-plan.md](../plan/keterkaitan-alur-phase-dan-plan.md)  
+> - Standar Arsitektur & Styling: [AGENTS.md](../../AGENTS.md)  
+> - Service Backend: [`App\Services\Notification\NotificationHubService`](../../app/Services/Notification/NotificationHubService.php)  
+> - Komponen Livewire: [`App\Livewire\Topbar\UnifiedNotificationCenter`](../../app/Livewire/Topbar/UnifiedNotificationCenter.php)  
+> - Blade View & Drawer: [`unified-notification-center.blade.php`](../../resources/views/livewire/topbar/unified-notification-center.blade.php)  
 
 ---
 
 ## 1. Latar Belakang & Masalah Arsitektur Lama
 
-Sebelum konsolidasi, header panel Filament memuat **23 komponen Livewire notifikasi terpisah** di dalam file [`topbar-notifications.blade.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/resources/views/filament/components/topbar-notifications.blade.php). Kondisi tersebut memicu sejumlah inefisiensi kritis:
+Sebelum konsolidasi, header panel Filament memuat **23 komponen Livewire notifikasi terpisah** di dalam file [`topbar-notifications.blade.php`](../../resources/views/filament/components/topbar-notifications.blade.php). Kondisi tersebut memicu sejumlah inefisiensi kritis:
 
 1. **Overhead Siklus Hidup Livewire (Server Cost)**: Setiap request halaman me-mount 23 class Livewire independen secara paralel.
 2. **Query Flooding Database**: 25 s/d 40+ query SQL dieksekusi hanya untuk menghitung badge notifikasi di header, meskipun seluruh data bernilai 0.
@@ -61,7 +61,7 @@ graph TD
 - **Vanilla CSS Murni (Light & Dark Mode)**:
   - Seluruh tata letak kartu, badge kontras, dan animasi menggunakan Vanilla CSS ter-scope dengan CSS custom properties (`--unc-*`), tanpa dependensi utilitas framework eksternal dan bebas dari scrollbar kaku OS.
 - **Isolasi Organisasi & Anti-IDOR Ketat**:
-  - Seluruh query disaring melalui [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php) dan verifikasi `$user->organizationIds()`.
+  - Seluruh query disaring melalui [`QueryUtils::applyAccessControl()`](../../app/Utils/Database/QueryUtils.php) dan verifikasi `$user->organizationIds()`.
 
 ---
 
@@ -81,7 +81,7 @@ Seluruh 23 komponen lama dipetakan ke dalam 4 kategori bisnis utama:
 ## 4. Struktur Kode & Implementasi Teknis
 
 ### A. Service Layer (`NotificationHubService`)
-Lokasi: [`app/Services/Notification/NotificationHubService.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/Notification/NotificationHubService.php)
+Lokasi: [`app/Services/Notification/NotificationHubService.php`](../../app/Services/Notification/NotificationHubService.php)
 
 - **Caching Ber-TTL Singkat (15 Detik)**:
   ```php
@@ -110,7 +110,7 @@ Lokasi: [`app/Services/Notification/NotificationHubService.php`](file:///d:/Gawe
   ```
 
 ### B. Livewire Component (`UnifiedNotificationCenter`)
-Lokasi: [`app/Livewire/Topbar/UnifiedNotificationCenter.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Livewire/Topbar/UnifiedNotificationCenter.php)
+Lokasi: [`app/Livewire/Topbar/UnifiedNotificationCenter.php`](../../app/Livewire/Topbar/UnifiedNotificationCenter.php)
 
 - Mengelola state `$isOpen` (Slide Drawer) dan `$activeTab` (`all`, `approval`, `review`, `revision`, `reminder`).
 - Terhubung dengan listener global:
@@ -122,7 +122,7 @@ Lokasi: [`app/Livewire/Topbar/UnifiedNotificationCenter.php`](file:///d:/Gawe/Ya
   ```
 
 ### C. Blade View & Drawer Styling
-Lokasi: [`resources/views/livewire/topbar/unified-notification-center.blade.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/resources/views/livewire/topbar/unified-notification-center.blade.php)
+Lokasi: [`resources/views/livewire/topbar/unified-notification-center.blade.php`](../../resources/views/livewire/topbar/unified-notification-center.blade.php)
 
 - Menggunakan Alpine.js untuk transisi geser horizontal (`transform: translateX(100%)` ke `translateX(0)`).
 - Mendukung Dark Mode Filament via selector `.dark .unc-wrapper`.
@@ -143,7 +143,7 @@ Lokasi: [`resources/views/livewire/topbar/unified-notification-center.blade.php`
 ## 6. Panduan Pengembang: Menambahkan Tipe Notifikasi Baru
 
 Untuk menambahkan notifikasi baru di masa depan:
-1. Buka file [`NotificationHubService.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/Notification/NotificationHubService.php).
+1. Buka file [`NotificationHubService.php`](../../app/Services/Notification/NotificationHubService.php).
 2. Tentukan kategori yang sesuai:
    - Butuh persetujuan $\rightarrow$ tambahkan di method `getApprovalItems(User $user)`.
    - Diskusi / catatan $\rightarrow$ tambahkan di method `getReviewItems(User $user)`.

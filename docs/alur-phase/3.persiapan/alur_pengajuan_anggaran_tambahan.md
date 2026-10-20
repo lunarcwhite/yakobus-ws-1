@@ -12,7 +12,7 @@ Sebelum fitur ini dibuat, penambahan anggaran hanya bisa dilakukan dengan merevi
 
 Dengan modul **Pengajuan Anggaran Tambahan**:
 1. **Fase Perencanaan Tetap Murni**: Proposal awal yang telah disetujui di Fase Perencanaan tidak diubah sedikit pun.
-2. **Fleksibilitas Pemilihan Item**: PIC tidak terkunci pada budget line proposal lama, melainkan dapat memilih item pengeluaran langsung dari data master [`ItemAnggaran`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ItemAnggaran.php).
+2. **Fleksibilitas Pemilihan Item**: PIC tidak terkunci pada budget line proposal lama, melainkan dapat memilih item pengeluaran langsung dari data master [`ItemAnggaran`](../../../app/Models/ItemAnggaran.php).
 3. **Wewenang Tingkat Tinggi**: Karena berada di luar proposal yang disepakati, persetujuan harus melalui verifikasi bertingkat: **Kepala Unit** kemudian disahkan oleh **Executive Director (ED / PLH)**.
 4. **Verifikasi Keuangan & Tata Kelola Cek (Group Cek)**: Persetujuan ED menghasilkan record pencairan dengan status `DIAJUKAN_KE_FINANCE` yang terisolasi di tab khusus **"Anggaran Tambahan"** pada modul Pengajuan Pencairan. Tim Finance kemudian melakukan approval:
    - Jika **Cash**: Memasukkan pengajuan ke nomor lembar Cek (**Group Cek** — Buat Baru atau Pilih Existing) agar tertib administrasi perbankan sebelum dana diambil.
@@ -25,7 +25,7 @@ Dengan modul **Pengajuan Anggaran Tambahan**:
 | Parameter | Pencairan Reguler (Proposal) | Pengajuan Anggaran Tambahan |
 |---|---|---|
 | **Fase Siklus** | Fase Persiapan | Fase Persiapan |
-| **Sumber Item Anggaran** | Rincian baris proposal perencanaan (`anggaran_program_kerjas` fase planning) | Dipilih langsung dari master [`ItemAnggaran`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ItemAnggaran.php) |
+| **Sumber Item Anggaran** | Rincian baris proposal perencanaan (`anggaran_program_kerjas` fase planning) | Dipilih langsung dari master [`ItemAnggaran`](../../../app/Models/ItemAnggaran.php) |
 | **Batasan Nominal** | Terbatas pada sisa alokasi proposal event | Bebas sesuai kebutuhan, namun mengurangi sisa pagu unit organisasi |
 | **Alur Persetujuan** | PIC $\rightarrow$ Finance (langsung verifikasi pencairan) | PIC $\rightarrow$ Kepala Unit $\rightarrow$ Executive Director (ED) $\rightarrow$ Finance |
 | **Dampak Plafon Unit** | Sudah diperhitungkan sejak proposal disetujui | Jika total alokasi unit $>105\%$ baseline, otomatis menaikkan plafon baseline unit |
@@ -124,12 +124,12 @@ flowchart TD
 
 ## 4. Aturan Validasi Ketat Batas Waktu Pengajuan (SLA Hari Kerja)
 
-Untuk menjamin kelancaran operasional kasir dan ketersediaan likuiditas bank yayasan, pengajuan anggaran tambahan menerapkan perhitungan hari kerja ketat via [`AnggaranTambahanHelper::validateTanggalDibutuhkan()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Budget/AnggaranTambahanHelper.php):
+Untuk menjamin kelancaran operasional kasir dan ketersediaan likuiditas bank yayasan, pengajuan anggaran tambahan menerapkan perhitungan hari kerja ketat via [`AnggaranTambahanHelper::validateTanggalDibutuhkan()`](../../../app/Utils/Budget/AnggaranTambahanHelper.php):
 
 ### Ketentuan Hari Kerja
 * **Hari Kerja Aktif**: Senin sampai Jumat.
 * **Hari Non-Kerja**: Sabtu dan Minggu diabaikan dari perhitungan.
-* **Hari Libur Nasional**: Dihitung dan diabaikan secara dinamis melalui data master [`HariLiburHelper`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/HariLiburHelper.php).
+* **Hari Libur Nasional**: Dihitung dan diabaikan secara dinamis melalui data master [`ApprovalDeadlineHelper::getHolidayDates()`](../../../app/Utils/Event/ApprovalDeadlineHelper.php) yang membaca model `PenjadwalanHariLibur`.
 
 ### Matriks Batas Waktu (Lead Time)
 $$\text{Hari Kerja Tersedia} = \text{HitungHariKerja}(\text{Hari Ini}, \text{Tanggal Dibutuhkan})$$
@@ -158,7 +158,7 @@ $$\text{Batas Stretch Limit} = \text{Baseline Plafon Unit} \times 105\%$$
 2. **Melampaui Batas Plafon ($\text{Total Anggaran Baru} > \text{Batas Stretch}$)**:
    * Karena telah ditinjau dan disetujui langsung oleh Executive Director, sistem melakukan penyesuaian otomatis:
      $$\text{Baseline Plafon Baru} = \text{Baseline Plafon Lama} + \text{Nominal Anggaran Tambahan}$$
-   * Cache kalkulasi anggaran unit ([`UnitBudgetCalculationHelper`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Budget/UnitBudgetCalculationHelper.php)) di-flush secara atomik agar tidak terjadi error batas defisit (*hard-limit block*).
+   * Cache kalkulasi anggaran unit ([`UnitBudgetCalculationHelper`](../../../app/Utils/Budget/UnitBudgetCalculationHelper.php)) di-flush secara atomik agar tidak terjadi error batas defisit (*hard-limit block*).
 
 ---
 
@@ -195,7 +195,7 @@ Menyimpan header pengajuan anggaran tambahan.
 * `id_tgl_frekuensi`: Foreign key ke sesi/periode jadwal kegiatan.
 * `id_pengajuan_pencairan_anggaran`: Foreign key ke pencairan yang digenerate (nullable sebelum disetujui ED).
 * `nomor_pengajuan`: Format otomatis `AT/{TAHUN}/{BULAN}/{ID}`.
-* `status_approval`: Enum [`StatusApprovalAnggaranTambahan`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Enums/StatusApprovalAnggaranTambahan.php).
+* `status_approval`: Enum [`StatusApprovalAnggaranTambahan`](../../../app/Enums/StatusApprovalAnggaranTambahan.php).
 * `jenis_pencairan_anggaran`: `'Cash'` atau `'Transfer Langsung'`.
 * `tanggal_dibutuhkan`: Tanggal dana harus siap.
 * `total_nominal`: Akumulasi total nominal rincian item.
@@ -261,7 +261,7 @@ Menyimpan data rekening jika metode yang dipilih adalah Transfer.
 
 ## 9. Integrasi Notifikasi Terpadu (Drawer Topbar)
 
-Modul ini terhubung ke [`NotificationHubService`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/Notification/NotificationHubService.php) dan [`UnifiedNotificationCenter`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Livewire/Topbar/UnifiedNotificationCenter.php):
+Modul ini terhubung ke [`NotificationHubService`](../../../app/Services/Notification/NotificationHubService.php) dan [`UnifiedNotificationCenter`](../../../app/Livewire/Topbar/UnifiedNotificationCenter.php):
 
 1. **Badge Counter Navigasi**: Menu sidebar menampilkan angka *badge* sesuai peran aktif:
    * Kepala Unit: Jumlah pengajuan berstatus `DIAJUKAN_KE_KEPALA_UNIT` di unitnya.

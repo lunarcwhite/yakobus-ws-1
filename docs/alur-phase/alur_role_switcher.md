@@ -17,7 +17,7 @@ Pada ekosistem sekolah Yakobus, seorang staf/guru dapat memiliki lebih dari satu
 3. **Audit Trail Penuh (Full Accountability)**:
    Setiap peralihan fokus peran, aktivasi simulasi, mulai impersonasi, dan akhir impersonasi dicatat ke dalam `activity_log` (`log_name = 'auth'`).
 4. **Isolasi Multi-Tenant / Anti-IDOR**:
-   Simulasi unit (`simulated_org_id`) langsung terintegrasi dengan filter query [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php) dan Model [`User`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php).
+   Simulasi unit (`simulated_org_id`) langsung terintegrasi dengan filter query [`QueryUtils::applyAccessControl()`](../../app/Utils/Database/QueryUtils.php) serta widget/helper terkait. Integrasi di level [`User::organizationId()/organizationIds()`](../../app/Models/User.php) masih roadmap (lihat Pilar 1).
 
 ---
 
@@ -77,32 +77,32 @@ sequenceDiagram
 
 ## 4. Komponen & Implementasi Teknis
 
-### 4.1 Model User ([`User.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php))
+### 4.1 Model User ([`User.php`](../../app/Models/User.php))
 - **`currentActiveRole(): ?string`**: Mengembalikan nama role aktif yang berlaku di sesi saat ini (memprioritaskan simulasi).
 - **`hasActiveRole(string|array $roles): bool`**: Memeriksa apakah role target aktif dalam konteks sesi pengguna.
 - **`isMultiRole(): bool`**: Mengetahui apakah pengguna memiliki lebih dari 1 role Spatie.
 - **`getAvailableRoles(): array`**: Mengambil daftar seluruh nama role yang dimiliki pengguna.
 
-### 4.2 Livewire Dropdown ([`RoleSwitcherDropdown.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Livewire/Topbar/RoleSwitcherDropdown.php) & [`role-switcher-dropdown.blade.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/resources/views/livewire/topbar/role-switcher-dropdown.blade.php))
+### 4.2 Livewire Dropdown ([`RoleSwitcherDropdown.php`](../../app/Livewire/Topbar/RoleSwitcherDropdown.php) & [`role-switcher-dropdown.blade.php`](../../resources/views/livewire/topbar/role-switcher-dropdown.blade.php))
 - **Pemilih Unit Simulasi**: Properti `$selectedSimulatedOrgId` memungkinkan admin mensimulasikan role pada unit tertentu (`TK`, `SD`, `SMP`, `SMA`, `GA1`, `GA2`, dll.).
 - **Live Search Impersonasi**: Properti `$searchUser` mencari user secara instan berdasarkan nama/email untuk pemicuan impersonasi cepat dari Topbar.
 - **Desain Vanilla CSS & Dark Mode**: Menggunakan CSS Custom Properties (`--rs-bg-panel`, `--rs-amber-bg`, dll.) yang ter-scope dan mendukung `.dark` mode bawaan Filament.
 
-### 4.3 Table Action Impersonasi ([`UsersTable.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/Users/Tables/UsersTable.php))
+### 4.3 Table Action Impersonasi ([`UsersTable.php`](../../app/Filament/Resources/Users/Tables/UsersTable.php))
 - Record Action dengan modal konfirmasi dan proteksi otorisasi khusus Super Admin.
 
-### 4.4 Penyelarasan Navigasi Panel ([`AdminPanelProvider.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Providers/Filament/AdminPanelProvider.php))
+### 4.4 Penyelarasan Navigasi Panel ([`AdminPanelProvider.php`](../../app/Providers/Filament/AdminPanelProvider.php))
 - Seluruh navigasi Filament dievaluasi menggunakan `auth()->user()->hasActiveRole(...)` sehingga menu langsung merespons perubahan konteks peran.
 
 ### 4.5 Scoping Akses Khusus Role Operasional (`QueryUtils.php`)
 
-Selain hierarki peran umum, sistem menerapkan aturan *scoping access control* khusus via [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php) untuk peran operasional tertentu:
+Selain hierarki peran umum, sistem menerapkan aturan *scoping access control* khusus via [`QueryUtils::applyAccessControl()`](../../app/Utils/Database/QueryUtils.php) untuk peran operasional tertentu:
 1. **Role `PURCHASING`**:
    - Dibatasi secara ketat untuk **hanya melihat**:
      - Seluruh proyek dari unit **GA1** dan **GA2**.
      - Proyek investasi (`programKerjaInvestasi`) dari **seluruh unit**.
    - Proyek non-investasi dari unit sekolah (TK, SD, SMP, SMA) maupun Yayasan disaring keluar dari hasil query.
-   - Endpoint cetak Purchasing ([`CetakPurchasingController`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/Cetak/CetakPurchasingController.php)) dilindungi otorisasi khusus (`PURCHASING`, `SUPER_ADMIN`, atau manajemen).
+   - Endpoint cetak Purchasing ([`CetakPurchasingController`](../../app/Http/Controllers/Cetak/CetakPurchasingController.php)) dilindungi otorisasi khusus (`PURCHASING`, `SUPER_ADMIN`, atau manajemen).
    - Didokumentasikan lengkap pada [`alur_role_purchasing.md`](alur_role_purchasing.md).
 2. **Role `MANAJEMEN`**:
    - Terikat pada unit organisasinya (GA1, GA2, Yayasan).
@@ -123,9 +123,16 @@ graph TD
     P5[Pilar 5: One-Click Unified Reset] --> Core
 ```
 
-### Pilar 1: Sinkronisasi Unit Organisasi pada Level Model [`User`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php)
+> **Status Implementasi (verifikasi 2026-10-20):**
+> - ✅ **Pilar 2 — SELESAI**: metadata `impersonated_by` otomatis dicatat oleh `BaseActivityTransformer` saat sesi impersonasi aktif.
+> - ⚠️ **Pilar 3 — SEBAGIAN**: anti-nested impersonation dan blokir target `SUPER_ADMIN` sudah aktif di `RoleSwitcherDropdown::impersonateUser()`; `session()->regenerate()` dan *action lock* belum diterapkan.
+> - ❌ **Pilar 1 — BELUM**: `User::organizationId()`/`organizationIds()` belum membaca `session('simulated_org_id')`.
+> - ❌ **Pilar 4 — BELUM**: belum ada sticky warning bar khusus simulasi/impersonasi (render hook `BODY_START` yang ada hanya banner monitoring/KU/keuangan).
+> - ❌ **Pilar 5 — BELUM**: belum ada aksi reset terpadu; yang tersedia baru `resetSimulation()` untuk konteks simulasi peran.
+
+### Pilar 1: Sinkronisasi Unit Organisasi pada Level Model [`User`](../../app/Models/User.php)
 - **Tujuan**: Memastikan method `$user->organizationId()` dan `$user->organizationIds()` membaca `session('simulated_org_id')`.
-- **Manfaat**: Seluruh controller cetak PDF ([`CetakDokumenController`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/CetakDokumenController.php)), Form Filament, dan Policy otomatis tersinkronisasi dengan unit simulasi tanpa perlu modifikasi query manual.
+- **Manfaat**: Seluruh controller cetak PDF ([`CetakDokumenController`](../../app/Http/Controllers/Cetak/CetakDokumenController.php)), Form Filament, dan Policy otomatis tersinkronisasi dengan unit simulasi tanpa perlu modifikasi query manual.
 
 ### Pilar 2: Jejak Audit Preservasi Causer (`impersonated_by`)
 - **Tujuan**: Menyisipkan metadata `impersonated_by` ke dalam properti `activity_log` saat Super Admin melakukan mutasi data atas nama akun yang di-impersonate.
@@ -149,9 +156,9 @@ graph TD
 
 | File Test | Cakupan Uji |
 | :--- | :--- |
-| [`tests/Unit/Sso/RoleSwitcherContextTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Unit/Sso/RoleSwitcherContextTest.php) | Multi-role context switching, Super Admin simulation with organization scoping, Livewire rendering, quick user search, impersonation & stop impersonation flow, audit logging. |
-| [`tests/Feature/Security/PurchasingAccessControlTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/PurchasingAccessControlTest.php) | Scoping akses khusus role `PURCHASING` (GA1, GA2, dan proyek investasi) serta proteksi cetak purchasing. |
-| [`tests/Feature/Security/PengurusYayasanAccessTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/PengurusYayasanAccessTest.php) | Pengujian end-to-end akun, role `PENGURUS_YAYASAN`, visibilitas cross-unit, dan proteksi strict read-only. |
-| [`tests/Feature/Phases/ManajemenWorkflowTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Phases/ManajemenWorkflowTest.php) | Alur siklus hidup lengkap role `MANAJEMEN` tanpa linimasa dan bypass approval KU. |
-| [`tests/Feature/Security/ResourceAccessControlTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/ResourceAccessControlTest.php) | Validasi isolasi data unit dan pembatasan akses berbasis peran. |
+| [`tests/Unit/Sso/RoleSwitcherContextTest.php`](../../tests/Unit/Sso/RoleSwitcherContextTest.php) | Multi-role context switching, Super Admin simulation with organization scoping, Livewire rendering, quick user search, impersonation & stop impersonation flow, audit logging. |
+| [`tests/Feature/Security/PurchasingAccessControlTest.php`](../../tests/Feature/Security/PurchasingAccessControlTest.php) | Scoping akses khusus role `PURCHASING` (GA1, GA2, dan proyek investasi) serta proteksi cetak purchasing. |
+| [`tests/Feature/Security/PengurusYayasanAccessTest.php`](../../tests/Feature/Security/PengurusYayasanAccessTest.php) | Pengujian end-to-end akun, role `PENGURUS_YAYASAN`, visibilitas cross-unit, dan proteksi strict read-only. |
+| [`tests/Feature/Phases/ManajemenWorkflowTest.php`](../../tests/Feature/Phases/ManajemenWorkflowTest.php) | Alur siklus hidup lengkap role `MANAJEMEN` tanpa linimasa dan bypass approval KU. |
+| [`tests/Feature/Security/ResourceAccessControlTest.php`](../../tests/Feature/Security/ResourceAccessControlTest.php) | Validasi isolasi data unit dan pembatasan akses berbasis peran. |
 

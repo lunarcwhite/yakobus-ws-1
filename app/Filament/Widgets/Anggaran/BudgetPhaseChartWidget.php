@@ -51,7 +51,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         $excludeInvestasi = $exclusions['exclude_investasi'];
         $onlyBos = $exclusions['only_bos'] ?? false;
         $onlyInvestasi = $exclusions['only_investasi'] ?? false;
-        $orgId = $this->filters['organization_id'] ?? null;
+        $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
 

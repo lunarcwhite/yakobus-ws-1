@@ -3,9 +3,9 @@
 > Dokumentasi **produksi** status fase Perencanaan: transisi `StatusApprovalProposal` (approval budget event/proposal) dan `StatusPerencanaan` (approval planning per frekuensi), penulisan stamp, gate submit, SLA eskalasi, aturan budget, konflik jadwal, sinkronisasi data, serta mapping penyelesaian linimasa.
 >
 > Pasangan:
-> - [`event_transition.md`](event_transition.md) = **konsumsi** skor fase (`getPerencanaanScore`: SUBMITTED=10 / APPROVED=20, gate `isDataSyncComplete`, gate `status_perencanaan=APPROVED` untuk Perencanaan→Persiapan). Tidak diulang di sini.
-> - [`alur_fase_desain.md`](alur_fase_desain.md) = fase sebelumnya. Gate masuk Perencanaan: `ProgramKerja.status_approval = DIAPPROVE_PLH` AND `isDataSyncComplete()`.
-> - [`lpj-approval-flow-analysis.md`](lpj-approval-flow-analysis.md) = domain LPJ pakai enum `StatusApprovalProposal` yang sama tapi chain berbeda (SLA 7 hari). Jangan tertukar.
+> - [`event_transition.md`](../event_transition.md) = **konsumsi** skor fase (`getPerencanaanScore`: SUBMITTED=10 / APPROVED=20, gate `isDataSyncComplete`, gate `status_perencanaan=APPROVED` untuk Perencanaan→Persiapan). Tidak diulang di sini.
+> - [`alur_fase_desain.md`](../1.desain/alur_fase_desain.md) = fase sebelumnya. Gate masuk Perencanaan: `ProgramKerja.status_approval = DIAPPROVE_PLH` AND `isDataSyncComplete()`.
+> - [`lpj-approval-flow-analysis.md`](../5.pelaporan/lpj-approval-flow-analysis.md) = domain LPJ pakai enum `StatusApprovalProposal` yang sama tapi chain berbeda (SLA 7 hari). Jangan tertukar.
 
 ## 1. Konteks
 
@@ -216,7 +216,7 @@ Pemenuh `isDataSyncComplete()` (langkah 6 mengisi `id_aktivitas_kunci`).
 `:212`. Copy relasi Planning frekuensi → relasi `*Persiapan` paralel (panitiaEventPersiapan, daftarMateriPersiapan, daftarSdmPersiapan, kebutuhanEventPersiapan, rundownPersiapan) dengan `id_original` preserve. Bila `id_employee` set: seed 6 task validasi Preparation ke `LinimasaEventFrekuensi` (`input_phase='Preparation'`, `status=0`) + clone `LinimasaProgramKerja` event fase Preparation. Dipanggil saat KEPALA_UNIT approve perencanaan (`approve_perencanaan`).
 
 ### `CreateUserForEmployee::execute`
-`app/Services/CreateUserForEmployee.php:13` — `execute(int $employeeId, bool $picEvent=false, bool $picLinimasa=false)`. Ensure Employee punya User + role `PIC` (+ `PIC_EVENT`/`PIC_LINIMASA` bila flag). `User::firstOrCreate` email `Str::slug(nama)@mail.com`, password default `config('app.default_employee_password', '12345678')`.
+`app/Services/CreateUserForEmployee.php:13` — `execute(int $employeeId, bool $picEvent=false, bool $picLinimasa=false)`. Ensure Employee punya User + role `PIC` (+ `PIC_EVENT`/`PIC_LINIMASA` bila flag). `User::firstOrCreate` email `Str::slug(nama)@mail.com`, password default mengikuti config `app.default_employee_password` (nilai fallback internal tidak dicantumkan di dokumen).
 
 ## 10. Mapping penyelesaian linimasa per Edit sub-page
 

@@ -226,6 +226,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->date('tanggal_mulai')->nullable();
             $table->date('tanggal_selesai')->nullable();
+            $table->dateTime('pelaksanaan_submitted_at')->nullable();
             $table->dateTime('lpj_submitted_at')->nullable();
             $table->timestamps();
         });
@@ -296,6 +297,39 @@ beforeEach(function () {
             $table->timestamps();
         });
     }
+
+    if (!Schema::hasTable('output_kunci_frekuensi_kegiatans')) {
+        Schema::create('output_kunci_frekuensi_kegiatans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->unsignedBigInteger('id_output_outcome')->nullable();
+            $table->string('target')->nullable();
+            $table->text('output_kunci')->nullable();
+            $table->string('attachment')->nullable();
+            $table->text('aktual')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rincian_peserta_event_frekuensis')) {
+        Schema::create('rincian_peserta_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->string('nama_peserta')->nullable();
+            $table->boolean('kehadiran')->default(false);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('sasaran_peserta_event_frekuensis')) {
+        Schema::create('sasaran_peserta_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_event_frekuensi')->nullable();
+            $table->integer('jumlah_peserta')->default(0);
+            $table->integer('realisasi_peserta')->nullable();
+            $table->timestamps();
+        });
+    }
 });
 
 it('verifies access control: guests cannot access and Super Admin can access', function () {
@@ -343,7 +377,8 @@ it('mounts DashboardEvaluasiKuartal page and renders all 5 KPI pillars and compa
         ->assertSee('Rapor Kinerja')
         ->assertSee('Pengajuan Proposal')
         ->assertSee('Stabilitas Anggaran')
-        ->assertSee('Keterpakaian Output Desain')
+        ->assertSee('Capaian Program Berbasis Output')
+        ->assertSee('Dihitung dari event yang sudah submit pelaksanaan')
         ->assertSee('Kedisiplinan Linimasa')
         ->assertSee('Kepatuhan LPJ')
         ->assertSee('Matriks Kinerja')
@@ -454,8 +489,24 @@ it('strictly confines view to single unit for KEPALA_UNIT while PLH and SUPER_AD
     Livewire::test(DashboardEvaluasiKuartal::class)
         ->assertSuccessful()
         ->assertSee('Unit SMA')
-        ->assertSee('Unit TK')
-        ->assertSee('Semua Unit/Divisi');
+        ->assertSee('Unit TK');
+
+    // 3. Multi-select filtering: PLH selects only SMA
+    $compSmaOnly = Livewire::test(DashboardEvaluasiKuartal::class)
+        ->set('filters.id_organization', [(string) $orgSma->id])
+        ->assertSuccessful();
+
+    $rekapSmaOnly = $compSmaOnly->get('rekapPerUnit');
+    expect(array_keys($rekapSmaOnly))->toBe([$orgSma->id]);
+    expect(collect($rekapSmaOnly)->pluck('nama')->all())->toBe(['Unit SMA']);
+
+    // 4. Multi-select filtering: PLH selects both SMA and TK
+    $compBoth = Livewire::test(DashboardEvaluasiKuartal::class)
+        ->set('filters.id_organization', [(string) $orgSma->id, (string) $orgTk->id])
+        ->assertSuccessful();
+
+    $rekapBoth = $compBoth->get('rekapPerUnit');
+    expect(array_keys($rekapBoth))->toEqualCanonicalizing([$orgSma->id, $orgTk->id]);
 });
 
 it('mounts viewDetail action and renders modal with audit source, accountability reason, and drill-down items', function () {
@@ -525,5 +576,14 @@ it('mounts viewDetail action and renders modal with audit source, accountability
     expect($modalHtml)->toContain('approval_proposal');
     expect($modalHtml)->toContain('Kompetisi Robotik Nasional');
     expect($modalHtml)->toContain('Memenuhi batas kepatuhan perencanaan');
+
+    // Verify output pillar modal rendering with string percentage stat without TypeError
+    $outputDrillData = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('output', 'all', 'Q1', null, $tp->id);
+    $outputModalHtml = view('filament.pages.evaluasi-kuartal.detail-modal', ['data' => $outputDrillData])->render();
+    expect($outputModalHtml)->toContain('rincian_peserta_event_frekuensis');
+    expect($outputModalHtml)->toContain('Rerata Kehadiran');
+    expect($outputModalHtml)->toContain('Output Tanpa Dokumen Luaran');
+    expect($outputModalHtml)->toContain('Transparansi Sumber:');
+    expect($outputModalHtml)->toContain('Submit Pelaksanaan');
 });
 

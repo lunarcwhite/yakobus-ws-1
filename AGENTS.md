@@ -41,6 +41,12 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
 5. **Verifikasi Null Safety pada Rantai Relasi & Autentikasi**:
    - Selalu asumsikan relasi berpotensi bernilai `null` (data belum diisi, nullable foreign key, atau soft-deleted).
    - Seluruh pemanggilan `auth()->user()`, `employee`, dan nested Eloquent relation (`$record->relation?->nested`) **WAJIB** dikawal oleh operator nullsafe (`?->`) dan null coalescing (`??`) untuk mencegah fatal error *Attempt to read property on null*.
+6. **Larangan Keras Fallback Diam-diam (Strict Zero-Fallback Policy)**:
+   - **DILARANG KERAS** menambahkan fallback sepihak (default dummy value, auto-fallback ke first record, swallow exception / empty catch, return true/false sembarangan) saat data atau parameter tidak ditemukan.
+   - Jika suatu kondisi khusus memang membutuhkan fallback, AI **WAJIB meminta persetujuan eksplisit dari pengguna terlebih dahulu** sebelum menerapkan fallback tersebut (lihat Bagian 13).
+7. **Verifikasi Menyeluruh Hulu ke Hilir (End-to-End Upstream-to-Downstream Verification)**:
+   - Setiap perubahan kode (terutama filter, parameter, status, atau query) **WAJIB** ditelusuri dampaknya dari titik hulu (input UI/request) hingga seluruh titik hilir (tampilan view web, cetak PDF, ekspor Excel, API, reporting).
+   - Dilarang menganggap selesai jika filter/fitur hanya bekerja di layar view web tetapi tidak berpengaruh pada file cetak PDF atau ekspor Excel (lihat Bagian 14).
 
 ### C. Post-Check & Auto-Commit Policy (Verifikasi Pasca Modifikasi)
 1. **Targeted Test Execution**: Jalankan test file yang terdampak langsung:
@@ -51,7 +57,9 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    ```bash
    php artisan test
    ```
-3. **Standar Keberhasilan**: Pekerjaan dinyatakan selesai **HANYA JIKA** seluruh test berstatus **100% PASS (0 Failure, 0 Error)**.
+3. **Standar Keberhasilan**: Pekerjaan dinyatakan selesai **HANYA JIKA**:
+   - Seluruh test berstatus **100% PASS (0 Failure, 0 Error)**.
+   - Telah diverifikasi bahwa perubahan berdampak konsisten dari hulu ke seluruh kanal hilir (termasuk cetak PDF & ekspor Excel jika fitur memiliki opsi cetak/ekspor).
 4. **Kewajiban Langsung Commit (Auto-Commit Policy)**:
    - Setiap kali AI Agent selesai mengerjakan suatu task, fitur baru, perbaikan bug, atau refactoring, dan seluruh pengujian telah berstatus **100% PASS**:
    - AI **WAJIB LANGSUNG MELAKUKAN COMMIT** ke Git repository tanpa perlu menunggu instruksi tambahan dari user (seperti *"commitkan"*).
@@ -131,7 +139,7 @@ Setiap pembuatan atau modifikasi antarmuka visual kustom di dalam `resources/vie
 
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi
 
-Untuk menjaga konsistensi tampilan tanggal pelaksanaan event di seluruh panel Filament, tabel resource, modal drill-down scorecard/dashboard, widget, formulir pemilihan event (Cash In/Defisit), dan cetakan dokumen, aplikasi menerapkan aturan sentralisasi format jadwal via [`App\Enums\StatusFrekuensi`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Enums/StatusFrekuensi.php) dan [`App\Utils\Event\DisplayJadwalPelaksanaan`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Event/DisplayJadwalPelaksanaan.php).
+Untuk menjaga konsistensi tampilan tanggal pelaksanaan event di seluruh panel Filament, tabel resource, modal drill-down scorecard/dashboard, widget, formulir pemilihan event (Cash In/Defisit), dan cetakan dokumen, aplikasi menerapkan aturan sentralisasi format jadwal via [`App\Enums\StatusFrekuensi`](app/Enums/StatusFrekuensi.php) dan [`App\Utils\Event\DisplayJadwalPelaksanaan`](app/Utils/Event/DisplayJadwalPelaksanaan.php).
 
 ---
 
@@ -206,7 +214,7 @@ Wajib menggunakan `getColor()` / `getDetailColor()` dan `getTooltip()` / `getDet
 
 ### E. Standar Query & Grouping Frekuensi Event (Dropdown & Monitoring)
 
-Saat membangun query dropdown pemilihan event (seperti pada [`EventTargetPickerHelper::modifyEventQuery`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Budget/EventTargetPickerHelper.php)) atau tabel monitoring scorecard:
+Saat membangun query dropdown pemilihan event (seperti pada [`EventTargetPickerHelper::modifyEventQuery`](app/Utils/Budget/EventTargetPickerHelper.php)) atau tabel monitoring scorecard:
 ```php
 $multiTanggalCases = StatusFrekuensi::multiTanggalCases();
 
@@ -241,8 +249,8 @@ $query->where(function (Builder $q) use ($multiTanggalCases) {
 Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman utama Dashboard:
 
 1. **Sentralisasi Logika Kalkulasi & Detail**:
-   - Nilai metrik kartu dihitung via [`ScorecardCalculator::getScorecardStats()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Scorecard/ScorecardCalculator.php) dengan caching TTL terkontrol via `CacheStd`.
-   - Data rincian modal dihitung secara live via [`ScorecardDetailHelper::getDetailData($key)`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Scorecard/ScorecardDetailHelper.php).
+   - Nilai metrik kartu dihitung via [`ScorecardCalculator::getScorecardStats()`](app/Utils/Scorecard/ScorecardCalculator.php) dengan caching TTL terkontrol via `CacheStd`.
+   - Data rincian modal dihitung secara live via [`ScorecardDetailHelper::getDetailData($key)`](app/Utils/Scorecard/ScorecardDetailHelper.php).
 2. **Aturan Serapan Budget (Pencairan vs Perencanaan)**:
    - Sesuai `docs/alur-phase/budget_phase.md`, fase **Pelaksanaan (Execution)** telah di-deprecate.
    - Metrik Serapan Budget mengukur persentase **Dana Dicairkan (Fase Persiapan / Disbursed)** terhadap **Total Alokasi (Fase Perencanaan / Planning)**:
@@ -269,12 +277,12 @@ Aplikasi menerapkan sistem otorisasi multi-role yang fleksibel dengan tiga model
 ### B. Aturan saat Menambahkan Role Baru
 Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
 1. **Ikon & Visualisasi Topbar**:
-   - Daftarkan ikon dan badge untuk peran tersebut di [`resources/views/livewire/topbar/role-switcher-dropdown.blade.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/resources/views/livewire/topbar/role-switcher-dropdown.blade.php).
+   - Daftarkan ikon dan badge untuk peran tersebut di [`resources/views/livewire/topbar/role-switcher-dropdown.blade.php`](resources/views/livewire/topbar/role-switcher-dropdown.blade.php).
    - Jika role tersebut relevan untuk diuji coba oleh Super Admin, tambahkan chip simulasi cepat pada tab Super Admin.
 2. **Hak Switcher Tahun Pelajaran**:
-   - Jika role baru bersifat manajerial (dapat mengelola lintas tahun pelajaran), daftarkan ke dalam daftar peran yang diizinkan di [`TahunPelajaranSwitcher::canUserAccessSwitcher()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Livewire/Topbar/TahunPelajaranSwitcher.php) dan [`TahunPelajaran::currentId()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/TahunPelajaran.php).
+   - Jika role baru bersifat manajerial (dapat mengelola lintas tahun pelajaran), daftarkan ke dalam daftar peran yang diizinkan di [`TahunPelajaranSwitcher::canUserAccessSwitcher()`](app/Livewire/Topbar/TahunPelajaranSwitcher.php) dan [`TahunPelajaran::currentId()`](app/Models/TahunPelajaran.php).
 3. **Aturan Query Scoping di `QueryUtils`**:
-   - Evaluasi bagaimana role baru berinteraksi dengan isolasi data di [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php):
+   - Evaluasi bagaimana role baru berinteraksi dengan isolasi data di [`QueryUtils::applyAccessControl()`](app/Utils/Database/QueryUtils.php):
      - Apakah role memiliki hak lintas organisasi (seperti `SUPER_ADMIN`, `PLH`, `KEUANGAN`, `YAYASAN`)?
      - Apakah role memiliki batasan personal (seperti `PIC`)? Jika iya, pastikan saat mode **Semua Peran (Gabungan)**, keberadaan role manajerial (seperti `KEPALA_UNIT` atau `UNIT`) tidak tertindih oleh restriksi PIC.
 
@@ -287,7 +295,7 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
    - **DILARANG** melakukan query manual ke tabel `model_has_roles` atau memanggil `$user->roles()` langsung untuk mengecek visibilitas tombol di antarmuka pengguna, karena akan merusak pengalaman pengguna saat beralih peran.
 3. **Keamanan Mode "Semua Peran (Gabungan)"**:
    - Pastikan setiap tombol dan menu yang dibuat tetap aman dan tidak saling bentrok saat pengguna berada dalam mode gabungan (ketika seluruh peran yang dimiliki aktif bersamaan).
-   - Seluruh mutasi status wajib dikawal oleh state machine (contoh: [`ProgramKerjaStatusUpdater`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/ProgramKerjaStatusUpdater.php)) dan pengecekan organisasi (`id_organization`).
+   - Seluruh mutasi status wajib dikawal oleh state machine (contoh: [`ProgramKerjaStatusUpdater`](app/Services/ProgramKerjaStatusUpdater.php)) dan pengecekan organisasi (`id_organization`).
 
 ### D. Pencegahan Admin Lockout, Sesi Impersonasi & Audit Trail
 1. **Anti-Lockout Impersonasi**:
@@ -360,7 +368,7 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
        - Pada tabel `nota_realisasi_anggarans`, `penggunaan_anggarans`, `cash_ins`, `defisits`: kolom fisiknya adalah **`id_tanggal_frekuensi_pelaksanaan_project`**.
      - Kesalahan penulisan nama FK di query (`whereHas('realisasiAnggaran', fn($q) => $q->where('id_tanggal_frekuensi_pelaksanaan_project', ...))`) akan langsung melempar fatal exception `1054 Unknown column in 'where clause'`.
    - **Prosedur Tetap (SOP) Sebelum Menulis Query Baru atau Memodifikasi Kode**:
-     1. **Cek `$fillable` dan Relasi Model**: Buka model target (misal: [`RealisasiAnggaran.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/RealisasiAnggaran.php)) untuk melihat nama kolom foreign key yang didefinisikan pada relasi `belongsTo()` atau array `$fillable`.
+     1. **Cek `$fillable` dan Relasi Model**: Buka model target (misal: [`RealisasiAnggaran.php`](app/Models/RealisasiAnggaran.php)) untuk melihat nama kolom foreign key yang didefinisikan pada relasi `belongsTo()` atau array `$fillable`.
      2. **Cek File Migration Fisik Database**: Selalu cari migrasi tabel terkait di `database/migrations/` guna memvalidasi nama kolom riil yang dieksekusi di database MySQL.
      3. **Review Query pada Closure Reaktif**: Seluruh query di dalam badge tab, dropdown options, conditional visibility, dan action form/table wajib menggunakan nama kolom fisik yang telah terverifikasi.
 
@@ -739,7 +747,128 @@ test('halaman preserves active table filters on tab change and sync completion',
 
 ---
 
-## 13. Perintah Cepat (Cheatsheet)
+## 13. Standar Larangan Fallback Diam-diam (Strict Zero-Fallback Policy)
+
+Aplikasi ini mengelola data finansial, anggaran sekolah, dan administrasi operasional yayasan yang membutuhkan presisi tinggi. Oleh karena itu, sistem menerapkan **kebijakan nol toleransi terhadap fallback diam-diam**:
+
+### A. Definisi & Larangan Mutlak (Zero Silent Fallback)
+1. **DILARANG KERAS** menuliskan logika fallback sepihak, default palsu (*pseudo-defaults*), atau penanganan bisu (*silent suppression*) saat suatu data, model, relasi, parameter, atau konfigurasi bernilai `null`, kosong, atau tidak valid.
+2. **Bentuk-Bentuk Fallback yang Dilarang Keras**:
+   - **First Record Fallback**: Mengambil sembarang record pertama jika record target tidak ditemukan (contoh: `Organization::first()`, `TahunPelajaran::first()`, atau `$user->organizations->first()`). Jika unit/organisasi pengguna tidak ada, sistem tidak boleh menebak atau memilihkan unit secara acak.
+   - **Silent Filter Bypass**: Menghilangkan filter atau menjalankan query tanpa batas jika parameter filter yang dikirim kosong atau tidak dikenali, tanpa memberitahu pengguna.
+   - **Permissive Gate / Loose Return**: Mengembalikan `return true;` atau `return false;` di akhir policy/gate saat pengecekan otorisasi gagal mengevaluasi kondisi.
+   - **Dummy Value Defaulting**: Memasukkan nominal `0`, status default semu, atau ID dummy untuk menutupi foreign key/relasi yang hilang atau kalkulasi yang gagal.
+   - **Silent Exception Swallowing**: Membungkus blok kode dengan `try { ... } catch (\Throwable $e) {}` kosong yang menelan error tanpa melempar exception atau mencatat log kesalahan.
+
+### B. Alasan Mengapa Fallback Diam-diam Sangat Berbahaya
+- **Menyembunyikan Akar Masalah (*Masking Root Cause*)**: Fallback membuat bug tampak seolah-olah "berjalan normal", menyamarkan kesalahan konfigurasi data atau kegagalan query.
+- **Data Korup & Efek Domino**: Data dengan fallback palsu akan tersimpan ke database, mencemari jurnal akuntansi, merusak laporan pertanggungjawaban (LPJ), dan sangat sulit dilacak di kemudian hari.
+- **Ilusi Keamanan (*False Confidence*)**: Pengembang dan pengguna merasa fitur telah selesai dan aman, padahal sistem bekerja di atas data fiktif atau data unit lain.
+
+### C. Prosedur Wajib: Persetujuan Pengguna Sebelum Menerapkan Fallback
+Jika dalam situasi yang sangat spesifik dan mendesak AI Agent atau pengembang menilai bahwa mekanisme fallback **benar-benar dibutuhkan** (misalnya: penanganan data historis warisan/legacy yang belum memiliki foreign key lengkap, atau masa transisi migrasi data):
+1. **Dilarang Mengambil Keputusan Sendiri**: AI **WAJIB BERHENTI** dan meminta persetujuan eksplisit dari pengguna terlebih dahulu sebelum menuliskan kode fallback tersebut.
+2. **Format Pengajuan Persetujuan Fallback**:
+   - Jelaskan anomali/ketiadaan data yang ditemukan.
+   - Jelaskan risiko jika fallback diterapkan vs jika sistem melempar error (*fail-fast*).
+   - Berikan opsi fallback yang diusulkan dan tunggu respon user:
+     > *"Ditemukan data X yang bernilai null pada kondisi Y. Apakah disetujui untuk menerapkan fallback ke Z, atau sistem harus melempar exception / menghentikan proses?"*
+3. **Penerapan Hanya dengan Izin**: Kode fallback hanya boleh ditulis jika pengguna secara eksplisit membalas setuju.
+
+### D. Pola yang Benar: Fail Fast, Explicit Exception & User Alert
+- Jika data esensial tidak ditemukan: lemparkan exception yang eksplisit (`ModelNotFoundException`, `InvalidArgumentException`, atau `DomainException`).
+- Di antarmuka Filament/Livewire: tampilkan `Notification::make()->danger()->title('Data Tidak Valid / Tidak Ditemukan')->send()` dan hentikan aksi form/tabel, bukan melanjutkan proses dengan data tebakan.
+
+---
+
+## 14. Standar Analisis Dampak Menyeluruh Hulu ke Hilir (End-to-End Upstream-to-Downstream Verification)
+
+Dalam ekosistem aplikasi enterprise berbasis web, sebuah fungsionalitas **tidak pernah hanya hidup di layar tampilan (view/browser)**. Setiap perubahan kode wajib ditelusuri dan diuji dari titik paling hulu sampai ke seluruh titik hilir.
+
+### A. Studi Kasus Riil: Tragedi Presentasi Filter Cetak vs Ekspor
+> [!CAUTION]
+> **Peringatan Keras (The Presentation Disaster Trap)**:
+> Pernah terjadi insiden fatal di mana pengembang menambahkan filter baru pada halaman cetak/monitoring. Di tampilan web (Blade/Livewire view), filter berhasil memfilter data dengan sempurna. Pengembang merasa pekerjaan telah selesai tanpa memeriksa saluran hilirnya.
+> Ketika presentasi langsung berlangsung di hadapan jajaran pimpinan/direksi/boss besar, tombol **"Export PDF"** dan **"Export Excel"** ditekan untuk menunjukkan laporan resmi. Ternyata, dokumen PDF dan Excel yang diunduh mencetak seluruh data mentah tanpa filter sama sekali! Insiden ini mempermalukan tim di depan pimpinan, memicu kepanikan, dan merusak kredibilitas sistem secara menyeluruh.
+
+### B. Peta 3 Tingkat Rantai Aliran Data (Hulu ke Hilir)
+Setiap kali menambah filter, parameter, kolom baru, atau mengubah query, AI **WAJIB** menelusuri 3 lapisan rantai berikut:
+
+```
+[ HULU (Upstream) ]
+  • Form input, Livewire filter formulir, tableFilters
+  • Query string / URL parameters (?unit=...&bulan=...&status=...)
+  • Context sesi aktif (active_role, unit switcher, active_academic_year)
+         │
+         ▼
+[ TENGAH (Midstream - Business Logic & Scoping) ]
+  • Query Builder & Eloquent Model Scopes
+  • QueryUtils::applyAccessControl() & multi-tenant isolation
+  • Service Classes, Action Helpers, State Machine
+         │
+         ▼
+[ HILIR (Downstream - All Output Consumers) ]
+  ├── 1. Tampilan Web Interaktif (HTML Blade, Livewire Table, Drill-down Modal)
+  ├── 2. Ekspor Dokumen PDF (CetakDokumenController, Blade PDF DomPDF/Snappy)
+  ├── 3. Ekspor Spreadsheet (Excel / CSV via Maatwebsite Excel / Filament Export)
+  ├── 4. Cetakan Dokumen Resmi (BA, LPJ, Form Pencairan, Rekap Keuangan)
+  ├── 5. Endpoint REST API / Webhooks
+  └── 6. Kartu Rekapitulasi, Widget Dashboard & Scorecard Metrics
+```
+
+### C. Checklist Wajib Sebelum Menyatakan Pekerjaan Selesai
+Sebelum menganggap modifikasi selesai, AI **WAJIB** memvalidasi checklist berikut:
+- [ ] **1. Inventarisasi Seluruh Saluran Hilir**: Cek apakah halaman/tabel memiliki tombol *Cetak PDF*, *Export Excel*, *Download CSV*, atau link ke controller cetak (misal: [`CetakDokumenController`](app/Http/Controllers/Cetak/CetakDokumenController.php)).
+- [ ] **2. Propagasi Parameter Utuh**: Pastikan parameter filter yang dipilih di form/tabel UI diteruskan secara lengkap ke parameter URL cetak atau ke constructor class exporter Excel.
+- [ ] **3. Paritas Query Builder**: Pastikan query yang dieksekusi di controller cetak PDF dan class export Excel menggunakan logika filter, access control, dan periode yang **100% identik** dengan query tabel di web view.
+- [ ] **4. Uji Coba Fisik Ekspor/Cetak**: Jangan hanya mengecek view HTML. Eksekusi atau uji URL cetak PDF dan file download Excel untuk memastikan data yang keluar benar-benar tersaring sesuai filter yang aktif.
+- [ ] **5. Sinkronisasi Ringkasan/Footer**: Jika ada baris total (*summary row* / footer kalkulasi rupiah) di tabel web, pastikan baris total pada cetakan PDF dan Excel juga menghitung data yang terfilter, bukan total keseluruhan.
+
+---
+
+## 15. Standar Dokumentasi Laporan Audit & Investigasi (`docs/reports-investigations/`)
+
+Setiap kali melakukan sesi investigasi masalah (bug, anomali finansial, selisih anggaran, ketidaksinkronan data, keluhan pengguna) atau audit sistem (audit kode, audit izin/security, performa query, foreign key integrity):
+
+### A. Kewajiban Pembuatan File Laporan Terpisah
+1. **Wajib Simpan ke File Markdown**:
+   - AI **WAJIB** menyusun laporan investigasi/audit secara komprehensif dan menyimpannya sebagai file Markdown (`.md`) di dalam folder:
+     `docs/reports-investigations/`
+   - Dilarang hanya menyampaikan analisis panjang di jendela percakapan chat tanpa mengarsipkannya ke dalam folder tersebut.
+2. **Format Penamaan File**:
+   - Gunakan format tanggal ISO riil saat audit dilakukan:
+     ```
+     docs/reports-investigations/YYYY-MM-DD-investigasi-[topik-spesifik].md
+     docs/reports-investigations/YYYY-MM-DD-laporan-audit-[topik-spesifik].md
+     ```
+   - Contoh:
+     - `docs/reports-investigations/2026-10-13-investigasi-cash-in-event-7-kaih.md`
+     - `docs/reports-investigations/2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md`
+
+### B. Struktur Standar Dokumen Laporan
+Setiap file laporan investigasi/audit wajib memiliki struktur baku berikut:
+1. **Header & Metadata**:
+   - Tanggal Audit, Pelapor/Pemicu Investigasi, Status Temuan (*Selesai / Terverifikasi / Menunggu Keputusan*), Modul/Unit Terdampak.
+2. **Ringkasan Eksekutif (*Executive Summary*)**:
+   - Penjelasan singkat 1-2 paragraf mengenai inti masalah, temuan utama, dan kesimpulan langsung.
+3. **Identifikasi Data & Entitas Terdampak**:
+   - Tabel/model yang terlibat, ID record spesifik, kode transaksi, unit organisasi, nama event/program kerja terkait.
+4. **Kronologi & Forensik Log Aktivitas (*Timeline & Audit Trail*)**:
+   - Urutan kejadian berbasis timestamp, pelaku (*causer*), dan mutasi data yang terekam pada `activity_logs`.
+5. **Analisis Akar Masalah (*Root Cause Analysis - RCA*)**:
+   - Bedah mendalam mengenai letak bug pada kode, kesalahan logika helper, anomali query SQL, atau human error saat penginputan data.
+6. **Solusi & Tindakan Perbaikan (*Resolution & Action Plan*)**:
+   - Rincian perbaikan kode (disertai referensi link file), script perbaikan data (jika ada), atau rekomendasi SOP operasional bagi pengguna/keuangan.
+7. **Hasil Verifikasi & Bukti Pengujian**:
+   - Bukti test suite lulus (`php artisan test ...`), output verifikasi database pasca-perbaikan, atau simulasi end-to-end.
+
+### C. Kewajiban Pembaruan Indeks `README.md`
+Setelah membuat file laporan investigasi baru di `docs/reports-investigations/`:
+- AI **WAJIB** membuka dan memperbarui tabel pada [`docs/reports-investigations/README.md`](docs/reports-investigations/README.md) dengan menambahkan baris baru yang mencantumkan tanggal, link file markdown baru, topik/kasus, dan status penyelesaiannya.
+
+---
+
+## 16. Perintah Cepat (Cheatsheet)
 
 | Kebutuhan | Perintah |
 |---|---|
@@ -753,4 +882,5 @@ test('halaman preserves active table filters on tab change and sync completion',
 | Jalankan hanya kelompok Feature test | `php artisan test --testsuite=Feature` |
 | Mode auto re-run saat save | `php artisan test --watch` |
 | Jalankan seluruh test suite (Regression Check) | `php artisan test` |
+| Simpan laporan audit / investigasi | Buat file `docs/reports-investigations/YYYY-MM-DD-*.md` & perbarui `README.md` |
 | Auto-commit pasca test 100% pass | `git add <files> && git commit -m "<conventional: deskripsi>"` |

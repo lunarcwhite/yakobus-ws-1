@@ -37,7 +37,7 @@ Berdasarkan audit akun produksi dan migrasi SSO:
 
 ## 3. Matriks Otorisasi & Akses Data (Anti-IDOR Policy)
 
-Aturan pembatasan akses data dievaluasi secara terpusat oleh [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php#L74-L100):
+Aturan pembatasan akses data dievaluasi secara terpusat oleh [`QueryUtils::applyAccessControl()`](../../app/Utils/Database/QueryUtils.php#L74-L100):
 
 | Unit Organisasi Pemilik Proyek | Proyek Non-Investasi (Rutin) | Proyek Investasi (`programKerjaInvestasi`) |
 | :--- | :---: | :---: |
@@ -89,7 +89,7 @@ flowchart TD
 
 ## 5. Rincian Implementasi Teknis
 
-### 5.1 Query Scoping Terpusat ([`QueryUtils.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php))
+### 5.1 Query Scoping Terpusat ([`QueryUtils.php`](../../app/Utils/Database/QueryUtils.php))
 
 Pada method `QueryUtils::applyAccessControl($query, $user, $organizationColumn, $relationToProgram)`:
 1. Jika pengguna memiliki peran aktif `PURCHASING`:
@@ -115,13 +115,13 @@ Pada method `QueryUtils::applyAccessControl($query, $user, $organizationColumn, 
    }
    ```
 2. **Penerapan pada Model Anak (*Child Models*)**:
-   Ketika query dipanggil pada entitas anak (seperti [`TanggalPelaksanaanKegiatan`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/TanggalPelaksanaanKegiatan.php) atau [`AnggaranProgramKerja`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/AnggaranProgramKerja.php)), parameter `$relationToProgram = 'programKerja'` digunakan untuk menyaring record anak melalui relasi induknya.
+   Ketika query dipanggil pada entitas anak (seperti [`TanggalPelaksanaanKegiatan`](../../app/Models/TanggalPelaksanaanKegiatan.php) atau [`AnggaranProgramKerja`](../../app/Models/AnggaranProgramKerja.php)), parameter `$relationToProgram = 'programKerja'` digunakan untuk menyaring record anak melalui relasi induknya.
 
-### 5.2 Perlindungan Anti-IDOR pada Route Model Binding ([`ProgramKerjaResource.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/ProgramKerjas/ProgramKerjaResource.php))
+### 5.2 Perlindungan Anti-IDOR pada Route Model Binding ([`ProgramKerjaResource.php`](../../app/Filament/Resources/ProgramKerjas/ProgramKerjaResource.php))
 
 Untuk mencegah eksploitasi URL langsung (misal: user purchasing menebak ID proyek non-investasi di `/admin/program-kerjas/{id}`), method `getRecordRouteBindingEloquentQuery()` di-override untuk menerapkan `QueryUtils::applyAccessControl()`. Proyek yang tidak memenuhi kriteria otomatis melempar respons HTTP 404 (*Not Found*).
 
-### 5.3 Otorisasi Endpoint Cetak ([`CetakPurchasingController.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/Cetak/CetakPurchasingController.php))
+### 5.3 Otorisasi Endpoint Cetak ([`CetakPurchasingController.php`](../../app/Http/Controllers/Cetak/CetakPurchasingController.php))
 
 Controller cetak dokumen purchasing menyediakan 2 aksi pencetakan dokumen A4 Portrait/Landscape:
 1. **`cetakSemua(Request $request)`**: Mencetak rekapitulasi seluruh pengadaan barang & proyek investasi.
@@ -140,7 +140,7 @@ Role non-purchasing (seperti guru, unit, atau kepala unit biasa) akan langsung d
 ## 6. Pengujian Terkait (Test Suite)
 
 Pengujian komprehensif untuk memastikan keamanan dan fungsionalitas role `PURCHASING` dikonsolidasikan pada:
-[`tests/Feature/Security/PurchasingAccessControlTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/PurchasingAccessControlTest.php)
+[`tests/Feature/Security/PurchasingAccessControlTest.php`](../../tests/Feature/Security/PurchasingAccessControlTest.php)
 
 | Kasus Uji | Verifikasi |
 | :--- | :--- |

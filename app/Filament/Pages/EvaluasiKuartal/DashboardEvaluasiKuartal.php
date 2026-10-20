@@ -49,18 +49,18 @@ class DashboardEvaluasiKuartal extends Page
         $allowedOrgIds = EvaluasiKuartalHelper::resolveAllowedOrgIds($user);
 
         if ($isGlobalAdmin) {
-            $orgOptions = ['' => 'Semua Unit/Divisi'] + Organization::yangDitampilkan()
+            $orgOptions = Organization::yangDitampilkan()
                 ->orderBy('nama_organization')
                 ->pluck('nama_organization', 'id')
                 ->toArray();
-            $defaultOrg = '';
+            $defaultOrg = [];
         } else {
             // Non-admin (contoh: Kepala Unit SMA / PIC SMA) HANYA melihat unit miliknya
             $orgOptions = Organization::whereIn('id', $allowedOrgIds ?? [])
                 ->orderBy('nama_organization')
                 ->pluck('nama_organization', 'id')
                 ->toArray();
-            $defaultOrg = !empty($allowedOrgIds) ? (string) $allowedOrgIds[0] : '';
+            $defaultOrg = !empty($allowedOrgIds) ? array_map('strval', $allowedOrgIds) : [];
         }
 
         return $form->schema([
@@ -85,10 +85,11 @@ class DashboardEvaluasiKuartal extends Page
 
                             Select::make('id_organization')
                                 ->label('Unit / Divisi')
+                                ->multiple()
                                 ->options($orgOptions)
+                                ->placeholder('Semua Unit/Divisi')
                                 ->default($defaultOrg)
-                                ->disabled(!$isGlobalAdmin)
-                                ->selectablePlaceholder(false)
+                                ->disabled(!$isGlobalAdmin && count($allowedOrgIds ?? []) <= 1)
                                 ->live(),
 
                             Select::make('tahun_pelajaran')
@@ -105,18 +106,19 @@ class DashboardEvaluasiKuartal extends Page
     public function getSummaryDataProperty(): array
     {
         $quartal = $this->filters['quartal'] ?? 'Q1';
-        $orgId = !empty($this->filters['id_organization']) ? (int) $this->filters['id_organization'] : null;
+        $orgIds = !empty($this->filters['id_organization']) ? (array) $this->filters['id_organization'] : null;
         $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
-        return EvaluasiKuartalHelper::getSummaryMetrics($quartal, $orgId, $tpId, auth()->user());
+        return EvaluasiKuartalHelper::getSummaryMetrics($quartal, $orgIds, $tpId, auth()->user());
     }
 
     public function getRekapPerUnitProperty(): array
     {
         $quartal = $this->filters['quartal'] ?? 'Q1';
+        $orgIds = !empty($this->filters['id_organization']) ? (array) $this->filters['id_organization'] : null;
         $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
-        return EvaluasiKuartalHelper::getRekapPerUnit($quartal, $tpId, null, auth()->user());
+        return EvaluasiKuartalHelper::getRekapPerUnit($quartal, $tpId, $orgIds, auth()->user());
     }
 
     protected function getHeaderActions(): array
@@ -128,11 +130,11 @@ class DashboardEvaluasiKuartal extends Page
                 ->color('success')
                 ->action(function () {
                     $quartal = $this->filters['quartal'] ?? 'Q1';
-                    $orgId = !empty($this->filters['id_organization']) ? (int) $this->filters['id_organization'] : null;
+                    $orgIds = !empty($this->filters['id_organization']) ? (array) $this->filters['id_organization'] : null;
                     $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
                     try {
-                        $filePath = EvaluasiKuartalHelper::generateExcelFile($quartal, $orgId, $tpId, auth()->user());
+                        $filePath = EvaluasiKuartalHelper::generateExcelFile($quartal, $orgIds, $tpId, auth()->user());
                         Notification::make()
                             ->title('Export Berhasil')
                             ->body("File laporan evaluasi kuartal {$quartal} berhasil dibuat.")
@@ -163,10 +165,10 @@ class DashboardEvaluasiKuartal extends Page
                 $key = $arguments['key'] ?? 'proposal';
                 $filterType = $arguments['filter_type'] ?? 'all';
                 $quartal = $this->filters['quartal'] ?? 'Q1';
-                $orgId = !empty($this->filters['id_organization']) ? (int) $this->filters['id_organization'] : null;
+                $orgIds = !empty($this->filters['id_organization']) ? (array) $this->filters['id_organization'] : null;
                 $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
-                $data = EvaluasiKuartalHelper::getDrillDownData($key, $filterType, $quartal, $orgId, $tpId, auth()->user());
+                $data = EvaluasiKuartalHelper::getDrillDownData($key, $filterType, $quartal, $orgIds, $tpId, auth()->user());
 
                 return view('filament.pages.evaluasi-kuartal.detail-modal', [
                     'key' => $key,

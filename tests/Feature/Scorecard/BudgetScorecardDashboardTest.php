@@ -11,6 +11,8 @@ use App\Models\AnggaranProgramKerja;
 use App\Models\ApprovalLpj;
 use App\Models\CashIn;
 use App\Models\Defisit;
+use App\Models\HonorEkskur;
+use App\Models\HonorNonEkskur;
 use App\Models\ItemAnggaran;
 use App\Models\KategoriItemAnggaran;
 use App\Models\Organization;
@@ -18,6 +20,7 @@ use App\Models\PengajuanHonor;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\ProgramKerja;
 use App\Models\RealisasiAnggaran;
+use App\Models\RincianItemPencairanAnggaran;
 use App\Models\RincianHonor;
 use App\Models\SumberDana;
 use App\Models\TahunPelajaran;
@@ -25,6 +28,7 @@ use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\UpdateAnggaranProgramKerja;
 use App\Models\User;
+use App\Utils\Budget\BudgetStat;
 use App\Utils\Scorecard\BudgetScorecardDetailHelper;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -395,6 +399,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->unsignedBigInteger('id_item_anggaran')->nullable();
             $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
+            $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
             $table->unsignedBigInteger('id_nota_realisasi_anggaran')->nullable();
             $table->string('keterangan')->nullable();
             $table->double('q1_kuantitas')->default(1);
@@ -874,6 +879,178 @@ it('isolates Total Dana Dicairkan and Total Honor in BudgetStatsOverview for Kep
     expect($detailPrep['summary'][2]['value'])->toBe('Rp 300.000'); // Honorarium Disetujui
 });
 
+it('uses the same approved honor submission total in preparation and reporting modals', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $org = Organization::create(['nama_organization' => 'Unit Honor Konsisten']);
+
+    $admin = User::create(['name' => 'Admin Honor Konsisten', 'email' => 'admin_honor_konsisten@example.com']);
+    $admin->assignRole(Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']));
+    $this->actingAs($admin);
+
+    $catHonor = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Honorarium Kegiatan']);
+    $catOps = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Konsumsi Test']);
+    $itemHonor = ItemAnggaran::create(['kategori_item_anggaran_id' => $catHonor->id, 'nama_item_anggaran' => 'Honor Event']);
+    $itemOps = ItemAnggaran::create(['kategori_item_anggaran_id' => $catOps->id, 'nama_item_anggaran' => 'Konsumsi Event']);
+    $sumber = SumberDana::create(['nama' => 'SPP', 'nama_sumber_dana' => 'SPP', 'slug' => 'spp']);
+
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Honor Konsisten',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Honor Konsisten',
+        'tanggal_mulai_kegiatan' => '2026-10-10',
+        'tanggal_selesai_kegiatan' => '2026-10-11',
+        'frekuensi' => 0,
+    ]);
+
+    $freq = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-10-10',
+        'tanggal_selesai' => '2026-10-11',
+    ]);
+
+    $lineHonor = AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => $itemHonor->id,
+        'id_sumber_dana' => $sumber->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 500000,
+        'total_budget_line' => 500000,
+    ]);
+
+    $lineOps = AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => $itemOps->id,
+        'id_sumber_dana' => $sumber->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 500000,
+        'total_budget_line' => 500000,
+    ]);
+
+    $honor = HonorNonEkskur::create([
+        'id_anggaran_program_kerja' => $lineHonor->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'jumlah_honor' => 500000,
+    ]);
+
+    $honor->pengajuanHonor()->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        'total_amount' => 500000,
+        'fee' => 500000,
+    ]);
+
+    // Pencairan hanya pada line operasional; tidak ada realisasi LPJ honor.
+    $pencairan = PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_tgl_frekuensi' => $freq->id,
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value,
+        'total_pencairan' => 400000,
+        'total_amount' => 400000,
+    ]);
+
+    RincianItemPencairanAnggaran::create([
+        'id_pencairan_anggaran' => $pencairan->id,
+        'id_anggaran' => $lineOps->id,
+        'jumlah_pengajuan' => 400000,
+    ]);
+
+    $filters = [
+        'organization_id' => $org->id,
+        'tahun_pelajaran' => $tp->id,
+        'budget_filter' => 'exclude_all',
+    ];
+
+    $preparation = BudgetScorecardDetailHelper::getDetailData('preparation', $filters);
+    $reporting = BudgetScorecardDetailHelper::getDetailData('reporting', $filters);
+
+    expect($preparation['summary'][2]['label'])->toBe('Honorarium Disetujui')
+        ->and($reporting['summary'][2]['label'])->toBe('Realisasi Honorarium')
+        ->and($preparation['summary'][2]['value'])->toBe('Rp 500.000')
+        ->and($reporting['summary'][2]['value'])->toBe('Rp 500.000')
+        ->and($preparation['summary'][2]['value'])->toBe($reporting['summary'][2]['value']);
+
+    $honorUrl = $preparation['summary'][2]['url'] ?? null;
+    expect($honorUrl)->not->toBeNull()
+        ->and($reporting['summary'][2]['url'] ?? null)->toBe($honorUrl)
+        ->and($preparation['secondary_cta_url'] ?? null)->toBe($honorUrl)
+        ->and($reporting['secondary_cta_url'] ?? null)->toBe($honorUrl)
+        ->and($honorUrl)->toContain('/honor/cetak-rekap');
+
+    parse_str((string) parse_url($honorUrl, PHP_URL_QUERY), $honorQuery);
+
+    expect($honorQuery)->toMatchArray([
+        'format' => 'per-kegiatan',
+        'organization' => (string) $org->id,
+        'bulan' => 'all',
+        'status' => 'approved_finance',
+        'in_out' => 'all',
+        'source' => 'all',
+    ]);
+});
+
+it('includes finance-approved honor ekskur in scorecard honor totals when honor_ekskurs table is absent', function () {
+    // Simulasikan skema produksi: model HonorEkskur memakai tabel `honor`, bukan `honor_ekskurs`.
+    Schema::dropIfExists('honor_ekskurs');
+
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $org = Organization::create(['nama_organization' => 'Unit Ekskur Regression']);
+
+    $admin = User::create(['name' => 'Admin Ekskur Regression', 'email' => 'admin_ekskur_regression@example.com']);
+    $admin->assignRole(Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']));
+    $this->actingAs($admin);
+
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Ekskur Regression',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $honor = HonorEkskur::create([
+        'id_program_kerja' => $proker->id,
+        'id_organization' => $org->id,
+        'bulan' => '9',
+        'fee' => 800000,
+        'ekstrakurikuler' => 'Ekskur Regression',
+        'unit' => 'Unit Ekskur Regression',
+    ]);
+
+    $honor->pengajuanHonor()->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        'total_amount' => 800000,
+        'fee' => 800000,
+    ]);
+
+    $filters = [
+        'organization_id' => $org->id,
+        'tahun_pelajaran' => $tp->id,
+        'budget_filter' => 'exclude_all',
+    ];
+
+    $resolved = BudgetStat::getResolvedHonorEkskurs($filters);
+    expect($resolved)->toHaveCount(1)
+        ->and((float) $resolved->sum('calculated_amount'))->toBe(800000.0);
+
+    expect(BudgetStat::getHonorSubmissionsTotal($filters))->toBe(800000.0);
+
+    $preparation = BudgetScorecardDetailHelper::getDetailData('preparation', $filters);
+    $reporting = BudgetScorecardDetailHelper::getDetailData('reporting', $filters);
+
+    expect($preparation['summary'][2]['value'])->toBe('Rp 800.000')
+        ->and($reporting['summary'][2]['value'])->toBe('Rp 800.000');
+});
+
 it('renders budget modal blade view with total unit data and replaces recent project tables for all keys', function (string $key) {
     $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
     $org = Organization::create(['nama_organization' => 'Unit Test Modal SMA']);
@@ -969,6 +1146,15 @@ it('renders budget modal blade view with total unit data and replaces recent pro
 
     // Verify modal renders with subtitle without errors
     expect($rendered)->toContain($data['subtitle']);
+
+    // Kartu honorarium pada Preparation/Reporting harus dapat diklik ke Rekap Honor.
+    if (in_array($key, ['preparation', 'reporting'], true)) {
+        expect($data['secondary_cta_url'] ?? null)->not->toBeNull()
+            ->and($data['summary'][2]['url'] ?? null)->toBe($data['secondary_cta_url'])
+            ->and($rendered)->toContain('honor/cetak-rekap')
+            ->and($rendered)->toContain('Buka Rekap Honor (Approved Finance)')
+            ->and($rendered)->toContain('Buka Rekap Honor');
+    }
 
     // Verify total unit tables are present
     expect($rendered)->toContain('Unit / Organisasi')

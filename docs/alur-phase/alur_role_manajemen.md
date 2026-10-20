@@ -67,7 +67,7 @@ flowchart TD
 ## 3. Rincian Implementasi Teknis per Fase
 
 ### 3.1 Identifikasi Project Manajemen
-Sistem mengenali suatu proyek sebagai alur manajemen melalui method helper model [`ProgramKerja::isManajemenProject()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ProgramKerja.php):
+Sistem mengenali suatu proyek sebagai alur manajemen melalui method helper model [`ProgramKerja::isManajemenProject()`](../../app/Models/ProgramKerja.php):
 - Mengembalikan `true` jika:
   - `status_input_project === StatusInputProject::Utama` (proyek yang diinput melalui jalur `InputProjectManajemen`), ATAU
   - Unit organisasi proyek adalah **GA1**, **GA2**, atau **Yayasan** (`$this->organization?->nama`), ATAU
@@ -75,61 +75,61 @@ Sistem mengenali suatu proyek sebagai alur manajemen melalui method helper model
 
 ### 3.2 Fase 1: Desain (Bypass Total)
 1. **Navigasi Sidebar Disembunyikan**:
-   Pada [`ProgramKerjaResource::shouldRegisterNavigation()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/ProgramKerjas/ProgramKerjaResource.php), role `MANAJEMEN` dieksklusikan dari navigasi Desain Proker agar tidak terjadi kebingungan alur.
+   Pada [`ProgramKerjaResource::shouldRegisterNavigation()`](../../app/Filament/Resources/ProgramKerjas/ProgramKerjaResource.php), role `MANAJEMEN` dieksklusikan dari navigasi Desain Proker agar tidak terjadi kebingungan alur.
 2. **Pembuatan Proyek Cepat**:
-   User role `MANAJEMEN` membuat proyek melalui halaman [`InputProjectManajemen.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Pages/ProgramKerja/InputProjectManajemen.php). Proyek langsung diinisialisasi dengan:
+   User role `MANAJEMEN` membuat proyek melalui halaman [`InputProjectManajemen.php`](../../app/Filament/Pages/ProgramKerja/InputProjectManajemen.php). Proyek langsung diinisialisasi dengan:
    - `status_approval = StatusApproval::DIAPPROVE_PLH`
    - `status_phase = 'Planning'`
    - `status_input_project = StatusInputProject::Utama`
    - **Tanpa Task Linimasa Dummy**: Kode lama yang menyisipkan dummy linimasa (`SyncLinimasa`) telah dibersihkan secara penuh.
 
 ### 3.3 Fase 2: Perencanaan (Bypass Total Linimasa)
-1. **Tabel Perencanaan ([`TanggalPelaksanaanKegiatansTable.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalPelaksanaanKegiatans/Tables/TanggalPelaksanaanKegiatansTable.php))**:
+1. **Tabel Perencanaan ([`TanggalPelaksanaanKegiatansTable.php`](../../app/Filament/Resources/TanggalPelaksanaanKegiatans/Tables/TanggalPelaksanaanKegiatansTable.php))**:
    - Kolom `status_perencanaan`: Untuk event manajemen, otomatis menampilkan badge hijau `'Perencanaan event selesai'` dengan tooltip:
      `"Alur Manajemen: Tidak memerlukan pengisian linimasa."`
    - Method `isPlanningSelesai()` otomatis mengembalikan `true` tanpa melakukan loop query ke task linimasa.
    - Aksi baris *Edit* dan *View* secara kondisional mengarahkan user role MANAJEMEN ke halaman `ViewProjectManajemen`.
-2. **Kalkulasi Task Tertunda ([`TanggalPelaksanaanKegiatan.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/TanggalPelaksanaanKegiatan.php))**:
+2. **Kalkulasi Task Tertunda ([`TanggalPelaksanaanKegiatan.php`](../../app/Models/TanggalPelaksanaanKegiatan.php))**:
    - Method `getUnfinishedPlanningActivities()` langsung mengembalikan koleksi kosong `collect()` jika `isManajemenProject()` bernilai `true`.
-3. **Penyembunyian Tab Linimasa ([`LinimasaProgramKerjaRelationManager.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/LinimasaProgramKerjaRelationManager.php))**:
+3. **Penyembunyian Tab Linimasa ([`LinimasaProgramKerjaRelationManager.php`](../../app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/LinimasaProgramKerjaRelationManager.php))**:
    - Method `canViewForRecord()` mengembalikan `false` jika user memiliki role `MANAJEMEN` atau record adalah `isManajemenProject()`.
-   - Method `getAllRelationManagers()` dan `aktifRelation()` pada [`ViewTanggalPelaksanaanKegiatan.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalPelaksanaanKegiatans/Pages/ViewTanggalPelaksanaanKegiatan.php) memfilter `LinimasaProgramKerjaRelationManager` keluar dari daftar tab.
-4. **Kalkulator Progres ([`EventProgressCalculator.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Event/EventProgressCalculator.php))**:
+   - Method `getAllRelationManagers()` dan `aktifRelation()` pada [`ViewTanggalPelaksanaanKegiatan.php`](../../app/Filament/Resources/TanggalPelaksanaanKegiatans/Pages/ViewTanggalPelaksanaanKegiatan.php) memfilter `LinimasaProgramKerjaRelationManager` keluar dari daftar tab.
+4. **Kalkulator Progres ([`EventProgressCalculator.php`](../../app/Utils/Event/EventProgressCalculator.php))**:
    - `getDesainScore()` mengembalikan nilai maksimal **10 poin**.
    - `isDataSyncComplete()` selalu mengembalikan `true` agar tidak menghambat transisi fase.
 
 ### 3.4 Fase 3: Persiapan & Pengelolaan Honor
 - Role `MANAJEMEN` memiliki akses penuh untuk mengajukan pencairan anggaran operasional.
-- Pada [`HonorNonEkskurRelationManager.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/HonorNonEkskurRelationManager.php), method `isReadOnly()` mengizinkan manipulasi data (create, edit, delete) bagi user `MANAJEMEN` yang berada pada unit organisasi yang sama dengan event.
+- Pada [`HonorNonEkskurRelationManager.php`](../../app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/HonorNonEkskurRelationManager.php), method `isReadOnly()` mengizinkan manipulasi data (create, edit, delete) bagi user `MANAJEMEN` yang berada pada unit organisasi yang sama dengan event.
 
 ### 3.5 Fase 4: Pelaksanaan (Bypass Total)
 - Alur MANAJEMEN tidak mewajibkan pengisian linimasa pelaksanaan maupun pelaporan output kunci.
-- Pada method validation gate LPJ [`TanggalFrekuensiPelaksanaanProject::getLpjSubmitValidationDetails()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/TanggalFrekuensiPelaksanaanProject.php):
+- Pada method validation gate LPJ [`TanggalFrekuensiPelaksanaanProject::getLpjSubmitValidationDetails()`](../../app/Models/TanggalFrekuensiPelaksanaanProject.php):
   - Syarat `pelaksanaan_submitted_at` dan kegiatan linimasa `'Update Output Kunci'` **diabaikan sepenuhnya** untuk project manajemen.
   - Event langsung berstatus valid untuk disubmit LPJ (`can_submit = true`).
 
 ### 3.6 Fase 5: Pelaporan LPJ & Project Report
-1. **Daftar LPJ ([`LpjEvent.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Pages/Event/LpjEvent.php))**:
+1. **Daftar LPJ ([`LpjEvent.php`](../../app/Filament/Pages/Event/LpjEvent.php))**:
    - Query tabel dikawal dengan `QueryUtils::applyAccessControl($query, 'programKerja')` sehingga role MANAJEMEN dapat melihat seluruh LPJ di unit organisasinya.
 2. **Form Realisasi & Nota**:
-   - [`NotaRealisasiAnggaranRelationManager.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/RelationManagers/NotaRealisasiAnggaranRelationManager.php) dan [`RealisasiAnggaranRelationManager.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/RelationManagers/RealisasiAnggaranRelationManager.php) mengizinkan pembuatan dan pengubahan rekor oleh role `MANAJEMEN`.
-3. **Submit LPJ Langsung ke Keuangan ([`ViewLpj.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewLpj.php))**:
+   - [`NotaRealisasiAnggaranRelationManager.php`](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/RelationManagers/NotaRealisasiAnggaranRelationManager.php) dan [`RealisasiAnggaranRelationManager.php`](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/RelationManagers/RealisasiAnggaranRelationManager.php) mengizinkan pembuatan dan pengubahan rekor oleh role `MANAJEMEN`.
+3. **Submit LPJ Langsung ke Keuangan ([`ViewLpj.php`](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewLpj.php))**:
    - Tombol submit LPJ pada proyek manajemen menuliskan status approval langsung ke:
      `ApprovalLpj::updateOrCreate(['status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT])`
    - Ini menempatkan LPJ langsung pada tab **"Submitted to Finance"** di antrean Keuangan (`ApprovalLpj.php`), melewati tahap review Kepala Unit.
-4. **Submit Project Report Langsung ke PLH ([`ViewProjectReport.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/ProgramKerjas/Pages/ViewProjectReport.php))**:
+4. **Submit Project Report Langsung ke PLH ([`ViewProjectReport.php`](../../app/Filament/Resources/ProgramKerjas/Pages/ViewProjectReport.php))**:
    - Tombol submit Project Report pada proyek manajemen menuliskan status approval langsung ke:
      `ApprovalProjectReport::updateOrCreate(['status_approved' => StatusApproval::DIAJUKAN_KE_PLH])`
    - Ini menempatkan Project Report langsung pada antrean Direktur Pelaksana (PLH), melewati tahap review Kepala Unit.
 5. **Sentralisasi Refleksi / Feedback**:
-   - Sesuai keputusan arsitektur, refleksi kegiatan dikonsolidasikan pada level program kerja via [`FeedbackRefleksiProgramKerjaRelationManager.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/ProgramKerjas/RelationManagers/FeedbackRefleksiProgramKerjaRelationManager.php) di halaman Project Report, dan tidak diduplikasi pada level frekuensi event individual.
+   - Sesuai keputusan arsitektur, refleksi kegiatan dikonsolidasikan pada level program kerja via [`FeedbackRefleksiProgramKerjaRelationManager.php`](../../app/Filament/Resources/ProgramKerjas/RelationManagers/FeedbackRefleksiProgramKerjaRelationManager.php) di halaman Project Report, dan tidak diduplikasi pada level frekuensi event individual.
 
 ---
 
 ## 4. Matriks Izin Spatie (Role & Permissions)
 
 Sinkronisasi izin Spatie untuk role `MANAJEMEN` dilakukan melalui migrasi:
-[`database/migrations/2026_09_11_000001_sync_manajemen_role_permissions.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/database/migrations/2026_09_11_000001_sync_manajemen_role_permissions.php)
+[`database/migrations/2026_09_11_000001_sync_manajemen_role_permissions.php`](../../database/migrations/2026_09_11_000001_sync_manajemen_role_permissions.php)
 
 Izin yang diberikan mencakup:
 - **Perencanaan & Event**: `view_any_tanggal::pelaksanaan::kegiatan`, `view_tanggal::pelaksanaan::kegiatan`, `update_tanggal::pelaksanaan::kegiatan`, `view_any_tanggal::frekuensi::pelaksanaan::project`, `view_tanggal::frekuensi::pelaksanaan::project`, `update_tanggal::frekuensi::pelaksanaan::project`.
@@ -143,5 +143,5 @@ Izin yang diberikan mencakup:
 
 | File Test | Cakupan Uji |
 | :--- | :--- |
-| [`tests/Feature/Phases/ManajemenWorkflowTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Phases/ManajemenWorkflowTest.php) | **End-to-end lifecycle test**: Desain bypass, status perencanaan instan tanpa linimasa, penyembunyian relation manager linimasa, submit LPJ bypass pelaksanaan ke Keuangan, submit Project Report langsung ke PLH, serta refleksi di level project report. |
-| [`tests/Feature/Security/ResourceAccessControlTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/ResourceAccessControlTest.php) | Isolasi akses data unit untuk role MANAJEMEN. |
+| [`tests/Feature/Phases/ManajemenWorkflowTest.php`](../../tests/Feature/Phases/ManajemenWorkflowTest.php) | **End-to-end lifecycle test**: Desain bypass, status perencanaan instan tanpa linimasa, penyembunyian relation manager linimasa, submit LPJ bypass pelaksanaan ke Keuangan, submit Project Report langsung ke PLH, serta refleksi di level project report. |
+| [`tests/Feature/Security/ResourceAccessControlTest.php`](../../tests/Feature/Security/ResourceAccessControlTest.php) | Isolasi akses data unit untuk role MANAJEMEN. |

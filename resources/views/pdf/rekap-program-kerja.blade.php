@@ -5,15 +5,21 @@
     <meta charset="utf-8">
     <title>Rekap PROJECT Santo Yakobus</title>
     <style>
-        /* Modern Reset */
+        /* Modern Reset
+           Catatan: jangan reset margin/padding pada `html`, karena Dompdf memakai
+           elemen root untuk mewarisi margin @page. Reset hanya pada body & turunannya. */
         * {
             box-sizing: border-box;
+        }
+
+        body,
+        body * {
             margin: 0;
             padding: 0;
         }
 
         @page {
-            margin: 15px 20px;
+            margin: 15mm 12mm;
         }
 
         body {
@@ -210,6 +216,9 @@
             <h3>YAYASAN SANTO YAKOBUS</h3>
             <h4>REKAPITULASI PROJECT</h4>
             <p>TAHUN AJARAN: {{ $tahunAjaran }}</p>
+            @if(isset($filterBudgetPhase) && $filterBudgetPhase !== 'all')
+                <p style="font-size: 8pt; font-weight: normal; color: #555; margin-top: 1px;">FASE BUDGET: {{ strtoupper($filterBudgetPhase) }}</p>
+            @endif
         </div>
     </div>
 
@@ -294,7 +303,7 @@
                 <td class="text-right"><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
                 <td class="text-right"><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
                 <td class="text-right"><strong>Rp 0</strong></td>
-                <td colspan="3" style="font-size: 7.5pt; font-style: italic; color: #64748b;">Alokasi honor terpusat unit (SMP &amp; SMA)</td>
+                <td colspan="3" style="font-size: 7.5pt; font-style: italic; color: #64748b;">Honor rutin non-event bulanan (SMP &amp; SMA) disetujui Keuangan &mdash; di luar RAB project</td>
             </tr>
             <tr style="background-color: #eee;">
                 <td colspan="3" class="text-right">
@@ -340,7 +349,7 @@
             </tr>
             @if(($unitHonors ?? 0) > 0)
             <tr>
-                <td style="padding-top: 2px;">Honorarium Terpusat Unit (Bina Prestasi & Pendalaman Materi):</td>
+                <td style="padding-top: 2px;">Honorarium Terpusat (Bina Prestasi &amp; Pendalaman Materi Non-Event):</td>
                 <td style="padding-top: 2px; text-align: right; font-weight: 600;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</td>
             </tr>
             @endif
@@ -374,6 +383,11 @@
                     @else
                         Rp {{ number_format($sisaBudgetTersedia ?? max(0, ($totalPlanningSemuaProject ?? $totalBudget) - ($danaKeluarBersih ?? 0)), 0, ',', '.') }}
                     @endif
+                </td>
+            </tr>
+            <tr>
+                <td colspan="2" style="padding-top: 6px; font-size: 7pt; color: #64748b; font-style: italic; border-top: 1px dashed #cbd5e1;">
+                    *Catatan: Honor narasumber, juri, dan pelatih kegiatan sudah melekat di dalam Subtotal Anggaran Project. Baris Honor Terpusat hanya mencatat pengajuan honor rutin non-event bulanan (SMP &amp; SMA) yang disetujui Keuangan.
                 </td>
             </tr>
         </table>

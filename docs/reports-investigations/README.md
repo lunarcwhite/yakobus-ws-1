@@ -18,10 +18,12 @@ Setiap dokumen investigasi wajib menggunakan format penamaan standar berbasis ta
 
 ```
 YYYY-MM-DD-investigasi-[topik-atau-kasus].md
+YYYY-MM-DD-laporan-audit-[topik-atau-kasus].md
 ```
 
 **Contoh:**
 - `2026-10-13-investigasi-cash-in-event-7-kaih.md`
+- `2026-10-20-laporan-audit-dokumentasi.md`
 - `2026-11-05-investigasi-selisih-plafon-unit-sd.md`
 - `2026-12-01-investigasi-duplikasi-pencairan-transfer.md`
 
@@ -47,3 +49,6 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 |---|---|---|---|
 | 2026-10-13 | [`2026-10-13-investigasi-cash-in-event-7-kaih.md`](2026-10-13-investigasi-cash-in-event-7-kaih.md) | Analisa munculnya 2 record Cash In otomatis pada event "7KAIH Pemberian Makan Gizi Seimbang" (Unit TK) | Selesai / Terverifikasi |
 | 2026-10-14 | [`2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md`](2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md) | Tindak lanjut, perbaikan sistem, dan pemecahan pencairan multi-bulan Event 7KAIH | Selesai / Terimplementasi |
+| 2026-10-20 | [`2026-10-20-laporan-audit-dokumentasi.md`](2026-10-20-laporan-audit-dokumentasi.md) | Audit kualitas, konsistensi, integritas tautan, dan status dokumentasi `docs/` | Selesai / Terimplementasi |
+| 2026-10-20 | [`2026-10-20-investigasi-selisih-honor-scorecard.md`](2026-10-20-investigasi-selisih-honor-scorecard.md) | Selisih `Honorarium Disetujui` vs `Realisasi Honorarium` pada modal drill-down Scorecard Budget | Selesai — Opsi B diterapkan |
+| 2026-10-20 | [`2026-10-20-investigasi-selisih-honor-cetak-rekap.md`](2026-10-20-investigasi-selisih-honor-cetak-rekap.md) | Selisih honor Cetak Rekap Honor (`all_active`) vs Scorecard Budget; ditemukan bug tabel Honor Ekskur | Temuan terverifikasi / Menunggu keputusan |
