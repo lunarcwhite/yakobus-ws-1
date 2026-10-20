@@ -253,6 +253,63 @@
             background-color: var(--bsc-row-hover);
         }
 
+        .bsc-row-clickable {
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .bsc-row-clickable:hover td {
+            background-color: rgba(37, 99, 235, 0.06) !important;
+        }
+
+        .dark .bsc-row-clickable:hover td {
+            background-color: rgba(96, 165, 250, 0.1) !important;
+        }
+
+        .bsc-table-link {
+            color: var(--bsc-primary-text);
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.15s ease, text-decoration 0.15s ease;
+        }
+
+        .bsc-table-link:hover {
+            text-decoration: underline;
+        }
+
+        .bsc-btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            background-color: var(--bsc-primary-bg);
+            color: var(--bsc-primary-text);
+            border: 1px solid var(--bsc-primary-border);
+            text-decoration: none;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .bsc-btn-action:hover {
+            background-color: var(--bsc-primary-text);
+            color: #ffffff;
+        }
+
+        .dark .bsc-btn-action {
+            background-color: rgba(37, 99, 235, 0.2);
+            color: #93c5fd;
+            border-color: rgba(96, 165, 250, 0.3);
+        }
+
+        .dark .bsc-btn-action:hover {
+            background-color: #3b82f6;
+            color: #ffffff;
+            border-color: #3b82f6;
+        }
+
         /* Progress Bar */
         .bsc-progress-bar-bg {
             width: 100%;
@@ -363,12 +420,21 @@
                                 <th>Terkunci (Planning)</th>
                                 <th>Selisih (Design - Planning)</th>
                                 <th style="width: 20%;">Porsi dari Total</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['units'] as $u)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $u['url'] ?? '' }}') window.open('{{ $u['url'] }}', '_blank')">
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Filter Unit {{ $u['unit'] }}">
+                                                {{ $u['unit'] }} ↗
+                                            </a>
+                                        @else
+                                            {{ $u['unit'] }}
+                                        @endif
+                                    </td>
                                     <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-info-text);">{{ $u['desain'] }}</td>
                                     <td class="bsc-mono">{{ $u['perencanaan'] }}</td>
                                     <td class="bsc-mono">
@@ -383,6 +449,16 @@
                                         <div class="bsc-progress-bar-bg">
                                             <div class="bsc-progress-bar-fill fill-info" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -433,6 +509,68 @@
             </div>
         @endif
 
+        @if(!empty($data['items']))
+            <div>
+                <div class="bsc-section-title">10 Event dengan Pengajuan Awal Terbesar</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Nama Kegiatan / Program Kerja</th>
+                                <th style="width: 8rem;">Unit</th>
+                                <th style="width: 12rem;">Jadwal Pelaksanaan</th>
+                                <th style="width: 9rem; text-align: right;">Pengajuan (Design)</th>
+                                <th style="width: 9rem; text-align: right;">Terkunci (Planning)</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['items'] as $item)
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $item['url'] ?? '' }}') window.open('{{ $item['url'] }}', '_blank')">
+                                    <td>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Lihat Detail Event">
+                                                {{ $item['nama'] }} ↗
+                                            </a>
+                                        @else
+                                            <div style="font-weight: 600;">{{ $item['nama'] }}</div>
+                                        @endif
+                                        <div style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['proker'] }}</div>
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="bsc-table-link" style="font-size: 11px;" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            <span style="font-size: 11px;">{{ $item['unit'] }}</span>
+                                        @endif
+                                    </td>
+                                    <td style="font-size: 11px; color: var(--bsc-text-muted);">
+                                        <span class="bsc-badge bsc-badge-{{ $item['jadwal_color'] ?? 'gray' }}" style="font-size: 10px; padding: 1px 6px;">
+                                            {{ $item['jadwal'] }}
+                                        </span>
+                                    </td>
+                                    <td class="bsc-mono" style="text-align: right; font-weight: 700; color: var(--bsc-info-text);">{{ $item['desain'] }}</td>
+                                    <td class="bsc-mono" style="text-align: right;">{{ $item['planning'] }}</td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Buka Kegiatan">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
     <!-- Content: 2. Total Rencana Budget (Planning) -->
     @elseif($key === 'planning')
         @if(!empty($data['units']))
@@ -447,12 +585,21 @@
                                 <th>Dana Dicairkan (Persiapan)</th>
                                 <th>Sisa Plafon</th>
                                 <th style="width: 20%;">% Serapan Pencairan</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['units'] as $u)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $u['url'] ?? '' }}') window.open('{{ $u['url'] }}', '_blank')">
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Filter Unit {{ $u['unit'] }}">
+                                                {{ $u['unit'] }} ↗
+                                            </a>
+                                        @else
+                                            {{ $u['unit'] }}
+                                        @endif
+                                    </td>
                                     <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-primary-text);">{{ $u['perencanaan'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-warning-text);">{{ $u['persiapan'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-success-text);">{{ $u['sisa'] }}</td>
@@ -464,6 +611,16 @@
                                         <div class="bsc-progress-bar-bg">
                                             <div class="bsc-progress-bar-fill fill-primary" style="width: {{ min(100, $u['serap_pct']) }}%;"></div>
                                         </div>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -510,6 +667,68 @@
             </div>
         @endif
 
+        @if(!empty($data['items']))
+            <div>
+                <div class="bsc-section-title">10 Event dengan Alokasi Planning Terbesar</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Nama Kegiatan / Program Kerja</th>
+                                <th style="width: 8rem;">Unit</th>
+                                <th style="width: 12rem;">Jadwal Pelaksanaan</th>
+                                <th style="width: 9rem; text-align: right;">Alokasi Planning</th>
+                                <th style="width: 9rem; text-align: right;">Dana Dicairkan</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['items'] as $item)
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $item['url'] ?? '' }}') window.open('{{ $item['url'] }}', '_blank')">
+                                    <td>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Lihat Detail Event">
+                                                {{ $item['nama'] }} ↗
+                                            </a>
+                                        @else
+                                            <div style="font-weight: 600;">{{ $item['nama'] }}</div>
+                                        @endif
+                                        <div style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['proker'] }}</div>
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="bsc-table-link" style="font-size: 11px;" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            <span style="font-size: 11px;">{{ $item['unit'] }}</span>
+                                        @endif
+                                    </td>
+                                    <td style="font-size: 11px; color: var(--bsc-text-muted);">
+                                        <span class="bsc-badge bsc-badge-{{ $item['jadwal_color'] ?? 'gray' }}" style="font-size: 10px; padding: 1px 6px;">
+                                            {{ $item['jadwal'] }}
+                                        </span>
+                                    </td>
+                                    <td class="bsc-mono" style="text-align: right; font-weight: 700; color: var(--bsc-primary-text);">{{ $item['planning'] }}</td>
+                                    <td class="bsc-mono" style="text-align: right; color: var(--bsc-warning-text);">{{ $item['persiapan'] }}</td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Buka Kegiatan">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
     <!-- Content: 3. Total Dana Dicairkan (Preparation) -->
     @elseif($key === 'preparation')
         @if(!empty($data['units']))
@@ -524,12 +743,21 @@
                                 <th>Dana Dicairkan (Persiapan)</th>
                                 <th>Sisa Anggaran</th>
                                 <th style="width: 20%;">% Penyerapan</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['units'] as $u)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $u['url'] ?? '' }}') window.open('{{ $u['url'] }}', '_blank')">
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Filter Unit {{ $u['unit'] }}">
+                                                {{ $u['unit'] }} ↗
+                                            </a>
+                                        @else
+                                            {{ $u['unit'] }}
+                                        @endif
+                                    </td>
                                     <td class="bsc-mono">{{ $u['perencanaan'] }}</td>
                                     <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-warning-text);">{{ $u['persiapan'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-text-muted);">{{ $u['sisa'] }}</td>
@@ -541,6 +769,16 @@
                                         <div class="bsc-progress-bar-bg">
                                             <div class="bsc-progress-bar-fill {{ $u['pct'] < 50 ? 'fill-info' : ($u['pct'] < 85 ? 'fill-warning' : 'fill-danger') }}" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -591,6 +829,74 @@
             </div>
         @endif
 
+        @if(!empty($data['items']))
+            <div>
+                <div class="bsc-section-title">Daftar Pencairan Anggaran Operasional Terbaru</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Nama Kegiatan / Program Kerja</th>
+                                <th style="width: 8rem;">Unit</th>
+                                <th style="width: 12rem;">Jadwal Pelaksanaan</th>
+                                <th style="width: 9rem; text-align: right;">Nominal Pencairan</th>
+                                <th style="width: 7rem;">Tanggal</th>
+                                <th style="width: 7rem;">Status</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['items'] as $item)
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $item['url'] ?? '' }}') window.open('{{ $item['url'] }}', '_blank')">
+                                    <td>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Lihat Detail Pencairan">
+                                                {{ $item['nama'] }} ↗
+                                            </a>
+                                        @else
+                                            <div style="font-weight: 600;">{{ $item['nama'] }}</div>
+                                        @endif
+                                        <div style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['proker'] }}</div>
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="bsc-table-link" style="font-size: 11px;" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            <span style="font-size: 11px;">{{ $item['unit'] }}</span>
+                                        @endif
+                                    </td>
+                                    <td style="font-size: 11px; color: var(--bsc-text-muted);">
+                                        <span class="bsc-badge bsc-badge-{{ $item['jadwal_color'] ?? 'gray' }}" style="font-size: 10px; padding: 1px 6px;">
+                                            {{ $item['jadwal'] }}
+                                        </span>
+                                    </td>
+                                    <td class="bsc-mono" style="text-align: right; font-weight: 700; color: var(--bsc-warning-text);">{{ $item['nominal'] }}</td>
+                                    <td class="bsc-mono" style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['tanggal'] }}</td>
+                                    <td>
+                                        <span class="bsc-badge bsc-badge-success" style="font-size: 10px; padding: 1px 6px;">
+                                            {{ $item['status_label'] }}
+                                        </span>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Buka Pencairan">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
     <!-- Content: 4. Total Honor & Realisasi Budget (Reporting) -->
     @elseif($key === 'reporting')
         @if(!empty($data['units']))
@@ -605,12 +911,21 @@
                                 <th>Realisasi LPJ & Honor</th>
                                 <th>Selisih (Cair - LPJ)</th>
                                 <th style="width: 20%;">% Kepatuhan LPJ</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['units'] as $u)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $u['url'] ?? '' }}') window.open('{{ $u['url'] }}', '_blank')">
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Filter Unit {{ $u['unit'] }}">
+                                                {{ $u['unit'] }} ↗
+                                            </a>
+                                        @else
+                                            {{ $u['unit'] }}
+                                        @endif
+                                    </td>
                                     <td class="bsc-mono">{{ $u['persiapan'] }}</td>
                                     <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-success-text);">{{ $u['pelaporan'] }}</td>
                                     <td class="bsc-mono">{{ $u['selisih'] }}</td>
@@ -622,6 +937,16 @@
                                         <div class="bsc-progress-bar-bg">
                                             <div class="bsc-progress-bar-fill {{ $u['pct'] < 40 ? 'fill-danger' : ($u['pct'] < 75 ? 'fill-warning' : 'fill-success') }}" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -672,6 +997,70 @@
             </div>
         @endif
 
+        @if(!empty($data['items']))
+            <div>
+                <div class="bsc-section-title">Daftar Realisasi LPJ Terbaru</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Nama Kegiatan / Program Kerja</th>
+                                <th style="width: 8rem;">Unit</th>
+                                <th style="width: 10rem;">Periode Frekuensi</th>
+                                <th style="width: 9rem; text-align: right;">Nominal LPJ</th>
+                                <th style="width: 7rem;">Tanggal</th>
+                                <th style="width: 7rem;">Status</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['items'] as $item)
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $item['url'] ?? '' }}') window.open('{{ $item['url'] }}', '_blank')">
+                                    <td>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Lihat LPJ">
+                                                {{ $item['nama'] }} ↗
+                                            </a>
+                                        @else
+                                            <div style="font-weight: 600;">{{ $item['nama'] }}</div>
+                                        @endif
+                                        <div style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['proker'] }}</div>
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="bsc-table-link" style="font-size: 11px;" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            <span style="font-size: 11px;">{{ $item['unit'] }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="bsc-mono" style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['frekuensi'] }}</td>
+                                    <td class="bsc-mono" style="text-align: right; font-weight: 700; color: var(--bsc-success-text);">{{ $item['nominal'] }}</td>
+                                    <td class="bsc-mono" style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['tanggal'] }}</td>
+                                    <td>
+                                        <span class="bsc-badge bsc-badge-success" style="font-size: 10px; padding: 1px 6px;">
+                                            {{ $item['status_label'] }}
+                                        </span>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Buka LPJ">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
     <!-- Content: 5. Total Pengembalian (CashIn) -->
     @elseif($key === 'cash_in')
         @if(!empty($data['units']))
@@ -687,12 +1076,21 @@
                                 <th>Transfer Bank</th>
                                 <th>Jumlah Transaksi</th>
                                 <th style="width: 20%;">% Porsi dari Total</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['units'] as $u)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $u['url'] ?? '' }}') window.open('{{ $u['url'] }}', '_blank')">
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Filter Unit {{ $u['unit'] }}">
+                                                {{ $u['unit'] }} ↗
+                                            </a>
+                                        @else
+                                            {{ $u['unit'] }}
+                                        @endif
+                                    </td>
                                     <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-success-text);">{{ $u['nominal'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-info-text);">{{ $u['cash'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-primary-text);">{{ $u['transfer'] }}</td>
@@ -709,6 +1107,16 @@
                                             <div class="bsc-progress-bar-fill fill-success" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -718,6 +1126,70 @@
         @else
             <div style="text-align: center; padding: 20px; color: var(--bsc-text-muted); background: var(--bsc-card-bg); border-radius: 8px; border: 1px solid var(--bsc-border);">
                 ✨ Tidak ada transaksi pengembalian sisa dana (Cash In) untuk filter yang dipilih.
+            </div>
+        @endif
+
+        @if(!empty($data['items']))
+            <div>
+                <div class="bsc-section-title">Daftar Transaksi Pengembalian Sisa Dana (Cash In)</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Nama Kegiatan / Program Kerja</th>
+                                <th style="width: 8rem;">Unit</th>
+                                <th style="width: 7rem;">Metode</th>
+                                <th style="width: 9rem; text-align: right;">Jumlah Dikembalikan</th>
+                                <th style="width: 9rem;">Tanggal</th>
+                                <th style="width: 10rem;">Keterangan</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['items'] as $item)
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $item['url'] ?? '' }}') window.open('{{ $item['url'] }}', '_blank')">
+                                    <td>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Lihat Transaksi Cash In">
+                                                {{ $item['nama'] }} ↗
+                                            </a>
+                                        @else
+                                            <div style="font-weight: 600;">{{ $item['nama'] }}</div>
+                                        @endif
+                                        <div style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['proker'] }}</div>
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="bsc-table-link" style="font-size: 11px;" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            <span style="font-size: 11px;">{{ $item['unit'] }}</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <span class="bsc-badge bsc-badge-{{ $item['metode_color'] ?? 'success' }}" style="font-size: 10px; padding: 1px 6px;">
+                                            {{ $item['metode'] }}
+                                        </span>
+                                    </td>
+                                    <td class="bsc-mono" style="text-align: right; font-weight: 700; color: var(--bsc-success-text);">{{ $item['nominal'] }}</td>
+                                    <td class="bsc-mono" style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['tanggal'] }}</td>
+                                    <td style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['keterangan'] }}</td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Buka Cash In">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
         @endif
 
@@ -736,12 +1208,21 @@
                                 <th>Transfer Bank</th>
                                 <th>Jumlah Transaksi</th>
                                 <th style="width: 20%;">% Porsi dari Total</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['units'] as $u)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $u['url'] ?? '' }}') window.open('{{ $u['url'] }}', '_blank')">
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Filter Unit {{ $u['unit'] }}">
+                                                {{ $u['unit'] }} ↗
+                                            </a>
+                                        @else
+                                            {{ $u['unit'] }}
+                                        @endif
+                                    </td>
                                     <td class="bsc-mono" style="font-weight: 700; color: var(--bsc-danger-text);">{{ $u['nominal'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-warning-text);">{{ $u['cash'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-info-text);">{{ $u['transfer'] }}</td>
@@ -758,6 +1239,16 @@
                                             <div class="bsc-progress-bar-fill fill-danger" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -767,6 +1258,70 @@
         @else
             <div style="text-align: center; padding: 20px; color: var(--bsc-text-muted); background: var(--bsc-card-bg); border-radius: 8px; border: 1px solid var(--bsc-border);">
                 ✨ Tidak ada transaksi penggantian defisit untuk filter yang dipilih.
+            </div>
+        @endif
+
+        @if(!empty($data['items']))
+            <div>
+                <div class="bsc-section-title">Daftar Penggantian Defisit (LPJ)</div>
+                <div class="bsc-table-wrapper">
+                    <table class="bsc-table">
+                        <thead>
+                            <tr>
+                                <th>Nama Kegiatan / Program Kerja</th>
+                                <th style="width: 8rem;">Unit</th>
+                                <th style="width: 7rem;">Metode</th>
+                                <th style="width: 9rem; text-align: right;">Jumlah Defisit</th>
+                                <th style="width: 9rem;">Tanggal</th>
+                                <th style="width: 10rem;">Keterangan</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($data['items'] as $item)
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $item['url'] ?? '' }}') window.open('{{ $item['url'] }}', '_blank')">
+                                    <td>
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Lihat Transaksi Defisit">
+                                                {{ $item['nama'] }} ↗
+                                            </a>
+                                        @else
+                                            <div style="font-weight: 600;">{{ $item['nama'] }}</div>
+                                        @endif
+                                        <div style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['proker'] }}</div>
+                                    </td>
+                                    <td>
+                                        @if(!empty($item['unit_url']))
+                                            <a href="{{ $item['unit_url'] }}" target="_blank" class="bsc-table-link" style="font-size: 11px;" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                                {{ $item['unit'] }}
+                                            </a>
+                                        @else
+                                            <span style="font-size: 11px;">{{ $item['unit'] }}</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <span class="bsc-badge bsc-badge-{{ $item['metode_color'] ?? 'danger' }}" style="font-size: 10px; padding: 1px 6px;">
+                                            {{ $item['metode'] }}
+                                        </span>
+                                    </td>
+                                    <td class="bsc-mono" style="text-align: right; font-weight: 700; color: var(--bsc-danger-text);">{{ $item['nominal'] }}</td>
+                                    <td class="bsc-mono" style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['tanggal'] }}</td>
+                                    <td style="font-size: 11px; color: var(--bsc-text-muted);">{{ $item['keterangan'] }}</td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($item['url']))
+                                            <a href="{{ $item['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Buka Defisit">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
         @endif
 
@@ -834,12 +1389,21 @@
                                 <th>Defisit (+)</th>
                                 <th>Dana Keluar Bersih</th>
                                 <th>Sisa Budget Tersedia</th>
+                                <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($data['units'] as $u)
-                                <tr>
-                                    <td style="font-weight: 600;">{{ $u['unit'] }}</td>
+                                <tr class="bsc-row-clickable" x-on:click="if ('{{ $u['url'] ?? '' }}') window.open('{{ $u['url'] }}', '_blank')">
+                                    <td style="font-weight: 600;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-table-link" x-on:click.stop title="Filter Unit {{ $u['unit'] }}">
+                                                {{ $u['unit'] }} ↗
+                                            </a>
+                                        @else
+                                            {{ $u['unit'] }}
+                                        @endif
+                                    </td>
                                     <td class="bsc-mono" style="color: var(--bsc-primary-text);">{{ $u['perencanaan'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-warning-text);">{{ $u['persiapan'] }}</td>
                                     <td class="bsc-mono" style="color: var(--bsc-success-text);">{{ $u['cash_in'] }}</td>
@@ -847,6 +1411,16 @@
                                     <td class="bsc-mono" style="color: var(--bsc-info-text);">{{ $u['keluar_bersih'] }}</td>
                                     <td class="bsc-mono" style="font-weight: 700; color: {{ ($u['sisa_val'] ?? 0) > 0 ? 'var(--bsc-warning-text)' : 'var(--bsc-danger-text)' }};">
                                         {{ $u['sisa'] }}
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if(!empty($u['url']))
+                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                                <span>Buka</span>
+                                                <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                            </a>
+                                        @else
+                                            <span style="color: var(--bsc-text-muted);">-</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

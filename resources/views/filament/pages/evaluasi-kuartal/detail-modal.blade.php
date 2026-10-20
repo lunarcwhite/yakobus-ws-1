@@ -252,6 +252,64 @@
         .dark .text-danger { color: #f87171; }
         .dark .text-muted { color: #94a3b8; }
 
+        .eval-row-clickable {
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .eval-row-clickable:hover td {
+            background-color: rgba(37, 99, 235, 0.06) !important;
+        }
+
+        .dark .eval-row-clickable:hover td {
+            background-color: rgba(96, 165, 250, 0.1) !important;
+        }
+
+        .eval-link {
+            color: var(--em-primary);
+            text-decoration: none;
+            transition: color 0.15s ease, text-decoration 0.15s ease;
+        }
+
+        .eval-link:hover {
+            text-decoration: underline;
+        }
+
+        .eval-btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 9px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background-color: var(--em-primary-bg);
+            color: var(--em-primary);
+            border: 1px solid rgba(37, 99, 235, 0.25);
+            text-decoration: none;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .eval-btn-action:hover {
+            background-color: var(--em-primary);
+            color: #ffffff;
+            border-color: var(--em-primary);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .dark .eval-btn-action {
+            background-color: rgba(37, 99, 235, 0.2);
+            color: #93c5fd;
+            border-color: rgba(96, 165, 250, 0.3);
+        }
+
+        .dark .eval-btn-action:hover {
+            background-color: #3b82f6;
+            color: #ffffff;
+            border-color: #3b82f6;
+        }
+
         .audit-reason-box {
             font-size: 0.75rem;
             color: var(--em-text-muted);
@@ -336,6 +394,7 @@
                         <th style="width: 9rem;">Tgl Submit Proposal</th>
                         <th style="width: 8rem; text-align: center;">Status Selisih</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
+                        <th style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'budget')
                         <th>Nama Kegiatan & Project</th>
                         <th style="width: 5.5rem;">Unit</th>
@@ -343,12 +402,14 @@
                         <th style="width: 8.5rem; text-align: right;">Pagu Perencanaan</th>
                         <th style="width: 8rem; text-align: right;">Selisih</th>
                         <th style="width: 10rem;">Status Perubahan</th>
+                        <th style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'output')
                         <th>Indikator / Output / Target</th>
                         <th>Nama Kegiatan &amp; Project</th>
                         <th style="width: 6rem;">Unit</th>
                         <th style="width: 11rem;">Realisasi / Dokumen</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
+                        <th style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'linimasa')
                         <th>Task Checklist Linimasa</th>
                         <th>Event Pelaksanaan</th>
@@ -356,6 +417,7 @@
                         <th style="width: 7.5rem;">Target Selesai</th>
                         <th style="width: 7.5rem;">Aktual Selesai</th>
                         <th style="width: 11rem;">Status Linimasa</th>
+                        <th style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'lpj')
                         <th>Nama Kegiatan Selesai</th>
                         <th style="width: 6rem;">Unit</th>
@@ -363,24 +425,50 @@
                         <th style="width: 7.5rem;">Tenggat H+30</th>
                         <th style="width: 7.5rem;">Tgl Submit LPJ</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
+                        <th style="width: 6rem; text-align: center;">Aksi</th>
                     @endif
                 </tr>
             </thead>
             <tbody>
                 @forelse($items as $item)
-                    <tr x-show="currentTab === 'all' || 
+                    <tr class="eval-row-clickable"
+                        x-show="currentTab === 'all' || 
                                 currentTab === '{{ $item['type'] ?? '' }}' || 
                                 (currentTab === 'submitted' && {{ !empty($item['is_submitted']) ? 'true' : 'false' }}) ||
-                                (currentTab === 'budgeted' && {{ !empty($item['is_budgeted']) ? 'true' : 'false' }})">
+                                (currentTab === 'budgeted' && {{ !empty($item['is_budgeted']) ? 'true' : 'false' }})"
+                        x-on:click="if ('{{ $item['url'] ?? '' }}') { window.open('{{ $item['url'] }}', '_blank'); }">
                         <td class="row-num" style="text-align: center; color: var(--em-text-muted);"></td>
 
                         @if($pillar === 'proposal')
                             <td>
-                                <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
-                                <div class="item-sub">{{ $item['nama_proker'] }}</div>
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
+                                        {{ $item['nama_kegiatan'] }} ↗
+                                    </a>
+                                @else
+                                    <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
+                                @endif
+
+                                @if(!empty($item['proker_url']))
+                                    <div>
+                                        <a href="{{ $item['proker_url'] }}" target="_blank" class="item-sub eval-link" style="color: var(--em-text-muted);" x-on:click.stop title="Buka Program Kerja {{ $item['nama_proker'] }}">
+                                            {{ $item['nama_proker'] }}
+                                        </a>
+                                    </div>
+                                @else
+                                    <div class="item-sub">{{ $item['nama_proker'] }}</div>
+                                @endif
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
                             </td>
-                            <td><span class="badge-status badge-muted">{{ $item['unit'] }}</span></td>
+                            <td>
+                                @if(!empty($item['unit_url']))
+                                    <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                        {{ $item['unit'] }}
+                                    </a>
+                                @else
+                                    <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
+                                @endif
+                            </td>
                             <td>{{ $item['tgl_event'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 600;">
                                 {{ $item['pagu_info'] ?? '-' }}
@@ -396,14 +484,47 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
+                            <td style="text-align: center; vertical-align: middle;">
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                        <span>{{ $item['action_label'] ?? 'Buka' }}</span>
+                                        <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                    </a>
+                                @else
+                                    <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
+                                @endif
+                            </td>
 
                         @elseif($pillar === 'budget')
                             <td>
-                                <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
-                                <div class="item-sub">{{ $item['nama_proker'] }}</div>
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
+                                        {{ $item['nama_kegiatan'] }} ↗
+                                    </a>
+                                @else
+                                    <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
+                                @endif
+
+                                @if(!empty($item['proker_url']))
+                                    <div>
+                                        <a href="{{ $item['proker_url'] }}" target="_blank" class="item-sub eval-link" style="color: var(--em-text-muted);" x-on:click.stop title="Buka Program Kerja {{ $item['nama_proker'] }}">
+                                            {{ $item['nama_proker'] }}
+                                        </a>
+                                    </div>
+                                @else
+                                    <div class="item-sub">{{ $item['nama_proker'] }}</div>
+                                @endif
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
                             </td>
-                            <td><span class="badge-status badge-muted">{{ $item['unit'] }}</span></td>
+                            <td>
+                                @if(!empty($item['unit_url']))
+                                    <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                        {{ $item['unit'] }}
+                                    </a>
+                                @else
+                                    <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
+                                @endif
+                            </td>
                             <td style="text-align: right; font-family: monospace;">{{ $item['anggaran_desain'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 700;">{{ $item['anggaran_perencanaan'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 700;">
@@ -416,6 +537,16 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
+                            <td style="text-align: center; vertical-align: middle;">
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                        <span>{{ $item['action_label'] ?? 'Buka' }}</span>
+                                        <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                    </a>
+                                @else
+                                    <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
+                                @endif
+                            </td>
 
                         @elseif($pillar === 'output')
                             <td>
@@ -424,10 +555,33 @@
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
                             </td>
                             <td>
-                                <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
-                                <div class="item-sub">{{ $item['nama_proker'] }}</div>
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
+                                        {{ $item['nama_kegiatan'] }} ↗
+                                    </a>
+                                @else
+                                    <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
+                                @endif
+
+                                @if(!empty($item['proker_url']))
+                                    <div>
+                                        <a href="{{ $item['proker_url'] }}" target="_blank" class="item-sub eval-link" style="color: var(--em-text-muted);" x-on:click.stop title="Buka Program Kerja {{ $item['nama_proker'] }}">
+                                            {{ $item['nama_proker'] }}
+                                        </a>
+                                    </div>
+                                @else
+                                    <div class="item-sub">{{ $item['nama_proker'] }}</div>
+                                @endif
                             </td>
-                            <td><span class="badge-status badge-muted">{{ $item['unit'] }}</span></td>
+                            <td>
+                                @if(!empty($item['unit_url']))
+                                    <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                        {{ $item['unit'] }}
+                                    </a>
+                                @else
+                                    <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
+                                @endif
+                            </td>
                             <td>
                                 <div style="font-weight: 600; font-family: monospace; font-size: 0.75rem;">
                                     {{ $item['realisasi_info'] }}
@@ -438,14 +592,48 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
+                            <td style="text-align: center; vertical-align: middle;">
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                        <span>{{ $item['action_label'] ?? 'Buka' }}</span>
+                                        <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                    </a>
+                                @else
+                                    <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
+                                @endif
+                            </td>
 
                         @elseif($pillar === 'linimasa')
                             <td>
                                 <div class="item-title">{{ $item['task_name'] }}</div>
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
                             </td>
-                            <td>{{ $item['nama_kegiatan'] }}</td>
-                            <td><span class="badge-status badge-muted">{{ $item['unit'] }}</span></td>
+                            <td>
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
+                                        {{ $item['nama_kegiatan'] }} ↗
+                                    </a>
+                                @else
+                                    <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
+                                @endif
+
+                                @if(!empty($item['proker_url']))
+                                    <div>
+                                        <a href="{{ $item['proker_url'] }}" target="_blank" class="item-sub eval-link" style="color: var(--em-text-muted);" x-on:click.stop title="Buka Program Kerja {{ $item['nama_proker'] }}">
+                                            {{ $item['nama_proker'] }}
+                                        </a>
+                                    </div>
+                                @endif
+                            </td>
+                            <td>
+                                @if(!empty($item['unit_url']))
+                                    <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                        {{ $item['unit'] }}
+                                    </a>
+                                @else
+                                    <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
+                                @endif
+                            </td>
                             <td>{{ $item['target_date'] }}</td>
                             <td>{{ $item['actual_date'] }}</td>
                             <td>
@@ -453,13 +641,45 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
+                            <td style="text-align: center; vertical-align: middle;">
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                        <span>{{ $item['action_label'] ?? 'Buka' }}</span>
+                                        <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                    </a>
+                                @else
+                                    <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
+                                @endif
+                            </td>
 
                         @elseif($pillar === 'lpj')
                             <td>
-                                <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
+                                        {{ $item['nama_kegiatan'] }} ↗
+                                    </a>
+                                @else
+                                    <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
+                                @endif
+
+                                @if(!empty($item['proker_url']))
+                                    <div>
+                                        <a href="{{ $item['proker_url'] }}" target="_blank" class="item-sub eval-link" style="color: var(--em-text-muted);" x-on:click.stop title="Buka Program Kerja {{ $item['nama_proker'] }}">
+                                            {{ $item['nama_proker'] }}
+                                        </a>
+                                    </div>
+                                @endif
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
                             </td>
-                            <td><span class="badge-status badge-muted">{{ $item['unit'] }}</span></td>
+                            <td>
+                                @if(!empty($item['unit_url']))
+                                    <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
+                                        {{ $item['unit'] }}
+                                    </a>
+                                @else
+                                    <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
+                                @endif
+                            </td>
                             <td>{{ $item['tgl_selesai'] }}</td>
                             <td>{{ $item['tgl_deadline'] }}</td>
                             <td>{{ $item['tgl_submit'] }}</td>
@@ -468,11 +688,21 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
+                            <td style="text-align: center; vertical-align: middle;">
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                        <span>{{ $item['action_label'] ?? 'Buka' }}</span>
+                                        <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                    </a>
+                                @else
+                                    <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
+                                @endif
+                            </td>
                         @endif
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="eval-empty-state">
+                        <td colspan="10" class="eval-empty-state">
                             Tidak ada data rekaman pada periode ini.
                         </td>
                     </tr>

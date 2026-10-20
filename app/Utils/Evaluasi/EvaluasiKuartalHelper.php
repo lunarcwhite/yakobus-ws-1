@@ -434,6 +434,18 @@ class EvaluasiKuartalHelper
     }
 
     /**
+     * Helper aman untuk menghasilkan URL tanpa melempar exception bila route tidak terdefinisi/gagal.
+     */
+    public static function safeUrl(\Closure $callback): ?string
+    {
+        try {
+            return $callback();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * Mengambil data audit drill-down transparan untuk modal scorecard.
      */
     public static function getDrillDownData(
@@ -523,6 +535,10 @@ class EvaluasiKuartalHelper
                     $effectiveBudget = $plan > 0 ? $plan : $design;
                     $isBudgeted = ($design > 0 || $plan > 0);
 
+                    $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
+                    $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+
                     if ($p) {
                         $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
                         $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
@@ -549,6 +565,8 @@ class EvaluasiKuartalHelper
                             $cntAfter++;
                         }
 
+                        $proposalUrl = $p->id ? self::safeUrl(fn() => \App\Filament\Resources\ApprovalProposals\ApprovalProposalResource::getUrl('view', ['record' => $p->id])) : null;
+
                         $items[] = [
                             'type' => $type,
                             'is_submitted' => true,
@@ -563,6 +581,12 @@ class EvaluasiKuartalHelper
                             'status_label' => $statusLabel,
                             'status_color' => $statusColor,
                             'audit_reason' => $auditReason,
+                            'url' => $proposalUrl ?? $eventUrl ?? $prokerUrl,
+                            'event_url' => $eventUrl,
+                            'proker_url' => $prokerUrl,
+                            'proposal_url' => $proposalUrl,
+                            'unit_url' => $unitUrl,
+                            'action_label' => 'Lihat Proposal',
                         ];
                     } else {
                         if ($isBudgeted) {
@@ -595,6 +619,12 @@ class EvaluasiKuartalHelper
                             'status_label' => $statusLabel,
                             'status_color' => $statusColor,
                             'audit_reason' => $auditReason,
+                            'url' => $eventUrl ?? $prokerUrl,
+                            'event_url' => $eventUrl,
+                            'proker_url' => $prokerUrl,
+                            'proposal_url' => null,
+                            'unit_url' => $unitUrl,
+                            'action_label' => 'Lihat Event',
                         ];
                     }
                 }
@@ -641,6 +671,10 @@ class EvaluasiKuartalHelper
                     $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
                     $hasProposal = $ev->approvalProposal !== null;
 
+                    $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
+                    $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+
                     if ($design == 0 && $plan == 0) {
                         $cntZero++;
                         $items[] = [
@@ -657,6 +691,11 @@ class EvaluasiKuartalHelper
                             'status_label' => 'Non-Anggaran (Rp 0)',
                             'status_color' => 'muted',
                             'audit_reason' => 'Kegiatan rutin/internal non-anggaran tanpa alokasi pembiayaan yayasan.' . ($hasProposal ? ' (Mengajukan proposal administratif non-dana).' : ''),
+                            'url' => $eventUrl ?? $prokerUrl,
+                            'event_url' => $eventUrl,
+                            'proker_url' => $prokerUrl,
+                            'unit_url' => $unitUrl,
+                            'action_label' => 'Lihat Event',
                         ];
                         continue;
                     }
@@ -701,6 +740,11 @@ class EvaluasiKuartalHelper
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
+                        'url' => $eventUrl ?? $prokerUrl,
+                        'event_url' => $eventUrl,
+                        'proker_url' => $prokerUrl,
+                        'unit_url' => $unitUrl,
+                        'action_label' => 'Lihat Event',
                     ];
                 }
 
@@ -789,6 +833,11 @@ class EvaluasiKuartalHelper
                     $statusColor = $pctF >= 80 ? 'success' : ($pctF >= 60 ? 'warning' : 'danger');
                     $tglDisplay = $f->tanggal_mulai ? Carbon::parse($f->tanggal_mulai)->format('d M Y') : '-';
 
+                    $frekUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id]));
+                    $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+
                     $items[] = [
                         'type' => 'kehadiran',
                         'kategori_audit' => 'Kehadiran Peserta',
@@ -801,6 +850,12 @@ class EvaluasiKuartalHelper
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => "Tercatat {$hadirPeserta} peserta hadir dari target {$targetPeserta} orang pada pelaksanaan tanggal {$tglDisplay}.",
+                        'url' => $frekUrl ?? $eventUrl ?? $prokerUrl,
+                        'event_url' => $eventUrl,
+                        'frekuensi_url' => $frekUrl,
+                        'proker_url' => $prokerUrl,
+                        'unit_url' => $unitUrl,
+                        'action_label' => 'Lihat Presensi',
                     ];
                 }
 
@@ -828,6 +883,12 @@ class EvaluasiKuartalHelper
                         $realisasiInfo = 'File Attachment Terunggah';
                     }
 
+                    $lpjUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $f->id])) : null;
+                    $frekUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id])) : null;
+                    $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+
                     $items[] = [
                         'type' => $isUnattached ? 'tanpa_dokumen' : 'berdokumen',
                         'kategori_audit' => 'Dokumen Luaran Output',
@@ -840,6 +901,13 @@ class EvaluasiKuartalHelper
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
+                        'url' => $lpjUrl ?? $frekUrl ?? $eventUrl,
+                        'event_url' => $eventUrl,
+                        'frekuensi_url' => $frekUrl,
+                        'lpj_url' => $lpjUrl,
+                        'proker_url' => $prokerUrl,
+                        'unit_url' => $unitUrl,
+                        'action_label' => 'Lihat LPJ',
                     ];
                 }
 
@@ -857,6 +925,10 @@ class EvaluasiKuartalHelper
                         if ($evLogId && in_array((int) $evLogId, $eventIds)) {
                             $cntDeleted++;
                             $evObj = $events->firstWhere('id', (int) $evLogId);
+                            $eventUrl = $evObj ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $evObj->id])) : null;
+                            $prokerUrl = $evObj?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $evObj->id_program_kerja])) : null;
+                            $unitUrl = $evObj?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $evObj->programKerja->organization->nama_organization])) : null;
+
                             $items[] = [
                                 'type' => 'dihapus',
                                 'kategori_audit' => 'Output Dihapus',
@@ -869,6 +941,11 @@ class EvaluasiKuartalHelper
                                 'status_label' => 'Dihapus Pasca-Desain ⚠️',
                                 'status_color' => 'danger',
                                 'audit_reason' => "Terekam penghapusan output kunci dari event '{$evObj?->nama_kegiatan}' pada riwayat aktivitas tanggal " . Carbon::parse($dl->created_at)->format('d M Y H:i') . '.',
+                                'url' => $eventUrl ?? $prokerUrl,
+                                'event_url' => $eventUrl,
+                                'proker_url' => $prokerUrl,
+                                'unit_url' => $unitUrl,
+                                'action_label' => 'Lihat Event',
                             ];
                         }
                     }
@@ -952,6 +1029,10 @@ class EvaluasiKuartalHelper
                         }
                     }
 
+                    $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+
                     $items[] = [
                         'type' => $type,
                         'task_name' => $t->kegiatan ?? 'Task Linimasa',
@@ -962,6 +1043,11 @@ class EvaluasiKuartalHelper
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
+                        'url' => $eventUrl ?? $prokerUrl,
+                        'event_url' => $eventUrl,
+                        'proker_url' => $prokerUrl,
+                        'unit_url' => $unitUrl,
+                        'action_label' => 'Lihat Event',
                     ];
                 }
 
@@ -1047,9 +1133,16 @@ class EvaluasiKuartalHelper
                         $subText = 'Belum Diserahkan';
                     }
 
+                    $firstFrek = $freks->first();
+                    $lpjUrl = $firstFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $firstFrek->id])) : null;
+                    $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
+                    $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+
                     $items[] = [
                         'type' => $type,
                         'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                        'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
                         'tgl_selesai' => $endEv->format('d M Y'),
                         'tgl_deadline' => $deadline->format('d M Y'),
@@ -1057,6 +1150,12 @@ class EvaluasiKuartalHelper
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
+                        'url' => $lpjUrl ?? $eventUrl ?? $prokerUrl,
+                        'lpj_url' => $lpjUrl,
+                        'event_url' => $eventUrl,
+                        'proker_url' => $prokerUrl,
+                        'unit_url' => $unitUrl,
+                        'action_label' => 'Lihat LPJ',
                     ];
                 }
 
