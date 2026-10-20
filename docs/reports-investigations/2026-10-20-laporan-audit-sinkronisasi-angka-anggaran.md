@@ -108,7 +108,8 @@ Rumus saat ini: preparation = pencairan operasional (Cash sesuai proporsi pengam
 ## 7. Verifikasi dan keterbatasan
 
 - Pembacaan kode dan migration bersifat statis; tidak ada pembuktian data produksi atau forensik activity_log.
-- Perintah diagnostik: `php artisan test tests/Feature/Scorecard/ScorecardDashboardAnggaranSyncAuditTest.php`. Exit code 1: `Cannot open bootstrap script "D:\Gawe\Yakobus web apps\yakobus-workspace-one\vendor/autoload.php"`. Test tidak berhasil dimulai; tidak ada hasil PASS. Pemulihan dependency tidak termasuk audit ini.
+- Perintah diagnostik: `php artisan test tests/Feature/Scorecard/ScorecardDashboardAnggaranSyncAuditTest.php`. Percobaan dalam sandbox menghasilkan exit code 1: `Cannot open bootstrap script "D:\Gawe\Yakobus web apps\yakobus-workspace-one\vendor/autoload.php"`. Pemeriksaan lanjutan membuktikan file tersedia, tetapi PHP melaporkan `is_readable=false` dalam sandbox; pesan awal bukan bukti dependency hilang.
+- Setelah pengguna menyalakan servis PHP, perintah yang sama dijalankan di luar sandbox dengan persetujuan: exit code 0, **3 test PASS, 41 assertions**, durasi 23,92 detik. Skenario yang lulus: agregasi dasar/modal/viewData rekap, honor ekskur dengan bentrok transport lintas unit, dan simulated_org_id. Tidak ada perubahan kode aplikasi/test atau pemasangan dependency. Hasil ini tidak membuktikan seluruh temuan statis ataupun selisih historis telah terselesaikan.
 - Full suite tidak dijalankan untuk laporan dokumentasi ini; tidak ada perubahan perilaku aplikasi/test.
 - Tidak ada klaim semua keluhan selesai, seluruh test lulus, atau PDF/Excel sudah diverifikasi fisik.
-- Pemeriksaan dokumentasi: review isi dilakukan, seluruh tautan lokal laporan tersedia, dan git diff --check lulus. Contoh skenario dan rumus dalam laporan belum diuji runtime pada sesi ini.
+- Pemeriksaan dokumentasi: review isi dilakukan, seluruh tautan lokal laporan tersedia, dan git diff --check lulus. Contoh skenario pembeda dalam temuan A–F belum direproduksi dengan test khusus pada sesi ini; hasil test yang tersedia dibatasi sebagaimana dicatat di atas.
