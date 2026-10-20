@@ -3,7 +3,7 @@
 ## Metadata
 - Tanggal: 2026-10-20.
 - Pemicu: permintaan pengguna memeriksa kejanggalan AGENTS.md.
-- Status: temuan pertama dan kedua diperbaiki (otorisasi bagian 11.A, default finansial bagian 11.C dan 13.A); temuan lain belum diubah.
+- Status: temuan 1–3 diperbaiki (otorisasi bagian 11.A, default finansial bagian 11.C dan 13.A, enum bagian 11.D); temuan lain belum diubah.
 - Cakupan: AGENTS.md, 886 baris. Tidak mengaudit seluruh implementasi aplikasi.
 
 ## Ringkasan
@@ -40,3 +40,6 @@ Contoh bagian 11.A telah diperbaiki: pengguna dan owner wajib tersedia, bypass S
 
 ## Tindak Lanjut Kedua
 Bagian 11.C kini mewajibkan validasi operand wajib sebelum kalkulasi, menghapus contoh default faktor 1/harga 0, dan membedakan SUM himpunan kosong dari AVG/value yang tidak tersedia. Default domain terdokumentasi serta placeholder tampilan opsional dibedakan dari fallback baru; Bagian 13.A merujuk batasan yang sama. Contoh PHP diekstrak langsung dari Markdown dan dieksekusi: 8 skenario lulus (operand lengkap, nol numerik/string, null, kosong, teks, boolean, dan model null). git diff --check lulus. Tidak ada perubahan aplikasi atau aturan nominal bisnis; suite aplikasi tidak dijalankan.
+
+## Tindak Lanjut Ketiga
+Bagian 11.D menghapus casting integer pada status mentah. Contoh menerima instance StatusApprovalProposal, integer case sah, atau string persis backing value case; input lain menghasilkan DomainException. Status nullable harus ditangani eksplisit sesuai kontrak. Penjelasan ValueError/TypeError dibedakan dan tryFrom tidak lagi dianggap pengganti validasi tipe. Contoh diekstrak dari Markdown, diberi import enum pada lingkup eval, dan dieksekusi terhadap enum proyek melalui vendor/autoload.php: 58 skenario lulus (13 case dalam 3 bentuk, 18 input tidak valid, record null). Tidak ada perubahan app/; suite aplikasi tidak dijalankan.

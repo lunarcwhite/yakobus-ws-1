@@ -584,16 +584,33 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
    - Default/fallback baru yang mengubah makna data tetap mengikuti prosedur persetujuan Bagian 13.C.
 
 ### D. Penanganan Backed Enum (`tryFrom` vs `from`)
-1. **Dilarang Menggunakan `from()` pada Input yang Berpotensi Null**:
-   - `Enum::from($val)` akan melempar unhandled `ValueError` jika `$val` bernilai `null` atau integer/string yang tidak ada di daftar case Enum.
-   - **WAJIB**: Gunakan `Enum::tryFrom($val)` atau cek tipe terlebih dahulu:
+1. **Validasi Tipe dan Domain Sebelum Resolusi Enum**:
+   - `from()` melempar `ValueError` untuk backing value yang tidak terdaftar; tipe input yang tidak sesuai juga dapat memicu `TypeError`. `tryFrom()` bukan pengganti validasi tipe dan tidak menjadikan input `null` aman secara otomatis.
+   - **DILARANG** melakukan casting `(int)` pada status mentah sebelum validasi: `null`, string kosong, teks nonnumerik, boolean, atau pecahan dapat berubah menjadi nilai status lain yang sah.
+   - Contoh untuk `StatusApprovalProposal` (backed enum integer): terima instance enum yang tepat, integer case yang sah, atau string persis representasi desimal case tersebut (misalnya `'0'`). Nilai lain wajib ditolak; tidak ada trimming, pembulatan, atau default status:
      ```php
-     $status = $record->status_approval instanceof StatusApprovalProposal
-         ? $record->status_approval
-         : StatusApprovalProposal::tryFrom((int) $record->status_approval);
+     // Import di tingkat file: use App\Enums\StatusApprovalProposal;
+     $rawStatus = $record?->status_approval;
+     $status = null;
 
-     if ($status?->isApproved()) { ... }
+     if ($rawStatus instanceof StatusApprovalProposal) {
+         $status = $rawStatus;
+     } elseif (is_int($rawStatus)) {
+         $status = StatusApprovalProposal::tryFrom($rawStatus);
+     } elseif (is_string($rawStatus)) {
+         foreach (StatusApprovalProposal::cases() as $case) {
+             if ($rawStatus === (string) $case->value) {
+                 $status = $case;
+                 break;
+             }
+         }
+     }
+
+     if ($status === null) {
+         throw new \DomainException('Status approval wajib tersedia dan sesuai enum.');
+     }
      ```
+   - Contoh ini untuk status wajib. Jika suatu field memang nullable menurut kontrak bisnis, tangani `null` secara eksplisit sebagai belum diisi; jangan mengubahnya menjadi case `0`. Enum dengan backing string harus divalidasi terhadap nilai string case-nya tanpa casting integer.
 
 ### E. Form & Table Context pada Filament (CreateAction vs EditAction)
 1. **Guard pada Komponen yang Menggunakan `$record`**:
