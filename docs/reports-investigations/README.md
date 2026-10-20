@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-21 | [Audit Pola 4: filter dan cakupan data](2026-10-21-laporan-audit-pola-4-filter-cakupan-data.md) | ACL/filter kalender, konteks token/cache, opsi kelas, rekap lintas kanal dan relevansi per role | Audit selesai / Menunggu keputusan bisnis; 23 test, 189 assertion lulus |
 | 2026-10-20 | [Perbaikan warna dan ikon Pola 3](2026-10-20-perbaikan-pola-3-warna-ikon.md) | Warning untuk penambahan pagu dan ikon informasi untuk data belum terisi | Selesai / 1.094 test, 5.832 assertion lulus |
 | 2026-10-20 | [Perbaikan istilah Pola 3](2026-10-20-perbaikan-pola-3-istilah.md) | Lima istilah disetujui dan konsistensi Executive Director, closure dan keluaran PDF | Selesai / 1.087 test, 5.785 assertion lulus; warna/ikon selesai pada laporan lanjutan |
 | 2026-10-20 | [Audit Pola 3: istilah dan visual](2026-10-20-laporan-audit-pola-3-istilah-visual.md) | Istilah, status LPJ, jabatan, warna, ikon; pisahkan perbaikan selesai dan sisa Pola 2 | Audit selesai / Keputusan istilah, warna dan ikon ditindaklanjuti dalam dua laporan perbaikan |
