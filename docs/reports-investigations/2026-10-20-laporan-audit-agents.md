@@ -3,8 +3,8 @@
 ## Metadata
 - Tanggal: 2026-10-20.
 - Pemicu: permintaan pengguna memeriksa kejanggalan AGENTS.md.
-- Status: temuan 1–5 diperbaiki pada pedoman; contoh pengujian bagian 12.F lolos lint, verifikasi runtime menunggu dependensi vendor. Temuan lain belum diubah.
-- Cakupan: AGENTS.md, 886 baris. Tidak mengaudit seluruh implementasi aplikasi.
+- Status: seluruh 10 temuan pada tabel telah ditangani di pedoman. Contoh pengujian bagian 12.F lolos lint; verifikasi runtime tetap menunggu dependensi vendor.
+- Cakupan awal: AGENTS.md, 886 baris sebelum perbaikan. Nomor baris tabel adalah snapshot audit awal. Tidak mengaudit seluruh implementasi aplikasi.
 
 ## Ringkasan
 Pedoman memiliki tujuan baik tetapi beberapa contoh justru melanggar aturan lain. Prioritas utama adalah contoh otorisasi null, default finansial, konversi enum, dan test preservasi filter yang dapat lulus tanpa menjalankan cabang relevan.
@@ -30,7 +30,7 @@ AGENTS.md dibaca untuk memeriksa konsistensi internal dan contoh kode. Tidak ada
 Aturan tampak bertambah dari insiden spesifik tanpa konsolidasi cakupan dan pengecualian. Null safety disamakan dengan validasi bisnis dan keamanan; contoh unit test tidak memverifikasi lifecycle yang diwajibkan.
 
 ## Solusi yang Diusulkan
-Perbaiki contoh keamanan terlebih dahulu, kemudian selaraskan kebijakan default, enum, dan test. Pisahkan aturan wajib ringkas dari penjelasan insiden serta contoh implementasi panjang. AGENTS.md belum diubah karena permintaan saat ini adalah pemeriksaan.
+Perbaiki contoh keamanan terlebih dahulu, kemudian selaraskan kebijakan default, enum, dan test. Pisahkan aturan wajib ringkas dari penjelasan insiden serta contoh implementasi panjang. Perbaikan pedoman kemudian diterapkan bertahap atas instruksi pengguna; rincian dan batas verifikasi dicatat pada bagian tindak lanjut.
 
 ## Verifikasi
 Pembacaan statis terhadap pedoman dan alur cabang contoh kode. Tidak menjalankan PHP test suite karena tidak mengubah kode aplikasi. Laporan ini tidak membuktikan keberadaan celah yang sama pada aplikasi produksi.
@@ -51,3 +51,11 @@ Verifikasi: contoh diekstrak dari Markdown dan php -l lulus; git diff --check lu
 ## Tindak Lanjut Kelima
 Bagian 1.B.4, 10.1, dan 10.4 diselaraskan: migration/schema beserta perubahan lanjutannya menjadi bukti struktur, sedangkan fillable, cast, accessor, dan relasi hanya referensi model. SOP membedakan kolom FK dari constraint FK serta schema repository dari kondisi database yang sedang berjalan. Jika bukti tidak lengkap atau ada indikasi drift, inspeksi read-only pada koneksi relevan dilakukan hanya jika akses tersedia dan diizinkan; keterbatasan dilaporkan tanpa menebak atau mengubah schema. Tidak ada perubahan query, migration, model, atau aplikasi.
 Verifikasi: review diff ketiga bagian dan pencarian seluruh referensi fillable/migration pada AGENTS.md; git diff --check lulus. Test aplikasi tidak dijalankan untuk perubahan teks pedoman ini. Ketentuan kesetaraan schema test SQLite/MySQL adalah temuan terpisah yang belum diubah.
+
+## Penyelesaian Temuan Tersisa
+- Temuan 6: Bagian 9 membedakan kesetaraan schema yang relevan dari DDL identik; adaptasi SQLite/MySQL wajib dicatat. Fitur khusus MySQL wajib diuji pada database test terisolasi atau dilaporkan sebagai blocker.
+- Temuan 7: Bagian 1 memperjelas cakupan perubahan aplikasi/test, docs-only, analisis tanpa perubahan file, baseline gagal, serta syarat auto-commit. Full suite tetap wajib untuk perubahan aplikasi/test. Perubahan docs-only memakai pemeriksaan dokumentasi dan mencatat contoh yang belum diuji runtime.
+- Temuan 8: Bagian 5 memisahkan aturan tema/layout UI browser dari CSS template cetak yang harus kompatibel dengan renderer dan diverifikasi pada PDF hasil render.
+- Temuan 9–10: Rujukan grouping dibetulkan ke 6.E; judul SOP menjadi 4 langkah.
+- Konsolidasi tambahan: Bagian 1.B.5 tidak lagi mewajibkan null coalescing untuk semua data; guard eksplisit/nullsafe dibedakan dari default opsional. Bagian 7 menjelaskan bahwa metrik anggaran Execution yang dihapus dari dashboard, sedangkan fase operasional Pelaksanaan tetap berlaku.
+Verifikasi perubahan penutup: review diff, konsistensi rujukan bagian, keberadaan tautan laporan/index, lint contoh test bagian 12.F, dan git diff --check. Tidak ada perubahan kode aplikasi dan tidak ada klaim full suite/runtime test lulus. Semua perbaikan ini menyelesaikan temuan pada teks pedoman; implementasi aplikasi dan pengujian runtime tetap merupakan lingkup terpisah.

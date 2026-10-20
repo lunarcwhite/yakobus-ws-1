@@ -6,7 +6,9 @@ Dokumen ini berisi pedoman, standar arsitektur, dan instruksi wajib untuk AI Age
 
 ## 1. Aturan Wajib Pengujian (Testing-First Policy)
 
-Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode di dalam `app/`, AI **WAJIB** mematuhi langkah-langkah berikut:
+Untuk perubahan perilaku aplikasi (termasuk `app/`, route, konfigurasi runtime, migration, Blade, atau ekspor), AI **WAJIB** menjalankan baseline, targeted test, dan full suite di bawah serta memverifikasi kanal hilir yang terdampak. Perubahan test saja wajib menjalankan test terkait dan full suite.
+
+Untuk perubahan murni dokumentasi tanpa perubahan perilaku aplikasi, lakukan review isi, pemeriksaan tautan yang ditambah/diubah, dan `git diff --check`; lint contoh kode jika ada. Suite aplikasi tidak wajib, tetapi contoh yang belum diuji runtime harus dinyatakan belum terverifikasi. Audit/analisis tanpa perubahan file tidak memerlukan commit.
 
 ### A. Pre-Check (Pengecekan Awal Sebelum Mengubah Kode)
 1. **Identifikasi Test Terkait**: Sebelum menyentuh file di `app/`, cari test yang relevan di folder `tests/Unit/` atau `tests/Feature/`:
@@ -25,6 +27,7 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    ```bash
    php artisan test <path-to-test-file>
    ```
+   - Jika baseline gagal atau lingkungan/dependensi tidak tersedia, catat perintah, kegagalan, dan keterbatasan sebelum melanjutkan. Pekerjaan yang tidak bergantung pada blocker boleh diteruskan; jangan menyatakan test lulus, mengubah assert agar kegagalan hilang, atau memperbaiki modul lain di luar cakupan tanpa otorisasi.
 
 ### B. Modifikasi & Penambahan Fitur Baru
 1. **Fitur Baru (New Feature)**:
@@ -41,7 +44,7 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - **DILARANG KERAS** menebak atau mengasumsikan nama foreign key tanpa pengecekan fisik.
 5. **Verifikasi Null Safety pada Rantai Relasi & Autentikasi**:
    - Selalu asumsikan relasi berpotensi bernilai `null` (data belum diisi, nullable foreign key, atau soft-deleted).
-   - Seluruh pemanggilan `auth()->user()`, `employee`, dan nested Eloquent relation (`$record->relation?->nested`) **WAJIB** dikawal oleh operator nullsafe (`?->`) dan null coalescing (`??`) untuk mencegah fatal error *Attempt to read property on null*.
+   - Akses pengguna dan relasi nullable **WAJIB** memakai guard eksplisit atau operator nullsafe (`?->`). Null coalescing (`??`) hanya digunakan untuk nilai opsional sesuai kontrak; data wajib yang hilang harus ditolak sesuai Bagian 11 dan 13.
 6. **Larangan Keras Fallback Diam-diam (Strict Zero-Fallback Policy)**:
    - **DILARANG KERAS** menambahkan fallback sepihak (default dummy value, auto-fallback ke first record, swallow exception / empty catch, return true/false sembarangan) saat data atau parameter tidak ditemukan.
    - Jika suatu kondisi khusus memang membutuhkan fallback, AI **WAJIB meminta persetujuan eksplisit dari pengguna terlebih dahulu** sebelum menerapkan fallback tersebut (lihat Bagian 13).
@@ -58,11 +61,13 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    ```bash
    php artisan test
    ```
-3. **Standar Keberhasilan**: Pekerjaan dinyatakan selesai **HANYA JIKA**:
+3. **Standar Keberhasilan Perubahan Aplikasi/Test**: Pekerjaan dinyatakan selesai **HANYA JIKA**:
    - Seluruh test berstatus **100% PASS (0 Failure, 0 Error)**.
    - Telah diverifikasi bahwa perubahan berdampak konsisten dari hulu ke seluruh kanal hilir (termasuk cetak PDF & ekspor Excel jika fitur memiliki opsi cetak/ekspor).
+   - Jika test terhalang lingkungan atau baseline tetap gagal, laporkan hasil parsial dan blocker; jangan mengklaim pekerjaan aplikasi telah terverifikasi penuh. Untuk docs-only, gunakan pemeriksaan dokumentasi pada pembukaan Bagian 1.
 4. **Kewajiban Langsung Commit (Auto-Commit Policy)**:
-   - Setiap kali AI Agent selesai mengerjakan suatu task, fitur baru, perbaikan bug, atau refactoring, dan seluruh pengujian telah berstatus **100% PASS**:
+   - Untuk perubahan aplikasi/test, auto-commit dilakukan setelah seluruh pengujian wajib **100% PASS**. Jika baseline gagal atau pengujian terhalang, commit parsial hanya dilakukan atas instruksi eksplisit pengguna dan harus menyebut keterbatasannya.
+   - Untuk docs-only, auto-commit dilakukan setelah pemeriksaan dokumentasi yang relevan lulus; contoh yang belum diuji runtime wajib ditandai. Tidak perlu menjalankan suite aplikasi hanya untuk memenuhi syarat commit dokumentasi.
    - AI **WAJIB LANGSUNG MELAKUKAN COMMIT** ke Git repository tanpa perlu menunggu instruksi tambahan dari user (seperti *"commitkan"*).
    - Periksa `git status` dan `git diff` terlebih dahulu untuk memastikan hanya file kerja yang relevan yang di-stage (`git add <file-terkait>`).
    - Gunakan format conventional commit yang deskriptif (contoh: `feat(...)`, `fix(...)`, `refactor(...)`, `test(...)`).
@@ -130,11 +135,14 @@ Setiap pembuatan atau modifikasi antarmuka visual kustom di dalam `resources/vie
    - **WAJIB** menggunakan Vanilla CSS terstruktur (melalui tag `<style>` ter-scope atau inline CSS) untuk seluruh styling komponen tampilan kustom.
    - **DILARANG** bergantung semata-mata pada class utilitas framework CSS eksternal (seperti Tailwind CSS utility classes) untuk layout modal dan custom widget agar tidak terjadi benturan styling saat upgrade panel Filament.
 2. **Arsitektur CSS Variables & Kompatibilitas Tema (Light & Dark Mode)**:
-   - Gunakan CSS Custom Properties (`--nama-variabel`) untuk mengelola warna background, teks, border, dan badge.
-   - Selalu sediakan selector `.dark` agar tampilan secara otomatis dan konsisten mendukung Dark Mode bawaan Filament.
+   - Untuk UI browser, gunakan CSS Custom Properties (`--nama-variabel`) untuk warna background, teks, border, dan badge; sediakan selector `.dark` agar konsisten dengan tema Filament.
 3. **Standar Desain & Estetika Visual**:
-   - Tata letak responsif menggunakan CSS Grid (`display: grid`) atau Flexbox (`display: flex`).
+   - Untuk UI browser, gunakan tata letak responsif dengan CSS Grid (`display: grid`) atau Flexbox (`display: flex`).
    - Gunakan border halus, soft shadow, padding yang proporsional, font monospace untuk kode/JSON, serta badge status dengan kontras warna yang mudah dibaca (*accessible*).
+4. **Template Cetak/PDF**:
+   - Gunakan Vanilla CSS yang didukung renderer PDF proyek. Aturan dark mode, CSS variables, Grid/Flex, responsivitas, dan shadow untuk browser tidak diwajibkan pada dokumen cetak.
+   - Gunakan warna cetak eksplisit dan layout yang kompatibel dengan renderer (misalnya tabel atau block). Periksa ukuran kertas, margin, pemisahan halaman, header/footer, dan keterbacaan melalui PDF hasil render, bukan hanya preview HTML.
+   - Jika Blade digunakan untuk browser sekaligus PDF, pisahkan aturan styling kedua kanal secara eksplisit agar tema browser tidak mengubah hasil cetak.
 
 ---
 
@@ -168,7 +176,7 @@ Aplikasi membagi seluruh frekuensi kegiatan ke dalam dua paradigma arsitektur ut
   Disebut *Single-Tanggal* karena dari sudut pandang siklus hidup program dan akuntansi yayasan, kegiatan tersebut diperlakukan sebagai **satu entitas tunggal**. Pertemuan rutin (harian/mingguan/bi-weekly) hanyalah jadwal logistik pelaksanaan, bukan pemisahan entitas anggaran.
 - **Aturan Dropdown Picker & Monitoring Table (Pencegahan Baris Duplikat)**:
   - **DILARANG** melakukan query `TanggalFrekuensiPelaksanaanProject::all()` tanpa filter grouping untuk kegiatan Single-Tanggal. Hal ini akan menyebabkan puluhan baris jadwal (misal 50 sesi pertemuan) muncul dengan nama event dan tanggal agregat yang 100% identik di dropdown atau tabel scorecard.
-  - **WAJIB** mengelompokkan ke record pertama (`LIMIT 1 via subquery ORDER BY tanggal_mulai ASC, id ASC`) sebagaimana diatur dalam Rule 6.D.
+  - **WAJIB** mengelompokkan ke record pertama (`LIMIT 1 via subquery ORDER BY tanggal_mulai ASC, id ASC`) sebagaimana diatur dalam Bagian 6.E.
 - **Aturan Budgeting & LPJ (`LpjBudgetHelper::getBudgetFilter`)**:
   ```php
   // Untuk Single-Tanggal, dana pencairan dan realisasi dicari berdasarkan parent kegiatan:
@@ -253,7 +261,7 @@ Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman
    - Nilai metrik kartu dihitung via [`ScorecardCalculator::getScorecardStats()`](app/Utils/Scorecard/ScorecardCalculator.php) dengan caching TTL terkontrol via `CacheStd`.
    - Data rincian modal dihitung secara live via [`ScorecardDetailHelper::getDetailData($key)`](app/Utils/Scorecard/ScorecardDetailHelper.php).
 2. **Aturan Serapan Budget (Pencairan vs Perencanaan)**:
-   - Sesuai `docs/alur-phase/budget_phase.md`, fase **Pelaksanaan (Execution)** telah di-deprecate.
+   - Sesuai `docs/alur-phase/budget_phase.md`, metrik anggaran **Pelaksanaan (Execution)** tidak lagi ditampilkan di Dashboard Anggaran. Fase operasional Pelaksanaan beserta tugas dan gate menuju LPJ tetap berlaku.
    - Metrik Serapan Budget mengukur persentase **Dana Dicairkan (Fase Persiapan / Disbursed)** terhadap **Total Alokasi (Fase Perencanaan / Planning)**:
      $$\text{Serapan Budget} = \frac{\text{Total Persiapan (Pencairan Disetujui + Honor Disetujui)}}{\text{Total Perencanaan}} \times 100\%$$
 3. **Interaktivitas Modal Drill-Down**:
@@ -322,7 +330,9 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
   - **Integritas Skema Test vs Skema Fisik Produksi (Anti-Kolom Fiktif)**:
     - **DILARANG KERAS** menambahkan kolom fiktif atau menebak atribut tambahan pada `Schema::create` di file test yang sebenarnya tidak ada di file migration MySQL produksi (contoh keliru: mendefinisikan `id_tanggal_frekuensi_pelaksanaan_project` pada mock `realisasi_anggarans`).
     - Penambahan kolom buatan pada SQLite in-memory akan menyebabkan test lolos secara semu (*false positive*) dan menyamarkan bug fatal *SQL 1054 Unknown column* saat dijalankan di server produksi.
-    - Seluruh definisi kolom skema test **WAJIB 100% identik** dengan skema tabel database produksi.
+    - Skema test wajib menjaga nama tabel/kolom, key relasi, nullability, serta makna tipe dan constraint yang relevan dengan perilaku yang diuji sesuai migration/schema yang berlaku. Fixture minimal boleh hanya membuat tabel/kolom yang dibutuhkan, tetapi tidak boleh menambah kolom fiktif atau menghilangkan constraint yang menentukan hasil test.
+    - SQLite dan MySQL tidak diwajibkan memakai DDL identik. Setiap adaptasi tipe/constraint atau fitur engine harus didokumentasikan pada setup test beserta batas verifikasinya; jangan menganggap SQLite membuktikan kesetaraan perilaku MySQL.
+    - Untuk perubahan yang bergantung pada fitur khusus MySQL (misalnya collation, JSON SQL, locking, atau fungsi SQL khusus), wajib verifikasi pada database MySQL test yang terisolasi, bukan database produksi. Jika lingkungan itu tidak tersedia, laporkan blocker dan jangan mengklaim kompatibilitas MySQL telah teruji.
 - **Model Events & Activity Log**:
   - Gunakan `Model::withoutEvents(...)` jika model memicu observer audit log (`activity_log`) yang tidak relevan dengan unit test yang sedang diuji.
 - **Waktu & Carbon**:
@@ -486,7 +496,7 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
         - Di unit test lokal, developer sering kali hanya menguji output kalkulasi helper secara terisolasi (`expect(Helper::get($record))->toBe(...)`) **tanpa menguji pemanggilan `->update()` atau `->save()` setelahnya**.
         - Akibatnya, query SQL `UPDATE` tidak pernah dieksekusi saat test berjalan di SQLite, sehingga bug fatal ini lolos ke produksi dan baru meledak ketika pengguna nyata menekan tombol simpan/submit di MySQL.
 
-     3. **SOP 3 Langkah Cepat Pencegahan (Quick Action Checklist)**:
+     3. **SOP 4 Langkah Cepat Pencegahan (Quick Action Checklist)**:
         Sebelum melakukan commit pada kode yang melibatkan memoization / properti sementara di `$record`:
         - [ ] **Langkah 1 (Model Class)**: Buka model Eloquent target, deklarasikan properti publik nyata di class model (contoh: `public mixed $cachedQuartal = null;`, `public ?int $_workingDaysCount = null;`).
         - [ ] **Langkah 2 (Helper / Sanitasi)**: Di method helper, tambahkan sanitasi `$record->offsetUnset('namaProperti')` jika sempat masuk ke attributes.
