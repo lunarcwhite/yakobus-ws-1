@@ -758,25 +758,62 @@ return $table
     ->filters([ ... ]);
 ```
 
-### F. Aturan Wajib Pengujian (Unit Test Requirement)
-Setiap halaman yang mengelola tab atau background sync **WAJIB** memiliki test case yang menguji bahwa filter tidak hilang:
+### F. Aturan Wajib Pengujian (Preservasi Filter dengan Tabel Aktif)
+Setiap halaman yang mengelola tab atau background sync **WAJIB** menguji preservasi filter pada tabel yang sudah diinisialisasi. Gunakan `Livewire::test(...)` untuk pengujian lifecycle/render, atau boot tabel secara eksplisit untuk pengujian terarah. Test dengan `new Halaman()` tanpa boot tabel hanya menguji guard dan **tidak cukup** membuktikan preservasi filter.
+
+Contoh pengujian terarah untuk `ApprovalHonorKeuangan` di bawah membutuhkan fixture database, pengguna dengan role `KEUANGAN` yang sudah login, dan cache test terisolasi pada setup test. Referensi setup: [`Ws2HonorFixDataServiceTest.php`](tests/Unit/Honor/Ws2HonorFixDataServiceTest.php). Import kelas yang dipakai pada tingkat file:
 ```php
-test('halaman preserves active table filters on tab change and sync completion', function () {
-    $page = new NamaHalaman();
-    $page->tableFilters = [
+use App\Enums\StatusApprovalProposal;
+use App\Filament\Pages\Honor\ApprovalHonorKeuangan;
+
+test('filter tetap aktif saat tab berubah dan sinkronisasi selesai pada tabel aktif', function () {
+    $user = auth()->user();
+    expect($user)->not->toBeNull();
+    expect($user->hasRole('KEUANGAN'))->toBeTrue();
+
+    $page = new ApprovalHonorKeuangan();
+    $page->bootedInteractsWithTable();
+    expect($page->getTable())->toBeInstanceOf(\Filament\Tables\Table::class);
+
+    $filters = [
         'bulan' => ['value' => '8'],
         'unit' => ['value' => 'SMA'],
     ];
+    $page->tableFilters = $filters;
 
-    $page->activeTab = 'Approved';
-    $page->updatedActiveTab();
+    expect($page->activeTab)->toBe('Pending');
+    expect($page->getTable()->getQuery()->getBindings())
+        ->toContain(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value);
 
-    expect($page->tableFilters)->toBe([
-        'bulan' => ['value' => '8'],
-        'unit' => ['value' => 'SMA'],
-    ]);
+    $page->selectTab('Approved');
+    expect($page->activeTab)->toBe('Approved');
+    expect($page->getTable()->getQuery()->getBindings())
+        ->toContain(StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+    expect($page->tableFilters)->toBe($filters);
+
+    $cacheKey = "ws2_sync_status_{$user->id}";
+    cache()->put($cacheKey, [
+        'status' => 'completed',
+        'type' => 'fix_data',
+        'total' => 5,
+    ], 600);
+
+    try {
+        $page->isSyncing = true;
+        $page->checkSyncStatus();
+
+        expect($page->isSyncing)->toBeFalse();
+        expect(cache()->has($cacheKey))->toBeFalse();
+        expect($page->tableFilters)->toBe($filters);
+    } finally {
+        cache()->forget($cacheKey);
+    }
 });
 ```
+
+- Untuk membuktikan hasil query terfilter, sertakan fixture record yang cocok dan tidak cocok, lalu periksa record yang tampil melalui test Livewire/Filament; pemeriksaan `tableFilters` dan binding query di atas belum membuktikan hasil render atau isi data.
+- Jika halaman memiliki background sync, panggil handler penyelesaiannya dengan status cache/job terminal yang nyata dalam fixture. Test pergantian tab saja tidak boleh diberi label mencakup sync.
+- Test tabel aktif wajib mendeteksi penghapusan filter saat refresh. Test guard sebelum boot boleh tetap ada sebagai test tambahan.
 
 ---
 

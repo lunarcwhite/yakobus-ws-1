@@ -3,7 +3,7 @@
 ## Metadata
 - Tanggal: 2026-10-20.
 - Pemicu: permintaan pengguna memeriksa kejanggalan AGENTS.md.
-- Status: temuan 1–3 diperbaiki (otorisasi bagian 11.A, default finansial bagian 11.C dan 13.A, enum bagian 11.D); temuan lain belum diubah.
+- Status: temuan 1–4 diperbaiki pada pedoman; contoh pengujian bagian 12.F lolos lint, verifikasi runtime menunggu dependensi vendor. Temuan lain belum diubah.
 - Cakupan: AGENTS.md, 886 baris. Tidak mengaudit seluruh implementasi aplikasi.
 
 ## Ringkasan
@@ -43,3 +43,7 @@ Bagian 11.C kini mewajibkan validasi operand wajib sebelum kalkulasi, menghapus 
 
 ## Tindak Lanjut Ketiga
 Bagian 11.D menghapus casting integer pada status mentah. Contoh menerima instance StatusApprovalProposal, integer case sah, atau string persis backing value case; input lain menghasilkan DomainException. Status nullable harus ditangani eksplisit sesuai kontrak. Penjelasan ValueError/TypeError dibedakan dan tryFrom tidak lagi dianggap pengganti validasi tipe. Contoh diekstrak dari Markdown, diberi import enum pada lingkup eval, dan dieksekusi terhadap enum proyek melalui vendor/autoload.php: 58 skenario lulus (13 case dalam 3 bentuk, 18 input tidak valid, record null). Tidak ada perubahan app/; suite aplikasi tidak dijalankan.
+
+## Tindak Lanjut Keempat
+Bagian 12.F mengganti contoh halaman tanpa boot dengan contoh terarah ApprovalHonorKeuangan yang mem-boot tabel, memastikan instans tabel tersedia, memanggil selectTab dan memeriksa binding status sebelum/sesudah tab, lalu memasang cache completed dan memanggil checkSyncStatus. Assert mencakup preservasi filter, isSyncing false, dan pembersihan cache; finally mengisolasi cache. Prasyarat fixture dan pengguna KEUANGAN disebut eksplisit. Pedoman juga mewajibkan fixture record cocok/tidak cocok serta test Livewire untuk membuktikan data terfilter, bukan hanya state filter. Tidak ada perubahan app/ atau test aplikasi.
+Verifikasi: contoh diekstrak dari Markdown dan php -l lulus; git diff --check lulus. Percobaan targeted test Ws2HonorFixDataServiceTest (booted table/dynamic query) tidak dapat dimulai karena vendor/autoload.php tidak tersedia. Tidak ada klaim runtime test lulus dan dependensi tidak diinstal dalam perubahan dokumentasi ini.
