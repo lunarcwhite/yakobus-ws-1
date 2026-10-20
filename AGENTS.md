@@ -330,7 +330,9 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
 - **Framework**: Menggunakan **Pest PHP** dan **PHPUnit**.
 - **Database Testing**: Menggunakan koneksi default SQLite In-Memory (`:memory:`).
 - **Schema & Unguard**:
-  - Gunakan `Model::unguard();` pada `beforeEach()` saat setup test database.
+  - Gunakan factory atau atribut yang diizinkan model untuk fixture jika memungkinkan. Jangan mewajibkan `Model::unguard()` secara global pada `beforeEach()`.
+  - Jika fixture memang membutuhkan bypass mass assignment, batasi dengan `Model::unguarded(function () { /* pembuatan fixture */ });`. Callback tersebut memulihkan state sebelumnya, termasuk jika terjadi exception. Eksekusi kode aplikasi yang sedang diuji harus berada di luar callback agar proteksi mass assignment tetap diuji.
+  - Untuk setup lama yang harus mengubah state secara manual, simpan `Model::isUnguarded()` sebelum perubahan dan pulihkan dengan `Model::unguard($stateSebelumnya)` dalam `finally`/teardown yang tetap berjalan ketika test gagal. Jangan selalu memanggil `reguard()` tanpa mengetahui state awal, dan jangan menelan exception dari fixture.
   - Untuk Unit Test yang membutuhkan model query mandiri, inisialisasi schema yang dibutuhkan via `Schema::create` di `beforeEach()`.
   - Jika menguji model kegiatan/event dengan relasi jadwal, sertakan inisialisasi tabel `tanggal_frekuensi_pelaksanaan_projects` dan `bi_weekly_dates`.
   - **Integritas Skema Test vs Skema Fisik Produksi (Anti-Kolom Fiktif)**:
@@ -847,7 +849,8 @@ Aplikasi ini mengelola data finansial, anggaran sekolah, dan administrasi operas
 2. **Bentuk-Bentuk Fallback yang Dilarang Keras**:
    - **First Record Fallback**: Mengambil sembarang record pertama jika record target tidak ditemukan (contoh: `Organization::first()`, `TahunPelajaran::first()`, atau `$user->organizations->first()`). Jika unit/organisasi pengguna tidak ada, sistem tidak boleh menebak atau memilihkan unit secara acak.
    - **Silent Filter Bypass**: Menghilangkan filter atau menjalankan query tanpa batas jika parameter filter yang dikirim kosong atau tidak dikenali, tanpa memberitahu pengguna.
-   - **Permissive Gate / Loose Return**: Mengembalikan `return true;` atau `return false;` di akhir policy/gate saat pengecekan otorisasi gagal mengevaluasi kondisi.
+   - **Permissive Gate / Loose Return**: Mengizinkan operasi (`return true` atau respons allow) ketika syarat otorisasi belum terpenuhi atau tidak dapat dibuktikan. **Penolakan akses** (`return false`/respons deny pada policy, atau `return true` pada `isReadOnly()`) adalah perilaku fail-closed yang sah, bukan fallback terlarang. Makna nilai balik harus mengikuti kontrak method.
+   - **Menyamarkan Kegagalan Teknis sebagai Penolakan Biasa**: Error query, konfigurasi, atau layanan otorisasi tidak boleh ditelan lalu diubah menjadi hasil bisnis biasa. Tetap tolak operasi dan propagasikan atau laporkan error melalui mekanisme exception/logging yang berlaku; jangan menganggap penolakan akses saja membuktikan evaluasi izin berhasil.
    - **Dummy Value Defaulting**: Memasukkan nominal `0`, status default semu, atau ID dummy untuk menutupi foreign key/relasi yang hilang atau kalkulasi yang gagal.
    - **Silent Exception Swallowing**: Membungkus blok kode dengan `try { ... } catch (\Throwable $e) {}` kosong yang menelan error tanpa melempar exception atau mencatat log kesalahan.
 
@@ -857,6 +860,7 @@ Aplikasi ini mengelola data finansial, anggaran sekolah, dan administrasi operas
 - **Ilusi Keamanan (*False Confidence*)**: Pengembang dan pengguna merasa fitur telah selesai dan aman, padahal sistem bekerja di atas data fiktif atau data unit lain.
 
 ### C. Prosedur Wajib: Persetujuan Pengguna Sebelum Menerapkan Fallback
+Penolakan akses sesuai kontrak policy/gate tidak memerlukan persetujuan fallback. Prosedur berikut berlaku untuk mekanisme pengganti yang mengubah makna data atau melanjutkan proses saat data wajib tidak tersedia.
 Jika dalam situasi yang sangat spesifik dan mendesak AI Agent atau pengembang menilai bahwa mekanisme fallback **benar-benar dibutuhkan** (misalnya: penanganan data historis warisan/legacy yang belum memiliki foreign key lengkap, atau masa transisi migrasi data):
 1. **Dilarang Mengambil Keputusan Sendiri**: AI **WAJIB BERHENTI** dan meminta persetujuan eksplisit dari pengguna terlebih dahulu sebelum menuliskan kode fallback tersebut.
 2. **Format Pengajuan Persetujuan Fallback**:
