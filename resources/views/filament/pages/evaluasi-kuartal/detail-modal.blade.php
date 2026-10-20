@@ -5,9 +5,12 @@
     $tabs = $data['filter_tabs'] ?? [];
     $activeFilter = $data['active_filter'] ?? 'all';
     $items = $data['items'] ?? [];
+    $cntTotalItems = count($items);
+    $cntLpjDone = collect($items)->where('is_lpj_submitted', true)->count();
+    $cntLpjPending = collect($items)->where('is_lpj_submitted', false)->count();
 @endphp
 
-<div class="eval-modal-root" x-data="{ currentTab: '{{ $activeFilter }}' }">
+<div class="eval-modal-root" x-data="{ currentTab: '{{ $activeFilter }}', lpjFilter: 'all' }">
     <style>
         .eval-modal-root {
             --em-bg: #ffffff;
@@ -327,12 +330,115 @@
             color: var(--em-text-muted);
         }
 
-        .eval-empty-state {
-            padding: 2.5rem 1rem;
-            text-align: center;
-            color: var(--em-text-muted);
-            font-size: 0.85rem;
+        .eval-lpj-filter-card {
+            background-color: var(--em-card-bg);
+            border: 1px solid var(--em-border);
+            border-radius: 8px;
+            padding: 0.6rem 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
         }
+
+        .eval-lpj-filter-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+
+        .eval-lpj-filter-title {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--em-text);
+        }
+
+        .eval-lpj-toggle-group {
+            display: inline-flex;
+            background-color: var(--em-bg);
+            border: 1px solid var(--em-border);
+            border-radius: 8px;
+            padding: 2px;
+            gap: 2px;
+        }
+
+        .eval-lpj-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--em-text-muted);
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .eval-lpj-btn:hover {
+            color: var(--em-text);
+            background-color: rgba(0, 0, 0, 0.04);
+        }
+
+        .dark .eval-lpj-btn:hover {
+            background-color: rgba(255, 255, 255, 0.06);
+        }
+
+        .eval-lpj-btn.active {
+            background-color: var(--em-primary);
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+
+        .eval-lpj-btn.btn-submitted.active {
+            background-color: #16a34a;
+            color: #ffffff;
+        }
+
+        .eval-lpj-btn.btn-unsubmitted.active {
+            background-color: #d97706;
+            color: #ffffff;
+        }
+
+        .eval-lpj-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.1rem 0.45rem;
+            border-radius: 9999px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            background-color: rgba(0, 0, 0, 0.07);
+            color: inherit;
+        }
+
+        .dark .eval-lpj-badge {
+            background-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .eval-lpj-btn.active .eval-lpj-badge {
+            background-color: rgba(255, 255, 255, 0.28);
+            color: #ffffff;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-dot.dot-success { background-color: #22c55e; }
+        .status-dot.dot-warning { background-color: #f59e0b; }
     </style>
 
     <!-- 1. AUDIT SOURCE BANNER (Darimana data berasal & kenapa muncul) -->
@@ -379,6 +485,43 @@
             @endforeach
         </div>
     @endif
+
+    <!-- 3.1 TOGGLE FILTER STATUS LPJ -->
+    <div class="eval-lpj-filter-card">
+        <div class="eval-lpj-filter-header">
+            <div class="eval-lpj-filter-title">
+                <svg style="width: 15px; height: 15px; color: var(--em-primary);" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <span>Filter Status Penyerahan LPJ:</span>
+            </div>
+            <div class="eval-lpj-toggle-group">
+                <button type="button"
+                        class="eval-lpj-btn"
+                        :class="{ 'active': lpjFilter === 'all' }"
+                        x-on:click="lpjFilter = 'all'">
+                    <span>Semua Data</span>
+                    <span class="eval-lpj-badge">{{ $cntTotalItems }}</span>
+                </button>
+                <button type="button"
+                        class="eval-lpj-btn btn-submitted"
+                        :class="{ 'active': lpjFilter === 'submitted' }"
+                        x-on:click="lpjFilter = 'submitted'">
+                    <span class="status-dot dot-success"></span>
+                    <span>Sudah Submit LPJ</span>
+                    <span class="eval-lpj-badge">{{ $cntLpjDone }}</span>
+                </button>
+                <button type="button"
+                        class="eval-lpj-btn btn-unsubmitted"
+                        :class="{ 'active': lpjFilter === 'unsubmitted' }"
+                        x-on:click="lpjFilter = 'unsubmitted'">
+                    <span class="status-dot dot-warning"></span>
+                    <span>Belum Submit LPJ</span>
+                    <span class="eval-lpj-badge">{{ $cntLpjPending }}</span>
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- 4. AUDIT DETAIL TABLE -->
     <div class="eval-modal-table-wrap">
@@ -432,10 +575,13 @@
             <tbody>
                 @forelse($items as $item)
                     <tr class="eval-row-clickable"
-                        x-show="currentTab === 'all' || 
+                        x-show="(currentTab === 'all' || 
                                 currentTab === '{{ $item['type'] ?? '' }}' || 
                                 (currentTab === 'submitted' && {{ !empty($item['is_submitted']) ? 'true' : 'false' }}) ||
-                                (currentTab === 'budgeted' && {{ !empty($item['is_budgeted']) ? 'true' : 'false' }})"
+                                (currentTab === 'budgeted' && {{ !empty($item['is_budgeted']) ? 'true' : 'false' }}))
+                                && (lpjFilter === 'all' || 
+                                    (lpjFilter === 'submitted' && {{ !empty($item['is_lpj_submitted']) ? 'true' : 'false' }}) || 
+                                    (lpjFilter === 'unsubmitted' && {{ empty($item['is_lpj_submitted']) ? 'true' : 'false' }}))"
                         x-on:click="if ('{{ $item['url'] ?? '' }}') { window.open('{{ $item['url'] }}', '_blank'); }">
                         <td class="row-num" style="text-align: center; color: var(--em-text-muted);"></td>
 
@@ -459,6 +605,13 @@
                                     <div class="item-sub">{{ $item['nama_proker'] }}</div>
                                 @endif
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
+                                <div style="margin-top: 4px;">
+                                    @if(!empty($item['is_lpj_submitted']))
+                                        <span class="badge-status badge-success" style="font-size: 0.68rem;">✓ Sudah Submit LPJ</span>
+                                    @else
+                                        <span class="badge-status badge-warning" style="font-size: 0.68rem;">⏳ Belum Submit LPJ</span>
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 @if(!empty($item['unit_url']))
@@ -515,6 +668,13 @@
                                     <div class="item-sub">{{ $item['nama_proker'] }}</div>
                                 @endif
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
+                                <div style="margin-top: 4px;">
+                                    @if(!empty($item['is_lpj_submitted']))
+                                        <span class="badge-status badge-success" style="font-size: 0.68rem;">✓ Sudah Submit LPJ</span>
+                                    @else
+                                        <span class="badge-status badge-warning" style="font-size: 0.68rem;">⏳ Belum Submit LPJ</span>
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 @if(!empty($item['unit_url']))
@@ -550,9 +710,22 @@
 
                         @elseif($pillar === 'output')
                             <td>
-                                <div class="item-title">{{ $item['nama_item'] }}</div>
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka detail' }}">
+                                        {{ $item['nama_item'] }} ↗
+                                    </a>
+                                @else
+                                    <div class="item-title">{{ $item['nama_item'] }}</div>
+                                @endif
                                 <div class="item-sub">{{ $item['target_info'] }}</div>
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
+                                <div style="margin-top: 4px;">
+                                    @if(!empty($item['is_lpj_submitted']))
+                                        <span class="badge-status badge-success" style="font-size: 0.68rem;">✓ Sudah Submit LPJ</span>
+                                    @else
+                                        <span class="badge-status badge-warning" style="font-size: 0.68rem;">⏳ Belum Submit LPJ</span>
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 @if(!empty($item['url']))
@@ -607,6 +780,13 @@
                             <td>
                                 <div class="item-title">{{ $item['task_name'] }}</div>
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
+                                <div style="margin-top: 4px;">
+                                    @if(!empty($item['is_lpj_submitted']))
+                                        <span class="badge-status badge-success" style="font-size: 0.68rem;">✓ Sudah Submit LPJ</span>
+                                    @else
+                                        <span class="badge-status badge-warning" style="font-size: 0.68rem;">⏳ Belum Submit LPJ</span>
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 @if(!empty($item['url']))
@@ -670,6 +850,13 @@
                                     </div>
                                 @endif
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
+                                <div style="margin-top: 4px;">
+                                    @if(!empty($item['is_lpj_submitted']))
+                                        <span class="badge-status badge-success" style="font-size: 0.68rem;">✓ Sudah Submit LPJ</span>
+                                    @else
+                                        <span class="badge-status badge-danger" style="font-size: 0.68rem;">⏳ Belum Submit LPJ</span>
+                                    @endif
+                                </div>
                             </td>
                             <td>
                                 @if(!empty($item['unit_url']))

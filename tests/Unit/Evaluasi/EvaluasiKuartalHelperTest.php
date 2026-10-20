@@ -735,10 +735,66 @@ it('calculates output pillar with % deleted, % unattached LPJ outputs, and % hyb
     expect($drill['filter_tabs'])->toHaveKeys(['all', 'tanpa_dokumen', 'kehadiran', 'dihapus']);
     expect(count($drill['items']))->toBeGreaterThanOrEqual(3);
 
+    $kehadiranItem = collect($drill['items'])->firstWhere('type', 'kehadiran');
+    expect($kehadiranItem)->not->toBeNull();
+    expect($kehadiranItem['action_label'])->toBe('Lihat Presensi');
+    expect($kehadiranItem['url'])->toContain((string) $freq->id);
+    expect($kehadiranItem['url'])->toContain('pelaksanaan?relation=kehadiran_peserta');
+
     // Rekap per unit
     $rekap = EvaluasiKuartalHelper::getRekapPerUnit('Q1', $tp->id);
     expect($rekap[$org->id]['output_kehadiran_pct'])->toEqual(80);
     expect($rekap[$org->id]['output_unattached'])->toBe(1);
     expect($rekap[$org->id]['output_deleted'])->toBe(1);
+});
+
+it('tracks is_lpj_submitted accurately across all drilldown pillars for filtering', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker SMA', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    // Event 1: LPJ Submitted
+    $evDone = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event LPJ Selesai',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-07-10',
+        'tanggal_selesai_kegiatan' => '2026-07-12',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evDone->id,
+        'tanggal_mulai' => '2026-07-10',
+        'tanggal_selesai' => '2026-07-12',
+        'lpj_submitted_at' => '2026-07-20 10:00:00',
+    ]);
+
+    // Event 2: LPJ NOT Submitted
+    $evPending = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event LPJ Belum Selesai',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-12',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evPending->id,
+        'tanggal_mulai' => '2026-08-10',
+        'tanggal_selesai' => '2026-08-12',
+        'lpj_submitted_at' => null,
+    ]);
+
+    $drillProposal = EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', null, $tp->id);
+    $itemDone = collect($drillProposal['items'])->firstWhere('nama_kegiatan', 'Event LPJ Selesai');
+    $itemPending = collect($drillProposal['items'])->firstWhere('nama_kegiatan', 'Event LPJ Belum Selesai');
+
+    expect($itemDone)->not->toBeNull();
+    expect($itemPending)->not->toBeNull();
+    expect($itemDone['is_lpj_submitted'])->toBeTrue();
+    expect($itemPending['is_lpj_submitted'])->toBeFalse();
 });
 

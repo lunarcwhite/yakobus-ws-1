@@ -535,6 +535,13 @@ class EvaluasiKuartalHelper
                     $effectiveBudget = $plan > 0 ? $plan : $design;
                     $isBudgeted = ($design > 0 || $plan > 0);
 
+                    $freks = $ev->tanggalFrekuensiPelaksanaanProject;
+                    $lpjSubmitted = $freks ? $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at') : null;
+                    if (!$lpjSubmitted && method_exists($ev, 'approvalLpj')) {
+                        $lpjSubmitted = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
+                    }
+                    $isLpjSubmitted = !empty($lpjSubmitted);
+
                     $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
                     $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
                     $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
@@ -571,6 +578,7 @@ class EvaluasiKuartalHelper
                             'type' => $type,
                             'is_submitted' => true,
                             'is_budgeted' => $isBudgeted,
+                            'is_lpj_submitted' => (bool) $isLpjSubmitted,
                             'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                             'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
@@ -609,6 +617,7 @@ class EvaluasiKuartalHelper
                             'type' => $type,
                             'is_submitted' => false,
                             'is_budgeted' => $isBudgeted,
+                            'is_lpj_submitted' => (bool) $isLpjSubmitted,
                             'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                             'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
@@ -671,6 +680,13 @@ class EvaluasiKuartalHelper
                     $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
                     $hasProposal = $ev->approvalProposal !== null;
 
+                    $freks = $ev->tanggalFrekuensiPelaksanaanProject;
+                    $lpjSubmitted = $freks ? $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at') : null;
+                    if (!$lpjSubmitted && method_exists($ev, 'approvalLpj')) {
+                        $lpjSubmitted = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
+                    }
+                    $isLpjSubmitted = !empty($lpjSubmitted);
+
                     $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
                     $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
                     $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
@@ -680,6 +696,7 @@ class EvaluasiKuartalHelper
                         $items[] = [
                             'type' => 'zero_budget',
                             'is_budgeted' => false,
+                            'is_lpj_submitted' => (bool) $isLpjSubmitted,
                             'has_proposal' => $hasProposal,
                             'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
@@ -729,6 +746,7 @@ class EvaluasiKuartalHelper
                     $items[] = [
                         'type' => $type,
                         'is_budgeted' => true,
+                        'is_lpj_submitted' => (bool) $isLpjSubmitted,
                         'has_proposal' => $hasProposal,
                         'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
@@ -833,13 +851,16 @@ class EvaluasiKuartalHelper
                     $statusColor = $pctF >= 80 ? 'success' : ($pctF >= 60 ? 'warning' : 'danger');
                     $tglDisplay = $f->tanggal_mulai ? Carbon::parse($f->tanggal_mulai)->format('d M Y') : '-';
 
-                    $frekUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id]));
+                    $pelaksanaanBase = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $f->id])) : null;
+                    $pelaksanaanUrl = $pelaksanaanBase ? "{$pelaksanaanBase}?relation=kehadiran_peserta" : null;
+                    $frekUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id])) : null;
                     $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
                     $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
                     $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
 
                     $items[] = [
                         'type' => 'kehadiran',
+                        'is_lpj_submitted' => ($f->lpj_submitted_at !== null),
                         'kategori_audit' => 'Kehadiran Peserta',
                         'nama_item' => 'Presensi: ' . ($f->nama_sub_kegiatan ?? $ev?->nama_kegiatan ?? 'Event'),
                         'target_info' => "Target: {$targetPeserta} Peserta",
@@ -850,9 +871,10 @@ class EvaluasiKuartalHelper
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => "Tercatat {$hadirPeserta} peserta hadir dari target {$targetPeserta} orang pada pelaksanaan tanggal {$tglDisplay}.",
-                        'url' => $frekUrl ?? $eventUrl ?? $prokerUrl,
+                        'url' => $pelaksanaanUrl ?? $frekUrl ?? $eventUrl ?? $prokerUrl,
                         'event_url' => $eventUrl,
                         'frekuensi_url' => $frekUrl,
+                        'pelaksanaan_url' => $pelaksanaanUrl,
                         'proker_url' => $prokerUrl,
                         'unit_url' => $unitUrl,
                         'action_label' => 'Lihat Presensi',
@@ -885,13 +907,15 @@ class EvaluasiKuartalHelper
 
                     $lpjUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $f->id])) : null;
                     $frekUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id])) : null;
-                    $pelaksanaanUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $f->id])) . '?relation=output_kunci' : null;
+                    $pelaksanaanBase = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $f->id])) : null;
+                    $pelaksanaanUrl = $pelaksanaanBase ? "{$pelaksanaanBase}?relation=output_kunci" : null;
                     $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
                     $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
                     $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
 
                     $items[] = [
                         'type' => $isUnattached ? 'tanpa_dokumen' : 'berdokumen',
+                        'is_lpj_submitted' => ($f?->lpj_submitted_at !== null),
                         'kategori_audit' => 'Dokumen Luaran Output',
                         'nama_item' => $lo->output_kunci ?? $lo->target ?? 'Output Kunci',
                         'target_info' => $lo->target ? "Target: {$lo->target}" : '-',
@@ -927,12 +951,15 @@ class EvaluasiKuartalHelper
                         if ($evLogId && in_array((int) $evLogId, $eventIds)) {
                             $cntDeleted++;
                             $evObj = $events->firstWhere('id', (int) $evLogId);
+                            $freks = $evObj?->tanggalFrekuensiPelaksanaanProject;
+                            $isLpjSubmitted = $freks ? $freks->contains(fn($f) => $f->lpj_submitted_at !== null) : false;
                             $eventUrl = $evObj ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $evObj->id])) : null;
                             $prokerUrl = $evObj?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $evObj->id_program_kerja])) : null;
                             $unitUrl = $evObj?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $evObj->programKerja->organization->nama_organization])) : null;
 
                             $items[] = [
                                 'type' => 'dihapus',
+                                'is_lpj_submitted' => (bool) $isLpjSubmitted,
                                 'kategori_audit' => 'Output Dihapus',
                                 'nama_item' => $old['Output Kunci'] ?? $old['output_kunci'] ?? 'Output Dihapus',
                                 'target_info' => !empty($old['Target']) ? "Target: {$old['Target']}" : (!empty($old['target']) ? "Target: {$old['target']}" : '-'),
@@ -988,7 +1015,10 @@ class EvaluasiKuartalHelper
                 ];
 
                 $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
-                    ->with('tanggalPelaksanaanKegiatan.programKerja.organization')
+                    ->with([
+                        'tanggalPelaksanaanKegiatan.programKerja.organization',
+                        'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject',
+                    ])
                     ->get();
 
                 $items = [];
@@ -996,6 +1026,13 @@ class EvaluasiKuartalHelper
 
                 foreach ($tasks as $t) {
                     $ev = $t->tanggalPelaksanaanKegiatan;
+                    $freks = $ev?->tanggalFrekuensiPelaksanaanProject;
+                    $lpjSubmitted = $freks ? $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at') : null;
+                    if (!$lpjSubmitted && $ev && method_exists($ev, 'approvalLpj')) {
+                        $lpjSubmitted = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
+                    }
+                    $isLpjSubmitted = !empty($lpjSubmitted);
+
                     $target = $t->rencana_selesai ? Carbon::parse($t->rencana_selesai)->endOfDay() : null;
                     $actual = $t->aktual_selesai ? Carbon::parse($t->aktual_selesai) : null;
 
@@ -1037,6 +1074,7 @@ class EvaluasiKuartalHelper
 
                     $items[] = [
                         'type' => $type,
+                        'is_lpj_submitted' => (bool) $isLpjSubmitted,
                         'task_name' => $t->kegiatan ?? 'Task Linimasa',
                         'nama_kegiatan' => $ev?->nama_kegiatan ?? '-',
                         'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
@@ -1095,6 +1133,7 @@ class EvaluasiKuartalHelper
                     if (!$lpjSubmitted && method_exists($ev, 'approvalLpj')) {
                         $lpjSubmitted = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
                     }
+                    $isLpjSubmitted = !empty($lpjSubmitted);
 
                     if ($lpjSubmitted) {
                         $sub = Carbon::parse($lpjSubmitted);
@@ -1143,6 +1182,7 @@ class EvaluasiKuartalHelper
 
                     $items[] = [
                         'type' => $type,
+                        'is_lpj_submitted' => (bool) $isLpjSubmitted,
                         'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
