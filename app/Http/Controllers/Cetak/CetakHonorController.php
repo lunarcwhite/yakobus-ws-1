@@ -119,6 +119,61 @@ class CetakHonorController extends Controller
             });
         }
 
+        // Calculate summary statistics from raw records before grouping
+        $rawRecords = clone $records;
+        $grandTotalHonor = (float) $rawRecords->sum('fee');
+        $grandTotalTransport = (float) $rawRecords->sum(function ($item) {
+            return (float) ($item->total_amount ?? 0) - (float) ($item->fee ?? 0);
+        });
+        $grandTotalAll = (float) $rawRecords->sum('total_amount');
+
+        $inRecords = $rawRecords->filter(fn ($item) => $item->isInternal());
+        $outRecords = $rawRecords->filter(fn ($item) => $item->isEksternal());
+
+        $totalIn = (float) $inRecords->sum('total_amount');
+        $totalOut = (float) $outRecords->sum('total_amount');
+
+        $getPenerimaKey = function ($item) {
+            if (!empty($item->id_employee)) {
+                return 'emp_' . $item->id_employee;
+            }
+            if (!empty($item->rekap_honor_per_orang_id)) {
+                return 'rekap_' . $item->rekap_honor_per_orang_id;
+            }
+            $rawName = $item->nama_employee ?? $item->employee?->nama ?? '';
+            return 'name_' . mb_strtoupper(trim($rawName), 'UTF-8');
+        };
+
+        $totalPenerimaCount = $rawRecords->map($getPenerimaKey)->filter(fn ($k) => $k !== 'name_')->unique()->count();
+        $countIn = $inRecords->map($getPenerimaKey)->filter(fn ($k) => $k !== 'name_')->unique()->count();
+        $countOut = $outRecords->map($getPenerimaKey)->filter(fn ($k) => $k !== 'name_')->unique()->count();
+
+        $totalApprovedFinance = (float) $rawRecords
+            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value)
+            ->sum('total_amount');
+        $countApprovedFinance = $rawRecords
+            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value)
+            ->count();
+
+        $totalPendingFinance = (float) $rawRecords
+            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value)
+            ->sum('total_amount');
+        $countPendingFinance = $rawRecords
+            ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value)
+            ->count();
+
+        $averagePerPenerima = $totalPenerimaCount > 0 ? round($grandTotalAll / $totalPenerimaCount) : 0.0;
+
+        $selectedOrganizationName = 'Semua Unit/Divisi';
+        if ($filterOrganization && $filterOrganization !== 'all') {
+            $orgObj = $organizations->firstWhere('id', (int) $filterOrganization) ?? Organization::find($filterOrganization);
+            if ($orgObj) {
+                $selectedOrganizationName = $orgObj->nama_organization;
+            }
+        } elseif (!$user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
+            $selectedOrganizationName = $user->organization?->nama_organization ?? 'Unit Terkait';
+        }
+
         // Group data based on selected format
         if ($filterFormat === 'per-individu') {
             $records = $records->groupBy(function ($item) {
@@ -246,6 +301,20 @@ class CetakHonorController extends Controller
             'filterInOut' => $filterInOut,
             'filterSource' => $filterSource,
             'sumberOptions' => self::SUMBER_OPTIONS,
+            'grandTotalHonor' => $grandTotalHonor,
+            'grandTotalTransport' => $grandTotalTransport,
+            'grandTotalAll' => $grandTotalAll,
+            'totalIn' => $totalIn,
+            'totalOut' => $totalOut,
+            'totalPenerimaCount' => $totalPenerimaCount,
+            'countIn' => $countIn,
+            'countOut' => $countOut,
+            'totalApprovedFinance' => $totalApprovedFinance,
+            'countApprovedFinance' => $countApprovedFinance,
+            'totalPendingFinance' => $totalPendingFinance,
+            'countPendingFinance' => $countPendingFinance,
+            'averagePerPenerima' => $averagePerPenerima,
+            'selectedOrganizationName' => $selectedOrganizationName,
         ]);
     }
 }
