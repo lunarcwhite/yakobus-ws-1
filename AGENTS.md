@@ -508,23 +508,33 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
      // SALAH (Fatal Error jika user tidak punya employee):
      if (auth()->user()->employee->id == $record->id_employee)
 
-     // BENAR (Aman):
-     if (auth()->user()?->employee?->id == $record->id_employee)
+     // BENAR: kedua ID wajib tersedia sebelum dibandingkan secara ketat.
+     $employeeId = auth()->user()?->employee?->id;
+     $ownerEmployeeId = $record?->id_employee;
+
+     if ($employeeId !== null && $ownerEmployeeId !== null && $employeeId === $ownerEmployeeId)
      ```
-   - Dalam method `isReadOnly()`, selalu periksa wewenang Super Admin terlebih dahulu dan tangani kondisi record null:
+   - Nullsafe hanya mencegah error akses properti; `null == null` bukan bukti kepemilikan. Pastikan tipe kedua ID konsisten melalui cast model sebelum perbandingan ketat.
+   - Dalam method `isReadOnly()`, tolak perubahan jika pengguna atau owner record tidak tersedia, lalu evaluasi hak Super Admin dan kepemilikan:
      ```php
      public function isReadOnly(): bool
      {
-         if (auth()->user()?->hasRole('SUPER_ADMIN')) {
-             return false;
-         }
-
+         $user = auth()->user();
          $owner = $this->getOwnerRecord();
-         if (! $owner) {
+         if ($user === null || $owner === null) {
              return true;
          }
 
-         return auth()->user()?->employee?->id !== $owner->id_employee;
+         if ($user->hasRole('SUPER_ADMIN')) {
+             return false;
+         }
+
+         $employeeId = $user?->employee?->id;
+         $ownerEmployeeId = $owner?->id_employee;
+
+         return $employeeId === null
+             || $ownerEmployeeId === null
+             || $employeeId !== $ownerEmployeeId;
      }
      ```
 

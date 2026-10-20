@@ -1,0 +1,39 @@
+# Audit Konsistensi AGENTS.md
+
+## Metadata
+- Tanggal: 2026-10-20.
+- Pemicu: permintaan pengguna memeriksa kejanggalan AGENTS.md.
+- Status: temuan pertama diperbaiki pada contoh otorisasi di bagian 11.A; temuan lain belum diubah.
+- Cakupan: AGENTS.md, 886 baris. Tidak mengaudit seluruh implementasi aplikasi.
+
+## Ringkasan
+Pedoman memiliki tujuan baik tetapi beberapa contoh justru melanggar aturan lain. Prioritas utama adalah contoh otorisasi null, default finansial, konversi enum, dan test preservasi filter yang dapat lulus tanpa menjalankan cabang relevan.
+
+## Objek dan Bukti
+| Lokasi AGENTS.md | Temuan | Rekomendasi |
+|---|---|---|
+| 505–527 | Contoh kepemilikan membandingkan ID nullable. null == null bernilai true; null !== null bernilai false sehingga isReadOnly dapat mengizinkan edit ketika kedua ID kosong. | Wajib autentikasi dan employee ID non-null sebelum membandingkan kepemilikan. |
+| 551–564 vs 754–776 | Default faktor 1 dan harga 0 diwajibkan, sementara default palsu untuk data finansial dilarang dan membutuhkan persetujuan. | Bedakan default domain sah, data opsional, dan data wajib yang hilang. |
+| 570–577 | Casting status ke int mengubah null, string kosong, dan string nonnumerik menjadi 0 sebelum tryFrom; bisa menghasilkan enum valid yang keliru. | Validasi tipe, null, dan domain sebelum konversi enum. |
+| 728–745 vs 659–673 | Test membuat halaman dengan new tanpa boot tabel; guard isset melewati seluruh logika preservasi. Nama test menyebut sync tetapi tidak memanggil sync. | Boot komponen melalui Livewire dan uji tab serta sync secara nyata. |
+| 39 vs 370–372 | Bagian awal membolehkan migration atau fillable; bagian rinci meminta keduanya. Fillable bukan bukti keberadaan kolom. | Jadikan migration/schema otoritatif; model sebagai referensi relasi. |
+| 324 | Skema SQLite diwajibkan 100% identik dengan produksi MySQL tanpa membedakan nama kolom dan perbedaan dialek. | Wajib kesetaraan kolom relevan dan constraint yang diuji; dokumentasikan perbedaan engine. |
+| 9 vs 60–68 | Scope awal perubahan app/, tetapi penyelesaian dan auto-commit menyebut semua task; tidak jelas untuk docs-only atau baseline yang sudah gagal. | Tetapkan scope commit dan prosedur baseline gagal, tanpa memperbaiki modul lain di luar task. |
+| 128–135 | Semua view kustom termasuk PDF diwajibkan dark mode dan Grid/Flex tanpa membedakan kemampuan renderer. | Pisahkan aturan UI browser dan dokumen cetak menurut renderer. |
+| 170 | Referensi Rule 6.D keliru; contoh grouping ada pada 6.E. | Koreksi referensi. |
+| 487–492 | Judul SOP 3 langkah berisi 4 langkah. | Koreksi judul. |
+
+## Kronologi dan Forensik
+AGENTS.md dibaca untuk memeriksa konsistensi internal dan contoh kode. Tidak ada investigasi transaksi, akses database produksi, atau mutasi data aplikasi; audit trail transaksi tidak relevan.
+
+## Akar Masalah
+Aturan tampak bertambah dari insiden spesifik tanpa konsolidasi cakupan dan pengecualian. Null safety disamakan dengan validasi bisnis dan keamanan; contoh unit test tidak memverifikasi lifecycle yang diwajibkan.
+
+## Solusi yang Diusulkan
+Perbaiki contoh keamanan terlebih dahulu, kemudian selaraskan kebijakan default, enum, dan test. Pisahkan aturan wajib ringkas dari penjelasan insiden serta contoh implementasi panjang. AGENTS.md belum diubah karena permintaan saat ini adalah pemeriksaan.
+
+## Verifikasi
+Pembacaan statis terhadap pedoman dan alur cabang contoh kode. Tidak menjalankan PHP test suite karena tidak mengubah kode aplikasi. Laporan ini tidak membuktikan keberadaan celah yang sama pada aplikasi produksi.
+
+## Tindak Lanjut Pertama
+Contoh bagian 11.A telah diperbaiki: pengguna dan owner wajib tersedia, bypass Super Admin dievaluasi setelah guard tersebut, dan kepemilikan membutuhkan kedua ID non-null dengan perbandingan ketat. Verifikasi ekspresi PHP: 5 skenario lulus (kedua ID null, salah satu null, ID berbeda, ID sama). git diff --check lulus. Tidak ada perubahan app/; suite aplikasi tidak dijalankan. Referensi nomor baris pada tabel temuan adalah snapshot sebelum perubahan.
