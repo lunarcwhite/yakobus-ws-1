@@ -303,7 +303,7 @@
         @foreach($stats as $lbl => $val)
             <div class="eval-modal-stat-card">
                 <span class="eval-modal-stat-label">{{ $lbl }}</span>
-                <span class="eval-modal-stat-val">{{ number_format($val) }}</span>
+                <span class="eval-modal-stat-val">{{ is_numeric($val) ? number_format($val) : $val }}</span>
             </div>
         @endforeach
     </div>

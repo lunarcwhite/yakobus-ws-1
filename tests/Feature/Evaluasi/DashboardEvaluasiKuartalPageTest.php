@@ -574,5 +574,12 @@ it('mounts viewDetail action and renders modal with audit source, accountability
     expect($modalHtml)->toContain('approval_proposal');
     expect($modalHtml)->toContain('Kompetisi Robotik Nasional');
     expect($modalHtml)->toContain('Memenuhi batas kepatuhan perencanaan');
+
+    // Verify output pillar modal rendering with string percentage stat without TypeError
+    $outputDrillData = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('output', 'all', 'Q1', null, $tp->id);
+    $outputModalHtml = view('filament.pages.evaluasi-kuartal.detail-modal', ['data' => $outputDrillData])->render();
+    expect($outputModalHtml)->toContain('rincian_peserta_event_frekuensis');
+    expect($outputModalHtml)->toContain('Rerata Kehadiran');
+    expect($outputModalHtml)->toContain('Output Tanpa Dokumen Luaran');
 });
 
