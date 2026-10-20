@@ -344,10 +344,11 @@
                         <th style="width: 8rem; text-align: right;">Selisih</th>
                         <th style="width: 10rem;">Status Perubahan</th>
                     @elseif($pillar === 'output')
-                        <th>Output / Target Capaian</th>
-                        <th style="width: 12rem;">Project & Sasaran</th>
+                        <th>Indikator / Output / Target</th>
+                        <th>Nama Kegiatan &amp; Project</th>
                         <th style="width: 6rem;">Unit</th>
-                        <th style="width: 11rem;">Status Output</th>
+                        <th style="width: 11rem;">Realisasi / Dokumen</th>
+                        <th style="width: 11rem;">Status Kepatuhan</th>
                     @elseif($pillar === 'linimasa')
                         <th>Task Checklist Linimasa</th>
                         <th>Event Pelaksanaan</th>
@@ -418,14 +419,20 @@
 
                         @elseif($pillar === 'output')
                             <td>
-                                <div class="item-title">{{ $item['nama_output'] }}</div>
+                                <div class="item-title">{{ $item['nama_item'] }}</div>
+                                <div class="item-sub">{{ $item['target_info'] }}</div>
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
                             </td>
                             <td>
-                                <div class="item-title">{{ $item['nama_proker'] }}</div>
-                                <div class="item-sub">Target: {{ $item['target'] }}</div>
+                                <div class="item-title">{{ $item['nama_kegiatan'] }}</div>
+                                <div class="item-sub">{{ $item['nama_proker'] }}</div>
                             </td>
                             <td><span class="badge-status badge-muted">{{ $item['unit'] }}</span></td>
+                            <td>
+                                <div style="font-weight: 600; font-family: monospace; font-size: 0.75rem;">
+                                    {{ $item['realisasi_info'] }}
+                                </div>
+                            </td>
                             <td>
                                 <span class="badge-status badge-{{ $item['status_color'] }}">
                                     {{ $item['status_label'] }}

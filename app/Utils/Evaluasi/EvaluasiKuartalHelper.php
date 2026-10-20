@@ -6,9 +6,13 @@ use App\Models\ApprovalProposal;
 use App\Models\KegiatanOutputKunci;
 use App\Models\LinimasaProgramKerja;
 use App\Models\Organization;
+use App\Models\OutputKunciFrekuensiKegiatan;
 use App\Models\OutputOutcome;
 use App\Models\QuartalDate;
+use App\Models\RincianPesertaEventFrekuensi;
+use App\Models\SasaranPesertaEventFrekuensi;
 use App\Models\TahunPelajaran;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
 use Carbon\Carbon;
@@ -224,15 +228,11 @@ class EvaluasiKuartalHelper
             }
         }
 
-        // 3. OUTPUT
-        $prokerIds = $events->pluck('id_program_kerja')->unique()->toArray();
-        $designOutputsCount = OutputOutcome::whereHas('outcome', fn($q) => $q->whereIn('id_program_kerja', $prokerIds))->count();
-        $q1Outputs = KegiatanOutputKunci::whereIn('id_tgl_event', $eventIds)->get();
-        $usedDesignCount = $q1Outputs->whereNotNull('id_output_outcome')->pluck('id_output_outcome')->unique()->count();
-        $unusedDesignCount = max(0, $designOutputsCount - $usedDesignCount);
-        $customOutputsCount = $q1Outputs->whereNull('id_output_outcome')->count();
+        // 3. CAPAIAN BERBASIS OUTPUT
+        // A. Output yang Dihapus
+        $activeOutputs = KegiatanOutputKunci::whereIn('id_tgl_event', $eventIds)->get();
+        $activeOutputsCount = $activeOutputs->count();
 
-        // Cek deleted di activity log untuk event terkait
         $deletedOutputCount = 0;
         if (!empty($eventIds)) {
             $deletedLogs = DB::table('activity_log')
@@ -249,6 +249,51 @@ class EvaluasiKuartalHelper
                 }
             }
         }
+        $totalRegisteredOutputs = $activeOutputsCount + $deletedOutputCount;
+        $pctDeleted = $totalRegisteredOutputs > 0 ? round(($deletedOutputCount / $totalRegisteredOutputs) * 100, 1) : 0.0;
+
+        // B. Output Tersubmit Tanpa Dokumen Luaran (Khusus event ber-LPJ)
+        $allFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+            ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan'])
+            ->get();
+
+        $lpjFreqs = $allFreqs->filter(function ($freq) {
+            if (!empty($freq->lpj_submitted_at)) {
+                return true;
+            }
+            $parentEv = $freq->tanggalPelaksanaanKegiatan;
+            if ($parentEv && method_exists($parentEv, 'approvalLpj') && !empty($parentEv->approvalLpj?->stamp_diajukan_ke_kepala_unit)) {
+                return true;
+            }
+            return false;
+        });
+
+        $lpjFreqIds = $lpjFreqs->pluck('id')->toArray();
+        $lpjOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $lpjFreqIds)->get();
+        $totalLpjOutputs = $lpjOutputs->count();
+        $unattachedOutputsCount = $lpjOutputs->filter(fn($o) => empty($o->attachment))->count();
+        $attachedOutputsCount = $totalLpjOutputs - $unattachedOutputsCount;
+        $pctUnattached = $totalLpjOutputs > 0 ? round(($unattachedOutputsCount / $totalLpjOutputs) * 100, 1) : 0.0;
+        $lpjEventCount = $lpjFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->unique()->count();
+
+        // C. % Kehadiran Peserta (Hybrid: RincianPeserta, fallback ke SasaranPeserta)
+        $totalTargetPeserta = 0;
+        $totalHadirPeserta = 0;
+
+        foreach ($allFreqs as $f) {
+            $pesertas = $f->rincianPeserta;
+            if ($pesertas && $pesertas->isNotEmpty()) {
+                $totalTargetPeserta += $pesertas->count();
+                $totalHadirPeserta += $pesertas->where('kehadiran', 1)->count();
+            } else {
+                $sasarans = $f->sasaranPeserta;
+                if ($sasarans && $sasarans->isNotEmpty()) {
+                    $totalTargetPeserta += (int) $sasarans->sum('jumlah_peserta');
+                    $totalHadirPeserta += (int) $sasarans->sum(fn($s) => $s->realisasi_peserta ?? 0);
+                }
+            }
+        }
+        $pctKehadiran = $totalTargetPeserta > 0 ? round(($totalHadirPeserta / $totalTargetPeserta) * 100, 1) : 0.0;
 
         // 4. LINIMASA
         $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->get();
@@ -345,13 +390,25 @@ class EvaluasiKuartalHelper
                 'pct_decreased' => $budgetEvents > 0 ? round(($budgetKurang / $budgetEvents) * 100, 1) : 0,
             ],
             'outputs' => [
-                'total_design' => $designOutputsCount,
-                'used_design' => $usedDesignCount,
-                'unused_design' => $unusedDesignCount,
-                'custom_outputs' => $customOutputsCount,
+                'pct_kehadiran' => $pctKehadiran,
+                'total_target_peserta' => $totalTargetPeserta,
+                'total_hadir_peserta' => $totalHadirPeserta,
+                'pct_unattached' => $pctUnattached,
+                'total_lpj_outputs' => $totalLpjOutputs,
+                'unattached_outputs' => $unattachedOutputsCount,
+                'attached_outputs' => $attachedOutputsCount,
+                'lpj_event_count' => $lpjEventCount,
+                'pct_deleted' => $pctDeleted,
                 'deleted_count' => $deletedOutputCount,
-                'pct_used' => $designOutputsCount > 0 ? round(($usedDesignCount / $designOutputsCount) * 100, 1) : 0,
-                'pct_unused' => $designOutputsCount > 0 ? round(($unusedDesignCount / $designOutputsCount) * 100, 1) : 0,
+                'active_outputs' => $activeOutputsCount,
+                'total_registered_outputs' => $totalRegisteredOutputs,
+                // Backward compatibility keys
+                'total_design' => $totalRegisteredOutputs,
+                'used_design' => $activeOutputsCount,
+                'unused_design' => $deletedOutputCount,
+                'custom_outputs' => $unattachedOutputsCount,
+                'pct_used' => $pctKehadiran,
+                'pct_unused' => $pctUnattached,
             ],
             'linimasa' => [
                 'total_tasks' => $tasksTotal,
@@ -671,69 +728,122 @@ class EvaluasiKuartalHelper
                 break;
 
             case 'output':
-                $result['title'] = 'Audit Ketepatan & Keterpakaian Output Desain';
-                $result['subheading'] = 'Penelusuran output dari fase desain apakah benar teradopsi ke event di lapangan, diabaikan, atau dihapus.';
+                $result['title'] = 'Audit Capaian Program Berbasis Output & Partisipasi';
+                $result['subheading'] = 'Pemeriksaan tingkat kehadiran peserta kegiatan, audit dokumen luaran pada LPJ yang telah disubmit, serta pelacakan riwayat penghapusan output.';
                 $result['source_info'] = [
-                    'tabel' => 'output_outcome (Desain), kegiatan_output_kuncis (Event), activity_log (Audit Deletion)',
-                    'kolom' => 'kegiatan_output_kuncis.id_output_outcome vs output_outcome.id',
-                    'rumus' => 'Terpakai: Output desain terikat di KegiatanOutputKunci event. Diabaikan: Output desain tidak terikat event manapun. Dihapus: Tercatat di log penghapusan.',
-                ];
-                $result['filter_tabs'] = [
-                    'all' => 'Semua Output',
-                    'used' => 'Terpakai di Event',
-                    'unused' => 'Diabaikan (Tidak Terpakai)',
-                    'deleted' => 'Dihapus Pasca-Desain ⚠️',
+                    'tabel' => 'rincian_peserta_event_frekuensis, sasaran_peserta_event_frekuensis, output_kunci_frekuensi_kegiatans, activity_log',
+                    'kolom' => 'kehadiran, realisasi_peserta vs jumlah_peserta, output_kunci_frekuensi_kegiatans.attachment, activity_log.properties',
+                    'rumus' => '1. Kehadiran: (Peserta Hadir / Target Peserta) × 100%. 2. Output Tanpa Dokumen: Output pada event ber-LPJ tanpa lampiran PDF (attachment kosong). 3. Output Dihapus: Output kunci yang dihapus tercatat di log audit sistem.',
                 ];
 
-                $prokerIds = $events->pluck('id_program_kerja')->unique()->toArray();
-                $designOutputs = OutputOutcome::whereHas('outcome', fn($q) => $q->whereIn('id_program_kerja', $prokerIds))
-                    ->with('outcome.programKerja.organization')
+                $allFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+                    ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan', 'tanggalPelaksanaanKegiatan.programKerja.organization'])
                     ->get();
 
-                $eventOutputs = KegiatanOutputKunci::whereIn('id_tgl_event', $eventIds)
-                    ->with('tanggalPelaksanaanKegiatan')
-                    ->get();
-
-                $usedDesignMap = [];
-                foreach ($eventOutputs as $eo) {
-                    if ($eo->id_output_outcome) {
-                        $usedDesignMap[$eo->id_output_outcome][] = $eo->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Event';
+                $lpjFreqs = $allFreqs->filter(function ($freq) {
+                    if (!empty($freq->lpj_submitted_at)) {
+                        return true;
                     }
-                }
+                    $parentEv = $freq->tanggalPelaksanaanKegiatan;
+                    if ($parentEv && method_exists($parentEv, 'approvalLpj') && !empty($parentEv->approvalLpj?->stamp_diajukan_ke_kepala_unit)) {
+                        return true;
+                    }
+                    return false;
+                });
 
                 $items = [];
-                $cntUsed = 0; $cntUnused = 0; $cntDeleted = 0;
+                $cntKehadiran = 0;
+                $cntUnattached = 0;
+                $cntDeleted = 0;
+                $totalTargetPeserta = 0;
+                $totalHadirPeserta = 0;
 
-                foreach ($designOutputs as $d) {
-                    $isUsed = isset($usedDesignMap[$d->id]);
-                    if ($isUsed) {
-                        $type = 'used';
-                        $statusLabel = 'Terpakai di Event';
-                        $statusColor = 'success';
-                        $evNames = implode(', ', array_unique($usedDesignMap[$d->id]));
-                        $auditReason = "Output desain berhasil diadopsi dan dieksekusi pada event: {$evNames}.";
-                        $cntUsed++;
+                // 1. Data Kehadiran Peserta per Frekuensi Event
+                foreach ($allFreqs as $f) {
+                    $ev = $f->tanggalPelaksanaanKegiatan;
+                    $pesertas = $f->rincianPeserta;
+                    $targetPeserta = 0;
+                    $hadirPeserta = 0;
+
+                    if ($pesertas && $pesertas->isNotEmpty()) {
+                        $targetPeserta = $pesertas->count();
+                        $hadirPeserta = $pesertas->where('kehadiran', 1)->count();
                     } else {
-                        $type = 'unused';
-                        $statusLabel = 'Diabaikan (Tidak Terpakai)';
-                        $statusColor = 'warning';
-                        $auditReason = 'Output dirumuskan saat fase desain, namun tidak satupun event di kuartal ini yang mengaitkannya sebagai target capaian.';
-                        $cntUnused++;
+                        $sasarans = $f->sasaranPeserta;
+                        if ($sasarans && $sasarans->isNotEmpty()) {
+                            $targetPeserta = (int) $sasarans->sum('jumlah_peserta');
+                            $hadirPeserta = (int) $sasarans->sum(fn($s) => $s->realisasi_peserta ?? 0);
+                        }
+                    }
+
+                    if ($targetPeserta === 0 && $hadirPeserta === 0) {
+                        continue;
+                    }
+
+                    $totalTargetPeserta += $targetPeserta;
+                    $totalHadirPeserta += $hadirPeserta;
+                    $pctF = $targetPeserta > 0 ? round(($hadirPeserta / $targetPeserta) * 100, 1) : 0;
+                    $cntKehadiran++;
+
+                    $statusLabel = $pctF >= 80 ? "Kehadiran Baik ({$pctF}%)" : ($pctF >= 60 ? "Kehadiran Cukup ({$pctF}%)" : "Kehadiran Rendah ({$pctF}%) ⚠️");
+                    $statusColor = $pctF >= 80 ? 'success' : ($pctF >= 60 ? 'warning' : 'danger');
+                    $tglDisplay = $f->tanggal_mulai ? Carbon::parse($f->tanggal_mulai)->format('d M Y') : '-';
+
+                    $items[] = [
+                        'type' => 'kehadiran',
+                        'kategori_audit' => 'Kehadiran Peserta',
+                        'nama_item' => 'Presensi: ' . ($f->nama_sub_kegiatan ?? $ev?->nama_kegiatan ?? 'Event'),
+                        'target_info' => "Target: {$targetPeserta} Peserta",
+                        'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                        'nama_proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
+                        'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'realisasi_info' => "Hadir: {$hadirPeserta} / {$targetPeserta} ({$pctF}%)",
+                        'status_label' => $statusLabel,
+                        'status_color' => $statusColor,
+                        'audit_reason' => "Tercatat {$hadirPeserta} peserta hadir dari target {$targetPeserta} orang pada pelaksanaan tanggal {$tglDisplay}.",
+                    ];
+                }
+
+                // 2. Data Output Tersubmit LPJ (Tanpa Dokumen vs Lengkap)
+                $lpjFreqIds = $lpjFreqs->pluck('id')->toArray();
+                $lpjOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $lpjFreqIds)
+                    ->with('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization')
+                    ->get();
+
+                foreach ($lpjOutputs as $lo) {
+                    $f = $lo->tanggalFrekuensiPelaksanaanProject;
+                    $ev = $f?->tanggalPelaksanaanKegiatan;
+                    $isUnattached = empty($lo->attachment);
+
+                    if ($isUnattached) {
+                        $cntUnattached++;
+                        $statusLabel = 'Tanpa Dokumen Luaran ⚠️';
+                        $statusColor = 'danger';
+                        $auditReason = "Event ini telah diserahkan LPJ-nya, namun item output ini belum dilengkapi bukti file dokumen luaran pada lampiran LPJ.";
+                        $realisasiInfo = 'Belum Unggah Dokumen PDF ⚠️';
+                    } else {
+                        $statusLabel = 'Dokumen Terlampir';
+                        $statusColor = 'success';
+                        $auditReason = "Dokumen luaran output telah diunggah dan terlampir pada dokumen LPJ pelaksanaan.";
+                        $realisasiInfo = 'Dokumen PDF Terlampir';
                     }
 
                     $items[] = [
-                        'type' => $type,
-                        'nama_output' => $d->output_outcome ?? $d->target ?? 'Output Tanpa Nama',
-                        'target' => $d->target ?? '-',
-                        'nama_proker' => $d->outcome?->programKerja?->nama_program_kerja ?? '-',
-                        'unit' => $d->outcome?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'type' => $isUnattached ? 'tanpa_dokumen' : 'berdokumen',
+                        'kategori_audit' => 'Dokumen Luaran LPJ',
+                        'nama_item' => $lo->output_kunci ?? $lo->target ?? 'Output Kunci',
+                        'target_info' => $lo->target ? "Target: {$lo->target}" : '-',
+                        'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                        'nama_proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
+                        'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'realisasi_info' => $realisasiInfo,
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
                     ];
                 }
 
-                // Ambil log deleted dari activity_log
+                // 3. Data Output yang Dihapus (dari Activity Log)
                 if (!empty($eventIds)) {
                     $deletedLogs = DB::table('activity_log')
                         ->where('subject_type', KegiatanOutputKunci::class)
@@ -748,11 +858,14 @@ class EvaluasiKuartalHelper
                             $cntDeleted++;
                             $evObj = $events->firstWhere('id', (int) $evLogId);
                             $items[] = [
-                                'type' => 'deleted',
-                                'nama_output' => $old['Output Kunci'] ?? $old['output_kunci'] ?? 'Output Dihapus',
-                                'target' => $old['Target'] ?? $old['target'] ?? '-',
+                                'type' => 'dihapus',
+                                'kategori_audit' => 'Output Dihapus',
+                                'nama_item' => $old['Output Kunci'] ?? $old['output_kunci'] ?? 'Output Dihapus',
+                                'target_info' => !empty($old['Target']) ? "Target: {$old['Target']}" : (!empty($old['target']) ? "Target: {$old['target']}" : '-'),
+                                'nama_kegiatan' => $evObj?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                                 'nama_proker' => $evObj?->programKerja?->nama_program_kerja ?? '-',
                                 'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
+                                'realisasi_info' => 'Dihapus dari Perencanaan',
                                 'status_label' => 'Dihapus Pasca-Desain ⚠️',
                                 'status_color' => 'danger',
                                 'audit_reason' => "Terekam penghapusan output kunci dari event '{$evObj?->nama_kegiatan}' pada riwayat aktivitas tanggal " . Carbon::parse($dl->created_at)->format('d M Y H:i') . '.',
@@ -761,11 +874,20 @@ class EvaluasiKuartalHelper
                     }
                 }
 
+                $rerataKehadiran = $totalTargetPeserta > 0 ? round(($totalHadirPeserta / $totalTargetPeserta) * 100, 1) : 0;
+
+                $result['filter_tabs'] = [
+                    'all' => 'Semua Data (' . count($items) . ')',
+                    'tanpa_dokumen' => "⚠️ LPJ Tanpa Dokumen ({$cntUnattached})",
+                    'kehadiran' => "👥 Kehadiran Peserta ({$cntKehadiran})",
+                    'dihapus' => "🗑️ Output Dihapus ({$cntDeleted})",
+                ];
+
                 $result['stats'] = [
-                    'Total Output Desain' => count($designOutputs),
-                    'Terpakai di Event' => $cntUsed,
-                    'Diabaikan / Mubazir' => $cntUnused,
-                    'Dihapus (Log)' => $cntDeleted,
+                    'Total Data Audit' => count($items),
+                    'Rerata Kehadiran' => $rerataKehadiran . '%',
+                    'Tanpa Dokumen LPJ ⚠️' => $cntUnattached,
+                    'Output Dihapus ⚠️' => $cntDeleted,
                 ];
                 $result['items'] = $items;
                 break;
@@ -1051,11 +1173,48 @@ class EvaluasiKuartalHelper
                 else $budgetKurang++;
             }
 
-            $prokerIds = $events->pluck('id_program_kerja')->unique()->toArray();
-            $designOutputsCount = OutputOutcome::whereHas('outcome', fn($q) => $q->whereIn('id_program_kerja', $prokerIds))->count();
-            $qOutputs = KegiatanOutputKunci::whereIn('id_tgl_event', $eventIds)->get();
-            $usedDesignCount = $qOutputs->whereNotNull('id_output_outcome')->pluck('id_output_outcome')->unique()->count();
-            $unusedDesignCount = max(0, $designOutputsCount - $usedDesignCount);
+            // 3. CAPAIAN BERBASIS OUTPUT
+            $unitFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+                ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan'])
+                ->get();
+
+            $unitTargetPeserta = 0;
+            $unitHadirPeserta = 0;
+            foreach ($unitFreqs as $f) {
+                $pesertas = $f->rincianPeserta;
+                if ($pesertas && $pesertas->isNotEmpty()) {
+                    $unitTargetPeserta += $pesertas->count();
+                    $unitHadirPeserta += $pesertas->where('kehadiran', 1)->count();
+                } else {
+                    $sasarans = $f->sasaranPeserta;
+                    if ($sasarans && $sasarans->isNotEmpty()) {
+                        $unitTargetPeserta += (int) $sasarans->sum('jumlah_peserta');
+                        $unitHadirPeserta += (int) $sasarans->sum(fn($s) => $s->realisasi_peserta ?? 0);
+                    }
+                }
+            }
+            $unitKehadiranPct = $unitTargetPeserta > 0 ? round(($unitHadirPeserta / $unitTargetPeserta) * 100) : 0;
+
+            $unitLpjFreqs = $unitFreqs->filter(fn($f) => !empty($f->lpj_submitted_at));
+            $unitLpjOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $unitLpjFreqs->pluck('id'))->get();
+            $unitUnattachedOutputs = $unitLpjOutputs->filter(fn($o) => empty($o->attachment))->count();
+
+            $unitDeletedOutputs = 0;
+            if (!empty($eventIds)) {
+                $deletedLogsUnit = DB::table('activity_log')
+                    ->where('subject_type', KegiatanOutputKunci::class)
+                    ->where('event', 'deleted')
+                    ->get();
+
+                foreach ($deletedLogsUnit as $dl) {
+                    $props = json_decode($dl->properties, true);
+                    $old = $props['old'] ?? $props['attributes'] ?? [];
+                    $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
+                    if ($evLogId && in_array((int) $evLogId, $eventIds)) {
+                        $unitDeletedOutputs++;
+                    }
+                }
+            }
 
             $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->get();
             $tasksDone = 0; $tasksDoneOnTime = 0; $tasksDoneLate = 0; $tasksOverdue = 0;
@@ -1110,9 +1269,16 @@ class EvaluasiKuartalHelper
                 'budget_tambah' => $budgetTambah,
                 'budget_kurang' => $budgetKurang,
                 'budget_zero' => $budgetZero,
-                'output_design' => $designOutputsCount,
-                'output_used' => $usedDesignCount,
-                'output_unused' => $unusedDesignCount,
+                'output_kehadiran_pct' => $unitKehadiranPct,
+                'output_target_peserta' => $unitTargetPeserta,
+                'output_hadir_peserta' => $unitHadirPeserta,
+                'output_unattached' => $unitUnattachedOutputs,
+                'output_total_lpj' => $unitLpjOutputs->count(),
+                'output_deleted' => $unitDeletedOutputs,
+                // Fallback compatibility keys
+                'output_design' => $unitTargetPeserta,
+                'output_used' => $unitHadirPeserta,
+                'output_unused' => $unitUnattachedOutputs,
                 'tasks_total' => $tasks->count(),
                 'tasks_done' => $tasksDone,
                 'tasks_on_time' => $tasksDoneOnTime,
@@ -1210,10 +1376,10 @@ class EvaluasiKuartalHelper
         $sheetRekap->setCellValue('J5', 'Menambah');
         $sheetRekap->setCellValue('K5', 'Mengurangi');
 
-        $sheetRekap->mergeCells('L4:N4'); $sheetRekap->setCellValue('L4', '3. Output Kunci Desain');
-        $sheetRekap->setCellValue('L5', 'Target Desain');
-        $sheetRekap->setCellValue('M5', 'Dipakai');
-        $sheetRekap->setCellValue('N5', 'Diabaikan');
+        $sheetRekap->mergeCells('L4:N4'); $sheetRekap->setCellValue('L4', '3. Capaian Berbasis Output');
+        $sheetRekap->setCellValue('L5', '% Kehadiran');
+        $sheetRekap->setCellValue('M5', 'Tanpa Dokumen');
+        $sheetRekap->setCellValue('N5', 'Output Dihapus');
 
         $sheetRekap->mergeCells('O4:R4'); $sheetRekap->setCellValue('O4', '4. Disiplin Linimasa Task');
         $sheetRekap->setCellValue('O5', 'Total Task');
@@ -1246,9 +1412,9 @@ class EvaluasiKuartalHelper
                 $u['budget_tetap'],
                 $u['budget_tambah'],
                 $u['budget_kurang'],
-                $u['output_design'],
-                $u['output_used'] . ' (' . round(($u['output_used']/max(1,$u['output_design']))*100) . '%)',
-                $u['output_unused'] . ' (' . round(($u['output_unused']/max(1,$u['output_design']))*100) . '%)',
+                $u['output_kehadiran_pct'] . '%',
+                $u['output_unattached'],
+                $u['output_deleted'],
                 $u['tasks_total'],
                 $u['tasks_on_time'] . ' (' . round(($u['tasks_on_time']/max(1,$u['tasks_done']))*100) . '%)',
                 $u['tasks_late'] . ' (' . round(($u['tasks_late']/max(1,$u['tasks_done']))*100) . '%)',

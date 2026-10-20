@@ -296,6 +296,39 @@ beforeEach(function () {
             $table->timestamps();
         });
     }
+
+    if (!Schema::hasTable('output_kunci_frekuensi_kegiatans')) {
+        Schema::create('output_kunci_frekuensi_kegiatans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->unsignedBigInteger('id_output_outcome')->nullable();
+            $table->string('target')->nullable();
+            $table->text('output_kunci')->nullable();
+            $table->string('attachment')->nullable();
+            $table->text('aktual')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rincian_peserta_event_frekuensis')) {
+        Schema::create('rincian_peserta_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->string('nama_peserta')->nullable();
+            $table->boolean('kehadiran')->default(false);
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('sasaran_peserta_event_frekuensis')) {
+        Schema::create('sasaran_peserta_event_frekuensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_event_frekuensi')->nullable();
+            $table->integer('jumlah_peserta')->default(0);
+            $table->integer('realisasi_peserta')->nullable();
+            $table->timestamps();
+        });
+    }
 });
 
 it('verifies access control: guests cannot access and Super Admin can access', function () {
@@ -343,7 +376,7 @@ it('mounts DashboardEvaluasiKuartal page and renders all 5 KPI pillars and compa
         ->assertSee('Rapor Kinerja')
         ->assertSee('Pengajuan Proposal')
         ->assertSee('Stabilitas Anggaran')
-        ->assertSee('Keterpakaian Output Desain')
+        ->assertSee('Capaian Program Berbasis Output')
         ->assertSee('Kedisiplinan Linimasa')
         ->assertSee('Kepatuhan LPJ')
         ->assertSee('Matriks Kinerja')
