@@ -21,6 +21,8 @@
             --em-success-bg: #dcfce7;
             --em-warning: #854d0e;
             --em-warning-bg: #fef9c3;
+            --em-budget-increase-text: #b45309;
+            --em-budget-increase-bg: #fff7ed;
             --em-danger: #991b1b;
             --em-danger-bg: #fee2e2;
             --em-info: #075985;
@@ -45,6 +47,8 @@
             --em-success-bg: rgba(22, 163, 74, 0.2);
             --em-warning: #fde047;
             --em-warning-bg: rgba(217, 119, 6, 0.2);
+            --em-budget-increase-text: #fbbf24;
+            --em-budget-increase-bg: rgba(217, 119, 6, 0.2);
             --em-danger: #fca5a5;
             --em-danger-bg: rgba(220, 38, 38, 0.2);
             --em-info: #7dd3fc;
@@ -454,6 +458,11 @@
 
         .status-dot.dot-success { background-color: #22c55e; }
         .status-dot.dot-warning { background-color: #f59e0b; }
+        .eval-modal-root .budget-increase-warning { color: var(--em-budget-increase-text); }
+        .eval-modal-root .budget-increase-badge {
+            color: var(--em-budget-increase-text);
+            background-color: var(--em-budget-increase-bg);
+        }
     </style>
 
     <!-- 1. AUDIT SOURCE BANNER (Darimana data berasal & kenapa muncul) -->
@@ -707,12 +716,12 @@
                             <td style="text-align: right; font-family: monospace;">{{ $item['anggaran_desain'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 700;">{{ $item['anggaran_perencanaan'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 700;">
-                                <span class="{{ str_starts_with($item['selisih_nominal'], '+') && $item['selisih_nominal'] !== '+Rp 0' ? 'text-danger' : '' }}">
+                                <span class="{{ str_starts_with($item['selisih_nominal'], '+') && $item['selisih_nominal'] !== '+Rp 0' ? 'text-warning budget-increase-warning' : '' }}">
                                     {{ $item['selisih_nominal'] }} ({{ $item['selisih_pct'] }})
                                 </span>
                             </td>
                             <td>
-                                <span class="badge-status badge-{{ $item['status_color'] }}">
+                                <span class="badge-status badge-{{ $item['status_color'] }} {{ $item['type'] === 'increased' ? 'budget-increase-badge' : '' }}">
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>

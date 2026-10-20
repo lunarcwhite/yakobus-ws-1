@@ -110,10 +110,10 @@
                         <span>Sesuai Pagu Desain (Tetap)</span>
                         <strong>{{ $summary['budgets']['unchanged'] }} ({{ $summary['budgets']['pct_unchanged'] }}%)</strong>
                     </div>
-                    <div class="breakdown-row text-primary"
+                    <div class="breakdown-row text-warning budget-increase-warning"
                          x-on:click.stop="$wire.mountAction('viewDetail', { key: 'budget', filter_type: 'increased', heading: 'Event Menambah Pagu Anggaran ⚠️' })"
-                         title="Klik untuk filter penambahan anggaran">
-                        <span>Menambah Anggaran (Plan > Desain)</span>
+                         title="Planning lebih besar dari Design. Klik untuk melihat penambahan anggaran.">
+                        <span>Menambah Anggaran (Planning &gt; Design)</span>
                         <strong>{{ $summary['budgets']['increased'] }} ({{ $summary['budgets']['pct_increased'] }}%)</strong>
                     </div>
                     <div class="breakdown-row text-warning"
@@ -365,7 +365,7 @@
                                 <td class="td-center">
                                     {{ $u['budget_tetap'] }}
                                 </td>
-                                <td class="td-center {{ $u['budget_tambah'] > 0 ? 'text-primary' : 'text-muted' }}">
+                                <td class="td-center {{ $u['budget_tambah'] > 0 ? 'text-warning budget-increase-warning' : 'text-muted' }}">
                                     {{ $u['budget_tambah'] }}
                                 </td>
                                 <td class="td-center {{ $u['budget_kurang'] > 0 ? 'text-warning' : 'text-muted' }}">
@@ -425,6 +425,7 @@
     <!-- VANILLA CSS (Scoped & Theme Responsive) -->
     <style>
         .evaluasi-dashboard-wrapper {
+            --eval-budget-increase-text: #b45309;
             display: flex;
             flex-direction: column;
             gap: 1.5rem;
@@ -703,6 +704,13 @@
         .dark .text-danger { color: #f87171; }
         .dark .text-primary { color: #60a5fa; }
         .dark .text-muted { color: #94a3b8; }
+
+        .dark .evaluasi-dashboard-wrapper {
+            --eval-budget-increase-text: #fbbf24;
+        }
+        .evaluasi-dashboard-wrapper .budget-increase-warning {
+            color: var(--eval-budget-increase-text);
+        }
 
         /* Table Section */
         .evaluasi-section-table {

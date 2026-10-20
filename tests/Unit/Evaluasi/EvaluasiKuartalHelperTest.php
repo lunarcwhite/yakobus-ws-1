@@ -473,6 +473,7 @@ it('returns detailed drill-down data with audit source for budget, output, linim
     expect($budgetAudit['source_info']['tabel'])->toContain('anggaran_program_kerja');
     expect($budgetAudit['items'])->toHaveCount(1);
     expect($budgetAudit['items'][0]['type'])->toBe('increased');
+    expect($budgetAudit['items'][0]['status_color'])->toBe('warning');
     expect($budgetAudit['items'][0]['audit_reason'])->toContain('meningkat');
 
     // Linimasa: 1 late task

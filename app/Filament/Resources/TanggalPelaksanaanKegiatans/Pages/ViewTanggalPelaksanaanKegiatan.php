@@ -841,7 +841,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
         // Status
         $data = $isDataFound ? 'Terdata' : 'Belum terdata';
-        $icon = $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark';
+        $icon = $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle';
         $statColor = $isDataFound ? 'info' : 'primary';
 
         return [

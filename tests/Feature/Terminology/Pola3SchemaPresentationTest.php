@@ -4,6 +4,59 @@ use App\Filament\Components\Tabs\ProgramKerjaTabs;
 use App\Utils\Event\EventScheduleConflictHelper;
 use Filament\Infolists\Components\TextEntry;
 
+test('planning completeness uses information icons only when data is missing', function (string $pageClass, int $count) {
+    $page = new $pageClass();
+    $method = new ReflectionMethod($pageClass, 'getStatusUrlAndIcon');
+    $state = $method->invoke($page, $count);
+    expect($state['data'])->toBe($count > 0 ? 'Terdata' : 'Belum terdata')
+        ->and($state['icon'])->toBe($count > 0 ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle')
+        ->and($state['is_found'])->toBe($count > 0);
+})->with([
+    'main missing' => [\App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan::class, 0],
+    'main populated' => [\App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan::class, 2],
+    'recurring missing' => [\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject::class, 0],
+    'recurring populated' => [\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject::class, 2],
+]);
+
+test('recurring planning evaluates all completeness tab and empty-state icon closures', function (bool $populated) {
+    $record = Mockery::mock(\App\Models\TanggalFrekuensiPelaksanaanProject::class)->makePartial();
+    $record->id = 17;
+    foreach (['panitiaEvent', 'daftarMateri', 'daftarSdmNonPanitia', 'kebutuhanEvent', 'rundownEvent'] as $relationName) {
+        $relation = Mockery::mock(\Illuminate\Database\Eloquent\Relations\Relation::class);
+        $relation->shouldReceive('count')->andReturn($populated ? 1 : 0);
+        $relation->shouldReceive('exists')->andReturn($populated);
+        $record->shouldReceive($relationName)->andReturn($relation);
+    }
+    $page = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject();
+    $page->record = $record;
+    $schema = $page->infolist(\Filament\Schemas\Schema::make($page));
+    $components = (new ReflectionProperty($schema, 'components'))->getValue($schema);
+    $tabCount = 0;
+    $emptyCount = 0;
+    $walk = function (array $components) use (&$walk, $record, $populated, &$tabCount, &$emptyCount) {
+        foreach ($components as $component) {
+            $isTab = $component instanceof \Filament\Schemas\Components\Tabs\Tab
+                && in_array($component->getLabel(), ['Daftar Panitia', 'Daftar Materi', 'Daftar SDM Non Panitia', 'Daftar Kebutuhan', 'Rundown event'], true);
+            $isEmpty = $component instanceof \Filament\Schemas\Components\EmptyState;
+            if ($isTab || $isEmpty) {
+                $icon = (new ReflectionProperty($component, 'icon'))->getValue($component);
+                $expected = $isTab
+                    ? ($populated ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
+                    : ($populated ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle');
+                expect($component->evaluate($icon, ['record' => $record]))->toBe($expected);
+                $isTab ? $tabCount++ : $emptyCount++;
+            }
+            if (property_exists($component, 'childComponents')) {
+                foreach ((new ReflectionProperty($component, 'childComponents'))->getValue($component) as $children) {
+                    if (is_array($children)) $walk($children);
+                }
+            }
+        }
+    };
+    $walk($components);
+    expect($tabCount)->toBe(5)->and($emptyCount)->toBe(5);
+})->with(['missing' => false, 'populated' => true]);
+
 test('overdue disbursement closure names Executive Director without changing the deadline', function () {
     // Use the actual migration for the eager Group Cek options in configure().
     (require database_path('migrations/2026_05_12_111218_create_group_ceks_table.php'))->up();

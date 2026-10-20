@@ -5,6 +5,7 @@
 - Tanggal: 20 Oktober 2026 (Asia/Jakarta).
 - Pemicu: instruksi melanjutkan [audit Pola 3](2026-10-20-laporan-audit-pola-3-istilah-visual.md).
 - Acuan awal: commit `e0cd5c74`, branch `dev`; working tree bersih sebelum implementasi.
+- Tindak lanjut: dua keputusan warna/ikon kemudian disetujui dan diimplementasikan dalam [laporan lanjutan](2026-10-20-perbaikan-pola-3-warna-ikon.md). Status menunggu keputusan di bawah merupakan catatan historis sesi istilah.
 - Status: implementasi istilah selesai; targeted test dan full suite lulus. Warna/ikon masih menunggu keputusan terpisah.
 - Lingkup: lima istilah yang disetujui pengguna dan konsistensi Executive Director. Warna penambahan pagu serta ikon keterisian belum diputuskan dan tidak diubah.
 

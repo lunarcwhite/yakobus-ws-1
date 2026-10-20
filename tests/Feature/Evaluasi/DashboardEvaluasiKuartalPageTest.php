@@ -385,6 +385,46 @@ it('mounts DashboardEvaluasiKuartal page and renders all 5 KPI pillars and compa
         ->assertSee('Unit SD');
 });
 
+it('presents budget increases as warnings in the card, matrix and modal', function () {
+    Role::findOrCreate('SUPER_ADMIN');
+    $user = User::create(['name' => 'Admin visual', 'email' => 'visual-evaluasi@test.com']);
+    $user->assignRole('SUPER_ADMIN');
+    Auth::login($user);
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create(['id_tahun_pelajaran' => $tp->id, 'nama_quartal' => 'Q1', 'tanggal_mulai' => '2026-07-01', 'tanggal_selesai' => '2026-09-30', 'status_active' => true]);
+    $org = Organization::create(['nama_organization' => 'Unit Visual', 'is_active' => true, 'is_tampilkan' => true]);
+    Model::withoutEvents(function () use ($org, $tp) {
+        $project = \App\Models\ProgramKerja::create(['nama_program_kerja' => 'Project Visual', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+        $event = \App\Models\TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Event Tambah Pagu', 'id_program_kerja' => $project->id, 'tanggal_mulai_kegiatan' => '2026-08-10', 'tanggal_selesai_kegiatan' => '2026-08-11']);
+        // Events are disabled for this display fixture, so provide the physical totals explicitly.
+        \App\Models\UpdateAnggaranProgramKerja::create(['id_tgl_event' => $event->id, 'harga_satuan' => 100000, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1, 'total_budget_line' => 100000]);
+        \App\Models\AnggaranProgramKerja::create(['id_tanggal_pelaksanaan_kegiatan' => $event->id, 'harga_satuan' => 150000, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1, 'total_budget_line' => 150000]);
+    });
+    $component = Livewire::test(DashboardEvaluasiKuartal::class)->assertSuccessful();
+    $html = $component->html();
+    $dom = new \DOMDocument();
+    @$dom->loadHTML('<?xml encoding="UTF-8">' . $html);
+    $xpath = new \DOMXPath($dom);
+    $increase = $xpath->query('//div[contains(@class,"breakdown-row") and contains(@title,"Planning lebih besar dari Design")]')->item(0);
+    expect($increase)->not->toBeNull()->and($increase->getAttribute('class'))->toContain('text-warning');
+    $matrixIncrease = $xpath->query('//tr[td[contains(.,"Unit Visual")]]/td[8]')->item(0);
+    expect($matrixIncrease)->not->toBeNull()->and($matrixIncrease->getAttribute('class'))->toContain('text-warning');
+    $data = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('budget', 'increased', 'Q1', null, $tp->id);
+    expect($data['items'])->toHaveCount(1)->and($data['items'][0]['status_color'])->toBe('warning');
+    $modal = view('filament.pages.evaluasi-kuartal.detail-modal', ['data' => $data])->render();
+    expect($modal)->toContain('badge-warning')->toContain('+Rp 50.000');
+    $directory = storage_path('framework/testing/pola3-visual');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    file_put_contents($directory . '/dashboard.html', $html);
+    file_put_contents($directory . '/modal.html', $modal);
+    $excel = \App\Utils\Evaluasi\EvaluasiKuartalHelper::generateExcelFile('Q1', [$org->id], $tp->id);
+    $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($excel);
+    $sheet = $workbook->getSheetByName('Rekapitulasi Per Unit');
+    expect((int) $sheet->getCell('J6')->getValue())->toBe(1);
+    copy($excel, $directory . '/evaluasi.xlsx');
+    unlink($excel);
+});
+
 it('handles reactive filter changes and has export action', function () {
     Role::findOrCreate('SUPER_ADMIN');
     $user = User::create([
