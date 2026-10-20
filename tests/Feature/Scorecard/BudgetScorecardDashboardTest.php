@@ -11,6 +11,7 @@ use App\Models\AnggaranProgramKerja;
 use App\Models\ApprovalLpj;
 use App\Models\CashIn;
 use App\Models\Defisit;
+use App\Models\HonorEkskur;
 use App\Models\HonorNonEkskur;
 use App\Models\ItemAnggaran;
 use App\Models\KategoriItemAnggaran;
@@ -27,6 +28,7 @@ use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\UpdateAnggaranProgramKerja;
 use App\Models\User;
+use App\Utils\Budget\BudgetStat;
 use App\Utils\Scorecard\BudgetScorecardDetailHelper;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -977,6 +979,76 @@ it('uses the same approved honor submission total in preparation and reporting m
         ->and($preparation['summary'][2]['value'])->toBe('Rp 500.000')
         ->and($reporting['summary'][2]['value'])->toBe('Rp 500.000')
         ->and($preparation['summary'][2]['value'])->toBe($reporting['summary'][2]['value']);
+
+    $honorUrl = $preparation['summary'][2]['url'] ?? null;
+    expect($honorUrl)->not->toBeNull()
+        ->and($reporting['summary'][2]['url'] ?? null)->toBe($honorUrl)
+        ->and($preparation['secondary_cta_url'] ?? null)->toBe($honorUrl)
+        ->and($reporting['secondary_cta_url'] ?? null)->toBe($honorUrl)
+        ->and($honorUrl)->toContain('/honor/cetak-rekap');
+
+    parse_str((string) parse_url($honorUrl, PHP_URL_QUERY), $honorQuery);
+
+    expect($honorQuery)->toMatchArray([
+        'format' => 'per-kegiatan',
+        'organization' => (string) $org->id,
+        'bulan' => 'all',
+        'status' => 'approved_finance',
+        'in_out' => 'all',
+        'source' => 'all',
+    ]);
+});
+
+it('includes finance-approved honor ekskur in scorecard honor totals when honor_ekskurs table is absent', function () {
+    // Simulasikan skema produksi: model HonorEkskur memakai tabel `honor`, bukan `honor_ekskurs`.
+    Schema::dropIfExists('honor_ekskurs');
+
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $org = Organization::create(['nama_organization' => 'Unit Ekskur Regression']);
+
+    $admin = User::create(['name' => 'Admin Ekskur Regression', 'email' => 'admin_ekskur_regression@example.com']);
+    $admin->assignRole(Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']));
+    $this->actingAs($admin);
+
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Ekskur Regression',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $honor = HonorEkskur::create([
+        'id_program_kerja' => $proker->id,
+        'id_organization' => $org->id,
+        'bulan' => '9',
+        'fee' => 800000,
+        'ekstrakurikuler' => 'Ekskur Regression',
+        'unit' => 'Unit Ekskur Regression',
+    ]);
+
+    $honor->pengajuanHonor()->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        'total_amount' => 800000,
+        'fee' => 800000,
+    ]);
+
+    $filters = [
+        'organization_id' => $org->id,
+        'tahun_pelajaran' => $tp->id,
+        'budget_filter' => 'exclude_all',
+    ];
+
+    $resolved = BudgetStat::getResolvedHonorEkskurs($filters);
+    expect($resolved)->toHaveCount(1)
+        ->and((float) $resolved->sum('calculated_amount'))->toBe(800000.0);
+
+    expect(BudgetStat::getHonorSubmissionsTotal($filters))->toBe(800000.0);
+
+    $preparation = BudgetScorecardDetailHelper::getDetailData('preparation', $filters);
+    $reporting = BudgetScorecardDetailHelper::getDetailData('reporting', $filters);
+
+    expect($preparation['summary'][2]['value'])->toBe('Rp 800.000')
+        ->and($reporting['summary'][2]['value'])->toBe('Rp 800.000');
 });
 
 it('renders budget modal blade view with total unit data and replaces recent project tables for all keys', function (string $key) {
@@ -1074,6 +1146,15 @@ it('renders budget modal blade view with total unit data and replaces recent pro
 
     // Verify modal renders with subtitle without errors
     expect($rendered)->toContain($data['subtitle']);
+
+    // Kartu honorarium pada Preparation/Reporting harus dapat diklik ke Rekap Honor.
+    if (in_array($key, ['preparation', 'reporting'], true)) {
+        expect($data['secondary_cta_url'] ?? null)->not->toBeNull()
+            ->and($data['summary'][2]['url'] ?? null)->toBe($data['secondary_cta_url'])
+            ->and($rendered)->toContain('honor/cetak-rekap')
+            ->and($rendered)->toContain('Buka Rekap Honor (Approved Finance)')
+            ->and($rendered)->toContain('Buka Rekap Honor');
+    }
 
     // Verify total unit tables are present
     expect($rendered)->toContain('Unit / Organisasi')

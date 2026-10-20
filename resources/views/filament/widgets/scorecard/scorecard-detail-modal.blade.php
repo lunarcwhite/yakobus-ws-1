@@ -130,6 +130,35 @@
             border-color: var(--sc-primary-text);
         }
 
+        .sc-kpi-card-link {
+            color: inherit;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .sc-kpi-card-link:hover {
+            border-color: var(--sc-success-text);
+            box-shadow: 0 0 0 2px var(--sc-success-bg);
+            transform: translateY(-1px);
+        }
+
+        .sc-kpi-card-link:focus-visible {
+            outline: 2px solid var(--sc-primary-text);
+            outline-offset: 2px;
+        }
+
+        .sc-kpi-link-hint {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            margin-top: 2px;
+            color: var(--sc-primary-text);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.35px;
+            text-transform: uppercase;
+        }
+
         .sc-kpi-label {
             font-size: 11px;
             font-weight: 600;
@@ -307,6 +336,8 @@
         .sc-footer-actions {
             display: flex;
             justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 8px;
             margin-top: 6px;
             padding-top: 12px;
             border-top: 1px solid var(--sc-border);
@@ -337,6 +368,18 @@
             height: 15px;
         }
 
+        .sc-cta-button-secondary {
+            background-color: var(--sc-success-bg);
+            color: var(--sc-success-text);
+            border: 1px solid var(--sc-success-border);
+            box-shadow: none;
+        }
+
+        .sc-cta-button-secondary:hover {
+            background-color: var(--sc-success-text);
+            color: #ffffff;
+        }
+
         .sc-mono {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
             font-size: 12px;
@@ -344,12 +387,15 @@
     </style>
 
     @php
+        $key = $key ?? ($data['key'] ?? '');
         $subtitle = $data['subtitle'] ?? '';
         $badge = $data['badge'] ?? '';
         $badgeColor = $data['badge_color'] ?? 'primary';
         $summary = $data['summary'] ?? [];
         $ctaUrl = $data['cta_url'] ?? null;
         $ctaLabel = $data['cta_label'] ?? 'Buka Halaman Terkait';
+        $secondaryCtaUrl = $data['secondary_cta_url'] ?? null;
+        $secondaryCtaLabel = $data['secondary_cta_label'] ?? 'Buka Rekap Honor';
     @endphp
 
     <!-- Subtitle & Badge Header -->
@@ -366,12 +412,26 @@
     @if(!empty($summary))
         <div class="sc-summary-grid">
             @foreach($summary as $stat)
-                <div class="sc-kpi-card">
-                    <span class="sc-kpi-label">{{ $stat['label'] }}</span>
-                    <span class="sc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
-                        {{ $stat['value'] }}
-                    </span>
-                </div>
+                @php $statUrl = $stat['url'] ?? null; @endphp
+                @if($statUrl)
+                    <a href="{{ $statUrl }}" target="_blank" rel="noopener" class="sc-kpi-card sc-kpi-card-link"
+                        title="{{ $stat['link_label'] ?? 'Buka halaman terkait' }}">
+                        <span class="sc-kpi-label">{{ $stat['label'] }}</span>
+                        <span class="sc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
+                            {{ $stat['value'] }}
+                        </span>
+                        <span class="sc-kpi-link-hint">
+                            {{ $stat['link_label'] ?? 'Buka halaman terkait' }} ↗
+                        </span>
+                    </a>
+                @else
+                    <div class="sc-kpi-card">
+                        <span class="sc-kpi-label">{{ $stat['label'] }}</span>
+                        <span class="sc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
+                            {{ $stat['value'] }}
+                        </span>
+                    </div>
+                @endif
             @endforeach
         </div>
     @endif
@@ -954,14 +1014,24 @@
     @endif
 
     <!-- Footer Action -->
-    @if($ctaUrl)
+    @if($ctaUrl || $secondaryCtaUrl)
         <div class="sc-footer-actions">
-            <a href="{{ $ctaUrl }}" target="_blank" class="sc-cta-button">
-                <span>{{ $ctaLabel }}</span>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                </svg>
-            </a>
+            @if($secondaryCtaUrl)
+                <a href="{{ $secondaryCtaUrl }}" target="_blank" rel="noopener" class="sc-cta-button sc-cta-button-secondary">
+                    <span>{{ $secondaryCtaLabel }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                    </svg>
+                </a>
+            @endif
+            @if($ctaUrl)
+                <a href="{{ $ctaUrl }}" target="_blank" rel="noopener" class="sc-cta-button">
+                    <span>{{ $ctaLabel }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                    </svg>
+                </a>
+            @endif
         </div>
     @endif
 </div>

@@ -6,7 +6,7 @@
 |---|---|
 | Tanggal investigasi | 2026-10-20 |
 | Pemicu | Pertanyaan pengguna: mengapa hasil `/honor/cetak-rekap?format=per-kegiatan&organization=all&bulan=all&status=all_active&in_out=all&source=all` berbeda dari angka honor pada Scorecard Budget |
-| Status | **Temuan terverifikasi — menunggu keputusan perbaikan** |
+| Status | **Selesai / Terimplementasi** |
 | Modul | Cetak Rekap Honor, Scorecard Budget, komponen Honor Ekskur |
 | Filter data uji | Tahun pelajaran aktif (ID 1 / 2026/2027), semua unit, semua bulan, `status=all_active`, `in_out=all`, `source=all`, `format=per-kegiatan` |
 | Pengguna uji | Super Admin |
@@ -227,4 +227,22 @@ Setelah bug diperbaiki:
 - `status=approved_finance` → report dan Scorecard sama-sama **Rp 105.280.000**;
 - `status=all_active` → report tetap **Rp 230.575.000** karena mencakup pending Finance Rp 125.295.000; perbedaan ini by design dan sebaiknya dijelaskan lewat label/badge.
 
-**Status:** temuan terverifikasi; perubahan kode menunggu keputusan pengguna.
+**Status:** **Selesai / Terimplementasi.**
+
+### 8.1 Tindak Lanjut Implementasi (2026-10-20)
+
+1. **Perbaikan bug Honor Ekskur**
+   - [`BudgetStat::getResolvedHonorEkskurs()`](../../app/Utils/Budget/BudgetStat.php#L505) sekarang memeriksa tabel fisik dari model `HonorEkskur` (`honor`), bukan tabel fiktif `honor_ekskurs`.
+   - Regression test ditambahkan dengan skenario tabel `honor_ekskurs` tidak ada, memastikan Honor Ekskur finance-approved tetap masuk ke `getHonorSubmissionsTotal()` dan kedua modal Scorecard Budget.
+
+2. **Tautan langsung ke Cetak Rekap Honor**
+   - [`BudgetScorecardDetailHelper::honorPrintUrl()`](../../app/Utils/Scorecard/BudgetScorecardDetailHelper.php) menghasilkan URL `honor.cetak-rekap` dengan filter `format=per-kegiatan`, `organization` sesuai unit aktif, `bulan=all`, `status=approved_finance`, `in_out=all`, dan `source=all`.
+   - Kartu KPI **Honorarium Disetujui** (Preparation) dan **Realisasi Honorarium** (Reporting) kini dapat diklik menuju halaman cetak.
+   - Footer kedua modal juga menyediakan tombol **Buka Rekap Honor (Approved Finance)**.
+   - Modal **Antrean Approval Finance** pada scorecard umum kini menautkan kartu **Pengajuan Honor** dan footer ke rekap honor dengan `status=pending_finance`.
+
+3. **Verifikasi**
+   - `php artisan test tests/Feature/Scorecard/BudgetScorecardDashboardTest.php tests/Unit/Scorecard/ScorecardDetailHelperTest.php` → lulus.
+   - Regresi Budget/Honor/Scorecard → **284 test lulus**.
+   - Full suite → **1044 test lulus, 5531 assertion, 0 failure**.
+   - Setelah perbaikan, nilai honor Scorecard mengikuti basis `approved_finance`; report `all_active` tetap lebih tinggi karena memang memasukkan pengajuan yang masih menunggu Finance.

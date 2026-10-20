@@ -516,7 +516,9 @@ class BudgetStat
             return collect();
         }
 
-        if (!\Illuminate\Support\Facades\Schema::hasTable('honor_ekskurs') || !\Illuminate\Support\Facades\Schema::hasTable('pengajuan_honors')) {
+        $honorEkskurTable = (new \App\Models\HonorEkskur)->getTable();
+
+        if (!\Illuminate\Support\Facades\Schema::hasTable($honorEkskurTable) || !\Illuminate\Support\Facades\Schema::hasTable('pengajuan_honors')) {
             return collect();
         }
 

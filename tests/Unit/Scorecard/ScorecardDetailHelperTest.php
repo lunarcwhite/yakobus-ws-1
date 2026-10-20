@@ -615,6 +615,33 @@ it('returns correct structure for approval_keuangan key', function () {
     expect($summaryLabels['Total Pengajuan'])->toBe('Rp 3.000.000');
     expect($summaryLabels['Pengajuan Pencairan'])->toBe('1 (Rp 2.500.000)');
     expect($summaryLabels['Pengajuan Honor'])->toBe('1 (Rp 500.000)');
+
+    $honorSummary = collect($data['summary'])->firstWhere('label', 'Pengajuan Honor');
+    $honorUrl = $honorSummary['url'] ?? null;
+
+    expect($honorUrl)->not->toBeNull()
+        ->and($data['secondary_cta_url'] ?? null)->toBe($honorUrl)
+        ->and($honorUrl)->toContain('/honor/cetak-rekap');
+
+    parse_str((string) parse_url($honorUrl, PHP_URL_QUERY), $honorQuery);
+
+    expect($honorQuery)->toMatchArray([
+        'format' => 'per-kegiatan',
+        'organization' => 'all',
+        'bulan' => 'all',
+        'status' => 'pending_finance',
+        'in_out' => 'all',
+        'source' => 'all',
+    ]);
+
+    $rendered = view('filament.widgets.scorecard.scorecard-detail-modal', [
+        'data' => $data,
+        'key' => 'approval_keuangan',
+    ])->render();
+
+    expect($rendered)->toContain('honor/cetak-rekap')
+        ->and($rendered)->toContain('Buka Rekap Honor (Menunggu Finance)')
+        ->and($rendered)->toContain('Buka Rekap Honor');
 });
 
 it('handles unknown key gracefully with fallback structure', function () {

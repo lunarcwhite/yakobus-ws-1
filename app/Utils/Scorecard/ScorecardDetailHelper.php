@@ -632,6 +632,15 @@ class ScorecardDetailHelper
         $totalCount = $countPencairan + $countHonor;
         $totalNominalSemua = $totalNominalPencairan + $totalNominalHonor;
 
+        $honorPrintUrl = self::safeUrl(fn() => route('honor.cetak-rekap', [
+            'format' => 'per-kegiatan',
+            'organization' => 'all',
+            'bulan' => 'all',
+            'status' => 'pending_finance',
+            'in_out' => 'all',
+            'source' => 'all',
+        ]));
+
         return [
             'key' => 'approval_keuangan',
             'title' => 'Antrean Approval Finance',
@@ -642,12 +651,20 @@ class ScorecardDetailHelper
                 ['label' => 'Total Antrean', 'value' => $totalCount, 'color' => $totalCount > 0 ? 'danger' : 'success'],
                 ['label' => 'Total Pengajuan', 'value' => FormatAngkaJadiMataUang::rupiah($totalNominalSemua), 'color' => 'primary'],
                 ['label' => 'Pengajuan Pencairan', 'value' => "{$countPencairan} (" . FormatAngkaJadiMataUang::rupiah($totalNominalPencairan) . ")", 'color' => 'info'],
-                ['label' => 'Pengajuan Honor', 'value' => "{$countHonor} (" . FormatAngkaJadiMataUang::rupiah($totalNominalHonor) . ")", 'color' => 'warning'],
+                [
+                    'label' => 'Pengajuan Honor',
+                    'value' => "{$countHonor} (" . FormatAngkaJadiMataUang::rupiah($totalNominalHonor) . ")",
+                    'color' => 'warning',
+                    'url' => $honorPrintUrl,
+                    'link_label' => 'Buka Rekap Honor',
+                ],
             ],
             'pencairan' => $itemsPencairan,
             'honor' => $itemsHonor,
             'cta_url' => \App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource::getUrl('index'),
             'cta_label' => 'Buka Halaman Pencairan Dana',
+            'secondary_cta_url' => $honorPrintUrl,
+            'secondary_cta_label' => 'Buka Rekap Honor (Menunggu Finance)',
         ];
     }
 }

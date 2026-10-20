@@ -133,6 +133,35 @@
             border-color: var(--bsc-primary-text);
         }
 
+        .bsc-kpi-card-link {
+            color: inherit;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .bsc-kpi-card-link:hover {
+            border-color: var(--bsc-success-text);
+            box-shadow: 0 0 0 2px var(--bsc-success-bg);
+            transform: translateY(-1px);
+        }
+
+        .bsc-kpi-card-link:focus-visible {
+            outline: 2px solid var(--bsc-primary-text);
+            outline-offset: 2px;
+        }
+
+        .bsc-kpi-link-hint {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            margin-top: 2px;
+            color: var(--bsc-primary-text);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.35px;
+            text-transform: uppercase;
+        }
+
         .bsc-kpi-label {
             font-size: 11px;
             font-weight: 600;
@@ -336,6 +365,8 @@
         .bsc-footer-actions {
             display: flex;
             justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 8px;
             margin-top: 6px;
             padding-top: 12px;
             border-top: 1px solid var(--bsc-border);
@@ -366,6 +397,18 @@
             height: 16px;
         }
 
+        .bsc-cta-button-secondary {
+            background-color: var(--bsc-success-bg);
+            color: var(--bsc-success-text);
+            border: 1px solid var(--bsc-success-border);
+            box-shadow: none;
+        }
+
+        .bsc-cta-button-secondary:hover {
+            background-color: var(--bsc-success-text);
+            color: #ffffff;
+        }
+
         .bsc-mono {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
             font-size: 12px;
@@ -380,6 +423,8 @@
         $summary = $data['summary'] ?? [];
         $ctaUrl = $data['cta_url'] ?? null;
         $ctaLabel = $data['cta_label'] ?? 'Buka Halaman Terkait';
+        $secondaryCtaUrl = $data['secondary_cta_url'] ?? null;
+        $secondaryCtaLabel = $data['secondary_cta_label'] ?? 'Buka Rekap Honor';
     @endphp
 
     <!-- Subtitle & Badge Header -->
@@ -396,12 +441,26 @@
     @if(!empty($summary))
         <div class="bsc-summary-grid">
             @foreach($summary as $stat)
-                <div class="bsc-kpi-card">
-                    <span class="bsc-kpi-label">{{ $stat['label'] }}</span>
-                    <span class="bsc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
-                        {{ $stat['value'] }}
-                    </span>
-                </div>
+                @php $statUrl = $stat['url'] ?? null; @endphp
+                @if($statUrl)
+                    <a href="{{ $statUrl }}" target="_blank" rel="noopener" class="bsc-kpi-card bsc-kpi-card-link"
+                        title="{{ $stat['link_label'] ?? 'Buka halaman terkait' }}">
+                        <span class="bsc-kpi-label">{{ $stat['label'] }}</span>
+                        <span class="bsc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
+                            {{ $stat['value'] }}
+                        </span>
+                        <span class="bsc-kpi-link-hint">
+                            {{ $stat['link_label'] ?? 'Buka halaman terkait' }} ↗
+                        </span>
+                    </a>
+                @else
+                    <div class="bsc-kpi-card">
+                        <span class="bsc-kpi-label">{{ $stat['label'] }}</span>
+                        <span class="bsc-kpi-value color-{{ $stat['color'] ?? 'primary' }}">
+                            {{ $stat['value'] }}
+                        </span>
+                    </div>
+                @endif
             @endforeach
         </div>
     @endif
@@ -1090,14 +1149,24 @@
     @endif
 
     <!-- Footer Action -->
-    @if($ctaUrl)
+    @if($ctaUrl || $secondaryCtaUrl)
         <div class="bsc-footer-actions">
-            <a href="{{ $ctaUrl }}" target="_blank" class="bsc-cta-button">
-                <span>{{ $ctaLabel }}</span>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                </svg>
-            </a>
+            @if($secondaryCtaUrl)
+                <a href="{{ $secondaryCtaUrl }}" target="_blank" rel="noopener" class="bsc-cta-button bsc-cta-button-secondary">
+                    <span>{{ $secondaryCtaLabel }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                    </svg>
+                </a>
+            @endif
+            @if($ctaUrl)
+                <a href="{{ $ctaUrl }}" target="_blank" rel="noopener" class="bsc-cta-button">
+                    <span>{{ $ctaLabel }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                    </svg>
+                </a>
+            @endif
         </div>
     @endif
 </div>

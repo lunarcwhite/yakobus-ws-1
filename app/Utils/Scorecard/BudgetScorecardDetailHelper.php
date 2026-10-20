@@ -33,6 +33,22 @@ class BudgetScorecardDetailHelper
         }
     }
 
+    /**
+     * URL Cetak Rekap Honor yang membawa konteks unit dan status yang sama dengan
+     * metrik honor pada Scorecard Budget.
+     */
+    public static function honorPrintUrl(?int $organizationId = null, string $status = 'approved_finance'): ?string
+    {
+        return self::safeUrl(fn() => route('honor.cetak-rekap', [
+            'format' => 'per-kegiatan',
+            'organization' => filled($organizationId) ? $organizationId : 'all',
+            'bulan' => 'all',
+            'status' => $status,
+            'in_out' => 'all',
+            'source' => 'all',
+        ]));
+    }
+
     public static function getDetailData(string $key, array $filters = []): array
     {
         $currentFilter = $filters['budget_filter'] ?? 'exclude_all';
@@ -113,6 +129,8 @@ class BudgetScorecardDetailHelper
         $danaKeluarBersih = max(0.0, $totalPersiapan - $totalCashIn + $totalDefisit);
         $sisa = max(0.0, $totalRencana - $danaKeluarBersih);
 
+        $honorPrintUrl = self::honorPrintUrl($orgId);
+
         $buildPdfUrl = function (?string $phase = null) use ($orgId, $tahunPelajaran, $currentFilter, $statusApproval, $strictPlanning, $approvedPreparation, $approvedReporting, $onlyBudgeted) {
             $params = [];
             if (filled($phase)) {
@@ -159,8 +177,8 @@ class BudgetScorecardDetailHelper
         return match ($key) {
             'design' => self::getDetailDesign($phases, $totalDesain, $totalRencana, $unitsRaw, $eventQuery, $exclusions, $buildPdfUrl),
             'planning' => self::getDetailPlanning($phases, $totalRencana, $totalPersiapan, $totalDesain, $unitsRaw, $eventQuery, $exclusions, $strictPlanning, $buildPdfUrl),
-            'preparation' => self::getDetailPreparation($phases, $totalPersiapan, $totalRencana, $unitsRaw, $eventIds, $exclusions, $buildPdfUrl, $totalHonorSubmissions),
-            'reporting' => self::getDetailReporting($phases, $totalPelaporan, $totalPersiapan, $unitsRaw, $eventIds, $buildPdfUrl, $totalHonorSubmissions),
+            'preparation' => self::getDetailPreparation($phases, $totalPersiapan, $totalRencana, $unitsRaw, $eventIds, $exclusions, $buildPdfUrl, $totalHonorSubmissions, $honorPrintUrl),
+            'reporting' => self::getDetailReporting($phases, $totalPelaporan, $totalPersiapan, $unitsRaw, $eventIds, $buildPdfUrl, $totalHonorSubmissions, $honorPrintUrl),
             'cash_in' => self::getDetailCashIn($cashInStats, $unitsRaw, $eventIds),
             'defisit' => self::getDetailDefisit($defisitStats, $unitsRaw, $eventIds),
             'sisa' => self::getDetailSisa($phases, $totalRencana, $totalPersiapan, $totalCashIn, $totalDefisit, $danaKeluarBersih, $sisa, $unitsRaw, $buildPdfUrl),
@@ -176,6 +194,8 @@ class BudgetScorecardDetailHelper
                 'items' => [],
                 'cta_url' => null,
                 'cta_label' => null,
+                'secondary_cta_url' => null,
+                'secondary_cta_label' => null,
             ],
         };
     }
@@ -541,7 +561,7 @@ class BudgetScorecardDetailHelper
         ];
     }
 
-    protected static function getDetailPreparation($phases, float $totalPersiapan, float $totalRencana, $unitsRaw, array $eventIds, array $exclusions, \Closure $buildPdfUrl, float $totalHonorSubmissions): array
+    protected static function getDetailPreparation($phases, float $totalPersiapan, float $totalRencana, $unitsRaw, array $eventIds, array $exclusions, \Closure $buildPdfUrl, float $totalHonorSubmissions, ?string $honorPrintUrl = null): array
     {
         $pctSerap = $totalRencana > 0 ? round(($totalPersiapan / $totalRencana) * 100, 1) : 0.0;
 
@@ -642,7 +662,13 @@ class BudgetScorecardDetailHelper
             'summary' => [
                 ['label' => 'Total Dana Dicairkan', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
                 ['label' => 'Pencairan Non-Honor', 'value' => FormatAngkaJadiMataUang::rupiah($totalOperasional), 'color' => 'info'],
-                ['label' => 'Honorarium Disetujui', 'value' => FormatAngkaJadiMataUang::rupiah($totalHonor), 'color' => 'success'],
+                [
+                    'label' => 'Honorarium Disetujui',
+                    'value' => FormatAngkaJadiMataUang::rupiah($totalHonor),
+                    'color' => 'success',
+                    'url' => $honorPrintUrl,
+                    'link_label' => 'Buka Rekap Honor',
+                ],
                 ['label' => '% Serapan vs Planning', 'value' => $pctSerap . '%', 'color' => 'primary'],
             ],
             'categories' => $categories,
@@ -650,10 +676,12 @@ class BudgetScorecardDetailHelper
             'items' => $pencairanList,
             'cta_url' => $buildPdfUrl('preparation'),
             'cta_label' => 'Cetak Dokumen Rekap Pencairan (Preparation) PDF',
+            'secondary_cta_url' => $honorPrintUrl,
+            'secondary_cta_label' => 'Buka Rekap Honor (Approved Finance)',
         ];
     }
 
-    protected static function getDetailReporting($phases, float $totalPelaporan, float $totalPersiapan, $unitsRaw, array $eventIds, \Closure $buildPdfUrl, float $totalHonorSubmissions): array
+    protected static function getDetailReporting($phases, float $totalPelaporan, float $totalPersiapan, $unitsRaw, array $eventIds, \Closure $buildPdfUrl, float $totalHonorSubmissions, ?string $honorPrintUrl = null): array
     {
         $kepatuhanPct = $totalPersiapan > 0 ? round(($totalPelaporan / $totalPersiapan) * 100, 1) : 0.0;
 
@@ -756,7 +784,13 @@ class BudgetScorecardDetailHelper
             'summary' => [
                 ['label' => 'Total Realisasi (Reporting)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPelaporan), 'color' => 'success'],
                 ['label' => 'Realisasi LPJ (Non-Honor)', 'value' => FormatAngkaJadiMataUang::rupiah($realisasiLpjNonHonor), 'color' => 'info'],
-                ['label' => 'Realisasi Honorarium', 'value' => FormatAngkaJadiMataUang::rupiah($totalHonor), 'color' => 'warning'],
+                [
+                    'label' => 'Realisasi Honorarium',
+                    'value' => FormatAngkaJadiMataUang::rupiah($totalHonor),
+                    'color' => 'warning',
+                    'url' => $honorPrintUrl,
+                    'link_label' => 'Buka Rekap Honor',
+                ],
                 ['label' => '% Kepatuhan LPJ (vs Cair)', 'value' => $kepatuhanPct . '%', 'color' => $kepatuhanPct < 50 ? 'warning' : 'success'],
             ],
             'categories' => $categories,
@@ -764,6 +798,8 @@ class BudgetScorecardDetailHelper
             'items' => $realisasiList,
             'cta_url' => $buildPdfUrl('realisasi'),
             'cta_label' => 'Cetak Dokumen Rekap Realisasi Budget (Reporting) PDF',
+            'secondary_cta_url' => $honorPrintUrl,
+            'secondary_cta_label' => 'Buka Rekap Honor (Approved Finance)',
         ];
     }
 
