@@ -118,6 +118,24 @@
             background: rgba(255, 255, 255, 0.05);
         }
 
+        .eval-output-notice {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background-color: var(--em-info-bg);
+            border: 1px solid var(--em-border);
+            border-left: 4px solid var(--em-info);
+            border-radius: 0.5rem;
+            padding: 0.65rem 0.85rem;
+            font-size: 0.8rem;
+            color: var(--em-text);
+            line-height: 1.4;
+        }
+        .eval-output-notice .notice-icon {
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
         /* 2. Mini KPI Stats in Modal */
         .eval-modal-stats {
             display: grid;
@@ -458,6 +476,13 @@
             {{ $source['rumus'] ?? '-' }}
         </div>
     </div>
+
+    @if($pillar === 'output')
+        <div class="eval-output-notice">
+            <span class="notice-icon">ℹ️</span>
+            <span><strong>Transparansi Sumber:</strong> Audit pilar capaian output ini secara khusus bersumber dari event/frekuensi yang telah menyelesaikan &amp; berstatus <strong>Submit Pelaksanaan</strong>.</span>
+        </div>
+    @endif
 
     <!-- 2. MINI STATS OVERVIEW -->
     <div class="eval-modal-stats">

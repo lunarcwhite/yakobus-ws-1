@@ -226,6 +226,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->date('tanggal_mulai')->nullable();
             $table->date('tanggal_selesai')->nullable();
+            $table->dateTime('pelaksanaan_submitted_at')->nullable();
             $table->dateTime('lpj_submitted_at')->nullable();
             $table->timestamps();
         });
@@ -377,6 +378,7 @@ it('mounts DashboardEvaluasiKuartal page and renders all 5 KPI pillars and compa
         ->assertSee('Pengajuan Proposal')
         ->assertSee('Stabilitas Anggaran')
         ->assertSee('Capaian Program Berbasis Output')
+        ->assertSee('Dihitung dari event yang sudah submit pelaksanaan')
         ->assertSee('Kedisiplinan Linimasa')
         ->assertSee('Kepatuhan LPJ')
         ->assertSee('Matriks Kinerja')
@@ -581,5 +583,7 @@ it('mounts viewDetail action and renders modal with audit source, accountability
     expect($outputModalHtml)->toContain('rincian_peserta_event_frekuensis');
     expect($outputModalHtml)->toContain('Rerata Kehadiran');
     expect($outputModalHtml)->toContain('Output Tanpa Dokumen Luaran');
+    expect($outputModalHtml)->toContain('Transparansi Sumber:');
+    expect($outputModalHtml)->toContain('Submit Pelaksanaan');
 });
 

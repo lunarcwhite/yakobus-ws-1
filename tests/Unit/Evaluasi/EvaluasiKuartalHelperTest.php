@@ -172,6 +172,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->date('tanggal_mulai')->nullable();
             $table->date('tanggal_selesai')->nullable();
+            $table->dateTime('pelaksanaan_submitted_at')->nullable();
             $table->dateTime('lpj_submitted_at')->nullable();
             $table->timestamps();
         });
@@ -714,15 +715,43 @@ it('calculates output pillar with % deleted, % unattached LPJ outputs, and % hyb
         ]);
     }
 
+    // 4. Event 2: Belum submit pelaksanaan (tidak boleh dihitung pada scorecard output)
+    $eventUnsubmitted = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Belum Submit Pelaksanaan',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-15',
+        'tanggal_selesai_kegiatan' => '2026-08-16',
+    ]);
+    $freqUnsubmitted = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventUnsubmitted->id,
+        'tanggal_mulai' => '2026-08-15',
+        'tanggal_selesai' => '2026-08-16',
+        'pelaksanaan_submitted_at' => null,
+        'lpj_submitted_at' => null,
+    ]);
+    for ($i = 1; $i <= 20; $i++) {
+        RincianPesertaEventFrekuensi::create([
+            'id_tgl_frekuensi' => $freqUnsubmitted->id,
+            'nama_peserta' => "Peserta Unsubmitted {$i}",
+            'kehadiran' => true,
+        ]);
+    }
+    OutputKunciFrekuensiKegiatan::create([
+        'id_tgl_frekuensi' => $freqUnsubmitted->id,
+        'output_kunci' => 'Draft Output Unsubmitted',
+        'attachment' => null,
+    ]);
+
     $summary = EvaluasiKuartalHelper::getSummaryMetrics('Q1', null, $tp->id);
 
-    // Verifikasi 3 metrik output
+    // Verifikasi 3 metrik output HANYA menghitung event yang sudah submit pelaksanaan
+    expect($summary['outputs']['submitted_events_count'])->toBe(1);
     expect($summary['outputs']['pct_kehadiran'])->toBe(80.0);
-    expect($summary['outputs']['total_hadir_peserta'])->toBe(8);
-    expect($summary['outputs']['total_target_peserta'])->toBe(10);
+    expect($summary['outputs']['total_hadir_peserta'])->toBe(8); // Peserta dari event unsubmitted (20) diabaikan
+    expect($summary['outputs']['total_target_peserta'])->toBe(10); // Target dari event unsubmitted diabaikan
 
     expect($summary['outputs']['pct_unattached'])->toBe(50.0);
-    expect($summary['outputs']['unattached_outputs'])->toBe(1);
+    expect($summary['outputs']['unattached_outputs'])->toBe(1); // Output unattached dari event unsubmitted diabaikan
     expect($summary['outputs']['total_lpj_outputs'])->toBe(2);
 
     // Total registered = 2 active + 1 deleted = 3. 1 deleted / 3 = 33.3%
@@ -732,6 +761,8 @@ it('calculates output pillar with % deleted, % unattached LPJ outputs, and % hyb
     // Drilldown
     $drill = EvaluasiKuartalHelper::getDrillDownData('output', 'all', 'Q1', null, $tp->id);
     expect($drill['title'])->toContain('Audit Capaian Program Berbasis Output');
+    expect($drill['source_info']['rumus'])->toContain('Submit Pelaksanaan');
+    expect($drill['stats']['Event Submit Pelaksanaan'])->toBe('1 Event');
     expect($drill['filter_tabs'])->toHaveKeys(['all', 'tanpa_dokumen', 'kehadiran', 'dihapus']);
     expect(count($drill['items']))->toBeGreaterThanOrEqual(3);
 
@@ -746,6 +777,7 @@ it('calculates output pillar with % deleted, % unattached LPJ outputs, and % hyb
     expect($rekap[$org->id]['output_kehadiran_pct'])->toEqual(80);
     expect($rekap[$org->id]['output_unattached'])->toBe(1);
     expect($rekap[$org->id]['output_deleted'])->toBe(1);
+    expect($rekap[$org->id]['output_submitted_events'])->toBe(1);
 });
 
 it('tracks is_lpj_submitted accurately across all drilldown pillars for filtering', function () {

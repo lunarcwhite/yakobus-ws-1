@@ -149,6 +149,12 @@
                 </div>
                 <h3 class="kpi-title">Capaian Program Berbasis Output</h3>
 
+                <!-- INFO SUMBER DATA SUBMIT PELAKSANAAN -->
+                <div class="kpi-source-note">
+                    <span class="source-icon">ℹ️</span>
+                    <span>Dihitung dari event yang sudah submit pelaksanaan</span>
+                </div>
+
                 <!-- TIGA MINI-METRIK SEJAJAR -->
                 <div class="kpi-mini-grid">
                     <div class="mini-metric-item" title="Tingkat kehadiran peserta pada kegiatan">
@@ -169,7 +175,7 @@
                 </div>
 
                 <div class="kpi-context-hint">
-                    dari <strong>{{ $summary['total_events'] }} Event</strong> terdaftar ({{ $summary['outputs']['lpj_event_count'] ?? 0 }} event telah menyelesaikan LPJ)
+                    dari <strong>{{ $summary['outputs']['submitted_events_count'] ?? 0 }} Event</strong> telah submit pelaksanaan (dari {{ $summary['total_events'] }} event terdaftar)
                 </div>
 
                 <div class="kpi-breakdown">
@@ -302,7 +308,7 @@
                             <th rowspan="2" class="th-center">Total Event</th>
                             <th colspan="3" class="th-group group-prop">1. Waktu Pengajuan Proposal</th>
                             <th colspan="3" class="th-group group-budget">2. Perubahan Anggaran</th>
-                            <th colspan="3" class="th-group group-output">3. Capaian Berbasis Output</th>
+                            <th colspan="3" class="th-group group-output" title="Indikator dihitung khusus dari event yang telah submit pelaksanaan">3. Capaian Berbasis Output *</th>
                             <th colspan="3" class="th-group group-lini">4. Disiplin Linimasa Task</th>
                             <th colspan="3" class="th-group group-lpj">5. Kepatuhan LPJ (H+30)</th>
                         </tr>
@@ -407,6 +413,11 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            <div class="table-footnote">
+                <span class="footnote-asterisk">*</span>
+                <span><strong>Catatan Capaian Berbasis Output:</strong> Data tingkat kehadiran peserta, kelengkapan dokumen luaran, dan output dihapus dihitung khusus dari event/frekuensi yang telah berstatus <strong>Submit Pelaksanaan</strong>.</span>
             </div>
         </div>
     </div>
@@ -822,6 +833,59 @@
             text-align: center;
             padding: 2rem;
             color: #94a3b8;
+        }
+
+        .kpi-source-note {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.715rem;
+            font-weight: 500;
+            color: #0369a1;
+            background-color: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 0.375rem;
+            padding: 0.2rem 0.5rem;
+            margin-top: -0.25rem;
+            margin-bottom: 0.35rem;
+            width: fit-content;
+            line-height: 1.25;
+        }
+        .dark .kpi-source-note {
+            color: #7dd3fc;
+            background-color: rgba(3, 105, 161, 0.2);
+            border-color: rgba(56, 189, 248, 0.3);
+        }
+        .kpi-source-note .source-icon {
+            font-size: 0.8rem;
+            line-height: 1;
+        }
+
+        .table-footnote {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.35rem;
+            margin-top: 0.75rem;
+            font-size: 0.75rem;
+            color: #64748b;
+            line-height: 1.4;
+            padding: 0.5rem 0.75rem;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+        }
+        .dark .table-footnote {
+            color: #94a3b8;
+            background-color: #1e293b;
+            border-color: #334155;
+        }
+        .table-footnote .footnote-asterisk {
+            color: #d97706;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+        .dark .table-footnote .footnote-asterisk {
+            color: #fbbf24;
         }
     </style>
 </x-filament-panels::page>

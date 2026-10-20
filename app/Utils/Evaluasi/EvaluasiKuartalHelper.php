@@ -229,12 +229,25 @@ class EvaluasiKuartalHelper
         }
 
         // 3. CAPAIAN BERBASIS OUTPUT
-        // A. Output yang Dihapus
-        $activeOutputs = KegiatanOutputKunci::whereIn('id_tgl_event', $eventIds)->get();
+        $allFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+            ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan'])
+            ->get();
+
+        // Sumber perhitungan HANYA dari frekuensi/event yang telah berstatus submit pelaksanaan
+        $submittedFreqs = $allFreqs->filter(function ($freq) {
+            return !empty($freq->pelaksanaan_submitted_at) || !empty($freq->lpj_submitted_at);
+        });
+
+        $submittedFreqIds = $submittedFreqs->pluck('id')->toArray();
+        $submittedEventIds = $submittedFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->unique()->values()->toArray();
+        $submittedEventsCount = count($submittedEventIds);
+
+        // A. Output yang Dihapus (Hanya dari event yang sudah submit pelaksanaan)
+        $activeOutputs = KegiatanOutputKunci::whereIn('id_tgl_event', $submittedEventIds)->get();
         $activeOutputsCount = $activeOutputs->count();
 
         $deletedOutputCount = 0;
-        if (!empty($eventIds)) {
+        if (!empty($submittedEventIds)) {
             $deletedLogs = DB::table('activity_log')
                 ->where('subject_type', KegiatanOutputKunci::class)
                 ->where('event', 'deleted')
@@ -244,7 +257,7 @@ class EvaluasiKuartalHelper
                 $props = json_decode($dl->properties, true);
                 $old = $props['old'] ?? $props['attributes'] ?? [];
                 $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
-                if ($evLogId && in_array((int) $evLogId, $eventIds)) {
+                if ($evLogId && in_array((int) $evLogId, $submittedEventIds)) {
                     $deletedOutputCount++;
                 }
             }
@@ -252,35 +265,18 @@ class EvaluasiKuartalHelper
         $totalRegisteredOutputs = $activeOutputsCount + $deletedOutputCount;
         $pctDeleted = $totalRegisteredOutputs > 0 ? round(($deletedOutputCount / $totalRegisteredOutputs) * 100, 1) : 0.0;
 
-        // B. Output Tersubmit Tanpa Dokumen Luaran (Khusus event ber-LPJ)
-        $allFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
-            ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan'])
-            ->get();
+        // B. Output Tersubmit Tanpa Dokumen Luaran (Khusus frekuensi yang telah submit pelaksanaan)
+        $pelaksanaanOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $submittedFreqIds)->get();
+        $totalOutputs = $pelaksanaanOutputs->count();
+        $unattachedOutputsCount = $pelaksanaanOutputs->filter(fn($o) => empty($o->attachment))->count();
+        $attachedOutputsCount = $totalOutputs - $unattachedOutputsCount;
+        $pctUnattached = $totalOutputs > 0 ? round(($unattachedOutputsCount / $totalOutputs) * 100, 1) : 0.0;
 
-        $lpjFreqs = $allFreqs->filter(function ($freq) {
-            if (!empty($freq->lpj_submitted_at)) {
-                return true;
-            }
-            $parentEv = $freq->tanggalPelaksanaanKegiatan;
-            if ($parentEv && method_exists($parentEv, 'approvalLpj') && !empty($parentEv->approvalLpj?->stamp_diajukan_ke_kepala_unit)) {
-                return true;
-            }
-            return false;
-        });
-
-        $lpjFreqIds = $lpjFreqs->pluck('id')->toArray();
-        $lpjOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $lpjFreqIds)->get();
-        $totalLpjOutputs = $lpjOutputs->count();
-        $unattachedOutputsCount = $lpjOutputs->filter(fn($o) => empty($o->attachment))->count();
-        $attachedOutputsCount = $totalLpjOutputs - $unattachedOutputsCount;
-        $pctUnattached = $totalLpjOutputs > 0 ? round(($unattachedOutputsCount / $totalLpjOutputs) * 100, 1) : 0.0;
-        $lpjEventCount = $lpjFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->unique()->count();
-
-        // C. % Kehadiran Peserta (Hybrid: RincianPeserta, fallback ke SasaranPeserta)
+        // C. % Kehadiran Peserta (Hybrid: RincianPeserta, fallback ke SasaranPeserta - khusus frekuensi submit pelaksanaan)
         $totalTargetPeserta = 0;
         $totalHadirPeserta = 0;
 
-        foreach ($allFreqs as $f) {
+        foreach ($submittedFreqs as $f) {
             $pesertas = $f->rincianPeserta;
             if ($pesertas && $pesertas->isNotEmpty()) {
                 $totalTargetPeserta += $pesertas->count();
@@ -394,10 +390,12 @@ class EvaluasiKuartalHelper
                 'total_target_peserta' => $totalTargetPeserta,
                 'total_hadir_peserta' => $totalHadirPeserta,
                 'pct_unattached' => $pctUnattached,
-                'total_lpj_outputs' => $totalLpjOutputs,
+                'total_lpj_outputs' => $totalOutputs,
                 'unattached_outputs' => $unattachedOutputsCount,
                 'attached_outputs' => $attachedOutputsCount,
-                'lpj_event_count' => $lpjEventCount,
+                'lpj_event_count' => $submittedEventsCount,
+                'submitted_events_count' => $submittedEventsCount,
+                'submitted_freqs_count' => $submittedFreqs->count(),
                 'pct_deleted' => $pctDeleted,
                 'deleted_count' => $deletedOutputCount,
                 'active_outputs' => $activeOutputsCount,
@@ -791,27 +789,24 @@ class EvaluasiKuartalHelper
 
             case 'output':
                 $result['title'] = 'Audit Capaian Program Berbasis Output & Partisipasi';
-                $result['subheading'] = 'Pemeriksaan tingkat kehadiran peserta kegiatan, audit output tersubmit tanpa dokumen luaran (upload file attachment), serta pelacakan riwayat penghapusan output.';
+                $result['subheading'] = 'Pemeriksaan tingkat kehadiran peserta kegiatan, audit kelengkapan dokumen luaran, serta pelacakan riwayat output khusus untuk event yang telah submit pelaksanaan.';
                 $result['source_info'] = [
-                    'tabel' => 'rincian_peserta_event_frekuensis, sasaran_peserta_event_frekuensis, output_kunci_frekuensi_kegiatans, activity_log',
-                    'kolom' => 'kehadiran, realisasi_peserta vs jumlah_peserta, output_kunci_frekuensi_kegiatans.attachment, activity_log.properties',
-                    'rumus' => '1. Kehadiran: (Peserta Hadir / Target Peserta) × 100%. 2. Output Tersubmit Tanpa Dokumen Luaran: Output pada event ber-LPJ yang belum mengunggah berkas PDF lampiran luaran (upload file attachment kosong). 3. Output Dihapus: Output kunci yang dihapus tercatat di log audit sistem.',
+                    'tabel' => 'tanggal_frekuensi_pelaksanaan_projects (pelaksanaan_submitted_at), rincian_peserta_event_frekuensis, sasaran_peserta_event_frekuensis, output_kunci_frekuensi_kegiatans, activity_log',
+                    'kolom' => 'pelaksanaan_submitted_at, kehadiran, realisasi_peserta vs jumlah_peserta, output_kunci_frekuensi_kegiatans.attachment, activity_log.properties',
+                    'rumus' => 'Hanya menghitung event/frekuensi yang telah berstatus Submit Pelaksanaan (pelaksanaan_submitted_at tidak kosong). 1. Kehadiran: (Peserta Hadir / Target Peserta) × 100%. 2. Output Tersubmit Tanpa Dokumen Luaran: Output pada event yang telah submit pelaksanaan namun belum mengunggah berkas PDF lampiran luaran (upload file attachment kosong). 3. Output Dihapus: Output kunci yang dihapus tercatat di log audit sistem pada event yang bersangkutan.',
                 ];
 
                 $allFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
                     ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan', 'tanggalPelaksanaanKegiatan.programKerja.organization'])
                     ->get();
 
-                $lpjFreqs = $allFreqs->filter(function ($freq) {
-                    if (!empty($freq->lpj_submitted_at)) {
-                        return true;
-                    }
-                    $parentEv = $freq->tanggalPelaksanaanKegiatan;
-                    if ($parentEv && method_exists($parentEv, 'approvalLpj') && !empty($parentEv->approvalLpj?->stamp_diajukan_ke_kepala_unit)) {
-                        return true;
-                    }
-                    return false;
+                $submittedFreqs = $allFreqs->filter(function ($freq) {
+                    return !empty($freq->pelaksanaan_submitted_at) || !empty($freq->lpj_submitted_at);
                 });
+
+                $submittedFreqIds = $submittedFreqs->pluck('id')->toArray();
+                $submittedEventIds = $submittedFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->unique()->values()->toArray();
+                $submittedEventsCount = count($submittedEventIds);
 
                 $items = [];
                 $cntKehadiran = 0;
@@ -820,8 +815,8 @@ class EvaluasiKuartalHelper
                 $totalTargetPeserta = 0;
                 $totalHadirPeserta = 0;
 
-                // 1. Data Kehadiran Peserta per Frekuensi Event
-                foreach ($allFreqs as $f) {
+                // 1. Data Kehadiran Peserta per Frekuensi Event (Hanya submit pelaksanaan)
+                foreach ($submittedFreqs as $f) {
                     $ev = $f->tanggalPelaksanaanKegiatan;
                     $pesertas = $f->rincianPeserta;
                     $targetPeserta = 0;
@@ -881,13 +876,12 @@ class EvaluasiKuartalHelper
                     ];
                 }
 
-                // 2. Data Output Tersubmit LPJ (Tanpa Dokumen vs Lengkap)
-                $lpjFreqIds = $lpjFreqs->pluck('id')->toArray();
-                $lpjOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $lpjFreqIds)
+                // 2. Data Output Tersubmit Pelaksanaan (Tanpa Dokumen vs Lengkap)
+                $pelaksanaanOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $submittedFreqIds)
                     ->with('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization')
                     ->get();
 
-                foreach ($lpjOutputs as $lo) {
+                foreach ($pelaksanaanOutputs as $lo) {
                     $f = $lo->tanggalFrekuensiPelaksanaanProject;
                     $ev = $f?->tanggalPelaksanaanKegiatan;
                     $isUnattached = empty($lo->attachment);
@@ -896,12 +890,12 @@ class EvaluasiKuartalHelper
                         $cntUnattached++;
                         $statusLabel = 'Tanpa Dokumen Luaran ⚠️';
                         $statusColor = 'danger';
-                        $auditReason = "Event ini telah diserahkan LPJ-nya, namun item output ini belum dilengkapi berkas luaran (belum upload file attachment).";
+                        $auditReason = "Event ini telah disubmit pelaksanaannya, namun item output ini belum dilengkapi berkas luaran (belum upload file attachment).";
                         $realisasiInfo = 'Belum Upload Attachment ⚠️';
                     } else {
                         $statusLabel = 'Dokumen Terlampir';
                         $statusColor = 'success';
-                        $auditReason = "Dokumen luaran output telah diunggah dan terlampir pada dokumen LPJ pelaksanaan.";
+                        $auditReason = "Dokumen luaran output telah diunggah dan terlampir pada dokumen pelaksanaan event.";
                         $realisasiInfo = 'File Attachment Terunggah';
                     }
 
@@ -937,8 +931,8 @@ class EvaluasiKuartalHelper
                     ];
                 }
 
-                // 3. Data Output yang Dihapus (dari Activity Log)
-                if (!empty($eventIds)) {
+                // 3. Data Output yang Dihapus (dari Activity Log, khusus event yang submit pelaksanaan)
+                if (!empty($submittedEventIds)) {
                     $deletedLogs = DB::table('activity_log')
                         ->where('subject_type', KegiatanOutputKunci::class)
                         ->where('event', 'deleted')
@@ -948,7 +942,7 @@ class EvaluasiKuartalHelper
                         $props = json_decode($dl->properties, true);
                         $old = $props['old'] ?? $props['attributes'] ?? [];
                         $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
-                        if ($evLogId && in_array((int) $evLogId, $eventIds)) {
+                        if ($evLogId && in_array((int) $evLogId, $submittedEventIds)) {
                             $cntDeleted++;
                             $evObj = $events->firstWhere('id', (int) $evLogId);
                             $freks = $evObj?->tanggalFrekuensiPelaksanaanProject;
@@ -991,6 +985,7 @@ class EvaluasiKuartalHelper
 
                 $result['stats'] = [
                     'Total Data Audit' => count($items),
+                    'Event Submit Pelaksanaan' => $submittedEventsCount . ' Event',
                     'Rerata Kehadiran' => $rerataKehadiran . '%',
                     'Output Tanpa Dokumen ⚠️' => $cntUnattached,
                     'Output Dihapus ⚠️' => $cntDeleted,
@@ -1314,14 +1309,17 @@ class EvaluasiKuartalHelper
                 else $budgetKurang++;
             }
 
-            // 3. CAPAIAN BERBASIS OUTPUT
+            // 3. CAPAIAN BERBASIS OUTPUT (Khusus event submit pelaksanaan)
             $unitFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
                 ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan'])
                 ->get();
 
+            $unitSubmittedFreqs = $unitFreqs->filter(fn($f) => !empty($f->pelaksanaan_submitted_at) || !empty($f->lpj_submitted_at));
+            $unitSubmittedEventIds = $unitSubmittedFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->unique()->values()->toArray();
+
             $unitTargetPeserta = 0;
             $unitHadirPeserta = 0;
-            foreach ($unitFreqs as $f) {
+            foreach ($unitSubmittedFreqs as $f) {
                 $pesertas = $f->rincianPeserta;
                 if ($pesertas && $pesertas->isNotEmpty()) {
                     $unitTargetPeserta += $pesertas->count();
@@ -1336,12 +1334,11 @@ class EvaluasiKuartalHelper
             }
             $unitKehadiranPct = $unitTargetPeserta > 0 ? round(($unitHadirPeserta / $unitTargetPeserta) * 100) : 0;
 
-            $unitLpjFreqs = $unitFreqs->filter(fn($f) => !empty($f->lpj_submitted_at));
-            $unitLpjOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $unitLpjFreqs->pluck('id'))->get();
-            $unitUnattachedOutputs = $unitLpjOutputs->filter(fn($o) => empty($o->attachment))->count();
+            $unitPelaksanaanOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $unitSubmittedFreqs->pluck('id'))->get();
+            $unitUnattachedOutputs = $unitPelaksanaanOutputs->filter(fn($o) => empty($o->attachment))->count();
 
             $unitDeletedOutputs = 0;
-            if (!empty($eventIds)) {
+            if (!empty($unitSubmittedEventIds)) {
                 $deletedLogsUnit = DB::table('activity_log')
                     ->where('subject_type', KegiatanOutputKunci::class)
                     ->where('event', 'deleted')
@@ -1351,7 +1348,7 @@ class EvaluasiKuartalHelper
                     $props = json_decode($dl->properties, true);
                     $old = $props['old'] ?? $props['attributes'] ?? [];
                     $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
-                    if ($evLogId && in_array((int) $evLogId, $eventIds)) {
+                    if ($evLogId && in_array((int) $evLogId, $unitSubmittedEventIds)) {
                         $unitDeletedOutputs++;
                     }
                 }
@@ -1414,7 +1411,8 @@ class EvaluasiKuartalHelper
                 'output_target_peserta' => $unitTargetPeserta,
                 'output_hadir_peserta' => $unitHadirPeserta,
                 'output_unattached' => $unitUnattachedOutputs,
-                'output_total_lpj' => $unitLpjOutputs->count(),
+                'output_total_lpj' => $unitPelaksanaanOutputs->count(),
+                'output_submitted_events' => count($unitSubmittedEventIds),
                 'output_deleted' => $unitDeletedOutputs,
                 // Fallback compatibility keys
                 'output_design' => $unitTargetPeserta,
@@ -1517,7 +1515,7 @@ class EvaluasiKuartalHelper
         $sheetRekap->setCellValue('J5', 'Menambah');
         $sheetRekap->setCellValue('K5', 'Mengurangi');
 
-        $sheetRekap->mergeCells('L4:N4'); $sheetRekap->setCellValue('L4', '3. Capaian Berbasis Output');
+        $sheetRekap->mergeCells('L4:N4'); $sheetRekap->setCellValue('L4', '3. Capaian Berbasis Output (Submit Pelaksanaan)');
         $sheetRekap->setCellValue('L5', '% Kehadiran');
         $sheetRekap->setCellValue('M5', 'Tanpa Dokumen Luaran');
         $sheetRekap->setCellValue('N5', 'Output Dihapus');
