@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-20 | [Audit sinkronisasi angka anggaran](2026-10-20-laporan-audit-sinkronisasi-angka-anggaran.md) | Pemetaan rumus/filter dashboard, rincian, RKT, PDF dan Excel; planning strict, unit Finance, penelusuran transaksi dan presisi | Audit statis selesai / Reproduksi data dan keputusan bisnis diperlukan |
 | 2026-10-20 | [Audit AGENTS.md](2026-10-20-laporan-audit-agents.md) | Konsistensi aturan, contoh otorisasi null, default finansial, enum, dan pengujian filter | 10 temuan awal + 6 lanjutan ditangani / Runtime contoh filter belum terverifikasi |
 | 2026-10-13 | [`2026-10-13-investigasi-cash-in-event-7-kaih.md`](2026-10-13-investigasi-cash-in-event-7-kaih.md) | Analisa munculnya 2 record Cash In otomatis pada event "7KAIH Pemberian Makan Gizi Seimbang" (Unit TK) | Selesai / Terverifikasi |
 | 2026-10-14 | [`2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md`](2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md) | Tindak lanjut, perbaikan sistem, dan pemecahan pencairan multi-bulan Event 7KAIH | Selesai / Terimplementasi |
