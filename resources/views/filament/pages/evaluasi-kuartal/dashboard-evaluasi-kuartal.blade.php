@@ -156,8 +156,8 @@
                         <span class="mini-metric-num text-success">{{ $summary['outputs']['pct_kehadiran'] }}%</span>
                         <span class="mini-metric-sub">{{ number_format($summary['outputs']['total_hadir_peserta']) }}/{{ number_format($summary['outputs']['total_target_peserta']) }} Hadir</span>
                     </div>
-                    <div class="mini-metric-item" title="Output pada event ber-LPJ yang belum ada dokumen luaran PDF">
-                        <span class="mini-metric-label">Tanpa Dokumen LPJ</span>
+                    <div class="mini-metric-item" title="Output tersubmit tanpa dokumen luaran (upload file attachment)">
+                        <span class="mini-metric-label">Tanpa Dokumen Luaran</span>
                         <span class="mini-metric-num {{ $summary['outputs']['unattached_outputs'] > 0 ? 'text-danger' : 'text-success' }}">{{ $summary['outputs']['pct_unattached'] }}%</span>
                         <span class="mini-metric-sub">{{ $summary['outputs']['unattached_outputs'] }}/{{ $summary['outputs']['total_lpj_outputs'] }} Output</span>
                     </div>
@@ -180,9 +180,9 @@
                         <strong>{{ $summary['outputs']['pct_kehadiran'] }}% ({{ number_format($summary['outputs']['total_hadir_peserta']) }} Hadir)</strong>
                     </div>
                     <div class="breakdown-row {{ $summary['outputs']['unattached_outputs'] > 0 ? 'text-danger' : 'text-success' }}"
-                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'tanpa_dokumen', heading: 'Output Tersubmit Tanpa Dokumen Luaran LPJ ⚠️' })"
-                         title="Klik untuk filter output LPJ tanpa dokumen luaran">
-                        <span>LPJ Tanpa Dokumen Luaran ⚠️</span>
+                         x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'tanpa_dokumen', heading: 'Output Tersubmit Tanpa Dokumen Luaran (Upload File Attachment) ⚠️' })"
+                         title="Klik untuk filter output tersubmit tanpa dokumen luaran (upload file attachment)">
+                        <span>Output Tersubmit Tanpa Dokumen Luaran ⚠️</span>
                         <strong>{{ $summary['outputs']['unattached_outputs'] }} Output ({{ $summary['outputs']['pct_unattached'] }}%)</strong>
                     </div>
                     <div class="breakdown-row {{ $summary['outputs']['deleted_count'] > 0 ? 'text-danger' : 'text-muted' }}"

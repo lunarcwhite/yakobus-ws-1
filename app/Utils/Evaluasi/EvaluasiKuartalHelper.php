@@ -729,11 +729,11 @@ class EvaluasiKuartalHelper
 
             case 'output':
                 $result['title'] = 'Audit Capaian Program Berbasis Output & Partisipasi';
-                $result['subheading'] = 'Pemeriksaan tingkat kehadiran peserta kegiatan, audit dokumen luaran pada LPJ yang telah disubmit, serta pelacakan riwayat penghapusan output.';
+                $result['subheading'] = 'Pemeriksaan tingkat kehadiran peserta kegiatan, audit output tersubmit tanpa dokumen luaran (upload file attachment), serta pelacakan riwayat penghapusan output.';
                 $result['source_info'] = [
                     'tabel' => 'rincian_peserta_event_frekuensis, sasaran_peserta_event_frekuensis, output_kunci_frekuensi_kegiatans, activity_log',
                     'kolom' => 'kehadiran, realisasi_peserta vs jumlah_peserta, output_kunci_frekuensi_kegiatans.attachment, activity_log.properties',
-                    'rumus' => '1. Kehadiran: (Peserta Hadir / Target Peserta) × 100%. 2. Output Tanpa Dokumen: Output pada event ber-LPJ tanpa lampiran PDF (attachment kosong). 3. Output Dihapus: Output kunci yang dihapus tercatat di log audit sistem.',
+                    'rumus' => '1. Kehadiran: (Peserta Hadir / Target Peserta) × 100%. 2. Output Tersubmit Tanpa Dokumen Luaran: Output pada event ber-LPJ yang belum mengunggah berkas PDF lampiran luaran (upload file attachment kosong). 3. Output Dihapus: Output kunci yang dihapus tercatat di log audit sistem.',
                 ];
 
                 $allFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
@@ -819,18 +819,18 @@ class EvaluasiKuartalHelper
                         $cntUnattached++;
                         $statusLabel = 'Tanpa Dokumen Luaran ⚠️';
                         $statusColor = 'danger';
-                        $auditReason = "Event ini telah diserahkan LPJ-nya, namun item output ini belum dilengkapi bukti file dokumen luaran pada lampiran LPJ.";
-                        $realisasiInfo = 'Belum Unggah Dokumen PDF ⚠️';
+                        $auditReason = "Event ini telah diserahkan LPJ-nya, namun item output ini belum dilengkapi berkas luaran (belum upload file attachment).";
+                        $realisasiInfo = 'Belum Upload Attachment ⚠️';
                     } else {
                         $statusLabel = 'Dokumen Terlampir';
                         $statusColor = 'success';
                         $auditReason = "Dokumen luaran output telah diunggah dan terlampir pada dokumen LPJ pelaksanaan.";
-                        $realisasiInfo = 'Dokumen PDF Terlampir';
+                        $realisasiInfo = 'File Attachment Terunggah';
                     }
 
                     $items[] = [
                         'type' => $isUnattached ? 'tanpa_dokumen' : 'berdokumen',
-                        'kategori_audit' => 'Dokumen Luaran LPJ',
+                        'kategori_audit' => 'Dokumen Luaran Output',
                         'nama_item' => $lo->output_kunci ?? $lo->target ?? 'Output Kunci',
                         'target_info' => $lo->target ? "Target: {$lo->target}" : '-',
                         'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
@@ -878,7 +878,7 @@ class EvaluasiKuartalHelper
 
                 $result['filter_tabs'] = [
                     'all' => 'Semua Data (' . count($items) . ')',
-                    'tanpa_dokumen' => "⚠️ LPJ Tanpa Dokumen ({$cntUnattached})",
+                    'tanpa_dokumen' => "⚠️ Output Tanpa Dokumen Luaran ({$cntUnattached})",
                     'kehadiran' => "👥 Kehadiran Peserta ({$cntKehadiran})",
                     'dihapus' => "🗑️ Output Dihapus ({$cntDeleted})",
                 ];
@@ -886,7 +886,7 @@ class EvaluasiKuartalHelper
                 $result['stats'] = [
                     'Total Data Audit' => count($items),
                     'Rerata Kehadiran' => $rerataKehadiran . '%',
-                    'Tanpa Dokumen LPJ ⚠️' => $cntUnattached,
+                    'Output Tanpa Dokumen ⚠️' => $cntUnattached,
                     'Output Dihapus ⚠️' => $cntDeleted,
                 ];
                 $result['items'] = $items;
@@ -1378,7 +1378,7 @@ class EvaluasiKuartalHelper
 
         $sheetRekap->mergeCells('L4:N4'); $sheetRekap->setCellValue('L4', '3. Capaian Berbasis Output');
         $sheetRekap->setCellValue('L5', '% Kehadiran');
-        $sheetRekap->setCellValue('M5', 'Tanpa Dokumen');
+        $sheetRekap->setCellValue('M5', 'Tanpa Dokumen Luaran');
         $sheetRekap->setCellValue('N5', 'Output Dihapus');
 
         $sheetRekap->mergeCells('O4:R4'); $sheetRekap->setCellValue('O4', '4. Disiplin Linimasa Task');
