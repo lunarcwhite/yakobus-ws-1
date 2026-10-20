@@ -2,7 +2,7 @@
 
 > Dokumentasi **produksi** `status_approval` pada `ProgramKerja` — state machine, service pembaruan status, penulisan stamp, jalur reject/revisi, fast-track, resubmit, dan gating role.
 >
-> Pasangan: [`event_transition.md`](event_transition.md) mendokumentasikan **konsumsi** `status_approval` (mapping skor Desain `DIAJUKAN=4 / DIAPPROVE_KEPALA_UNIT=6 / DIAJUKAN_KE_PLH=8 / DIAPPROVE_PLH=10` dan gate `DIAPPROVE_PLH` untuk transisi Desain→Perencanaan). Dokumen ini tidak mengulang isi tersebut; hanya referensi silang.
+> Pasangan: [`event_transition.md`](../event_transition.md) mendokumentasikan **konsumsi** `status_approval` (mapping skor Desain `DIAJUKAN=4 / DIAPPROVE_KEPALA_UNIT=6 / DIAJUKAN_KE_PLH=8 / DIAPPROVE_PLH=10` dan gate `DIAPPROVE_PLH` untuk transisi Desain→Perencanaan). Dokumen ini tidak mengulang isi tersebut; hanya referensi silang.
 
 ## 1. Konteks
 

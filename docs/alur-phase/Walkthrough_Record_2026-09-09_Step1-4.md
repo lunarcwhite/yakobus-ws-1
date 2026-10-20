@@ -1,5 +1,7 @@
 # Walkthrough Record — Program sampai Kalender WS1
 
+> ⚠️ **DRAFT PARSIAL (Step 1–4).** Versi lengkap: [`Walkthrough_Record_2026-09-09.md`](Walkthrough_Record_2026-09-09.md). Baris 5–7 pada tabel masih kosong.
+
 **WP:** W1-WP-02 / A02.2–A02.4
 
 **Tanggal mulai:** 9 September 2026
@@ -15,7 +17,7 @@
 | Sistem utama | WS1 (`ws1-yakobus.theprime.id`) |
 | Program contoh | MPLS (ID: 381) — Unit SD |
 | Approver yang terlibat | Kepala Unit SD (YP. Wahyu Gunawan) & PLH (Chen Juliana) |
-| Calendar owner/admin | Consumer REST API Penjadwalan (`PenjadwalanProjectApiController`) | https://penjadwalan-yakobus.theprime.id/
+| Calendar owner/admin | Consumer REST API Penjadwalan (`PenjadwalanProjectApiController`) |
 
 ## Catatan langkah aktual
 

@@ -17,7 +17,7 @@ Pada ekosistem sekolah Yakobus, seorang staf/guru dapat memiliki lebih dari satu
 3. **Audit Trail Penuh (Full Accountability)**:
    Setiap peralihan fokus peran, aktivasi simulasi, mulai impersonasi, dan akhir impersonasi dicatat ke dalam `activity_log` (`log_name = 'auth'`).
 4. **Isolasi Multi-Tenant / Anti-IDOR**:
-   Simulasi unit (`simulated_org_id`) langsung terintegrasi dengan filter query [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php) dan Model [`User`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php).
+   Simulasi unit (`simulated_org_id`) langsung terintegrasi dengan filter query [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php) serta widget/helper terkait. Integrasi di level [`User::organizationId()/organizationIds()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php) masih roadmap (lihat Pilar 1).
 
 ---
 
@@ -123,9 +123,16 @@ graph TD
     P5[Pilar 5: One-Click Unified Reset] --> Core
 ```
 
+> **Status Implementasi (verifikasi 2026-10-20):**
+> - ✅ **Pilar 2 — SELESAI**: metadata `impersonated_by` otomatis dicatat oleh `BaseActivityTransformer` saat sesi impersonasi aktif.
+> - ⚠️ **Pilar 3 — SEBAGIAN**: anti-nested impersonation dan blokir target `SUPER_ADMIN` sudah aktif di `RoleSwitcherDropdown::impersonateUser()`; `session()->regenerate()` dan *action lock* belum diterapkan.
+> - ❌ **Pilar 1 — BELUM**: `User::organizationId()`/`organizationIds()` belum membaca `session('simulated_org_id')`.
+> - ❌ **Pilar 4 — BELUM**: belum ada sticky warning bar khusus simulasi/impersonasi (render hook `BODY_START` yang ada hanya banner monitoring/KU/keuangan).
+> - ❌ **Pilar 5 — BELUM**: belum ada aksi reset terpadu; yang tersedia baru `resetSimulation()` untuk konteks simulasi peran.
+
 ### Pilar 1: Sinkronisasi Unit Organisasi pada Level Model [`User`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php)
 - **Tujuan**: Memastikan method `$user->organizationId()` dan `$user->organizationIds()` membaca `session('simulated_org_id')`.
-- **Manfaat**: Seluruh controller cetak PDF ([`CetakDokumenController`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/CetakDokumenController.php)), Form Filament, dan Policy otomatis tersinkronisasi dengan unit simulasi tanpa perlu modifikasi query manual.
+- **Manfaat**: Seluruh controller cetak PDF ([`CetakDokumenController`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/Cetak/CetakDokumenController.php)), Form Filament, dan Policy otomatis tersinkronisasi dengan unit simulasi tanpa perlu modifikasi query manual.
 
 ### Pilar 2: Jejak Audit Preservasi Causer (`impersonated_by`)
 - **Tujuan**: Menyisipkan metadata `impersonated_by` ke dalam properti `activity_log` saat Super Admin melakukan mutasi data atas nama akun yang di-impersonate.

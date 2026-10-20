@@ -2,7 +2,7 @@
 
 > **Dibuat:** 2026-07-17
 > **Terakhir diperbarui:** 2026-07-30 (Sembunyikan fase Pelaksanaan/Execution dari Dashboard Anggaran)
-> **Cakupan:** [BudgetPhaseCalculator.php](../app/Utils/Budget/BudgetPhaseCalculator.php), [BudgetStat.php](../app/Utils/Budget/BudgetStat.php), [EventBudgetDetailsHelper.php](../app/Utils/Event/EventBudgetDetailsHelper.php), dan widget di [DashboardAnggaran.php](../app/Filament/Pages/Anggaran/DashboardAnggaran.php)
+> **Cakupan:** [BudgetPhaseCalculator.php](../../app/Utils/Budget/BudgetPhaseCalculator.php), [BudgetStat.php](../../app/Utils/Budget/BudgetStat.php), [EventBudgetDetailsHelper.php](../../app/Utils/Event/EventBudgetDetailsHelper.php), dan widget di [DashboardAnggaran.php](../../app/Filament/Pages/Anggaran/DashboardAnggaran.php)
 
 ---
 
@@ -51,7 +51,7 @@ ProgramKerja (Project)
 
 ## 2. BudgetPhaseCalculator — API Reference
 
-**File:** [app/Utils/Budget/BudgetPhaseCalculator.php](../app/Utils/Budget/BudgetPhaseCalculator.php)
+**File:** [app/Utils/Budget/BudgetPhaseCalculator.php](../../app/Utils/Budget/BudgetPhaseCalculator.php)
 
 ### 2.1 Aturan Umum BOS Filter
 
@@ -139,7 +139,7 @@ Menerjemahkan string filter dashboard menjadi boolean:
 
 ### 2.9 EventBudgetDetailsHelper — Modal Detail Action Reference
 
-**File:** [app/Utils/Event/EventBudgetDetailsHelper.php](../app/Utils/Event/EventBudgetDetailsHelper.php)
+**File:** [app/Utils/Event/EventBudgetDetailsHelper.php](../../app/Utils/Event/EventBudgetDetailsHelper.php)
 
 Menyediakan modal aksi Filament untuk melihat rincian item anggaran di setiap fase pada widget/tabel:
 
@@ -155,7 +155,7 @@ Menyediakan modal aksi Filament untuk melihat rincian item anggaran di setiap fa
 
 ## 3. BudgetStat — API Reference
 
-**File:** [app/Utils/Budget/BudgetStat.php](../app/Utils/Budget/BudgetStat.php)
+**File:** [app/Utils/Budget/BudgetStat.php](../../app/Utils/Budget/BudgetStat.php)
 
 **Budget Formula:** `q1_kuantitas * q2_frekuensi * q3_volume * harga_satuan`
 
@@ -233,7 +233,7 @@ Query untuk `UpdateAnggaranProgramKerja` yang "orphaned" (FK `id_anggaran_progra
 
 #### 5.1 ✅ FIXED — TopProjectsChart — BOS Filter `excludeBos` Menghilangkan NULL `id_sumber_dana`
 
-**File:** [TopProjectsChart.php:62-65](../app/Filament/Widgets/Anggaran/TopProjectsChart.php#L62-L65)
+**File:** [TopProjectsChart.php:62-65](../../app/Filament/Widgets/Anggaran/TopProjectsChart.php#L62-L65)
 
 **Masalah (sebelum fix):** Menggunakan `whereNotIn` **tanpa** `orWhereNull('id_sumber_dana')`. Di SQL, `NULL NOT IN (...)` mengevaluasi ke `NULL`/false, sehingga semua baris dengan `id_sumber_dana IS NULL` akan **hilang** dari hasil.
 
@@ -253,7 +253,7 @@ $query->where(function ($w) {
 
 #### 5.2 ✅ FIXED — AnggaranPerBulanChart & AnggaranPerKategoriChart — `strict_planning` Tidak Konsisten Antara Heading dan Chart
 
-**File:** [AnggaranPerBulanChart.php](../app/Filament/Widgets/Anggaran/AnggaranPerBulanChart.php), [AnggaranPerKategoriChart.php](../app/Filament/Widgets/Anggaran/AnggaranPerKategoriChart.php)
+**File:** [AnggaranPerBulanChart.php](../../app/Filament/Widgets/Anggaran/AnggaranPerBulanChart.php), [AnggaranPerKategoriChart.php](../../app/Filament/Widgets/Anggaran/AnggaranPerKategoriChart.php)
 
 **Masalah (sebelum fix):** `getHeading()` meneruskan `strict_planning` ke BudgetStat, tapi `getOptions()` tidak.
 
@@ -263,7 +263,7 @@ $query->where(function ($w) {
 
 #### 5.3 ✅ FIXED — MonitoringBudget & BudgetHealthAlerts — `withSum` Pencairan Tidak Konsisten dengan `getPersiapanBudgetSubquery()`
 
-**File:** [MonitoringBudget.php](../app/Filament/Widgets/Anggaran/MonitoringBudget.php), [BudgetHealthAlerts.php](../app/Filament/Widgets/Anggaran/BudgetHealthAlerts.php)
+**File:** [MonitoringBudget.php](../../app/Filament/Widgets/Anggaran/MonitoringBudget.php), [BudgetHealthAlerts.php](../../app/Filament/Widgets/Anggaran/BudgetHealthAlerts.php)
 
 **Masalah (sebelum fix):** Kedua widget menggunakan `withSum` pada relasi `pengajuanPencairanAnggaran` dengan filter BOS inline (kolom `total_pencairan`), berbeda dengan `getPersiapanBudgetSubquery()` (kolom `jumlah_pengajuan`).
 
@@ -288,7 +288,7 @@ $query->where(function ($w) {
 
 #### 5.5 ✅ FIXED — BudgetStatsOverview — Variable Naming Confusion
 
-**File:** [BudgetStatsOverview.php](../app/Filament/Widgets/Anggaran/BudgetStatsOverview.php)
+**File:** [BudgetStatsOverview.php](../../app/Filament/Widgets/Anggaran/BudgetStatsOverview.php)
 
 **Masalah (sebelum fix):**
 1. Variable `$totalRealisasi` menampung `persiapan` — menyesatkan
@@ -302,7 +302,7 @@ $query->where(function ($w) {
 
 #### 5.6 ✅ FIXED — BudgetStat::getBudgetStats() — Implicit Session Coupling
 
-**File:** [BudgetStat.php:21-24](../app/Utils/Budget/BudgetStat.php#L21-L24)
+**File:** [BudgetStat.php:21-24](../../app/Utils/Budget/BudgetStat.php#L21-L24)
 
 **Masalah (sebelum fix):** `getBudgetStats()` dan `getDeletedBackupLines()` menggunakan session fallback:
 ```php
@@ -332,7 +332,7 @@ Memuat semua baris `AnggaranProgramKerja` dengan eager loading 6+ relasi, lalu m
 
 #### 5.8 ℹ️ NOT A BUG — SumberDanaDonutChart — Pendekatan BOS Filter Berbeda (Tapi Benar)
 
-**File:** [SumberDanaDonutChart.php:57-64](../app/Filament/Widgets/Anggaran/SumberDanaDonutChart.php#L57-L64)
+**File:** [SumberDanaDonutChart.php:57-64](../../app/Filament/Widgets/Anggaran/SumberDanaDonutChart.php#L57-L64)
 
 Pendekatan join langsung ke `sumber_danas` dengan filter pada `sumber_danas.slug` secara semantik setara dengan BudgetPhaseCalculator. `orWhereNull` sudah disertakan. **Bukan bug**, hanya inkonsistensi pola.
 
@@ -393,15 +393,15 @@ Seluruh perbaikan Prioritas 1–5 telah diselesaikan.
 > **Diperbarui:** 2026-08-14
 
 ### 8.1 Karakteristik Honor Ekskur
-- Honor Ekstrakurikuler ditarik dari kehadiran riil WS-2 dan dilekatkan langsung ke **`ProgramKerja`** melalui relasi [`Ekstrakurikuler`](../app/Models/Ekstrakurikuler.php) dan [`ProkerIsEkskur`](../app/Models/ProkerIsEkskur.php) (tidak menempel pada `TanggalPelaksanaanKegiatan` individual).
+- Honor Ekstrakurikuler ditarik dari kehadiran riil WS-2 dan dilekatkan langsung ke **`ProgramKerja`** melalui relasi [`Ekstrakurikuler`](../../app/Models/Ekstrakurikuler.php) dan [`ProkerIsEkskur`](../../app/Models/ProkerIsEkskur.php) (tidak menempel pada `TanggalPelaksanaanKegiatan` individual).
 - Karena berbasis kehadiran aktual yang disetujui Finance, Honor Ekskur dialokasikan ke **Fase Persiapan** (dana cair) dan **Fase Pelaporan** (realisasi riil) secara simultan.
 
 ### 8.2 Guard SisaBudgetHelper untuk Ekskur
-**File:** [`app/Utils/Budget/SisaBudgetHelper.php`](../app/Utils/Budget/SisaBudgetHelper.php)
+**File:** [`app/Utils/Budget/SisaBudgetHelper.php`](../../app/Utils/Budget/SisaBudgetHelper.php)
 
 1. **`resolveProkerIdForEkskur($ekskur, ?int $idOrganization)`**:
    - Memetakan ID Program Kerja melalui `Ekstrakurikuler->id_program_kerja`.
-   - *Fallback:* Jika kosong, mencocokkan `id_organization` ke model [`ProkerIsEkskur`](../app/Models/ProkerIsEkskur.php).
+   - *Fallback:* Jika kosong, mencocokkan `id_organization` ke model [`ProkerIsEkskur`](../../app/Models/ProkerIsEkskur.php).
 2. **`totalBudgetProker($proker)`**:
    - Menghitung total plafon pos *Honorarium Kegiatan* pada level `ProgramKerja`.
 3. **`getSisaBudgetHonorEkskur($prokerId, $currentHonorId)`**:
@@ -410,7 +410,7 @@ Seluruh perbaikan Prioritas 1–5 telah diselesaikan.
    - Memvalidasi kelayakan penarikan/pengajuan nominal honor terhadap sisa plafon proker.
 
 ### 8.3 Pemetaan Budget Phase di BudgetStat
-**File:** [`app/Utils/Budget/BudgetStat.php`](../app/Utils/Budget/BudgetStat.php)
+**File:** [`app/Utils/Budget/BudgetStat.php`](../../app/Utils/Budget/BudgetStat.php)
 
 - Method **`getHonorEkskurBudgetPhases($filters)`**:
   - Mengambil seluruh `HonorEkskur` berstatus `DIAPPROVE_FINANCE` sesuai filter aktif.
@@ -425,7 +425,7 @@ Seluruh perbaikan Prioritas 1–5 telah diselesaikan.
     - Mekanisme ini murni diterapkan pada level **kalkulasi / reporting** `BudgetStat` tanpa mengubah alur fisik database atau workflow approval.
 
 ### 8.4 Integrasi LpjBudgetHelper
-**File:** [`app/Utils/Budget/LpjBudgetHelper.php`](../app/Utils/Budget/LpjBudgetHelper.php)
+**File:** [`app/Utils/Budget/LpjBudgetHelper.php`](../../app/Utils/Budget/LpjBudgetHelper.php)
 
 - **`calculateTotalHonor($owner)`**: Menghitung total honor internal (*Non-Ekskur*) approved untuk event/frekuensi.
 - **`calculateTotalHonorEkskur($proker)`**: Menghitung total honor eksternal (*Ekskur*) approved untuk `ProgramKerja`.
@@ -437,8 +437,8 @@ Seluruh perbaikan Prioritas 1–5 telah diselesaikan.
 ## 9. Penyisipan Pos Anggaran Pasca-Approval Finance (Super Admin Bypass)
 
 > **Diperbarui:** 2026-09-16  
-> **Helper:** [`app/Utils/Budget/SuperAdminBudgetInsertionHelper.php`](../app/Utils/Budget/SuperAdminBudgetInsertionHelper.php)  
-> **Resource Table:** [`app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/AnggaranProgramKerjaRelationManager.php`](../app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/AnggaranProgramKerjaRelationManager.php)
+> **Helper:** [`app/Utils/Budget/SuperAdminBudgetInsertionHelper.php`](../../app/Utils/Budget/SuperAdminBudgetInsertionHelper.php)  
+> **Resource Table:** [`app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/AnggaranProgramKerjaRelationManager.php`](../../app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/AnggaranProgramKerjaRelationManager.php)
 
 ### 9.1 Latar Belakang & Masalah
 Ketika proposal kegiatan telah disetujui sampai Finance (`StatusApprovalProposal::DIAPPROVE_FINANCE`), tabel anggaran terkunci (*read-only*) bagi PIC, Kepala Unit, dan Keuangan. Namun, pada operasional riil sering kali ditemukan kebutuhan mendesak untuk menyisipkan pos anggaran tertentu (misalnya: pos *"Honor Pembina"* untuk ekstrakurikuler/bina prestasi) agar dapat dipilih pada form Laporan Honor (`HonorNonEkskurRelationManager`).

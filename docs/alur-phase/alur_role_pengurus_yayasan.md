@@ -31,7 +31,7 @@ Berdasarkan database migrasi dan seeder aplikasi:
 | :--- | :--- | :--- |
 | **Email Akun** | `pengurus_yayasan@mail.com` | Kredensial akun resmi pengurus yayasan |
 | **Nama Pengguna** | `Pengurus Yayasan` | Label nama akun di topbar dan profil |
-| **Password Default** | `password` / `12345678` | Terenkripsi bcrypt |
+| **Password Default** | *(tidak didokumentasikan — dikelola IT; wajib diganti saat onboarding)* | Terenkripsi bcrypt |
 | **Unit Organisasi Terikat** | `YAYASAN` (ID: 17) | Terdaftar pada pivot `user_organization` |
 | **Role Code (Spatie)** | `PENGURUS_YAYASAN` | Terdaftar pada tabel `roles` dan `model_has_roles` |
 | **Display Label** | `Pengurus Yayasan` | Terdaftar di [`User::roleLabels()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php) |

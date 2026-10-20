@@ -74,29 +74,29 @@ Content-Type: application/json
 
 Silakan merujuk ke dokumen spesifik untuk rincian parameter, endpoint, contoh request, dan skema JSON response:
 
-0. 📜 **[Spesifikasi OpenAPI 3.0 (YAML)](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/openapi_ws1.yml)**
+0. 📜 **[Spesifikasi OpenAPI 3.0 (YAML)](../collections/openapi_ws1.yml)**
    - Format standar OpenAPI / Swagger 3.0.3 YAML yang dapat langsung diimpor ke **Postman**, **Bruno**, **Swagger UI**, **Insomnia**, atau **ApiDog**.
 
-1. 🔄 **[Dokumentasi Webhook Sync Data (WS-2 & WS-4)](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/webhook_sync_api.md)**
+1. 🔄 **[Dokumentasi Webhook Sync Data (WS-2 & WS-4)](webhook_sync_api.md)**
    - Trigger sinkronisasi otomatis dari WS-4 (Pegawai, Cabang, Wali Kelas, MPP, Ekskul WS4).
    - Trigger sinkronisasi otomatis dari WS-2 (Master Ekskul, Master Binpres Akademik/Non-Akademik, Laporan Kehadiran/Honor).
 
-2. 💰 **[Dokumentasi API Honor, Transport & Rate Pelatih (WS-2)](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/honor_ekskur_binpres_api.md)**
+2. 💰 **[Dokumentasi API Honor, Transport & Rate Pelatih (WS-2)](honor_ekskur_binpres_api.md)**
    - API pengambilan honor pelatih per pertemuan terverifikasi Finance.
    - API rekapitulasi gaji bulanan pelatih.
    - API master fee dan tarif biaya transport harian pelatih.
 
-3. 📊 **[Dokumentasi API Project, Master Data & Anggaran Program Kerja](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/project_anggaran_api.md)**
+3. 📊 **[Dokumentasi API Project, Master Data & Anggaran Program Kerja](project_anggaran_api.md)**
    - Endpoint Tahun Pelajaran, Unit Organisasi, Status Approvals.
    - API detail project, jadwal pelaksanaan, fase, RACI, PIC, dan anggaran program kerja.
 
-4. 🔐 **[Dokumentasi API Integrasi Single Sign-On (SSO)](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/sso_integration_api.md)**
+4. 🔐 **[Dokumentasi API Integrasi Single Sign-On (SSO)](sso_integration_api.md)**
    - Manifest metadata aplikasi WS-1.
    - Launch & Account Introspection.
    - Webhook Callback Linking/Unlinking akun SSO.
    - Endpoint Notifikasi Approval & Tugas SSO.
 
-5. 📦 **[Koleksi API & Tooling (`docs/api/collections/`)](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/api/collections/README.md)**
+5. 📦 **[Koleksi API & Tooling (`docs/api/collections/`)](../collections/README.md)**
    - `README.md`: Panduan lengkap import, konfigurasi environment, dan filter status warna.
    - `openapi_ws1.yml`: Spesifikasi resmi OpenAPI 3.0 WS-1 (dipakai juga oleh Scalar UI).
    - `public_api_collection.json`: Postman Collection API Publik, Kalender & Status Warna.

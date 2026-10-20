@@ -1,5 +1,7 @@
 # Walkthrough Record — Program sampai Kalender WS1
 
+> **Draf terkait:** [`Walkthrough_Record_2026-09-09_Step1-4.md`](Walkthrough_Record_2026-09-09_Step1-4.md) (parsial, Step 1–4) dan [`ori_Walkthrough_Record_2026-09-09.md`](ori_Walkthrough_Record_2026-09-09.md) (template asli).
+
 **WP:** W1-WP-02 / A02.2–A02.4
 
 **Tanggal mulai:** 9 September 2026

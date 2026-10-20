@@ -129,7 +129,7 @@ Untuk menjamin kelancaran operasional kasir dan ketersediaan likuiditas bank yay
 ### Ketentuan Hari Kerja
 * **Hari Kerja Aktif**: Senin sampai Jumat.
 * **Hari Non-Kerja**: Sabtu dan Minggu diabaikan dari perhitungan.
-* **Hari Libur Nasional**: Dihitung dan diabaikan secara dinamis melalui data master [`HariLiburHelper`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/HariLiburHelper.php).
+* **Hari Libur Nasional**: Dihitung dan diabaikan secara dinamis melalui data master [`ApprovalDeadlineHelper::getHolidayDates()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Event/ApprovalDeadlineHelper.php) yang membaca model `PenjadwalanHariLibur`.
 
 ### Matriks Batas Waktu (Lead Time)
 $$\text{Hari Kerja Tersedia} = \text{HitungHariKerja}(\text{Hari Ini}, \text{Tanggal Dibutuhkan})$$

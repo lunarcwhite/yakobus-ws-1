@@ -179,7 +179,7 @@ stateDiagram-v2
 
 #### C.1.b. Tab & Kriteria Query
 
-Halaman menggunakan **tab** (Livewire), diganti via `activeTab`. Pergantian tab memicu `updatedActiveTab()` → `resetTable()`.
+Halaman menggunakan **tab** (Livewire) yang diganti via `selectTab()`/`activeTab`. `updatedActiveTab()` **tidak** memanggil `resetTable()`: ia menyimpan filter aktif (`tableFilters`), me-*reboot* tabel, memulihkan filter, membersihkan seleksi, mereset halaman, lalu `flushCachedTableRecords()` — sesuai kebijakan *Anti-Filter Reset* (AGENTS.md §12). Implementasi: `app/Filament/Pages/Honor/ApprovalHonorKeuangan.php` baris 130–146.
 
 | Tab | Icon | Warna Badge | Query (`status_approval`) |
 |---|---|---|---|
@@ -318,7 +318,7 @@ Seluruh modul honor yang bersumber dari WS-2 (*Ekskur*, *Bina Prestasi Akademik*
   - **Total**: `SUM(total_amount)` = $In + Out$.
 - **Pengurutan Kalender Akademik (Juli s/d Juni)**: Pengelompokan bulan dan sorting kolom bulan diurutkan secara tahun ajaran menggunakan ekspresi SQL:
   $$\text{CASE WHEN } (bulan + 0) \ge 7 \text{ THEN } (bulan + 0) - 6 \text{ ELSE } (bulan + 0) + 6 \text{ END ASC}$$
-- **Filter Tahun Pelajaran Aktif**: Dilengkapi filter `tahun_pelajaran_id` dengan nilai *default* dari [`TahunPelajaran::getActive()`](../../app/Models/TahunPelajaran.php). Subquery menyaring:
+- **Filter Tahun Pelajaran Aktif**: Dilengkapi filter `tahun_pelajaran_id` dengan nilai *default* dari [`TahunPelajaran::getActive()`](../../../app/Models/TahunPelajaran.php). Subquery menyaring:
   - Bulan 7–12 (Juli–Desember) $\rightarrow$ `startYear` (tahun awal, misal 2026).
   - Bulan 1–6 (Januari–Juni) $\rightarrow$ `endYear` (tahun akhir, misal 2027).
 - **Unpaginated Mode (`->paginated(false)`)**: Tabel dikonfigurasi tanpa paginasi datar agar seluruh baris agregasi unit dalam setiap bulan tampil utuh tanpa terpotong atau terbelah antar-halaman.
@@ -351,7 +351,7 @@ Seluruh modul honor yang bersumber dari WS-2 (*Ekskur*, *Bina Prestasi Akademik*
 - **Format Rekap**:
   1. **Per Individu**: Dikelompokkan per Nama Pegawai (UPPERCASE) + Bulan, menampilkan gabungan unit, kolom **IN / OUT**, rincian total honor, total transport, dan grand total.
   2. **Per Kegiatan**: Dikelompokkan per Event + Unit + Tanggal, menampilkan kolom **IN / OUT**, daftar penerima alfabetis, total fee, transport, dan grand total.
-- **Default Filter Bulan Berdasarkan Cut-Off**: Parameter filter bulan secara default langsung mengarah ke bulan aktif berjalan sesuai perhitungan tanggal cutoff ([`Bulan::getTargetMonthForDate(now())`](../../app/Enums/Bulan.php)).
+- **Default Filter Bulan Berdasarkan Cut-Off**: Parameter filter bulan secara default langsung mengarah ke bulan aktif berjalan sesuai perhitungan tanggal cutoff ([`Bulan::getTargetMonthForDate(now())`](../../../app/Enums/Bulan.php)).
 - **Filter Status Approval (Pra-Approval Preview)**:
   - `all_active` (*Default*): Menampilkan data *Pending Keuangan* (`DIAPPROVE_KEPALA_UNIT`) dan *Approved Keuangan* (`DIAPPROVE_FINANCE`).
   - `approved_finance`: Hanya menampilkan data yang sudah disetujui Keuangan.
@@ -381,7 +381,7 @@ Karena `HonorEkskur` tidak berelasi ke `TanggalPelaksanaanKegiatan` (Event), alu
 - **Pencairan Umum Guard**: Pada `PengajuanPencairanAnggaranRelationManager`, opsi item budget dan nominal pengajuan divalidasi silang terhadap sisa budget honor yang berjalan.
 
 ### 5.4 Alokasi Transport Bentrok Tanggal Antar-Unit di BudgetStat (Adik Unit)
-Pada perhitungan agregat anggaran dan dashboard statistik di [`BudgetStat.php`](../../app/Utils/Budget/BudgetStat.php):
+Pada perhitungan agregat anggaran dan dashboard statistik di [`BudgetStat.php`](../../../app/Utils/Budget/BudgetStat.php):
 - Apabila seorang pelatih memiliki kehadiran di **beberapa unit berbeda pada tanggal yang sama**, biaya transport (1x per hari) dialokasikan ke budget **unit adik** (unit tingkat lebih rendah) dengan urutan hierarki:
   $$\text{TK / Daycare (Rank 1)} \prec \text{SD (Rank 2)} \prec \text{SMP (Rank 3)} \prec \text{SMA (Rank 4)}$$
 - *Contoh:* Jika pelatih mengajar di TK dan SD pada tanggal yang sama, budget transport otomatis dibebankan ke pos anggaran **TK**, sedangkan **SD** hanya dibebankan biaya fee pertemuan.
