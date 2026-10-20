@@ -5,15 +5,21 @@
     <meta charset="utf-8">
     <title>Rekap PROJECT Santo Yakobus</title>
     <style>
-        /* Modern Reset */
+        /* Modern Reset
+           Catatan: jangan reset margin/padding pada `html`, karena Dompdf memakai
+           elemen root untuk mewarisi margin @page. Reset hanya pada body & turunannya. */
         * {
             box-sizing: border-box;
+        }
+
+        body,
+        body * {
             margin: 0;
             padding: 0;
         }
 
         @page {
-            margin: 15px 20px;
+            margin: 15mm 12mm;
         }
 
         body {
