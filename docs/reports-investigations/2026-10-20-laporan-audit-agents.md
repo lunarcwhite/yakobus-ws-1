@@ -3,7 +3,7 @@
 ## Metadata
 - Tanggal: 2026-10-20.
 - Pemicu: permintaan pengguna memeriksa kejanggalan AGENTS.md.
-- Status: temuan pertama diperbaiki pada contoh otorisasi di bagian 11.A; temuan lain belum diubah.
+- Status: temuan pertama dan kedua diperbaiki (otorisasi bagian 11.A, default finansial bagian 11.C dan 13.A); temuan lain belum diubah.
 - Cakupan: AGENTS.md, 886 baris. Tidak mengaudit seluruh implementasi aplikasi.
 
 ## Ringkasan
@@ -37,3 +37,6 @@ Pembacaan statis terhadap pedoman dan alur cabang contoh kode. Tidak menjalankan
 
 ## Tindak Lanjut Pertama
 Contoh bagian 11.A telah diperbaiki: pengguna dan owner wajib tersedia, bypass Super Admin dievaluasi setelah guard tersebut, dan kepemilikan membutuhkan kedua ID non-null dengan perbandingan ketat. Verifikasi ekspresi PHP: 5 skenario lulus (kedua ID null, salah satu null, ID berbeda, ID sama). git diff --check lulus. Tidak ada perubahan app/; suite aplikasi tidak dijalankan. Referensi nomor baris pada tabel temuan adalah snapshot sebelum perubahan.
+
+## Tindak Lanjut Kedua
+Bagian 11.C kini mewajibkan validasi operand wajib sebelum kalkulasi, menghapus contoh default faktor 1/harga 0, dan membedakan SUM himpunan kosong dari AVG/value yang tidak tersedia. Default domain terdokumentasi serta placeholder tampilan opsional dibedakan dari fallback baru; Bagian 13.A merujuk batasan yang sama. Contoh PHP diekstrak langsung dari Markdown dan dieksekusi: 8 skenario lulus (operand lengkap, nol numerik/string, null, kosong, teks, boolean, dan model null). git diff --check lulus. Tidak ada perubahan aplikasi atau aturan nominal bisnis; suite aplikasi tidak dijalankan.

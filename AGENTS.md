@@ -559,23 +559,29 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
    - **WAJIB** menginisialisasi seluruh parameter view opsional di blok `@php` paling atas menggunakan null coalescing (`$var ?? null`) atau `isset()` sebelum digunakan di logika percabangan.
 
 ### C. Operasi Matematika, Keuangan & Agregasi Query
-1. **Null Coalescing Defaulting**:
-   - Hindari kalkulasi langsung pada properti model yang dapat bernilai `null` dari database.
-   - **DILARANG**:
+1. **Validasi Operand Sebelum Kalkulasi**:
+   - Data wajib yang `null`, kosong, atau bukan angka harus menghentikan kalkulasi dengan error eksplisit. **DILARANG** mengganti faktor yang hilang dengan `1` atau harga yang hilang dengan `0` untuk membuat kalkulasi tetap berjalan.
+   - Nilai `0` yang diisi secara sah berbeda dari data yang hilang. Validitas nol, nilai negatif, rentang, dan presisi mengikuti aturan bisnis masing-masing kolom; jangan memakai `empty()` untuk menentukan apakah nominal tersedia.
+   - Contoh berikut memvalidasi ketersediaan dan bentuk numerik operand; validasi rentang dan presisi tetap wajib sesuai modul:
      ```php
-     $total = $model->q1_kuantitas * $model->q2_frekuensi * $model->harga_satuan;
-     ```
-   - **WAJIB**:
-     ```php
-     $q1 = (float) ($model->q1_kuantitas ?? 1);
-     $q2 = (float) ($model->q2_frekuensi ?? 1);
-     $q3 = (float) ($model->q3_volume ?? 1);
-     $harga = (float) ($model->harga_satuan ?? 0);
-     $total = ($q1 * $q2 * $q3) * $harga;
+     foreach (['q1_kuantitas', 'q2_frekuensi', 'q3_volume', 'harga_satuan'] as $field) {
+         $value = $model?->getAttribute($field);
+
+         if ($value === null || ! is_numeric($value)) {
+             throw new \DomainException("Operand anggaran tidak lengkap atau tidak numerik: {$field}");
+         }
+     }
+
+     // Setelah validasi, gunakan mekanisme kalkulasi dan presisi resmi modul.
      ```
 2. **Agregasi Database Query**:
-   - Method agregasi Eloquent/Query Builder (`sum`, `avg`, `value`) dapat mengembalikan `null` jika baris data kosong.
-   - **WAJIB**: `(float) ($query->sum('total') ?? 0)` atau `(float) $query->sum('total')` (casting ke float/int secara otomatis mengubah `null` menjadi `0`).
+   - Jangan menyamakan `sum()`, `avg()`, dan `value()`: jumlah himpunan kosong dapat bernilai nol sesuai kontrak agregasi, sedangkan rata-rata tanpa data atau pencarian nilai yang tidak ditemukan tidak otomatis berarti nol.
+   - **DILARANG** memakai `?? 0` atau casting numerik untuk menyembunyikan nilai wajib yang hilang. `SUM` juga dapat mengabaikan operand `NULL`; hasil total saja tidak membuktikan bahwa seluruh data lengkap.
+   - Pastikan kelengkapan data wajib dan scope query sebelum agregasi. Pertahankan status tidak tersedia atau hentikan proses jika kontrak mewajibkan data ada.
+3. **Default Domain dan Nilai Tampilan Opsional**:
+   - Default yang sudah ditetapkan secara eksplisit dalam aturan bisnis dan dokumentasi modul boleh digunakan pada tahap yang ditentukan oleh kontrak tersebut. Ketentuan ini bukan izin menetapkan default baru atau memperbaiki data historis dengan tebakan.
+   - Placeholder untuk data tampilan opsional (misalnya `'-'`) tidak boleh dipakai sebagai nilai perhitungan atau disimpan sebagai pengganti data wajib.
+   - Default/fallback baru yang mengubah makna data tetap mengikuti prosedur persetujuan Bagian 13.C.
 
 ### D. Penanganan Backed Enum (`tryFrom` vs `from`)
 1. **Dilarang Menggunakan `from()` pada Input yang Berpotensi Null**:
@@ -763,6 +769,7 @@ Aplikasi ini mengelola data finansial, anggaran sekolah, dan administrasi operas
 
 ### A. Definisi & Larangan Mutlak (Zero Silent Fallback)
 1. **DILARANG KERAS** menuliskan logika fallback sepihak, default palsu (*pseudo-defaults*), atau penanganan bisu (*silent suppression*) saat suatu data, model, relasi, parameter, atau konfigurasi bernilai `null`, kosong, atau tidak valid.
+   - Bedakan fallback yang menutupi data wajib hilang dari default domain yang sudah terdokumentasi, hasil agregasi himpunan kosong yang sah, dan placeholder tampilan opsional (Bagian 11.C). Ketiganya hanya boleh mengikuti kontrak yang sudah ditetapkan; tidak boleh mengubah data hilang menjadi data finansial yang tampak valid.
 2. **Bentuk-Bentuk Fallback yang Dilarang Keras**:
    - **First Record Fallback**: Mengambil sembarang record pertama jika record target tidak ditemukan (contoh: `Organization::first()`, `TahunPelajaran::first()`, atau `$user->organizations->first()`). Jika unit/organisasi pengguna tidak ada, sistem tidak boleh menebak atau memilihkan unit secara acak.
    - **Silent Filter Bypass**: Menghilangkan filter atau menjalankan query tanpa batas jika parameter filter yang dikirim kosong atau tidak dikenali, tanpa memberitahu pengguna.
