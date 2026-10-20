@@ -133,3 +133,6 @@ Setiap penambahan atau perubahan fitur wajib mematuhi aturan di [`AGENTS.md`](..
 1. **Dokumentasi Alur**: Perubahan proses bisnis atau state machine wajib diperbarui di `docs/alur-phase/`.
 2. **Dokumentasi API**: Perubahan endpoint, request payload, atau response wajib diperbarui di `docs/api/collections/openapi_ws1.yml` dan dokumen terkait di `docs/api/`.
 3. **Dokumentasi Plan**: Rencana fitur baru wajib ditempatkan di `docs/plan/` dan disinkronkan statusnya dengan `docs/plan/keterkaitan-alur-phase-dan-plan.md`.
+
+## Pedoman Teknis Agent
+Aturan utama ada di [AGENTS.md](../AGENTS.md). Contoh dan ketentuan rinci memoization Eloquent serta preservasi filter Filament tersedia di [pedoman-agent-contoh-teknis.md](alur-phase/pedoman-agent-contoh-teknis.md); wajib dibaca untuk perubahan pada area terkait.
