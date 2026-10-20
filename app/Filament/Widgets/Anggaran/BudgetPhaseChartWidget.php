@@ -39,7 +39,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 
     protected static ?string $heading = 'Perbandingan Budget per Fase';
 
-    protected static ?string $subheading = 'Visualisasi alokasi budget pada fase Design, Perencanaan, Preparation, dan Reporting per Unit/Divisi';
+    protected static ?string $subheading = 'Visualisasi alokasi budget pada fase Design, Planning, Preparation, dan Reporting per Unit/Divisi';
 
     protected string|int|array $columnSpan = 'full';
 
@@ -258,7 +258,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             yaxis: {
                 labels: {
                     formatter: function (val) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                        return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(val);
                     }
                 }
             },
@@ -276,7 +276,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                     if (typeof pl === 'object' && pl !== null) { pl = pl.y || 0; }
 
                     var formatRupiah = function(num) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
+                        return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(num);
                     };
 
                     var isDark = document.querySelector('html').classList.contains('dark');
@@ -298,7 +298,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>
                                     <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #6366f1;'></span>
-                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Desain</span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Design</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ds)}</span>
                             </div>

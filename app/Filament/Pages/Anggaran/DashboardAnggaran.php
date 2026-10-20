@@ -101,18 +101,18 @@ class DashboardAnggaran extends Page
                                 ->live(),
                             $orgSelect->live(),
                             Toggle::make('only_approved_plh')
-                                ->label('Approved PLH')
-                                ->helperText('Aktifkan untuk hanya menghitung project yang sudah di-approve PLH.')
+                                ->label('Approved Executive Director')
+                                ->helperText('Aktifkan untuk hanya menghitung project yang sudah di-approve Executive Director.')
                                 ->default(true)
                                 ->live(),
                             Toggle::make('strict_planning')
                                 ->label('Approved Planning')
-                                ->helperText('Aktifkan untuk hanya menghitung perencanaan yang sudah di-approved.')
+                                ->helperText('Hitung Planning dari snapshot Design atau pos baru Planning pada project yang disetujui Executive Director.')
                                 ->default(false)
                                 ->live(),
                             Toggle::make('approved_preparation')
                                 ->label('Approved Preparation')
-                                ->helperText('Aktifkan untuk hanya menghitung pencairan anggaran (persiapan) yang di-approved Finance.')
+                                ->helperText('Aktifkan untuk hanya menghitung pencairan anggaran (Preparation) yang di-approved Finance.')
                                 ->default(true)
                                 ->live(),
                             Toggle::make('approved_reporting')
@@ -126,8 +126,8 @@ class DashboardAnggaran extends Page
                                 ->default(true)
                                 ->live(),
                             Toggle::make('selisih_budget')
-                                ->label('Selisih Design vs Perencanaan')
-                                ->helperText('Hanya event dengan selisih budget design & perencanaan.')
+                                ->label('Selisih Design vs Planning')
+                                ->helperText('Hanya event dengan selisih budget Design & Planning.')
                                 ->default(false)
                                 ->live(),
                         ])

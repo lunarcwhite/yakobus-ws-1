@@ -1,5 +1,7 @@
 # Audit sinkronisasi angka anggaran antar kanal
 
+> Tindak lanjut: pengguna telah meminta perbaikan dan menetapkan keyword, basis Design RKT, presisi tampilan dua desimal, serta total pengajuan sebagai basis honor. Temuan di bawah adalah kondisi saat audit awal; implementasi dan verifikasi terbaru ada di [laporan perbaikan](2026-10-20-perbaikan-sinkronisasi-angka-anggaran.md).
+
 ## 1. Metadata
 
 - Tanggal: 20 Oktober 2026 (Asia/Jakarta).

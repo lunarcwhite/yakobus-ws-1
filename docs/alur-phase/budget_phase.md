@@ -76,9 +76,11 @@ Semua method menerima parameter `$excludeBos` (default: `true`) dan `$onlyBos` (
 
 **Aturan:** Selalu dari `anggaran_program_kerja` (tabel aktif).
 - **Jika `strictPlanning=false`:** SUM semua `total_budget_line`
-- **Jika `strictPlanning=true`:** Hanya hitung jika backup exists; return `0.0` jika tidak ada backup (artinya event belum transition dari Desain ke Perencanaan)
+- **Jika `strictPlanning=true`:** Hitung anggaran aktif jika snapshot Design tersedia untuk sumber dana yang dipilih. Untuk event yang awalnya tidak beranggaran (tidak memiliki snapshot), hanya baris eksplisit `input_phase='Planning'` pada project yang disetujui Executive Director yang dihitung. Approval project saja tidak mengubah baris Design menjadi Planning. Aturan yang sama berlaku pada scorecard, chart, rincian unit, dan rekap PDF/Excel.
 
 **Digunakan oleh:** Widget monitoring yang perlu membedakan "planning yang sudah di-approve" vs "semua planning".
+
+**Kontrak rekonsiliasi (20 Oktober 2026):** total RKT memakai **Design** untuk project hasil filter tabel (SPP, non-investasi). Honor scorecard, rincian, chart dan rekap mengacu pada **total pengajuan honor**, termasuk komponen tambahan, sesuai filter persetujuan honor. Preparation mempertahankan filter approval pencairan yang independen dari filter approval honor/Reporting. Detail angka menyediakan seluruh event dan tambahan honor pembentuk total. Nominal tampil maksimal dua desimal; data tersimpan dan nilai numerik Excel tetap presisi. Lihat [laporan perbaikan](../reports-investigations/2026-10-20-perbaikan-sinkronisasi-angka-anggaran.md).
 
 ### 2.4 `getExecutionBudget($event, $excludeBos, $onlyBos)`
 

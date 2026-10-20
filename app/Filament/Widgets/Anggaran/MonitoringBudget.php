@@ -161,10 +161,10 @@ class MonitoringBudget extends TableWidget
                         $totals = $this->getProjectBudgetTotals($record->id_program_kerja);
                         $unit = $record->programKerja?->organization?->nama_organization ?? '-';
 
-                        $fmtDesain = 'Rp ' . number_format($totals['desain'], 0, ',', '.');
-                        $fmtPlanning = 'Rp ' . number_format($totals['planning'], 0, ',', '.');
-                        $fmtPersiapan = 'Rp ' . number_format($totals['persiapan'], 0, ',', '.');
-                        $fmtLpj = 'Rp ' . number_format($totals['lpj'], 0, ',', '.');
+                        $fmtDesain = \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totals['desain']);
+                        $fmtPlanning = \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totals['planning']);
+                        $fmtPersiapan = \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totals['persiapan']);
+                        $fmtLpj = \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totals['lpj']);
                         $penyerapan = number_format($totals['penyerapan'], 1, ',', '.') . '%';
 
                         $badgeColor = $totals['penyerapan'] > 100
@@ -174,13 +174,13 @@ class MonitoringBudget extends TableWidget
                         return new HtmlString("
                             <div style=\"display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-size: 0.8125rem;\">
                                 <span style=\"background: rgba(107, 114, 128, 0.15); padding: 2px 8px; border-radius: 4px; font-weight: 600;\">Unit: {$unit}</span>
-                                <span>Desain: <strong>{$fmtDesain}</strong></span>
+                                <span>Design: <strong>{$fmtDesain}</strong></span>
                                 <span>&bull;</span>
                                 <span>Planning: <strong>{$fmtPlanning}</strong></span>
                                 <span>&bull;</span>
                                 <span>Preparation: <strong>{$fmtPersiapan}</strong></span>
                                 <span>&bull;</span>
-                                <span>LPJ: <strong>{$fmtLpj}</strong></span>
+                                <span>Reporting: <strong>{$fmtLpj}</strong></span>
                                 <span>&bull;</span>
                                 <span style=\"display: inline-flex; align-items: center; gap: 4px;\">
                                     Penyerapan: <span style=\"background: {$badgeColor}20; color: {$badgeColor}; font-weight: 700; padding: 1px 7px; border-radius: 9999px; border: 1px solid {$badgeColor}40;\">{$penyerapan}</span>
@@ -230,7 +230,7 @@ class MonitoringBudget extends TableWidget
                     ->getStateUsing(fn($record) => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusLabel($record))
                     ->color(fn($record): string => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusColor($record)),
                 TextColumn::make('budget_desain')
-                    ->label('Desain Budget')
+                    ->label('Design Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable()

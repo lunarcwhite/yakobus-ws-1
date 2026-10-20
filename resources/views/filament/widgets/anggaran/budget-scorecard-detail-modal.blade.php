@@ -1,5 +1,14 @@
 <div class="bsc-modal-container">
     <style>
+        .bsc-modal-container .bsc-table-wrapper {
+            max-height: 360px;
+            overflow: auto;
+        }
+        .bsc-modal-container .bsc-table-wrapper thead th {
+            position: sticky;
+            top: 0;
+            background: var(--bsc-card-bg);
+        }
         /* Pure Vanilla CSS with CSS Custom Properties for Light & Dark Mode */
         .bsc-modal-container {
             --bsc-bg: #ffffff;
@@ -465,6 +474,33 @@
         </div>
     @endif
 
+    @if(!empty($data['sources']))
+        <div class="bsc-section">
+            <div class="bsc-section-title">Sumber Pembentuk Total</div>
+            <div class="bsc-table-wrapper">
+                <table class="bsc-table">
+                    <thead><tr><th>Event / Honor</th><th>Project</th><th>Unit / Organisasi</th><th>Kontribusi sesuai filter</th></tr></thead>
+                    <tbody>
+                        @foreach($data['sources'] as $source)
+                            <tr>
+                                <td>@if($source['url'])<a href="{{ $source['url'] }}" target="_blank" rel="noopener">{{ $source['name'] }}</a>@else{{ $source['name'] }}@endif</td>
+                                <td>{{ $source['project'] ?? '—' }}</td>
+                                <td>{{ $source['unit'] ?? '—' }}</td>
+                                <td class="bsc-mono">{{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($source['amount']) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        @if(($data['sources_rounding'] ?? 0) != 0)
+                            <tr><td colspan="3">Selisih pembulatan tampilan (data asli tetap presisi)</td><td class="bsc-mono">{{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($data['sources_rounding']) }}</td></tr>
+                        @endif
+                        <tr><th colspan="3">Total</th><th class="bsc-mono">{{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($data['sources_total']) }}</th></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    @endif
+
     <!-- Content: 1. Total Pengajuan Awal (Design) -->
     @if($key === 'design')
         @if(!empty($data['units']))
@@ -581,7 +617,7 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Alokasi Terkunci (Planning)</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Dana Dicairkan (Preparation)</th>
                                 <th>Sisa Plafon</th>
                                 <th style="width: 20%;">% Serapan Pencairan</th>
                                 <th style="width: 5rem; text-align: center;">Aksi</th>
@@ -638,7 +674,7 @@
                             <tr>
                                 <th>Kategori Anggaran</th>
                                 <th>Alokasi Terkunci (Planning)</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Dana Dicairkan (Preparation)</th>
                                 <th>Sisa Plafon</th>
                                 <th style="width: 20%;">% Porsi Terhadap Total</th>
                             </tr>
@@ -679,7 +715,7 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Alokasi Planning</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Dana Dicairkan (Preparation)</th>
                                 <th>Sisa Anggaran</th>
                                 <th style="width: 20%;">% Penyerapan</th>
                                 <th style="width: 5rem; text-align: center;">Aksi</th>
@@ -774,13 +810,13 @@
     @elseif($key === 'reporting')
         @if(!empty($data['units']))
             <div>
-                <div class="bsc-section-title">Total Realisasi Pelaporan (LPJ & Honor) per Unit / Organisasi</div>
+                <div class="bsc-section-title">Total Realisasi Reporting (LPJ & Honor) per Unit / Organisasi</div>
                 <div class="bsc-table-wrapper">
                     <table class="bsc-table">
                         <thead>
                             <tr>
                                 <th>Unit / Organisasi</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Dana Dicairkan (Preparation)</th>
                                 <th>Realisasi LPJ & Honor</th>
                                 <th>Selisih (Cair - LPJ)</th>
                                 <th style="width: 20%;">% Kepatuhan LPJ</th>
@@ -841,7 +877,7 @@
                         <thead>
                             <tr>
                                 <th>Kategori Anggaran</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Dana Dicairkan (Preparation)</th>
                                 <th>Realisasi LPJ (Reporting)</th>
                                 <th>Selisih (Cair - LPJ)</th>
                                 <th style="width: 20%;">% Kepatuhan LPJ</th>
@@ -872,7 +908,7 @@
 
 
 
-    <!-- Content: 5. Total Pengembalian (CashIn) -->
+    <!-- Content: 5. Total Cash In -->
     @elseif($key === 'cash_in')
         @if(!empty($data['units']))
             <div>

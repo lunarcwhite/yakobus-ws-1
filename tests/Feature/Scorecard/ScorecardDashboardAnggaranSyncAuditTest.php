@@ -40,9 +40,32 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
+function budgetSyncFixture(string $roleName = 'SUPER_ADMIN'): array
+{
+    return Model::unguarded(function () use ($roleName) {
+        $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+        $org = Organization::create(['nama_organization' => 'Unit Rekonsiliasi', 'is_active' => true, 'is_tampilkan' => true]);
+        $otherOrg = Organization::create(['nama_organization' => 'Unit Pembanding', 'is_active' => true, 'is_tampilkan' => true]);
+        $role = Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
+        $user = User::create(['name' => 'Budget Auditor', 'email' => 'budget-auditor@example.com']);
+        $user->organizations()->attach($otherOrg->id);
+        $user->assignRole($role);
+        $pk = ProgramKerja::create(['nama_program_kerja' => 'Project Rekonsiliasi', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id, 'status_approval' => StatusApproval::DIAPPROVE_PLH->value]);
+        $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $pk->id, 'nama_kegiatan' => 'Event Rekonsiliasi', 'tanggal_mulai_kegiatan' => '2026-09-10', 'tanggal_selesai_kegiatan' => '2026-09-10', 'frekuensi' => 0]);
+        $freq = TanggalFrekuensiPelaksanaanProject::create(['id_tanggal_pelaksanaan_kegiatan' => $event->id, 'tanggal_mulai' => '2026-09-10', 'tanggal_selesai' => '2026-09-10']);
+        $category = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Kegiatan Siswa']);
+        $lines = [];
+        foreach (['spp' => 1000.12345, 'bos' => 2000.54321] as $slug => $amount) {
+            $source = SumberDana::create(['nama' => strtoupper($slug), 'slug' => $slug]);
+            $item = ItemAnggaran::create(['nama_item_anggaran' => 'Item ' . $slug, 'kategori_item_anggaran_id' => $category->id]);
+            $lines[$slug] = AnggaranProgramKerja::create(['id_program_kerja' => $pk->id, 'id_tanggal_pelaksanaan_kegiatan' => $event->id, 'id_item_anggaran' => $item->id, 'id_sumber_dana' => $source->id, 'harga_satuan' => $amount, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
+        }
+        return compact('tp', 'org', 'otherOrg', 'user', 'pk', 'event', 'freq', 'lines');
+    });
+}
+
 
 beforeEach(function () {
-    Model::unguard();
     Cache::flush();
 
     if (!Schema::hasTable('roles')) {
@@ -456,6 +479,8 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
+            $table->float('jumlah_honor')->nullable();
+            $table->string('bulan')->nullable();
             $table->timestamps();
         });
     }
@@ -1049,5 +1074,224 @@ test('audit: simulated_org_id consistently filters scorecard, modal, and export 
     expect((float) $viewData['subTotalSemuaProject'])->toEqual(1000000.0);
     expect(count($viewData['programKerjas']))->toBe(1);
     expect($viewData['programKerjas'][0]->id)->toBe($pk1->id);
+});
+
+test('strict planning requires a snapshot of the selected source across calculator, modal, chart and rekap', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all', 'strict_planning' => true];
+    expect(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, true))->toBe(0.0);
+    $detail = BudgetScorecardDetailHelper::getDetailData('planning', $filters);
+    expect($detail['badge'])->toBe('Rp 0')->and($detail['sources_total'])->toBe(0.0);
+    $chart = new BudgetPhaseChartWidget;
+    $chart->pageFilters = $filters;
+    $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+    expect(collect($options['series'][1]['data'])->sum('y'))->toEqual(0.0);
+    $view = app(CetakProgramKerjaController::class)->cetakRekap(Request::create($detail['cta_url']));
+    expect((float) $view->getData()['subTotalSemuaProject'])->toBe(0.0);
+
+    $line = $f['lines']['spp'];
+    $line->update(['input_phase' => 'Planning']);
+    $newPlanning = BudgetScorecardDetailHelper::getDetailData('planning', $filters);
+    expect($newPlanning['sources_total'])->toEqualWithDelta(1000.12345, 0.000001)
+        ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, true))->toEqualWithDelta(1000.12345, 0.000001);
+    $newPlanningView = app(CetakProgramKerjaController::class)->cetakRekap(Request::create($newPlanning['cta_url']));
+    expect((float) $newPlanningView->getData()['subTotalSemuaProject'])->toEqualWithDelta(1000.12345, 0.000001);
+    $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+    expect(collect($options['series'][1]['data'])->sum('y'))->toEqualWithDelta(1000.12345, 0.000001);
+    $line->update(['input_phase' => null]);
+    UpdateAnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tgl_event' => $f['event']->id, 'id_anggaran_program_kerja' => $line->id, 'id_item_anggaran' => $line->id_item_anggaran, 'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 1200.12345]);
+    $spp = BudgetScorecardDetailHelper::getDetailData('planning', $filters);
+    expect($spp['sources_total'])->toEqualWithDelta(1000.12345, 0.000001)
+        ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, true))->toEqualWithDelta(1000.12345, 0.000001);
+    $bos = BudgetScorecardDetailHelper::getDetailData('planning', array_merge($filters, ['budget_filter' => 'only_bos']));
+    expect($bos['sources_total'])->toBe(0.0)
+        ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], false, true, true))->toBe(0.0);
+});
+
+test('finance rekap keeps the selected cross-unit context and rejects unavailable units', function () {
+    $f = budgetSyncFixture('KEUANGAN');
+    $this->actingAs($f['user']);
+    $request = Request::create(route('program-kerja.cetak-rekap'), 'GET', ['organization' => $f['org']->id, 'tahun_ajaran' => $f['tp']->id, 'budget_phase' => 'design']);
+    $data = app(CetakProgramKerjaController::class)->cetakRekap($request)->getData();
+    expect($data['filterOrganization'])->toBe((string) $f['org']->id)
+        ->and($data['selectedOrganizationLabel'])->toBe('Unit Rekonsiliasi')
+        ->and($data['programKerjas']->pluck('id')->all())->toBe([$f['pk']->id])
+        ->and((float) $data['subTotalSemuaProject'])->toEqualWithDelta(1000.12345, 0.000001);
+    $request->merge(['organization' => 999999]);
+    try {
+        app(CetakProgramKerjaController::class)->cetakRekap($request);
+        $this->fail('Unavailable unit must not be replaced with another unit.');
+    } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+        expect($exception->getStatusCode())->toBe(403);
+    }
+});
+
+test('source rows include all events and reconcile with the scorecard beyond ten events', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    Model::unguarded(function () use ($f) {
+        for ($index = 1; $index <= 11; $index++) {
+            $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $f['pk']->id, 'nama_kegiatan' => 'Tambahan ' . $index, 'tanggal_mulai_kegiatan' => '2026-09-10', 'frekuensi' => 0]);
+            AnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tanggal_pelaksanaan_kegiatan' => $event->id, 'id_item_anggaran' => $f['lines']['spp']->id_item_anggaran, 'id_sumber_dana' => $f['lines']['spp']->id_sumber_dana, 'harga_satuan' => 100]);
+        }
+    });
+    $data = BudgetScorecardDetailHelper::getDetailData('design', ['tahun_pelajaran' => $f['tp']->id]);
+    expect($data['sources'])->toHaveCount(12)
+        ->and(collect($data['sources'])->sum('amount'))->toEqualWithDelta(2100.12345, 0.000001)
+        ->and($data['badge'])->toBe(FormatAngkaJadiMataUang::rupiah($data['sources_total']));
+    $html = view('filament.widgets.anggaran.budget-scorecard-detail-modal', ['data' => $data])->render();
+    expect($html)->toContain('Sumber Pembentuk Total')->toContain('Tambahan 11')->toContain($data['badge']);
+});
+
+test('rekap and source totals preserve source filters and partial cash for every phase', function (string $phase, string $sourceFilter) {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    Model::unguarded(function () use ($f) {
+        $p = PengajuanPencairanAnggaran::create(['id_tanggal_pelaksanaan_kegiatan' => $f['event']->id, 'id_tgl_frekuensi' => $f['freq']->id, 'jenis_pencairan_anggaran' => 'Cash', 'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value, 'total_pencairan' => 1500]);
+        \Illuminate\Support\Facades\DB::table('pengajuan_anggaran_diambil')->insert(['id_pengajuan_pencairan_anggaran' => $p->id, 'jumlah_anggaran_yang_diambil' => 750]);
+        foreach (['spp' => 500, 'bos' => 1000] as $slug => $amount) {
+            RincianItemPencairanAnggaran::create(['id_pencairan_anggaran' => $p->id, 'id_anggaran' => $f['lines'][$slug]->id, 'jumlah_pengajuan' => $amount]);
+            RealisasiAnggaran::create(['id_tgl_frekuensi' => $f['freq']->id, 'id_item_anggaran' => $f['lines'][$slug]->id_item_anggaran, 'harga_satuan' => $amount - 100, 'total' => $amount - 100]);
+        }
+        ApprovalLpj::create(['id_tgl_frekuensi' => $f['freq']->id, 'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE->value]);
+    });
+    $detail = BudgetScorecardDetailHelper::getDetailData($phase, ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => $sourceFilter]);
+    $data = app(CetakProgramKerjaController::class)->cetakRekap(Request::create($detail['cta_url']))->getData();
+    expect((float) $data['subTotalSemuaProject'])->toEqualWithDelta($detail['sources_total'], 0.000001)
+        ->and((float) $data['totalSppSemuaProject'] + (float) $data['totalBosSemuaProject'])->toEqualWithDelta($detail['sources_total'], 0.000001);
+    if ($phase === 'reporting') {
+        expect(view('excel.rekap-program-kerja', $data)->render())->toContain('FASE BUDGET: REPORTING');
+        expect(view('pdf.rekap-program-kerja', $data)->render())->toContain('FASE BUDGET: REPORTING');
+    }
+    if ($sourceFilter === 'only_bos') {
+        expect((float) $data['totalSppSemuaProject'])->toBe(0.0);
+    } elseif ($sourceFilter === 'exclude_all') {
+        expect((float) $data['totalBosSemuaProject'])->toBe(0.0);
+    }
+    if ($phase === 'preparation') {
+        $expected = match ($sourceFilter) {'only_bos' => 500.0, 'exclude_all' => 250.0, 'show_all' => 750.0};
+        expect($detail['sources_total'])->toEqualWithDelta($expected, 0.000001)
+            ->and($detail['sources'][0]['url'])->toContain('/pencairan');
+    }
+})->with(['design', 'planning', 'preparation', 'reporting'])->with(['exclude_all', 'only_bos', 'show_all']);
+
+test('zero preparation keeps planning and remaining budget in the rekap', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $detail = BudgetScorecardDetailHelper::getDetailData('preparation', ['tahun_pelajaran' => $f['tp']->id]);
+    $data = app(CetakProgramKerjaController::class)->cetakRekap(Request::create($detail['cta_url']))->getData();
+    expect($data['programKerjas'])->toHaveCount(1)
+        ->and((float) $data['totalPlanningSemuaProject'])->toEqualWithDelta(1000.12345, 0.000001)
+        ->and((float) $data['sisaBudgetTersedia'])->toEqualWithDelta(1000.12345, 0.000001);
+});
+
+test('honor uses the full submission amount consistently with independent approval toggles', function (bool $approvedPreparation, bool $approvedReporting) {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $honorId = \Illuminate\Support\Facades\DB::table('rincian_honor')->insertGetId([
+        'id_tanggal_pelaksanaan_kegiatan' => $f['event']->id,
+        'id_anggaran_program_kerja' => $f['lines']['spp']->id,
+        'jumlah_honor' => 100,
+        'bulan' => '9',
+    ]);
+    PengajuanHonor::create(['honorable_type' => \App\Models\HonorNonEkskur::class, 'honorable_id' => $honorId, 'id_organization' => $f['org']->id, 'bulan' => '9', 'tahun' => 2026, 'total_amount' => 135, 'status_approval' => StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value]);
+    $filters = ['tahun_pelajaran' => $f['tp']->id, 'approved_preparation' => $approvedPreparation, 'approved_reporting' => $approvedReporting];
+    $expected = $approvedReporting ? 0.0 : 135.0;
+    foreach (['preparation', 'reporting'] as $phase) {
+        $detail = BudgetScorecardDetailHelper::getDetailData($phase, $filters);
+        expect($detail['sources_total'])->toEqual($expected)
+            ->and($detail['summary'][2]['value'])->toBe(FormatAngkaJadiMataUang::rupiah($expected));
+        $data = app(CetakProgramKerjaController::class)->cetakRekap(Request::create($detail['cta_url']))->getData();
+        expect((float) $data['subTotalSemuaProject'])->toEqual($expected);
+    }
+    $chart = new BudgetPhaseChartWidget;
+    $chart->pageFilters = $filters;
+    $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+    foreach ([2, 3] as $seriesIndex) {
+        expect(collect($options['series'][$seriesIndex]['data'])->sum('y'))->toEqual($expected);
+    }
+})->with([[true, true], [true, false], [false, true], [false, false]]);
+
+test('RKT table description executes its closure using Design and the filtered project scope', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $line = $f['lines']['spp'];
+    UpdateAnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tgl_event' => $f['event']->id, 'id_anggaran_program_kerja' => $line->id, 'id_item_anggaran' => $line->id_item_anggaran, 'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 1200.12345]);
+    $page = new class extends \App\Filament\Resources\ProgramKerjas\Pages\ListProgramKerjas {
+        public array $selectedProjectIds = [];
+
+        public function getFilteredTableQuery(): ?\Illuminate\Database\Eloquent\Builder
+        {
+            return ProgramKerja::query()->whereIn('id', $this->selectedProjectIds);
+        }
+    };
+    $page->selectedProjectIds = [$f['pk']->id];
+    $table = \App\Filament\Resources\ProgramKerjas\Tables\ProgramKerjasTable::configure(\Filament\Tables\Table::make($page));
+    $description = $table->getDescription()->toHtml();
+    expect($description)->toContain('Total Design')->toContain('Rp 1.200,12')->not->toContain('Rp 1.000,12');
+    $page->selectedProjectIds = [];
+    expect($table->getDescription()->toHtml())->toContain('Rp 0')->not->toContain('Rp 1.200,12');
+});
+
+test('cash in sources include every transaction and explain display rounding without changing raw amounts', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    Model::unguarded(function () use ($f) {
+        for ($index = 0; $index < 17; $index++) {
+            CashIn::create(['id_tanggal_frekuensi_pelaksanaan_project' => $f['freq']->id, 'jumlah_yang_dikembalikan' => 10.004, 'jenis_pengembalian' => JenisPengembalian::CASH->value]);
+        }
+    });
+    $data = BudgetScorecardDetailHelper::getDetailData('cash_in', ['tahun_pelajaran' => $f['tp']->id]);
+    expect($data['sources'])->toHaveCount(17)
+        ->and($data['sources_total'])->toEqualWithDelta(170.068, 0.000001)
+        ->and($data['sources_rounding'])->toBe(0.07)
+        ->and($data['badge'])->toBe('Rp 170,07');
+    $html = view('filament.widgets.anggaran.budget-scorecard-detail-modal', ['data' => $data])->render();
+    expect($html)->toContain('Selisih pembulatan tampilan')->toContain('Rp 0,07');
+});
+
+test('a unit user cannot reuse finance cross-unit export context after switching active roles', function () {
+    $f = budgetSyncFixture('KEUANGAN');
+    $role = Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+    $f['user']->assignRole($role);
+    $this->actingAs($f['user']);
+    session(['active_role' => 'KEPALA_UNIT']);
+    $request = Request::create(route('program-kerja.cetak-rekap'), 'GET', ['organization' => $f['org']->id, 'tahun_ajaran' => $f['tp']->id, 'cetak' => 'excel']);
+    try {
+        app(CetakProgramKerjaController::class)->cetakRekap($request);
+        $this->fail('Cross-unit export must be rejected for the active unit role.');
+    } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+        expect($exception->getStatusCode())->toBe(403);
+    }
+});
+
+test('real excel and pdf outputs preserve filtered project values and decimal precision', function () {
+    $f = budgetSyncFixture('KEUANGAN');
+    $this->actingAs($f['user']);
+    $params = ['budget_phase' => 'design', 'tahun_ajaran' => $f['tp']->id, 'organization' => $f['org']->id, 'budget_filter' => 'exclude_all'];
+    $request = Request::create(route('program-kerja.cetak-rekap'), 'GET', $params);
+    $controller = app(CetakProgramKerjaController::class);
+    $data = $controller->cetakRekap($request)->getData();
+    $directory = storage_path('framework/testing/budget-sync');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    $excelPath = $directory . '/design-spp.xlsx';
+    file_put_contents($excelPath, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX));
+    $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($excelPath)->getActiveSheet();
+    $projectRows = collect($sheet->toArray(null, true, false))->filter(fn ($row) => $row[2] === $f['pk']->nama_program_kerja);
+    expect($projectRows)->toHaveCount(1);
+    $row = $projectRows->first();
+    expect((float) $row[3])->toEqualWithDelta(1000.12345, 0.000001)
+        ->and((float) $row[4])->toEqualWithDelta(1000.12345, 0.000001)
+        ->and((float) $row[5])->toBe(0.0);
+    $projectRowIndex = $projectRows->keys()->first() + 1;
+    expect($sheet->getStyle('D' . $projectRowIndex)->getNumberFormat()->getFormatCode())->toBe('#,##0.##');
+    $pdfHtml = view('pdf.rekap-program-kerja', $data)->render();
+    expect($pdfHtml)->toContain('1.000,12')->not->toContain('2.000,54')
+        ->not->toContain('Unit Pembanding');
+    $request->merge(['cetak' => 'pdf']);
+    $pdf = $controller->cetakRekap($request)->getContent();
+    expect($pdf)->toStartWith('%PDF-');
+    file_put_contents($directory . '/design-spp.pdf', $pdf);
 });
 

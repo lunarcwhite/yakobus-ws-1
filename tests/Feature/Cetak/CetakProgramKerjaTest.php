@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
-    Model::unguard();
 
     if (!Schema::hasTable('activity_log')) {
         Schema::create('activity_log', function (Blueprint $table) {
@@ -644,7 +643,13 @@ test('it restricts kepala unit to only view their own organization programs', fu
         'tahun_ajaran' => $tp->id,
     ]));
 
-    $response->assertStatus(200);
+    $response->assertForbidden();
+
+    $response = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', [
+        'organization' => $org1->id,
+        'tahun_ajaran' => $tp->id,
+    ]));
+    $response->assertOk();
     $programsInView = $response->viewData('programKerjas');
     expect($programsInView->pluck('id')->toArray())->toContain($prog1->id);
     expect($programsInView->pluck('id')->toArray())->not->toContain($prog2->id);

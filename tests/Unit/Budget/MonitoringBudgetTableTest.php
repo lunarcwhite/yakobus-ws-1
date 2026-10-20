@@ -33,7 +33,7 @@ class MonitoringBudgetTableTest extends TestCase
         $this->assertEquals('Nama Project / Event', $columns['nama_kegiatan']->getLabel());
 
         $this->assertArrayHasKey('budget_desain', $columns);
-        $this->assertEquals('Desain Budget', $columns['budget_desain']->getLabel());
+        $this->assertEquals('Design Budget', $columns['budget_desain']->getLabel());
 
         $this->assertArrayHasKey('budget_perencanaan', $columns);
         $this->assertEquals('Planning Budget', $columns['budget_perencanaan']->getLabel());
@@ -116,7 +116,7 @@ class MonitoringBudgetTableTest extends TestCase
         };
 
         $widget->setTestCache(10, [
-            'desain' => 50000000,
+            'desain' => 50000000.12345,
             'planning' => 60000000,
             'persiapan' => 30000000,
             'lpj' => 45000000,
@@ -142,7 +142,9 @@ class MonitoringBudgetTableTest extends TestCase
         $this->assertInstanceOf(HtmlString::class, $desc);
         $html = (string) $desc;
         $this->assertStringContainsString('Unit: Unit MMP', $html);
-        $this->assertStringContainsString('Rp 50.000.000', $html);
+        $this->assertStringContainsString('Rp 50.000.000,12', $html);
+        $this->assertStringContainsString('Design:', $html);
+        $this->assertStringContainsString('Reporting:', $html);
         $this->assertStringContainsString('Rp 60.000.000', $html);
         $this->assertStringContainsString('Rp 30.000.000', $html);
         $this->assertStringContainsString('Rp 45.000.000', $html);

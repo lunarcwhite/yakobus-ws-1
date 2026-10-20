@@ -144,7 +144,7 @@ class SumberDanaDonutChart extends ApexChartWidget
                                 'show' => true,
                                 'fontSize' => '16px',
                                 'fontWeight' => 700,
-                                'formatter' => 'function(val) { return "Rp " + new Intl.NumberFormat("id-ID").format(val); }',
+                                'formatter' => 'function(val) { return "Rp " + new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(val); }',
                             ],
                             'total' => [
                                 'show' => true,
@@ -152,7 +152,7 @@ class SumberDanaDonutChart extends ApexChartWidget
                                 'color' => '#64748b',
                                 'fontSize' => '12px',
                                 'fontWeight' => 600,
-                                'formatter' => 'function(w) { return "Rp " + new Intl.NumberFormat("id-ID").format(w.globals.seriesTotals.reduce((a, b) => a + b, 0)); }',
+                                'formatter' => 'function(w) { return "Rp " + new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(w.globals.seriesTotals.reduce((a, b) => a + b, 0)); }',
                             ],
                         ],
                     ],
@@ -174,7 +174,7 @@ class SumberDanaDonutChart extends ApexChartWidget
             tooltip: {
                 y: {
                     formatter: function (val) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                        return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(val);
                     }
                 }
             },
@@ -184,12 +184,12 @@ class SumberDanaDonutChart extends ApexChartWidget
                         labels: {
                             value: {
                                 formatter: function(val) {
-                                    return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                                    return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(val);
                                 }
                             },
                             total: {
                                 formatter: function(w) {
-                                    return 'Rp ' + new Intl.NumberFormat('id-ID').format(w.globals.seriesTotals.reduce((a, b) => a + b, 0));
+                                    return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(w.globals.seriesTotals.reduce((a, b) => a + b, 0));
                                 }
                             }
                         }

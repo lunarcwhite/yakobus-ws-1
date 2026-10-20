@@ -706,7 +706,7 @@ it('returns correct structure for cash_in key', function () {
 
     expect($data)->toBeArray()
         ->and($data['key'])->toBe('cash_in')
-        ->and($data['title'])->toContain('Pengembalian (CashIn)')
+        ->and($data['title'])->toContain('Cash In')
         ->and($data['units'])->toBeArray()->not->toBeEmpty()
         ->and($data['units'][0])->toHaveKeys(['unit', 'nominal', 'cash', 'transfer', 'transaksi_count', 'pct'])
         ->and($data['items'])->toBeArray()->not->toBeEmpty()

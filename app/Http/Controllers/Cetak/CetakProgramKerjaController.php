@@ -28,7 +28,8 @@ class CetakProgramKerjaController extends Controller
     {
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
+        abort_unless($user, 403);
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
@@ -40,7 +41,7 @@ class CetakProgramKerjaController extends Controller
         $resolvedOrgId = \App\Utils\Budget\BudgetPhaseCalculator::resolveOrganizationId($rawOrg);
         $filterOrganization = $resolvedOrgId ? (string) $resolvedOrgId : ($rawOrg === 'all' || blank($rawOrg) ? 'all' : (string) $rawOrg);
         if ($filterOrganization !== 'all' && ! $organizations->contains('id', (int) $filterOrganization)) {
-            $filterOrganization = $organizations->first()?->id ? (string) $organizations->first()->id : 'all';
+            abort(403, 'Unit yang dipilih tidak tersedia atau tidak dapat diakses.');
         }
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $defaultTahunAjaran = \App\Models\TahunPelajaran::currentId() ? (string) \App\Models\TahunPelajaran::currentId() : ($latestTahunPelajaran?->id ? (string) $latestTahunPelajaran->id : 'all');
@@ -82,8 +83,10 @@ class CetakProgramKerjaController extends Controller
                 'aktor.employee',
                 'aktor.darci',
                 'anggaranProgramKerja',
-                'tanggalPelaksanaanKegiatan' => function ($q) {
+                'tanggalPelaksanaanKegiatan' => function ($q) use ($excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi) {
                     $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                    \App\Utils\Database\QueryUtils::applyAccessControl($q, 'programKerja');
+                    \App\Utils\Budget\BudgetPhaseCalculator::applyFilters($q, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
                 },
             ]);
 
@@ -137,9 +140,9 @@ class CetakProgramKerjaController extends Controller
                     $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, false, true);
                     $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, $excludeBos, $onlyBos);
                 } elseif ($filterBudgetPhase === 'preparation') {
-                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, true, false, $approvedPreparation);
-                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, false, true, $approvedPreparation);
-                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, $excludeBos, $onlyBos, $approvedPreparation);
+                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, true, false, $approvedPreparation, $approvedReporting);
+                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, false, true, $approvedPreparation, $approvedReporting);
+                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, $excludeBos, $onlyBos, $approvedPreparation, $approvedReporting);
                 } elseif (in_array($filterBudgetPhase, ['realisasi', 'reporting'])) {
                     $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, true, false, $approvedReporting);
                     $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, false, true, $approvedReporting);
@@ -172,14 +175,17 @@ class CetakProgramKerjaController extends Controller
             }
 
             $programKerja->custom_total_budget = $totalBudget;
-            $programKerja->custom_val_spp = $valSpp;
-            $programKerja->custom_val_bos = $valBos;
+            $programKerja->custom_val_spp = $onlyBos ? 0.0 : $valSpp;
+            $programKerja->custom_val_bos = $excludeBos ? 0.0 : $valBos;
             $programKerja->has_custom_budget = true;
         }
 
         if ($onlyBudgeted) {
             $programKerjas = $programKerjas->filter(function ($pk) {
-                return (float) ($pk->custom_total_budget ?? 0) > 0;
+                // Keep budgeted events with zero in the selected phase: planning,
+                // cash returns and the remaining budget still depend on them.
+                return $pk->tanggalPelaksanaanKegiatan->isNotEmpty()
+                    || (float) $pk->custom_total_budget > 0;
             })->values();
         }
 
@@ -237,7 +243,7 @@ class CetakProgramKerjaController extends Controller
             $totalPersiapanProker = 0.0;
             foreach ($programKerjas as $pk) {
                 foreach ($pk->tanggalPelaksanaanKegiatan as $ev) {
-                    $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $excludeBos, $onlyBos, $approvedPreparation);
+                    $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $excludeBos, $onlyBos, $approvedPreparation, $approvedReporting);
                 }
                 if (!$onlyBos && !$onlyInvestasi) {
                     $totalPersiapanProker += (float) ($ekskurHonorsByProker->get($pk->id) ?? 0.0);
@@ -261,6 +267,9 @@ class CetakProgramKerjaController extends Controller
             'filterTahunAjaran' => $filterTahunAjaran,
             'filterBudgetFilter' => $filterBudgetFilter,
             'filterOrganization' => $filterOrganization,
+            'selectedOrganizationLabel' => $filterOrganization === 'all'
+                ? 'Seluruh Unit'
+                : $organizations->firstWhere('id', (int) $filterOrganization)?->nama_organization,
             'filterStatus' => $filterStatus,
             'filterInvestasi' => $filterInvestasi,
             'filterOnlyBudgeted' => $onlyBudgeted ? '1' : '0',

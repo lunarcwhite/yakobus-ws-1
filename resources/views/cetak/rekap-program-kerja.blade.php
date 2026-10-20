@@ -470,11 +470,11 @@
                     <label for="budget_phase">Fase Budget</label>
                     <select name="budget_phase" id="budget_phase">
                         <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget (Planning)</option>
-                        <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Desain (Design)</option>
-                        <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Perencanaan (Planning)</option>
-                        <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Persiapan (Preparation)</option>
+                        <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Design</option>
+                        <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Planning</option>
+                        <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Preparation</option>
                         <option value="execution" {{ $filterBudgetPhase == 'execution' ? 'selected' : '' }}>Pelaksanaan (Execution)</option>
-                        <option value="realisasi" {{ in_array($filterBudgetPhase, ['realisasi', 'reporting']) ? 'selected' : '' }}>Realisasi (Reporting)</option>
+                        <option value="realisasi" {{ in_array($filterBudgetPhase, ['realisasi', 'reporting']) ? 'selected' : '' }}>Reporting</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -594,10 +594,10 @@
                     </span>
                     <span class="budget-card-badge">{{ $displayUnit }}</span>
                 </div>
-                <div class="budget-card-value">Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</div>
+                <div class="budget-card-value">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}</div>
                 <div class="budget-card-subtext">
                     @if($hasExtraHonor)
-                        {{ $programKerjas->count() }} Project (Rp {{ number_format($totalBudget, 0, ',', '.') }}) + Honor Unit (Rp {{ number_format($unitHonors, 0, ',', '.') }})
+                        {{ $programKerjas->count() }} Project (Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}) + Honor Unit (Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }})
                     @else
                         {{ $programKerjas->count() }} Project Terdata
                     @endif
@@ -609,7 +609,7 @@
                     <span class="budget-card-title">SPP / Uang Kegiatan</span>
                     <span class="budget-card-icon-pill">SPP</span>
                 </div>
-                <div class="budget-card-value">Rp {{ number_format($displayTotalSpp, 0, ',', '.') }}</div>
+                <div class="budget-card-value">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalSpp, false) }}</div>
                 <div class="budget-card-subtext">Alokasi SPP &amp; Yayasan</div>
             </div>
 
@@ -618,7 +618,7 @@
                     <span class="budget-card-title">Dana BOS</span>
                     <span class="budget-card-icon-pill">BOS</span>
                 </div>
-                <div class="budget-card-value">Rp {{ number_format($totalBos, 0, ',', '.') }}</div>
+                <div class="budget-card-value">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBos, false) }}</div>
                 <div class="budget-card-subtext">Alokasi Dana BOS Pemerintah</div>
             </div>
         </div>
@@ -631,13 +631,13 @@
                     <span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: #e0e7ff; color: #4338ca;">Sinkron Scorecard Dashboard</span>
                 </div>
                 <div style="font-size: 12px; color: #64748b; font-weight: 500;">
-                    Fase: <strong>{{ strtoupper($filterBudgetPhase ?? 'ALL / PLANNING') }}</strong>
+                    Fase: <strong>{{ strtoupper(($filterBudgetPhase ?? 'ALL / PLANNING') === 'realisasi' ? 'reporting' : ($filterBudgetPhase ?? 'ALL / PLANNING')) }}</strong>
                 </div>
             </div>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
                 <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b;">Subtotal Project</span>
-                    <span style="display: block; font-size: 15px; font-weight: 700; color: #1e293b; margin-top: 2px;">Rp {{ number_format($totalBudget, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #1e293b; margin-top: 2px;">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}</span>
                     <span style="display: block; font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.3;">Akumulasi RAB Project (sudah termasuk honor kegiatan &amp; narasumber)</span>
                 </div>
                 @if(($unitHonors ?? 0) > 0)
@@ -646,28 +646,28 @@
                         <span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #4f46e5;">Honor Terpusat (Bina Prestasi &amp; PM)</span>
                         <span style="font-size: 10px; cursor: help; color: #4338ca; background: #e0e7ff; border-radius: 9999px; padding: 1px 6px; font-weight: 600;" title="Honor rutin bulanan non-event (Bina Prestasi Akademik, Non-Akademik & Pendalaman Materi) unit SMP & SMA yang disetujui Finance. Honor kegiatan lainnya sudah melekat di Subtotal Project.">Non-Event</span>
                     </div>
-                    <span style="display: block; font-size: 15px; font-weight: 700; color: #4f46e5; margin-top: 2px;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #4f46e5; margin-top: 2px;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</span>
                     <span style="display: block; font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.3;">Rutin bulanan disetujui Keuangan (di luar RAB project)</span>
                 </div>
                 @endif
                 @if($isPreparation)
                 <div style="background: #eff6ff; border-radius: 8px; padding: 10px 14px; border: 1px solid #bfdbfe;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #1d4ed8;">Total Pencairan (Gross)</span>
-                    <span style="display: block; font-size: 15px; font-weight: 700; color: #1e40af; margin-top: 2px;">Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #1e40af; margin-top: 2px;">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}</span>
                     <span style="display: block; font-size: 10.5px; color: #1d4ed8; margin-top: 4px; line-height: 1.3;">Pencairan project + honor terpusat unit</span>
                 </div>
                 @endif
                 @if(($totalCashIn ?? 0) > 0)
                 <div style="background: #f0fdf4; border-radius: 8px; padding: 10px 14px; border: 1px solid #bbf7d0;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #166534;">Total Cash In</span>
-                    <span style="display: block; font-size: 15px; font-weight: 700; color: #15803d; margin-top: 2px;">- Rp {{ number_format($totalCashIn, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #15803d; margin-top: 2px;">- Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalCashIn, false) }}</span>
                     <span style="display: block; font-size: 10.5px; color: #166534; margin-top: 4px; line-height: 1.3;">Pengembalian sisa dana panitia kegiatan</span>
                 </div>
                 @endif
                 @if(($totalDefisit ?? 0) > 0)
                 <div style="background: #fef2f2; border-radius: 8px; padding: 10px 14px; border: 1px solid #fecaca;">
                     <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: #991b1b;">Total Defisit</span>
-                    <span style="display: block; font-size: 15px; font-weight: 700; color: #b91c1c; margin-top: 2px;">+ Rp {{ number_format($totalDefisit, 0, ',', '.') }}</span>
+                    <span style="display: block; font-size: 15px; font-weight: 700; color: #b91c1c; margin-top: 2px;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalDefisit, false) }}</span>
                     <span style="display: block; font-size: 10.5px; color: #991b1b; margin-top: 4px; line-height: 1.3;">Klaim penggantian kelebihan biaya LPJ</span>
                 </div>
                 @endif
@@ -683,11 +683,11 @@
                     </span>
                     <span style="display: block; font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 2px;">
                         @if(($filterBudgetPhase ?? 'all') === 'preparation')
-                            Rp {{ number_format($danaKeluarBersih, 0, ',', '.') }}
+                            Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($danaKeluarBersih, false) }}
                         @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
-                            Rp {{ number_format(max(0, $totalBudget + ($unitHonors ?? 0)), 0, ',', '.') }}
+                            Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah(max(0, $totalBudget + ($unitHonors ?? 0)), false) }}
                         @else
-                            Rp {{ number_format($sisaBudgetTersedia ?? max(0, ($totalPlanningSemuaProject ?? $totalBudget) - ($danaKeluarBersih ?? 0)), 0, ',', '.') }}
+                            Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($sisaBudgetTersedia ?? max(0, ($totalPlanningSemuaProject ?? $totalBudget) - ($danaKeluarBersih ?? 0)), false) }}
                         @endif
                     </span>
                     <span style="display: block; font-size: 10.5px; color: #475569; margin-top: 4px; line-height: 1.3;">
@@ -715,9 +715,9 @@
                         <th style="width: 50px;">No</th>
                         <th style="width: 120px;">Unit / Divisi</th>
                         <th>Project</th>
-                        <th>Budget Project</th>
+                        <th>Budget Project (sesuai filter)</th>
                         <th>SPP / Uang Kegiatan</th>
-                        <th>Dana Bos</th>
+                        <th>Dana BOS</th>
                         <th style="width: 100px;">Tanggal Mulai</th>
                         <th style="width: 100px;">Tanggal Selesai</th>
                         <th style="width: 120px;">PIC Project</th>
@@ -754,9 +754,9 @@
                         }
                         @endphp
 
-                        <td>Rp {{ number_format($totalAnggaranBaris, 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($valSpp, 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($valBos, 0, ',', '.') }}</td>
+                        <td>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalAnggaranBaris, false) }}</td>
+                        <td>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($valSpp, false) }}</td>
+                        <td>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($valBos, false) }}</td>
 
                         <td class="text-center">
                             {{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}
@@ -784,22 +784,20 @@
                     @endforelse
 
                     @php
-                    $displayUnit = !Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT'])
-                    ? 'semua unit/division'
-                    : (Auth::user()->organization->nama_organization ?? 'Unit Tidak Diketahui');
+                    $displayUnit = $selectedOrganizationLabel ?? '—';
                     @endphp
                     <tr>
                         <td colspan="3" class="text-right"><strong>SUBTOTAL PROJECT</strong></td>
-                        <td><strong>Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong></td>
-                        <td><strong>Rp {{ number_format($totalSpp, 0, ',', '.') }}</strong></td>
-                        <td><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
+                        <td><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}</strong></td>
+                        <td><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalSpp, false) }}</strong></td>
+                        <td><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBos, false) }}</strong></td>
                         <td colspan="4"></td>
                     </tr>
                     @if($hasExtraHonor)
                     <tr style="background-color: #f8fafc;">
                         <td colspan="3" class="text-right"><strong>HONOR TERPUSAT UNIT (BINA PRESTASI &amp; PM)</strong></td>
-                        <td><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
-                        <td><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
+                        <td><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
+                        <td><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
                         <td><strong>Rp 0</strong></td>
                         <td colspan="4"><span style="font-size: 11px; color: #64748b; font-style: italic;">Honor rutin bulanan non-event (SMP &amp; SMA) disetujui Keuangan &mdash; di luar RAB project</span></td>
                     </tr>
@@ -813,9 +811,9 @@
                                 @endif
                             </strong>
                         </td>
-                        <td><strong style="color: #0f172a;">Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</strong></td>
-                        <td><strong style="color: #0f172a;">Rp {{ number_format($displayTotalSpp, 0, ',', '.') }}</strong></td>
-                        <td><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
+                        <td><strong style="color: #0f172a;">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}</strong></td>
+                        <td><strong style="color: #0f172a;">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalSpp, false) }}</strong></td>
+                        <td><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBos, false) }}</strong></td>
                         <td colspan="4"></td>
                     </tr>
                     @endif
@@ -823,9 +821,9 @@
                         <td colspan="10" class="text-right">
                             <strong>
                                 @if($hasExtraHonor)
-                                    Total {{ $isPreparation ? 'dana dicairkan' : 'realisasi' }} {{ $displayUnit }} : Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}
+                                    Total {{ $isPreparation ? 'dana dicairkan' : 'realisasi' }} {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}
                                 @else
-                                    Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}
+                                    Total project budget {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}
                                 @endif
                             </strong>
                         </td>

@@ -67,7 +67,7 @@ class BudgetScorecardDetailHelper
         $onlyBudgeted = (bool) ($filters['only_budgeted'] ?? true);
 
         // Fetch phases breakdown per category
-        $phases = BudgetStat::getBudgetPhasesPerCategory([
+        $phaseLines = BudgetStat::getBudgetPhases([
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'status_approval' => $statusApproval,
@@ -79,6 +79,14 @@ class BudgetScorecardDetailHelper
             'only_bos' => $exclusions['only_bos'] ?? false,
             'only_investasi' => $exclusions['only_investasi'] ?? false,
         ]);
+
+        $phases = $phaseLines->groupBy('category')->map(fn ($lines, $name) => [
+            'name' => $name,
+            'desain' => $lines->sum('desain'),
+            'perencanaan' => $lines->sum('perencanaan'),
+            'persiapan' => $lines->sum('persiapan'),
+            'pelaporan' => $lines->sum('pelaporan'),
+        ])->values();
 
         $totalDesain = (float) $phases->sum('desain');
         $totalRencana = (float) $phases->sum('perencanaan');
@@ -174,7 +182,7 @@ class BudgetScorecardDetailHelper
             $onlyBudgeted
         );
 
-        return match ($key) {
+        $detail = match ($key) {
             'design' => self::getDetailDesign($phases, $totalDesain, $totalRencana, $unitsRaw, $eventQuery, $exclusions, $buildPdfUrl),
             'planning' => self::getDetailPlanning($phases, $totalRencana, $totalPersiapan, $totalDesain, $unitsRaw, $eventQuery, $exclusions, $strictPlanning, $buildPdfUrl),
             'preparation' => self::getDetailPreparation($phases, $totalPersiapan, $totalRencana, $unitsRaw, $eventIds, $exclusions, $buildPdfUrl, $totalHonorSubmissions, $honorPrintUrl),
@@ -198,6 +206,66 @@ class BudgetScorecardDetailHelper
                 'secondary_cta_label' => null,
             ],
         };
+
+        $phaseColumn = match ($key) {
+            'design' => 'desain',
+            'planning' => 'perencanaan',
+            'preparation' => 'persiapan',
+            'reporting' => 'pelaporan',
+            default => null,
+        };
+        if ($phaseColumn !== null) {
+            $events = (clone $eventQuery)->with(['programKerja' => fn ($query) => $query
+                ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->with('organization')])->get()->keyBy('id');
+            $detail['sources'] = $phaseLines
+                ->groupBy(fn ($line) => isset($line['event_id'])
+                    ? 'event:' . $line['event_id']
+                    : $line['source_kind'] . ':' . $line['month_num'])
+                ->map(function ($lines) use ($phaseColumn, $events, $honorPrintUrl) {
+                    $line = $lines->first();
+                    $amount = (float) $lines->sum($phaseColumn);
+                    if (isset($line['event_id'])) {
+                        $event = $events->get($line['event_id']);
+                        if ($event === null) {
+                            throw new \DomainException('Event sumber angka tidak tersedia dalam cakupan rincian.');
+                        }
+                        return [
+                            'name' => $event->nama_kegiatan,
+                            'project' => $event->programKerja?->nama_program_kerja,
+                            'unit' => $event->programKerja?->organization?->nama_organization,
+                            'amount' => $amount,
+                            'url' => self::safeUrl(fn () => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl($phaseColumn === 'persiapan' ? 'view-pencairan' : 'view', ['record' => $event->id])),
+                        ];
+                    }
+                    return [
+                        'name' => $line['source_label'],
+                        'project' => null,
+                        'unit' => null,
+                        'amount' => $amount,
+                        'url' => $honorPrintUrl,
+                    ];
+                })
+                ->filter(fn ($source) => $source['amount'] != 0)
+                ->values()->all();
+            $detail['sources_total'] = (float) $phaseLines->sum($phaseColumn);
+            $detail['sources_rounding'] = round(round($detail['sources_total'], 2)
+                - collect($detail['sources'])->sum(fn ($source) => round($source['amount'], 2)), 2);
+        }
+
+        if (in_array($key, ['cash_in', 'defisit'], true)) {
+            $detail['sources'] = array_map(fn ($item) => [
+                'name' => $item['nama'] . ' #' . $item['id'],
+                'project' => $item['proker'],
+                'unit' => $item['unit'],
+                'amount' => $item['nominal_val'],
+                'url' => $item['url'],
+            ], $detail['items']);
+            $detail['sources_total'] = $key === 'cash_in' ? $totalCashIn : $totalDefisit;
+            $detail['sources_rounding'] = round(round($detail['sources_total'], 2)
+                - collect($detail['sources'])->sum(fn ($source) => round($source['amount'], 2)), 2);
+        }
+
+        return $detail;
     }
 
     public static function getUnitsBreakdown(
@@ -549,7 +617,7 @@ class BudgetScorecardDetailHelper
             'badge_color' => 'primary',
             'summary' => [
                 ['label' => 'Total Planning Terkunci', 'value' => FormatAngkaJadiMataUang::rupiah($totalRencana), 'color' => 'primary'],
-                ['label' => 'Dana Dicairkan (Persiapan)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
+                ['label' => 'Dana Dicairkan (Preparation)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
                 ['label' => 'Sisa Plafon Tersedia', 'value' => FormatAngkaJadiMataUang::rupiah($sisaAlokasi), 'color' => 'success'],
                 ['label' => '% Komitmen Pencairan', 'value' => $pctSerap . '%', 'color' => $pctSerap < 50 ? 'info' : ($pctSerap < 85 ? 'warning' : 'danger')],
             ],
@@ -836,9 +904,11 @@ class BudgetScorecardDetailHelper
             })
             ->with(['tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization'])
             ->latest('id')
-            ->take(15)
             ->get()
             ->map(function ($c) {
+                if (!is_numeric($c->jumlah_yang_dikembalikan)) {
+                    throw new \DomainException('Nominal Cash In wajib tersedia dan numerik.');
+                }
                 $freq = $c->tanggalFrekuensiPelaksanaanProject;
                 $ev = $freq?->tanggalPelaksanaanKegiatan;
                 $jenisEnum = $c->jenis_pengembalian instanceof JenisPengembalian ? $c->jenis_pengembalian : JenisPengembalian::tryFrom((string)$c->jenis_pengembalian);
@@ -854,6 +924,7 @@ class BudgetScorecardDetailHelper
                     'metode' => $jenisEnum ? $jenisEnum->getLabel() : (strtoupper((string) $c->jenis_pengembalian) ?: 'CASH'),
                     'metode_color' => $jenisEnum ? $jenisEnum->getColor() : 'success',
                     'nominal' => FormatAngkaJadiMataUang::rupiah($c->jumlah_yang_dikembalikan),
+                    'nominal_val' => (float) $c->jumlah_yang_dikembalikan,
                     'tanggal' => $c->created_at ? $c->created_at->translatedFormat('d M Y H:i') : '-',
                     'keterangan' => $c->keterangan ?? '-',
                     'url' => $itemUrl ?? $freqUrl,
@@ -864,12 +935,12 @@ class BudgetScorecardDetailHelper
 
         return [
             'key' => 'cash_in',
-            'title' => 'Rincian Total Pengembalian (CashIn)',
+            'title' => 'Rincian Total Cash In',
             'subtitle' => 'Sisa dana kegiatan yang dikembalikan oleh panitia pelaksana ke rekening/kas yayasan setelah LPJ selesai',
             'badge' => FormatAngkaJadiMataUang::rupiah($totalCashIn),
             'badge_color' => 'success',
             'summary' => [
-                ['label' => 'Total Pengembalian (CashIn)', 'value' => FormatAngkaJadiMataUang::rupiah($totalCashIn), 'color' => 'success'],
+                ['label' => 'Total Cash In', 'value' => FormatAngkaJadiMataUang::rupiah($totalCashIn), 'color' => 'success'],
                 ['label' => 'Pengembalian Tunai (Cash)', 'value' => FormatAngkaJadiMataUang::rupiah($cashInStats['cash']), 'color' => 'info'],
                 ['label' => 'Pengembalian Transfer Bank', 'value' => FormatAngkaJadiMataUang::rupiah($cashInStats['transfer']), 'color' => 'primary'],
                 ['label' => 'Jumlah Transaksi', 'value' => (int) $unitsRaw->sum('cash_in_count') . ' Transaksi', 'color' => 'gray'],
@@ -914,9 +985,11 @@ class BudgetScorecardDetailHelper
             })
             ->with(['tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization'])
             ->latest('id')
-            ->take(15)
             ->get()
             ->map(function ($d) {
+                if (!is_numeric($d->jumlah_defisit)) {
+                    throw new \DomainException('Nominal Defisit wajib tersedia dan numerik.');
+                }
                 $freq = $d->tanggalFrekuensiPelaksanaanProject;
                 $ev = $freq?->tanggalPelaksanaanKegiatan;
                 $jenisEnum = $d->jenis_pembayaran instanceof JenisPengembalian ? $d->jenis_pembayaran : JenisPengembalian::tryFrom((string)$d->jenis_pembayaran);
@@ -932,6 +1005,7 @@ class BudgetScorecardDetailHelper
                     'metode' => $jenisEnum ? $jenisEnum->getLabel() : (strtoupper((string) $d->jenis_pembayaran) ?: 'CASH'),
                     'metode_color' => $jenisEnum ? $jenisEnum->getColor() : 'danger',
                     'nominal' => FormatAngkaJadiMataUang::rupiah($d->jumlah_defisit),
+                    'nominal_val' => (float) $d->jumlah_defisit,
                     'tanggal' => $d->created_at ? $d->created_at->translatedFormat('d M Y H:i') : '-',
                     'keterangan' => $d->keterangan ?? '-',
                     'url' => $itemUrl ?? $freqUrl,
@@ -1006,7 +1080,7 @@ class BudgetScorecardDetailHelper
             'summary' => [
                 ['label' => 'Total Planning (A)', 'value' => FormatAngkaJadiMataUang::rupiah($totalRencana), 'color' => 'primary'],
                 ['label' => 'Pencairan Gross (B)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
-                ['label' => 'CashIn Kembali (C)', 'value' => FormatAngkaJadiMataUang::rupiah($totalCashIn), 'color' => 'success'],
+                ['label' => 'Cash In Kembali (C)', 'value' => FormatAngkaJadiMataUang::rupiah($totalCashIn), 'color' => 'success'],
                 ['label' => 'Defisit Diganti (D)', 'value' => FormatAngkaJadiMataUang::rupiah($totalDefisit), 'color' => 'danger'],
                 ['label' => 'Dana Keluar Bersih (B-C+D)', 'value' => FormatAngkaJadiMataUang::rupiah($danaKeluarBersih), 'color' => 'info'],
                 ['label' => 'Sisa Budget (A - Bersih)', 'value' => FormatAngkaJadiMataUang::rupiah($sisa), 'color' => $sisa > 0 ? 'warning' : 'danger'],

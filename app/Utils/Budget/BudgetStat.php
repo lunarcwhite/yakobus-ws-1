@@ -24,6 +24,9 @@ class BudgetStat
         $onlyInvestasi = (bool) ($filters['only_investasi'] ?? false);
 
         $query = AnggaranProgramKerja::query();
+        if (array_key_exists('program_kerja_ids', $filters)) {
+            $query->whereIn('anggaran_program_kerja.id_program_kerja', $filters['program_kerja_ids']);
+        }
 
         if (!empty($filters['tahun_pelajaran'])) {
             $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
@@ -205,6 +208,9 @@ class BudgetStat
         $onlyInvestasi = (bool) ($filters['only_investasi'] ?? false);
 
         $query = \App\Models\UpdateAnggaranProgramKerja::query();
+        if (array_key_exists('program_kerja_ids', $filters)) {
+            $query->whereIn('update_anggaran_program_kerja.id_program_kerja', $filters['program_kerja_ids']);
+        }
 
         if (!empty($filters['tahun_pelajaran'])) {
             $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
@@ -321,7 +327,8 @@ class BudgetStat
             ]);
         }
 
-        $lines = $linesQuery->get();
+        $lines = $linesQuery->with(['programKerja' => fn ($query) => $query
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)])->get();
 
         // Pre-compute per-event SQL subquery totals untuk menghindari duplikasi.
         // Subquery (budget_persiapan/budget_pelaksanaan/budget_realisasi) scope-nya
@@ -367,9 +374,10 @@ class BudgetStat
                 : (($line->input_phase === 'Planning') ? 0.0 : (float) $line->total_budget_line);
 
             // Perencanaan: dari SQL total_budget_line + logika strictPlanning
-            $planning = $strictPlanning
-                ? ($eventHasBackup ? (float) $line->total_budget_line : 0.0)
-                : (float) $line->total_budget_line;
+            $isNewPlanningLine = $line->input_phase === 'Planning'
+                && $line->programKerja?->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH;
+            $planning = (!$strictPlanning || $eventHasBackup || $isNewPlanningLine)
+                ? (float) $line->total_budget_line : 0.0;
 
             // Distribusi proporsional nilai subquery per-event ke setiap budget line
             if ($eventSub && $eventSub['total_planning'] > 0) {
@@ -393,7 +401,16 @@ class BudgetStat
             // Group honors by their administrative month
             $honorsByMonth = $line->honorNonEkskurs
                 ->filter(function ($h) use ($approvedReporting) {
-                    return !$approvedReporting || $h->pengajuanHonor?->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE;
+                    $submission = $h->pengajuanHonor;
+                    if ($submission === null) {
+                        return false; // No submission exists to contribute to the submission-based total.
+                    }
+                    if (!is_numeric($submission->total_amount)) {
+                        throw new \DomainException('Total pengajuan honor wajib numerik.');
+                    }
+                    return $approvedReporting
+                        ? $submission->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE
+                        : $submission->status_approval !== \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE;
                 })
                 ->groupBy(fn($h) => (int) ($h->pengajuanHonor?->bulan ?? 0));
 
@@ -402,11 +419,12 @@ class BudgetStat
             // 1. Base event month record
             $eventMonthApprovedHonor = 0.0;
             if ($honorsByMonth->has($eventMonthNum)) {
-                $eventMonthApprovedHonor = (float) $honorsByMonth->get($eventMonthNum)->sum('jumlah_honor');
+                $eventMonthApprovedHonor = (float) $honorsByMonth->get($eventMonthNum)->sum(fn ($honor) => $honor->pengajuanHonor->total_amount);
                 $honorsByMonth->forget($eventMonthNum);
             }
 
             $results[] = [
+                'event_id' => $eventId,
                 'category' => $categoryName,
                 'month_name' => $eventMonthName,
                 'month_num' => $eventMonthNum,
@@ -423,9 +441,10 @@ class BudgetStat
                     continue;
                 }
                 $monthName = Carbon::create()->month($monthNum)->translatedFormat('F');
-                $honorAmount = (float) $honors->sum('jumlah_honor');
+                $honorAmount = (float) $honors->sum(fn ($honor) => $honor->pengajuanHonor->total_amount);
 
                 $results[] = [
+                    'event_id' => $eventId,
                     'category' => $categoryName,
                     'month_name' => $monthName,
                     'month_num' => $monthNum,
@@ -454,6 +473,7 @@ class BudgetStat
             $eventMonthNum = $date ? (int) Carbon::parse($date)->format('m') : 99;
 
             return [[
+                'event_id' => $line->id_tgl_event,
                 'category' => $categoryName,
                 'month_name' => $eventMonthName,
                 'month_num' => $eventMonthNum,
@@ -734,6 +754,8 @@ class BudgetStat
             $totalAmount = (float) $group->sum('calculated_amount');
 
             return [
+                'source_kind' => 'honor_ekskur',
+                'source_label' => 'Honor Ekskur — ' . $monthName,
                 'category' => $categoryName,
                 'month_name' => $monthName,
                 'month_num' => $monthNum,
@@ -873,6 +895,8 @@ class BudgetStat
             $totalAmount = (float) $group->sum('total_amount');
 
             return [
+                'source_kind' => 'honor_terpusat',
+                'source_label' => 'Honor Terpusat — ' . $monthName,
                 'category' => $categoryName,
                 'month_name' => $monthName,
                 'month_num' => $monthNum,
@@ -1020,7 +1044,15 @@ class BudgetStat
             $eventHonorQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
         }
 
-        $eventHonor = (float) $eventHonorQuery->sum('jumlah_honor');
+        $eventHonor = (float) $eventHonorQuery->with(['pengajuanHonor' => fn ($query) => $query
+            ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)])
+            ->get()->sum(function ($honor) {
+                $submission = $honor->pengajuanHonor;
+                if ($submission === null || !is_numeric($submission->total_amount)) {
+                    throw new \DomainException('Total pengajuan honor tidak tersedia atau tidak numerik.');
+                }
+                return (float) $submission->total_amount;
+            });
         $nonEventHonor = (float) self::getNonEventHonorBudgetPhasesPerUnit($filters)->sum();
 
         return $eventHonor + $nonEventHonor;

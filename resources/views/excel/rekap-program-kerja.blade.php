@@ -11,7 +11,7 @@
         </tr>
         @if(isset($filterBudgetPhase) && $filterBudgetPhase !== 'all')
         <tr>
-            <th colspan="9" style="text-align: center; font-style: italic;">FASE BUDGET: {{ strtoupper($filterBudgetPhase) }}</th>
+            <th colspan="9" style="text-align: center; font-style: italic;">FASE BUDGET: {{ strtoupper(($filterBudgetPhase) === 'realisasi' ? 'reporting' : ($filterBudgetPhase)) }}</th>
         </tr>
         @endif
         <tr>
@@ -21,9 +21,9 @@
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">No</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Unit / Divisi</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Project</th>
-            <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Budget Project</th>
+            <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Budget Project (sesuai filter)</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">SPP / Uang Kegiatan</th>
-            <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Dana Bos</th>
+            <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Dana BOS</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Mulai</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Selesai</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">PIC Project</th>
@@ -110,28 +110,28 @@
             <td colspan="9" style="font-weight: bold; font-size: 10pt;">Rekonsiliasi Arus Kas &amp; Sisa Anggaran (Sinkron Dashboard Scorecard):</td>
         </tr>
         <tr>
-            <td colspan="3" style="font-size: 9pt;">Subtotal Anggaran Project ({{ strtoupper($filterBudgetPhase ?? 'PLANNING') }}):</td>
+            <td colspan="3" style="font-size: 9pt;">Subtotal Anggaran Project ({{ strtoupper(($filterBudgetPhase ?? 'PLANNING') === 'realisasi' ? 'reporting' : ($filterBudgetPhase ?? 'PLANNING')) }}):</td>
             <td style="font-size: 9pt; font-weight: bold; text-align: right;">{{ $totalBudget }}</td>
             <td colspan="5"></td>
         </tr>
         @if(($unitHonors ?? 0) > 0)
         <tr>
             <td colspan="3" style="font-size: 9pt;">Honorarium Terpusat (Bina Prestasi &amp; Pendalaman Materi Non-Event):</td>
-            <td style="font-size: 9pt; font-weight: bold; text-align: right;">+ {{ $unitHonors }}</td>
+            <td style="font-size: 9pt; font-weight: bold; text-align: right;">{{ $unitHonors }}</td>
             <td colspan="5"></td>
         </tr>
         @endif
         @if(($totalCashIn ?? 0) > 0)
         <tr>
             <td colspan="3" style="font-size: 9pt;">Total Pengembalian Dana (Cash In):</td>
-            <td style="font-size: 9pt; font-weight: bold; text-align: right; color: #16a34a;">- {{ $totalCashIn }}</td>
+            <td style="font-size: 9pt; font-weight: bold; text-align: right; color: #16a34a;">{{ -$totalCashIn }}</td>
             <td colspan="5"></td>
         </tr>
         @endif
         @if(($totalDefisit ?? 0) > 0)
         <tr>
             <td colspan="3" style="font-size: 9pt;">Total Penggantian Defisit (LPJ):</td>
-            <td style="font-size: 9pt; font-weight: bold; text-align: right; color: #dc2626;">+ {{ $totalDefisit }}</td>
+            <td style="font-size: 9pt; font-weight: bold; text-align: right; color: #dc2626;">{{ $totalDefisit }}</td>
             <td colspan="5"></td>
         </tr>
         @endif
@@ -167,16 +167,16 @@
             <td colspan="9" style="font-weight: bold; font-size: 10pt;">Keterangan Sumber &amp; Pengecualian Anggaran:</td>
         </tr>
         <tr>
-            <td colspan="9" style="font-size: 9pt;">- Fase Budget: {{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}</td>
+            <td colspan="9" style="font-size: 9pt;">- Fase Budget: {{ strtoupper(($filterBudgetPhase ?? 'ALL / ACTIVE') === 'realisasi' ? 'reporting' : ($filterBudgetPhase ?? 'ALL / ACTIVE')) }}</td>
         </tr>
         <tr>
             <td colspan="9" style="font-size: 9pt; font-style: italic; color: #555555;">
                 @if(($filterBudgetPhase ?? 'all') === 'all')
                     * Anggaran diambil dari data aktif saat ini (tabel anggaran_program_kerja)
                 @elseif($filterBudgetPhase === 'design')
-                    * Anggaran diambil dari data backup awal fase desain (tabel update_anggaran_program_kerja) atau otomatis menggunakan data aktif jika backup kosong.
+                    * Anggaran diambil dari data backup awal fase Design (tabel update_anggaran_program_kerja) atau otomatis menggunakan data aktif jika backup kosong.
                 @elseif($filterBudgetPhase === 'planning')
-                    * Anggaran diambil dari perencanaan aktif (tabel anggaran_program_kerja).
+                    * Anggaran diambil dari Planning aktif (tabel anggaran_program_kerja).
                 @elseif($filterBudgetPhase === 'execution')
                     * Anggaran dihitung berdasarkan pengeluaran/penggunaan dana (tabel penggunaan_anggaran).
                 @elseif($filterBudgetPhase === 'realisasi')
@@ -185,7 +185,7 @@
             </td>
         </tr>
         <tr>
-            <td colspan="9" style="font-size: 9pt;">- SPP / Uang Kegiatan: Menghitung baris anggaran bersumber dana 'spp' serta baris anggaran tanpa sumber dana (null) sebagai default internal.</td>
+            <td colspan="9" style="font-size: 9pt;">- SPP / Uang Kegiatan: Menghitung sumber non-BOS, termasuk baris tanpa sumber dana, sesuai filter yang dipilih. Sumber di luar filter bernilai nol.</td>
         </tr>
         <tr>
             <td colspan="9" style="font-size: 9pt;">- Dana BOS: Menghitung baris anggaran bersumber dana dengan slug 'bos'.</td>

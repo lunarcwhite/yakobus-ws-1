@@ -86,7 +86,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         $totalPersiapan = (float) $phases->sum('persiapan');
         $totalPelaporan = (float) $phases->sum('pelaporan');
 
-        // Calculate CashIn & Defisit for filtered events
+        // Calculate Cash In & Defisit for filtered events
         $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::query()
             ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
             ->whereNull('program_kerja.deleted_at');
@@ -119,7 +119,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         $defisitCashText = FormatAngkaJadiMataUang::rupiah($defisitStats['cash']);
         $defisitTransferText = FormatAngkaJadiMataUang::rupiah($defisitStats['transfer']);
 
-        // Net Disbursed = Persiapan Gross - Cash In + Defisit
+        // Net Disbursed = Preparation Gross - Cash In + Defisit
         $danaKeluarBersih = max(0.0, $totalPersiapan - $totalCashIn + $totalDefisit);
         $sisa = max(0.0, $totalRencana - $danaKeluarBersih);
 
@@ -156,11 +156,11 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                     'title' => 'Klik untuk melihat rincian realisasi LPJ disetujui dan kepatuhan pencairan',
                 ]),
 
-            Stat::make('Total Pengembalian (CashIn)', FormatAngkaJadiMataUang::rupiah($totalCashIn))
+            Stat::make('Total Cash In', FormatAngkaJadiMataUang::rupiah($totalCashIn))
                 ->description("Cash: {$cashInCashText} | Transfer: {$cashInTransferText}")
                 ->color('success')
                 ->extraAttributes([
-                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'cash_in', heading: 'Rincian Total Pengembalian (CashIn)' })",
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'cash_in', heading: 'Rincian Total Cash In' })",
                     'title' => 'Klik untuk melihat daftar transaksi pengembalian dana (Cash In)',
                 ]),
 

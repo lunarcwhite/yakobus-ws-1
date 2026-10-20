@@ -65,31 +65,25 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $hasBackup = \App\Models\UpdateAnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tgl_event', $eventId)->exists();
-        if (!$hasBackup && $strictPlanning) {
-            $isEventPastDesign = false;
-            if ($event instanceof TanggalPelaksanaanKegiatan && $event->relationLoaded('programKerja') && $event->programKerja) {
-                $isEventPastDesign = $event->programKerja->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH
-                    || (is_numeric($event->programKerja->status_approval) && (int) $event->programKerja->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH->value);
-            } elseif ($eventId) {
-                $prokerStatus = \App\Models\ProgramKerja::withoutGlobalScopes()
-                    ->where('id', function ($sq) use ($eventId) {
-                        $sq->select('id_program_kerja')
-                            ->from('tanggal_pelaksanaan_kegiatan')
-                            ->where('id', $eventId);
-                    })
-                    ->value('status_approval');
-
-                $isEventPastDesign = $prokerStatus === \App\Enums\StatusApproval::DIAPPROVE_PLH 
-                    || (is_numeric($prokerStatus) && (int) $prokerStatus === \App\Enums\StatusApproval::DIAPPROVE_PLH->value);
-            }
-
-            if (!$isEventPastDesign) {
-                return 0.0;
+        $onlyNewPlanningLines = false;
+        if ($strictPlanning) {
+            $backupQuery = \App\Models\UpdateAnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->where('id_tgl_event', $eventId);
+            self::applyBosFilter($backupQuery, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+            if (!$backupQuery->exists()) {
+                // An event with no Design budget has no snapshot to copy. Only
+                // explicit Planning additions on an approved project qualify.
+                $onlyNewPlanningLines = true;
             }
         }
 
         $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        if ($onlyNewPlanningLines) {
+            $activeQuery->where('input_phase', 'Planning')
+                ->whereHas('programKerja', fn ($query) => $query
+                    ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->where('status_approval', \App\Enums\StatusApproval::DIAPPROVE_PLH));
+        }
         self::applyBosFilter($activeQuery, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         return (float) $activeQuery->sum('total_budget_line');
@@ -128,12 +122,16 @@ class BudgetPhaseCalculator
             $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : "";
         }
         if ($strictPlanning) {
-            $diapprovePlhValue = \App\Enums\StatusApproval::DIAPPROVE_PLH->value;
+            $approvedProject = \App\Enums\StatusApproval::DIAPPROVE_PLH->value;
             return DB::query()->selectRaw("CASE 
                 WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
-                     OR EXISTS (SELECT 1 FROM program_kerja WHERE program_kerja.id = tanggal_pelaksanaan_kegiatan.id_program_kerja AND program_kerja.status_approval = {$diapprovePlhValue})
                 THEN COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
-                ELSE 0
+                ELSE COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja
+                    WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id
+                    AND input_phase = 'Planning' {$bosCondition}
+                    AND EXISTS (SELECT 1 FROM program_kerja
+                        WHERE program_kerja.id = tanggal_pelaksanaan_kegiatan.id_program_kerja
+                        AND program_kerja.status_approval = {$approvedProject})), 0)
             END");
         } else {
             return DB::query()->selectRaw("COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)");
@@ -195,6 +193,8 @@ class BudgetPhaseCalculator
 
         if ($approvedOnly) {
             $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+        } else {
+            $query->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
         }
 
         return $query->selectRaw('COALESCE(SUM(total_amount), 0)');
@@ -381,6 +381,8 @@ class BudgetPhaseCalculator
 
         if ($approvedOnly) {
             $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+        } else {
+            $query->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
         }
 
         return (float) $query->sum('total_amount');
@@ -692,10 +694,10 @@ class BudgetPhaseCalculator
     /**
      * Menghitung total anggaran fase Persiapan (Pencairan + Honor) untuk sebuah TanggalPelaksanaanKegiatan.
      */
-    public static function getPersiapanBudgetTotal($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
+    public static function getPersiapanBudgetTotal($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true, ?bool $approvedHonorOnly = null): float
     {
         return self::getPersiapanBudget($event, $excludeBos, $onlyBos, $approvedOnly)
-            + self::getHonorBudget($event, $excludeBos, $onlyBos, $approvedOnly);
+            + self::getHonorBudget($event, $excludeBos, $onlyBos, $approvedHonorOnly ?? $approvedOnly);
     }
 
     /**

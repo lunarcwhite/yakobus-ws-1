@@ -141,26 +141,20 @@ class ProgramKerjasTable
                     }),
             ])
             ->striped()
-            ->description(function () use ($user) {
-                $orgId = $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
-                    ? null
-                    : $user->organizationId();
-
-                $version = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
-                $cacheKey = \App\Utils\Cache\CacheStd::key('program_kerja_table_grand_total', $orgId ?? 'all', $version);
-
-                $grandTotal = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($orgId) {
-                    return BudgetStat::getGrandTotalOwnerUnit([
-                        'organization_id' => $orgId,
-                    ]);
-                }, 15);
+            ->description(function ($livewire) use ($user) {
+                $projectIds = (clone $livewire->getFilteredTableQuery())->pluck('program_kerja.id')->all();
+                $grandTotal = (float) BudgetStat::getBudgetPhasesPerCategory([
+                    'program_kerja_ids' => $projectIds,
+                    'exclude_bos' => true,
+                    'exclude_investasi' => true,
+                ])->sum('desain');
 
                 return new HtmlString(
                     FormatAngkaJadiMataUang::rupiahHtml(
                         amount: $grandTotal,
                         label: $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
-                            ? 'Total Budget Seluruh Unit'
-                            : 'Total Budget ' . ($user->unitName() ?? 'Project'),
+                            ? 'Total Design Seluruh Unit (SPP, non-investasi)'
+                            : 'Total Design ' . ($user->unitName() ?? 'Project') . ' (SPP, non-investasi)',
                     )
                         . (! $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']) && $user->organizationId()
                             ? "<div style='margin-top:6px;'>" . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '') . '</div>'
