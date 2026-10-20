@@ -7,7 +7,7 @@
 ## 1. Konteks & Prinsip Bisnis
 
 ### A. Latar Belakang
-Dalam struktur organisasi Yayasan Santo Yakobus, setiap unit sekolah (TK, SD, SMP, SMA) memiliki berbagai macam [ProgramKerja](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ProgramKerja.php). Beberapa program kerja memiliki perlakuan, alur integrasi, serta sumber anggaran honor yang sangat spesifik, antara lain:
+Dalam struktur organisasi Yayasan Santo Yakobus, setiap unit sekolah (TK, SD, SMP, SMA) memiliki berbagai macam [ProgramKerja](../../app/Models/ProgramKerja.php). Beberapa program kerja memiliki perlakuan, alur integrasi, serta sumber anggaran honor yang sangat spesifik, antara lain:
 1. **Kegiatan Ekstrakurikuler**: Membutuhkan sinkronisasi data master dari API eksternal (WS-2/WS-4) dan form pengajuan honor pelatih ekstrakurikuler.
 2. **Kegiatan Bina Prestasi**: Menampung kegiatan bimbingan olimpiade, lomba akademik, dan non-akademik (olahraga/seni) dengan master fee khusus.
 3. **Pembinaan & Pengembangan HR**: Proyek peningkatan kompetensi guru/karyawan yang dipantau secara terpusat oleh divisi HR/Manajemen.
@@ -68,7 +68,7 @@ erDiagram
 
 ## 3. Spesifikasi Teknis Model & Relasi
 
-### A. Model `ProkerIsEkskur` ([ProkerIsEkskur.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ProkerIsEkskur.php))
+### A. Model `ProkerIsEkskur` ([ProkerIsEkskur.php](../../app/Models/ProkerIsEkskur.php))
 - **Tabel**: `proker_is_ekskurs`
 - **Fillable**: `['id_program_kerja']`
 - **Global Scope**: `ActiveTahunPelajaranScope('programKerja')` pada `booted()`
@@ -76,7 +76,7 @@ erDiagram
   - `programKerja()`: `belongsTo(ProgramKerja::class, 'id_program_kerja', 'id')`
   - Invers di `ProgramKerja`: `prokerIsEkskur()` $\rightarrow$ `hasOne(ProkerIsEkskur::class, 'id_program_kerja', 'id')`
 
-### B. Model `ProkerIsBinaPrestasi` ([ProkerIsBinaPrestasi.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ProkerIsBinaPrestasi.php))
+### B. Model `ProkerIsBinaPrestasi` ([ProkerIsBinaPrestasi.php](../../app/Models/ProkerIsBinaPrestasi.php))
 - **Tabel**: `proker_is_bina_prestasis`
 - **Fillable**: `['id_program_kerja']`
 - **Global Scope**: `ActiveTahunPelajaranScope('programKerja')` pada `booted()`
@@ -84,7 +84,7 @@ erDiagram
   - `programKerja()`: `belongsTo(ProgramKerja::class, 'id_program_kerja', 'id')`
   - Invers di `ProgramKerja`: `prokerIsBinaPrestasi()` $\rightarrow$ `hasOne(ProkerIsBinaPrestasi::class, 'id_program_kerja', 'id')`
 
-### C. Model `ProkerIsPembinaanPengembanganHR` ([ProkerIsPembinaanPengembanganHR.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/ProkerIsPembinaanPengembanganHR.php))
+### C. Model `ProkerIsPembinaanPengembanganHR` ([ProkerIsPembinaanPengembanganHR.php](../../app/Models/ProkerIsPembinaanPengembanganHR.php))
 - **Tabel**: `proker_pengembangan_and_pembinaan_hr`
 - **Fillable**: `['id_program_kerja']`
 - **Global Scope**: `ActiveTahunPelajaranScope('programKerja')` pada `booted()`
@@ -98,8 +98,8 @@ erDiagram
 
 | Parameter | Resource Project Ekstrakurikuler | Resource Project Bina Prestasi |
 |---|---|---|
-| **Class Resource** | [ProkerIsEkskurResource](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/ProkerIsEkskurs/ProkerIsEkskurResource.php) | [ProkerIsBinaPrestasiResource](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/ProkerIsBinaPrestasis/ProkerIsBinaPrestasiResource.php) |
-| **Halaman CRUD** | [ManageProkerIsEkskurs](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/ProkerIsEkskurs/Pages/ManageProkerIsEkskurs.php) | [ManageProkerIsBinaPrestasis](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/ProkerIsBinaPrestasis/Pages/ManageProkerIsBinaPrestasis.php) |
+| **Class Resource** | [ProkerIsEkskurResource](../../app/Filament/Resources/ProkerIsEkskurs/ProkerIsEkskurResource.php) | [ProkerIsBinaPrestasiResource](../../app/Filament/Resources/ProkerIsBinaPrestasis/ProkerIsBinaPrestasiResource.php) |
+| **Halaman CRUD** | [ManageProkerIsEkskurs](../../app/Filament/Resources/ProkerIsEkskurs/Pages/ManageProkerIsEkskurs.php) | [ManageProkerIsBinaPrestasis](../../app/Filament/Resources/ProkerIsBinaPrestasis/Pages/ManageProkerIsBinaPrestasis.php) |
 | **Grup Navigasi** | `Kelola Master Data` | `Kelola Master Data` |
 | **Icon Navigasi** | `Heroicon::Beaker` | `Heroicon::Trophy` |
 | **Urutan Sort** | `99` | `100` |
@@ -107,7 +107,7 @@ erDiagram
 | **Access Control Trait** | `HasRecordAccessControl` (`$accessControlRelation = 'programKerja'`) | `HasRecordAccessControl` (`$accessControlRelation = 'programKerja'`) |
 | **Scoping Query Tabel** | `QueryUtils::applyAccessControl($query, 'programKerja')` | `QueryUtils::applyAccessControl($query, 'programKerja')` |
 | **Validasi Form** | `unique('proker_is_ekskurs', 'id_program_kerja')` | `unique('proker_is_bina_prestasis', 'id_program_kerja')` |
-| **Policy Spatie** | [ProkerIsEkskurPolicy](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Policies/ProkerIsEkskurPolicy.php) | [ProkerIsBinaPrestasiPolicy](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Policies/ProkerIsBinaPrestasiPolicy.php) |
+| **Policy Spatie** | [ProkerIsEkskurPolicy](../../app/Policies/ProkerIsEkskurPolicy.php) | [ProkerIsBinaPrestasiPolicy](../../app/Policies/ProkerIsBinaPrestasiPolicy.php) |
 
 ---
 
@@ -115,21 +115,21 @@ erDiagram
 
 ### A. Filter Dropdown Pemilihan Project
 Pada form yang memerlukan pemilihan Proker khusus, query dropdown dibatasi hanya pada Proker yang memiliki marker:
-* **Form Honor Ekskur** ([HonorEkskurForm.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/HonorEkskurs/Schemas/HonorEkskurForm.php#L52)):
+* **Form Honor Ekskur** ([HonorEkskurForm.php](../../app/Filament/Resources/HonorEkskurs/Schemas/HonorEkskurForm.php#L52)):
   ```php
   Select::make('id_program_kerja')
       ->relationship('programKerja', 'nama_program_kerja', modifyQueryUsing: fn(Builder $q) => $q->whereHas('prokerIsEkskur'))
   ```
-* **Form Master Ekstrakurikuler** ([EkstrakurikulerForm.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/Ekstrakurikulers/Schemas/EkstrakurikulerForm.php#L80)):
+* **Form Master Ekstrakurikuler** ([EkstrakurikulerForm.php](../../app/Filament/Resources/Ekstrakurikulers/Schemas/EkstrakurikulerForm.php#L80)):
   ```php
   Select::make('id_program_kerja')
       ->relationship('programKerja', 'nama_program_kerja', modifyQueryUsing: fn($q) => $q->whereHas('prokerIsEkskur')->with('organization'))
   ```
 
 ### B. Fallback Resolusi Anggaran & Sinkronisasi API
-1. **Helper Sisa Budget** ([SisaBudgetHelper.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Budget/SisaBudgetHelper.php#L135-L144)):
+1. **Helper Sisa Budget** ([SisaBudgetHelper.php](../../app/Utils/Budget/SisaBudgetHelper.php#L135-L144)):
    Jika suatu entitas kegiatan belum di-assign ke `id_program_kerja` secara eksplisit, helper mencari fallback via `ProkerIsEkskur::whereHas('programKerja', fn($q) => $q->where('id_organization', $idOrganization))->first()`.
-2. **Sinkronisasi Data API Eksternal** ([SyncEkstrakurikulerFromApi.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/SyncEkstrakurikulerFromApi.php#L57-L61)):
+2. **Sinkronisasi Data API Eksternal** ([SyncEkstrakurikulerFromApi.php](../../app/Services/SyncEkstrakurikulerFromApi.php#L57-L61)):
    Saat sinkronisasi data dari API WS-2, sistem secara otomatis mengaitkan record yang disinkronkan ke Proker Ekskur milik unit terkait.
 
 ---
@@ -140,6 +140,6 @@ Setiap marker model dan resourcenya wajib memiliki test unit dan test security:
 
 | File Pengujian | Cakupan Uji |
 |---|---|
-| [ProkerIsEkskurTest.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Unit/ProkerIsEkskurTest.php) | Relasi `hasOne`/`belongsTo`, `whereHas`, `ActiveTahunPelajaranScope`, dan `QueryUtils` access control. |
-| [ProkerIsBinaPrestasiTest.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Unit/ProkerIsBinaPrestasiTest.php) | Relasi `hasOne`/`belongsTo`, `whereHas`, `ActiveTahunPelajaranScope`, dan `QueryUtils` access control. |
-| [ResourceAccessControlTest.php](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Feature/Security/ResourceAccessControlTest.php) | Proteksi multi-tenant Anti-IDOR pada route binding Resource Filament. |
+| [ProkerIsEkskurTest.php](../../tests/Unit/ProkerIsEkskurTest.php) | Relasi `hasOne`/`belongsTo`, `whereHas`, `ActiveTahunPelajaranScope`, dan `QueryUtils` access control. |
+| [ProkerIsBinaPrestasiTest.php](../../tests/Unit/ProkerIsBinaPrestasiTest.php) | Relasi `hasOne`/`belongsTo`, `whereHas`, `ActiveTahunPelajaranScope`, dan `QueryUtils` access control. |
+| [ResourceAccessControlTest.php](../../tests/Feature/Security/ResourceAccessControlTest.php) | Proteksi multi-tenant Anti-IDOR pada route binding Resource Filament. |

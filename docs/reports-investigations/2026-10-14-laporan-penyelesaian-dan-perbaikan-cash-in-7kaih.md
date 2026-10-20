@@ -33,7 +33,7 @@ Seluruh pengujian unit dan fitur telah berstatus **100% PASS (985 passed, 5.081 
 ## 2. Tindakan Pemulihan Data Faktual (Database Data Remediation)
 
 Pemulihan basis data dilakukan secara aman melalui Artisan Command teruji:  
-`php artisan budget:repair-7kaih-cashin-and-split` ([`Repair7KaihCashInAndSplitCommand.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Console/Commands/Repair7KaihCashInAndSplitCommand.php)).
+`php artisan budget:repair-7kaih-cashin-and-split` ([`Repair7KaihCashInAndSplitCommand.php`](../../app/Console/Commands/Repair7KaihCashInAndSplitCommand.php)).
 
 ### A. Pembersihan Data Anomali
 - **Cash In #27 (Rp 2.660.000)** dihapus secara permanen dari tabel `cash_ins`.
@@ -41,7 +41,7 @@ Pemulihan basis data dilakukan secara aman melalui Artisan Command teruji:
 - **Cash In #26 (Rp 192.000)** dipertahankan karena merupakan pengembalian sisa riil belanja LPJ Agustus yang sah dan telah disetor ke Bank BCA Yayasan (Bukti ID #17).
 
 ### B. Pemecahan Pengajuan Pencairan Batch 1 (Agustus - Oktober 2026)
-Pencairan awal [#58](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/PengajuanPencairanAnggaran.php) senilai total Rp 3.937.500 dipecah menjadi 3 pengajuan pencairan independen:
+Pencairan awal [#58](../../app/Models/PengajuanPencairanAnggaran.php) senilai total Rp 3.937.500 dipecah menjadi 3 pengajuan pencairan independen:
 
 | ID Pencairan | Sesi Sasaran | Periode | Nominal (Rp) | Kwitansi Fisik Terkait | Status Penarikan |
 |:---:|:---:|:---:|:---:|:---:|:---:|
@@ -50,7 +50,7 @@ Pencairan awal [#58](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/
 | **#291** (Baru) | TF ID 35968 | 31 Oktober 2026 | **1.400.000** | Belum ada (dialokasikan untuk Oktober) | *Belum Diambil* (Sisa Rp 1.400.000) |
 
 ### C. Pemecahan Pengajuan Pencairan Batch 2 (November 2026 - Januari 2027)
-Pencairan awal [#287](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/PengajuanPencairanAnggaran.php) senilai total Rp 3.885.000 dipecah menjadi 3 pengajuan pencairan independen:
+Pencairan awal [#287](../../app/Models/PengajuanPencairanAnggaran.php) senilai total Rp 3.885.000 dipecah menjadi 3 pengajuan pencairan independen:
 
 | ID Pencairan | Sesi Sasaran | Periode | Nominal (Rp) | Kwitansi Fisik Terkait | Status Approval / Penarikan |
 |:---:|:---:|:---:|:---:|:---:|:---:|
@@ -98,7 +98,7 @@ Berikut rekonsiliasi kondisi pembukuan keuangan Event 7KAIH sebelum dan sesudah 
 ## 4. Penguatan Kode Sistem (System Hardening Implementation)
 
 ### A. Proteksi Cerdas pada Modal Approval LPJ (`SisaCashInSchema.php`)
-File: [`app/Filament/Components/Schema/SisaCashInSchema.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Components/Schema/SisaCashInSchema.php)
+File: [`app/Filament/Components/Schema/SisaCashInSchema.php`](../../app/Filament/Components/Schema/SisaCashInSchema.php)
 
 - **Pengecekan Karakteristik Frekuensi**: Memeriksa `$frekuensi->isMultiTanggal()`.
 - **Pengecekan Siklus Sesi**: Menghitung apakah terdapat sesi lanjutan yang belum disubmit/disetujui LPJ-nya:
@@ -112,13 +112,13 @@ File: [`app/Filament/Components/Schema/SisaCashInSchema.php`](file:///d:/Gawe/Ya
 - **Banner Peringatan Visual**: Menampilkan placeholder peringatan bernuansa *Amber/Warning* yang menginformasikan bahwa sisa dana kemungkinan adalah jatah periode berikutnya.
 
 ### B. Edukasi Form Pengajuan Pencairan Anggaran
-File: [`app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/PengajuanPencairanAnggaranRelationManager.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/PengajuanPencairanAnggaranRelationManager.php)
+File: [`app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/PengajuanPencairanAnggaranRelationManager.php`](../../app/Filament/Resources/TanggalPelaksanaanKegiatans/RelationManagers/PengajuanPencairanAnggaranRelationManager.php)
 
 - Memperbarui `helperText` pada dropdown sesi frekuensi:
   > *"Pilih sesi/periode target. Perhatian: Pada kegiatan berkala (Bulanan / Kuartalan), ajukan pencairan khusus untuk periode ini saja. Jangan menggabungkan kebutuhan bulan-bulan berikutnya dalam 1 pengajuan agar rekonsiliasi LPJ per bulan akurat dan tidak terjadi selisih sisa/defisit."*
 
 ### C. Integritas Saldo Penarikan Kas Fisik
-File: [`app/Utils/Budget/LpjBudgetHelper.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Budget/LpjBudgetHelper.php), [`PengajuanAnggaranDiambilRelationManager.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/PengajuanPencairanAnggarans/RelationManagers/PengajuanAnggaranDiambilRelationManager.php), [`PengambilanDana.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Pages/Anggaran/PengambilanDana.php)
+File: [`app/Utils/Budget/LpjBudgetHelper.php`](../../app/Utils/Budget/LpjBudgetHelper.php), [`PengajuanAnggaranDiambilRelationManager.php`](../../app/Filament/Resources/PengajuanPencairanAnggarans/RelationManagers/PengajuanAnggaranDiambilRelationManager.php), [`PengambilanDana.php`](../../app/Filament/Pages/Anggaran/PengambilanDana.php)
 
 - Method `calculateSisaPencairanBelumDiambilPerPencairan` kini mengikutsertakan pengecekan baris `CashIn` pada level frekuensi yang memiliki `sumber_pengembalian = 'pencairan'` dan `id_pengajuan_pencairan_anggaran is null` dengan pengamanan try-catch untuk ketahanan lingkungan test terisolasi.
 - Form penarikan kas tunai dan tabel kasir mengunci saldo maksimal penarikan fisik berdasarkan akumulasi pengembalian tersebut untuk mencegah penarikan fisik kas yang sudah dinyatakan kembali ke yayasan.
@@ -128,12 +128,12 @@ File: [`app/Utils/Budget/LpjBudgetHelper.php`](file:///d:/Gawe/Yakobus%20web%20a
 ## 5. Verifikasi Pengujian (Quality Assurance)
 
 ### A. Unit Tests Khusus yang Ditambahkan
-1. [`tests/Unit/Budget/Repair7KaihCashInAndSplitCommandTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Unit/Budget/Repair7KaihCashInAndSplitCommandTest.php):
+1. [`tests/Unit/Budget/Repair7KaihCashInAndSplitCommandTest.php`](../../tests/Unit/Budget/Repair7KaihCashInAndSplitCommandTest.php):
    - Menguji kebersihan penghapusan Cash In #27 & Bukti Penerimaan #15.
    - Menguji pemecahan Pencairan #58 ke Sesi Agustus, September, dan Oktober beserta tautan Kwitansi #83.
    - Menguji pemecahan Pencairan #287 ke Sesi November, Desember, dan Januari.
    - Menguji sifat **idempotensi** (command aman dijalankan ulang tanpa membuat duplikasi data).
-2. [`tests/Unit/Phases/Pelaporan/SisaCashInSchemaMultiPeriodTest.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/tests/Unit/Phases/Pelaporan/SisaCashInSchemaMultiPeriodTest.php):
+2. [`tests/Unit/Phases/Pelaporan/SisaCashInSchemaMultiPeriodTest.php`](../../tests/Unit/Phases/Pelaporan/SisaCashInSchemaMultiPeriodTest.php):
    - Menguji perilaku default toggle `false` pada event berkala dengan sesi lanjutan yang belum LPJ.
    - Menguji kehadiran banner peringatan visual multi-periode.
    - Menguji perilaku default toggle `true` pada sesi frekuensi tunggal/terakhir.

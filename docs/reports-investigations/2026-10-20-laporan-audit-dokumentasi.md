@@ -94,7 +94,7 @@ Pola kerusakan tautan yang ditemukan:
 
 1. **Tidak ada validasi tautan otomatis** di CI/pre-commit, sehingga kesalahan *relative path* lolos.
 2. **Pemindahan file ke subfolder fase** tidak diikuti pembaruan tautan sibling.
-3. **Penggunaan path absolut `file:///d:/...`** membuat tautan terikat ke satu mesin pengembang.
+3. **Penggunaan path absolut `file:///...`** membuat tautan terikat ke satu mesin pengembang (telah dibersihkan pada audit ini — lihat §6.6).
 
 ### 5.2 Status usang
 
@@ -176,6 +176,24 @@ Pola kerusakan tautan yang ditemukan:
 | `docs/alur-phase/ori_Walkthrough_Record_2026-09-09.md` | Banner **TEMPLATE ASLI** (arsip). |
 | `docs/alur-phase/Walkthrough_Record_2026-09-09.md` | Ditambahkan tautan ke dua draf terkait. |
 
+### 6.6 Portabilitas Path Lokal (Follow-up 2026-10-20)
+
+Seluruh **163 path absolut lokal** (berisi drive dan folder workspace di mesin pengembang) di **18 file** dikonversi menjadi tautan relatif portabel:
+
+| Kelompok File | File | Tautan |
+|---|---:|---:|
+| `AGENTS.md` | 1 | 13 |
+| `docs/alur-phase/` | 9 | 102 |
+| `docs/plan/` | 4 | 26 |
+| `docs/api/` | 2 | 10 |
+| `docs/reports-investigations/` | 1 | 10 |
+| `docs/devops/` | 1 | 2 |
+| **Total** | **18** | **163** |
+
+- Konversi otomatis: 162 tautan; 1 tautan `CetakDokumenController` di `AGENTS.md` diperbaiki manual ke path yang benar sekaligus dibuat relatif.
+- Nama file berspasi tetap valid menggunakan encoding `%20` (mis. `Yakobus%20Kurikulum%20API.yml`).
+- Verifikasi: pencarian pola path absolut drive lokal pada seluruh file teks menghasilkan **0 kecocokan**.
+
 ---
 
 ## 7. Hasil Verifikasi & Bukti Pengujian
@@ -185,8 +203,9 @@ Pola kerusakan tautan yang ditemukan:
 | Tahap | File | Tautan | Rusak |
 |---|---:|---:|---:|
 | Sebelum perbaikan | 68 | 146 | **39** |
-| Sesudah perbaikan | 68 | 184 | **2** (keduanya menunjuk laporan yang belum dibuat saat pemindaian) |
-| Setelah seluruh perbaikan | 69 | 186 | **0** (diverifikasi ulang) |
+| Setelah perbaikan tautan & status | 69 | 186 | **0** |
+| Setelah konversi path absolut → relatif | 69 | 336 | **0** |
+| Verifikasi seluruh Markdown (termasuk `AGENTS.md` & folder lokal) | 71 | 349 | **0** |
 
 File tanpa tautan masuk turun dari **26** menjadi **1** (`docs/README.md` itu sendiri, yang wajar sebagai akar indeks).
 
@@ -198,6 +217,7 @@ File tanpa tautan masuk turun dari **26** menjadi **1** (`docs/README.md` itu se
 - `RoleSwitcherDropdown::impersonateUser()` — anti-nested (`session()->has('impersonator_id')`) dan blokir target `SUPER_ADMIN`.
 - `BaseActivityTransformer` baris 111 — `impersonated_by` dari sesi.
 - `User::organizationId()/organizationIds()` — tidak membaca `simulated_org_id` (Pilar 1 belum).
+- Tidak ada lagi path absolut lokal; pencarian pola path drive lokal pada seluruh file teks → **0 kecocokan**.
 
 ### 7.3 Catatan Pengujian
 
@@ -211,7 +231,7 @@ Perubahan ini **murni dokumentasi** dan tidak menyentuh kode di `app/`. Karena i
 
 1. **Putuskan kebijakan versioning** untuk `docs/plan/`, `docs/sso/`, `docs/devops/`, dan `docs/utils/`. Saat ini folder tersebut tidak ikut ter-commit, sehingga tautan dari indeks utama akan mati pada clone baru. Opsi: `git add -f` folder tersebut, atau ubah `.gitignore` menjadi allowlist yang lebih longgar.
 2. **Rotasi password default** akun operasional (`pengurus_yayasan`, `purchasing`, akun hasil `CreateUserForEmployee`) di lingkungan produksi — penyamaran dokumen tidak menghapus risiko.
-3. **Tambahkan link checker ke CI/pre-commit** agar tautan rusak tidak menumpuk kembali.
+3. **Tambahkan link checker ke CI/pre-commit** agar tautan rusak tidak menumpuk kembali, dan **larang path absolut `file:///`** (wajib path relatif).
 
 ### P2 — Jangka Menengah
 
@@ -238,12 +258,13 @@ Perubahan ini **murni dokumentasi** dan tidak menyentuh kode di `app/`. Karena i
 - 2 panduan SSO ~870 baris dengan tumpang tindih tinggi.
 - 3 file walkthrough saling tumpang tindih.
 - Kredensial default tercantum di dokumen dan contoh API.
+- 163 path absolut lokal (drive + folder workspace) pada 18 file, termasuk `AGENTS.md`.
 - Folder `plan/`, `sso/`, `devops/`, `utils/` tidak ter-versioning.
 
 ### B. File yang Diubah pada Audit Ini
 
-**Dokumentasi tracked:** `docs/README.md`, `docs/alur-phase/1.desain/alur_fase_desain.md`, `docs/alur-phase/2.perencanaan/alur_fase_perencanaan.md`, `docs/alur-phase/3.persiapan/alur_fase_persiapan.md`, `docs/alur-phase/3.persiapan/alur_pengajuan_anggaran_tambahan.md`, `docs/alur-phase/5.pelaporan/alur_laporan_honor.md`, `docs/alur-phase/alur_role_switcher.md`, `docs/alur-phase/alur_role_pengurus_yayasan.md`, `docs/alur-phase/budget_phase.md`, `docs/alur-phase/Walkthrough_Record_2026-09-09.md`, `docs/alur-phase/Walkthrough_Record_2026-09-09_Step1-4.md`, `docs/alur-phase/ori_Walkthrough_Record_2026-09-09.md`, `docs/api/dokumen/README.md`, `docs/api/collections/ws2_ekskur_binpres.yml`, `docs/api/collections/Yakobus Kurikulum API.yml`, `docs/reports-investigations/README.md`.
+**Dokumen root & tracked:** `AGENTS.md`, `docs/README.md`, `docs/alur-phase/1.desain/alur_fase_desain.md`, `docs/alur-phase/2.perencanaan/alur_fase_perencanaan.md`, `docs/alur-phase/3.persiapan/alur_fase_persiapan.md`, `docs/alur-phase/3.persiapan/alur_pengajuan_anggaran_tambahan.md`, `docs/alur-phase/5.pelaporan/alur_laporan_honor.md`, `docs/alur-phase/alur_filter_terpusat.md`, `docs/alur-phase/alur_proker_markers.md`, `docs/alur-phase/alur_role_manajemen.md`, `docs/alur-phase/alur_role_pengurus_yayasan.md`, `docs/alur-phase/alur_role_purchasing.md`, `docs/alur-phase/alur_role_switcher.md`, `docs/alur-phase/alur_unified_notification_center.md`, `docs/alur-phase/alur_webhook_sync_data.md`, `docs/alur-phase/budget_phase.md`, `docs/alur-phase/Walkthrough_Record_2026-09-09.md`, `docs/alur-phase/Walkthrough_Record_2026-09-09_Step1-4.md`, `docs/alur-phase/ori_Walkthrough_Record_2026-09-09.md`, `docs/api/collections/README.md`, `docs/api/collections/ws2_ekskur_binpres.yml`, `docs/api/collections/Yakobus Kurikulum API.yml`, `docs/api/dokumen/README.md`, `docs/api/dokumen/webhook_sync_api.md`, `docs/reports-investigations/README.md`, `docs/reports-investigations/2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md`.
 
-**Dokumentasi lokal (ignored):** `docs/plan/aktivitas-pengguna-logging-plan.md`, `docs/plan/keterkaitan-alur-phase-dan-plan.md`, `docs/sso/rencana-notifikasi-push-ws1-portal.md`, `docs/sso/panduan-integrasi-aplikasi-dengan-sso.md`.
+**Dokumentasi lokal (ignored):** `docs/devops/supervisor-guide.md`, `docs/plan/aktivitas-pengguna-logging-plan.md`, `docs/plan/gap-analysis-dan-roadmap-fitur-enterprise.md`, `docs/plan/keterkaitan-alur-phase-dan-plan.md`, `docs/plan/log-viewer-opcodesio-plan.md`, `docs/plan/switcher-role-user-plan.md`, `docs/sso/panduan-integrasi-aplikasi-dengan-sso.md`, `docs/sso/rencana-notifikasi-push-ws1-portal.md`.
 
 **File baru:** `docs/reports-investigations/2026-10-20-laporan-audit-dokumentasi.md`.

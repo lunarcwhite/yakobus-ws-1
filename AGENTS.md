@@ -139,7 +139,7 @@ Setiap pembuatan atau modifikasi antarmuka visual kustom di dalam `resources/vie
 
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi
 
-Untuk menjaga konsistensi tampilan tanggal pelaksanaan event di seluruh panel Filament, tabel resource, modal drill-down scorecard/dashboard, widget, formulir pemilihan event (Cash In/Defisit), dan cetakan dokumen, aplikasi menerapkan aturan sentralisasi format jadwal via [`App\Enums\StatusFrekuensi`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Enums/StatusFrekuensi.php) dan [`App\Utils\Event\DisplayJadwalPelaksanaan`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Event/DisplayJadwalPelaksanaan.php).
+Untuk menjaga konsistensi tampilan tanggal pelaksanaan event di seluruh panel Filament, tabel resource, modal drill-down scorecard/dashboard, widget, formulir pemilihan event (Cash In/Defisit), dan cetakan dokumen, aplikasi menerapkan aturan sentralisasi format jadwal via [`App\Enums\StatusFrekuensi`](app/Enums/StatusFrekuensi.php) dan [`App\Utils\Event\DisplayJadwalPelaksanaan`](app/Utils/Event/DisplayJadwalPelaksanaan.php).
 
 ---
 
@@ -214,7 +214,7 @@ Wajib menggunakan `getColor()` / `getDetailColor()` dan `getTooltip()` / `getDet
 
 ### E. Standar Query & Grouping Frekuensi Event (Dropdown & Monitoring)
 
-Saat membangun query dropdown pemilihan event (seperti pada [`EventTargetPickerHelper::modifyEventQuery`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Budget/EventTargetPickerHelper.php)) atau tabel monitoring scorecard:
+Saat membangun query dropdown pemilihan event (seperti pada [`EventTargetPickerHelper::modifyEventQuery`](app/Utils/Budget/EventTargetPickerHelper.php)) atau tabel monitoring scorecard:
 ```php
 $multiTanggalCases = StatusFrekuensi::multiTanggalCases();
 
@@ -249,8 +249,8 @@ $query->where(function (Builder $q) use ($multiTanggalCases) {
 Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman utama Dashboard:
 
 1. **Sentralisasi Logika Kalkulasi & Detail**:
-   - Nilai metrik kartu dihitung via [`ScorecardCalculator::getScorecardStats()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Scorecard/ScorecardCalculator.php) dengan caching TTL terkontrol via `CacheStd`.
-   - Data rincian modal dihitung secara live via [`ScorecardDetailHelper::getDetailData($key)`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Scorecard/ScorecardDetailHelper.php).
+   - Nilai metrik kartu dihitung via [`ScorecardCalculator::getScorecardStats()`](app/Utils/Scorecard/ScorecardCalculator.php) dengan caching TTL terkontrol via `CacheStd`.
+   - Data rincian modal dihitung secara live via [`ScorecardDetailHelper::getDetailData($key)`](app/Utils/Scorecard/ScorecardDetailHelper.php).
 2. **Aturan Serapan Budget (Pencairan vs Perencanaan)**:
    - Sesuai `docs/alur-phase/budget_phase.md`, fase **Pelaksanaan (Execution)** telah di-deprecate.
    - Metrik Serapan Budget mengukur persentase **Dana Dicairkan (Fase Persiapan / Disbursed)** terhadap **Total Alokasi (Fase Perencanaan / Planning)**:
@@ -277,12 +277,12 @@ Aplikasi menerapkan sistem otorisasi multi-role yang fleksibel dengan tiga model
 ### B. Aturan saat Menambahkan Role Baru
 Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
 1. **Ikon & Visualisasi Topbar**:
-   - Daftarkan ikon dan badge untuk peran tersebut di [`resources/views/livewire/topbar/role-switcher-dropdown.blade.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/resources/views/livewire/topbar/role-switcher-dropdown.blade.php).
+   - Daftarkan ikon dan badge untuk peran tersebut di [`resources/views/livewire/topbar/role-switcher-dropdown.blade.php`](resources/views/livewire/topbar/role-switcher-dropdown.blade.php).
    - Jika role tersebut relevan untuk diuji coba oleh Super Admin, tambahkan chip simulasi cepat pada tab Super Admin.
 2. **Hak Switcher Tahun Pelajaran**:
-   - Jika role baru bersifat manajerial (dapat mengelola lintas tahun pelajaran), daftarkan ke dalam daftar peran yang diizinkan di [`TahunPelajaranSwitcher::canUserAccessSwitcher()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Livewire/Topbar/TahunPelajaranSwitcher.php) dan [`TahunPelajaran::currentId()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/TahunPelajaran.php).
+   - Jika role baru bersifat manajerial (dapat mengelola lintas tahun pelajaran), daftarkan ke dalam daftar peran yang diizinkan di [`TahunPelajaranSwitcher::canUserAccessSwitcher()`](app/Livewire/Topbar/TahunPelajaranSwitcher.php) dan [`TahunPelajaran::currentId()`](app/Models/TahunPelajaran.php).
 3. **Aturan Query Scoping di `QueryUtils`**:
-   - Evaluasi bagaimana role baru berinteraksi dengan isolasi data di [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php):
+   - Evaluasi bagaimana role baru berinteraksi dengan isolasi data di [`QueryUtils::applyAccessControl()`](app/Utils/Database/QueryUtils.php):
      - Apakah role memiliki hak lintas organisasi (seperti `SUPER_ADMIN`, `PLH`, `KEUANGAN`, `YAYASAN`)?
      - Apakah role memiliki batasan personal (seperti `PIC`)? Jika iya, pastikan saat mode **Semua Peran (Gabungan)**, keberadaan role manajerial (seperti `KEPALA_UNIT` atau `UNIT`) tidak tertindih oleh restriksi PIC.
 
@@ -295,7 +295,7 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
    - **DILARANG** melakukan query manual ke tabel `model_has_roles` atau memanggil `$user->roles()` langsung untuk mengecek visibilitas tombol di antarmuka pengguna, karena akan merusak pengalaman pengguna saat beralih peran.
 3. **Keamanan Mode "Semua Peran (Gabungan)"**:
    - Pastikan setiap tombol dan menu yang dibuat tetap aman dan tidak saling bentrok saat pengguna berada dalam mode gabungan (ketika seluruh peran yang dimiliki aktif bersamaan).
-   - Seluruh mutasi status wajib dikawal oleh state machine (contoh: [`ProgramKerjaStatusUpdater`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Services/ProgramKerjaStatusUpdater.php)) dan pengecekan organisasi (`id_organization`).
+   - Seluruh mutasi status wajib dikawal oleh state machine (contoh: [`ProgramKerjaStatusUpdater`](app/Services/ProgramKerjaStatusUpdater.php)) dan pengecekan organisasi (`id_organization`).
 
 ### D. Pencegahan Admin Lockout, Sesi Impersonasi & Audit Trail
 1. **Anti-Lockout Impersonasi**:
@@ -368,7 +368,7 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
        - Pada tabel `nota_realisasi_anggarans`, `penggunaan_anggarans`, `cash_ins`, `defisits`: kolom fisiknya adalah **`id_tanggal_frekuensi_pelaksanaan_project`**.
      - Kesalahan penulisan nama FK di query (`whereHas('realisasiAnggaran', fn($q) => $q->where('id_tanggal_frekuensi_pelaksanaan_project', ...))`) akan langsung melempar fatal exception `1054 Unknown column in 'where clause'`.
    - **Prosedur Tetap (SOP) Sebelum Menulis Query Baru atau Memodifikasi Kode**:
-     1. **Cek `$fillable` dan Relasi Model**: Buka model target (misal: [`RealisasiAnggaran.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/RealisasiAnggaran.php)) untuk melihat nama kolom foreign key yang didefinisikan pada relasi `belongsTo()` atau array `$fillable`.
+     1. **Cek `$fillable` dan Relasi Model**: Buka model target (misal: [`RealisasiAnggaran.php`](app/Models/RealisasiAnggaran.php)) untuk melihat nama kolom foreign key yang didefinisikan pada relasi `belongsTo()` atau array `$fillable`.
      2. **Cek File Migration Fisik Database**: Selalu cari migrasi tabel terkait di `database/migrations/` guna memvalidasi nama kolom riil yang dieksekusi di database MySQL.
      3. **Review Query pada Closure Reaktif**: Seluruh query di dalam badge tab, dropdown options, conditional visibility, dan action form/table wajib menggunakan nama kolom fisik yang telah terverifikasi.
 
@@ -818,7 +818,7 @@ Setiap kali menambah filter, parameter, kolom baru, atau mengubah query, AI **WA
 
 ### C. Checklist Wajib Sebelum Menyatakan Pekerjaan Selesai
 Sebelum menganggap modifikasi selesai, AI **WAJIB** memvalidasi checklist berikut:
-- [ ] **1. Inventarisasi Seluruh Saluran Hilir**: Cek apakah halaman/tabel memiliki tombol *Cetak PDF*, *Export Excel*, *Download CSV*, atau link ke controller cetak (misal: [`CetakDokumenController`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/CetakDokumenController.php)).
+- [ ] **1. Inventarisasi Seluruh Saluran Hilir**: Cek apakah halaman/tabel memiliki tombol *Cetak PDF*, *Export Excel*, *Download CSV*, atau link ke controller cetak (misal: [`CetakDokumenController`](app/Http/Controllers/Cetak/CetakDokumenController.php)).
 - [ ] **2. Propagasi Parameter Utuh**: Pastikan parameter filter yang dipilih di form/tabel UI diteruskan secara lengkap ke parameter URL cetak atau ke constructor class exporter Excel.
 - [ ] **3. Paritas Query Builder**: Pastikan query yang dieksekusi di controller cetak PDF dan class export Excel menggunakan logika filter, access control, dan periode yang **100% identik** dengan query tabel di web view.
 - [ ] **4. Uji Coba Fisik Ekspor/Cetak**: Jangan hanya mengecek view HTML. Eksekusi atau uji URL cetak PDF dan file download Excel untuk memastikan data yang keluar benar-benar tersaring sesuai filter yang aktif.
@@ -864,7 +864,7 @@ Setiap file laporan investigasi/audit wajib memiliki struktur baku berikut:
 
 ### C. Kewajiban Pembaruan Indeks `README.md`
 Setelah membuat file laporan investigasi baru di `docs/reports-investigations/`:
-- AI **WAJIB** membuka dan memperbarui tabel pada [`docs/reports-investigations/README.md`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/docs/reports-investigations/README.md) dengan menambahkan baris baru yang mencantumkan tanggal, link file markdown baru, topik/kasus, dan status penyelesaiannya.
+- AI **WAJIB** membuka dan memperbarui tabel pada [`docs/reports-investigations/README.md`](docs/reports-investigations/README.md) dengan menambahkan baris baru yang mencantumkan tanggal, link file markdown baru, topik/kasus, dan status penyelesaiannya.
 
 ---
 

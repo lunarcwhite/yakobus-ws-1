@@ -34,7 +34,7 @@ Berdasarkan database migrasi dan seeder aplikasi:
 | **Password Default** | *(tidak didokumentasikan — dikelola IT; wajib diganti saat onboarding)* | Terenkripsi bcrypt |
 | **Unit Organisasi Terikat** | `YAYASAN` (ID: 17) | Terdaftar pada pivot `user_organization` |
 | **Role Code (Spatie)** | `PENGURUS_YAYASAN` | Terdaftar pada tabel `roles` dan `model_has_roles` |
-| **Display Label** | `Pengurus Yayasan` | Terdaftar di [`User::roleLabels()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php) |
+| **Display Label** | `Pengurus Yayasan` | Terdaftar di [`User::roleLabels()`](../../app/Models/User.php) |
 | **Permissions Spatie** | Seluruh permission `View:*` dan `ViewAny:*` | Hak akses baca ke seluruh resource, page, dan widget |
 | **Switching & Simulasi** | Tersedia di Topbar Role Switcher | Super Admin dapat melakukan simulasi peran `PENGURUS_YAYASAN` |
 
@@ -90,19 +90,19 @@ flowchart TD
 ## 5. Implementasi Teknis & Titik Integrasi Kode
 
 1. **Definisi Role & Label**:
-   - Model [`User`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/User.php): Mendaftarkan `'PENGURUS_YAYASAN' => 'Pengurus Yayasan'` pada `roleLabels()`.
+   - Model [`User`](../../app/Models/User.php): Mendaftarkan `'PENGURUS_YAYASAN' => 'Pengurus Yayasan'` pada `roleLabels()`.
 2. **Pengecualian Scoping Multi-Tenant**:
-   - [`QueryUtils::applyAccessControl()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php#L27): Menambahkan `PENGURUS_YAYASAN` ke dalam daftar role lintas unit.
-   - [`QueryUtils::getAllowedOrganizationIds()`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Database/QueryUtils.php#L207): Mengembalikan `null` saat user aktif memiliki role ini.
+   - [`QueryUtils::applyAccessControl()`](../../app/Utils/Database/QueryUtils.php#L27): Menambahkan `PENGURUS_YAYASAN` ke dalam daftar role lintas unit.
+   - [`QueryUtils::getAllowedOrganizationIds()`](../../app/Utils/Database/QueryUtils.php#L207): Mengembalikan `null` saat user aktif memiliki role ini.
 3. **Analitika & Dashboard Scorecard**:
-   - [`BudgetScorecardDetailHelper.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Scorecard/BudgetScorecardDetailHelper.php#L35): Membebaskan pembatasan unit organisasi.
-   - [`EvaluasiKuartalHelper.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Evaluasi/EvaluasiKuartalHelper.php#L39): `isGlobalExecutiveUser()` mengembalikan `true`.
-   - [`BudgetStat.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Utils/Budget/BudgetStat.php): Memasukkan `PENGURUS_YAYASAN` ke dalam pengecualian restriksi PIC.
+   - [`BudgetScorecardDetailHelper.php`](../../app/Utils/Scorecard/BudgetScorecardDetailHelper.php#L35): Membebaskan pembatasan unit organisasi.
+   - [`EvaluasiKuartalHelper.php`](../../app/Utils/Evaluasi/EvaluasiKuartalHelper.php#L39): `isGlobalExecutiveUser()` mengembalikan `true`.
+   - [`BudgetStat.php`](../../app/Utils/Budget/BudgetStat.php): Memasukkan `PENGURUS_YAYASAN` ke dalam pengecualian restriksi PIC.
 4. **Navigasi Panel & Pemilih Tahun Pelajaran**:
-   - [`TahunPelajaranSwitcher.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Livewire/Topbar/TahunPelajaranSwitcher.php) & [`TahunPelajaran.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Models/TahunPelajaran.php): Mendaftarkan role ke `$managerialRoles`.
+   - [`TahunPelajaranSwitcher.php`](../../app/Livewire/Topbar/TahunPelajaranSwitcher.php) & [`TahunPelajaran.php`](../../app/Models/TahunPelajaran.php): Mendaftarkan role ke `$managerialRoles`.
    - Resource Navigation: Terdaftar pada `shouldRegisterNavigation()` di `ProgramKerjaResource`, `TanggalPelaksanaanKegiatanResource`, `TanggalFrekuensiPelaksanaanProjectResource`, `AnggaranProgramKerjaResource`, `PengajuanPencairanAnggaranResource`, dan halaman rekap honor.
 5. **Proteksi Tombol Aksi Mutasi**:
-   - [`ViewLpj.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewLpj.php): `submit_lpj` disembunyikan via `->visible(...)` dan ditolak saat invokasi aksi.
-   - [`ViewPelaksanaan.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewPelaksanaan.php): `submit_pelaksanaan` dan `edit_lokasi` disembunyikan via `->visible(...)` dan diproteksi di closure action.
+   - [`ViewLpj.php`](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewLpj.php): `submit_lpj` disembunyikan via `->visible(...)` dan ditolak saat invokasi aksi.
+   - [`ViewPelaksanaan.php`](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewPelaksanaan.php): `submit_pelaksanaan` dan `edit_lokasi` disembunyikan via `->visible(...)` dan diproteksi di closure action.
 6. **Controller Cetak & Export**:
-   - Seluruh endpoint di [`CetakDokumenController.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/Cetak/CetakDokumenController.php), [`CetakProgramKerjaController.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/Cetak/CetakProgramKerjaController.php), [`CetakPurchasingController.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/Cetak/CetakPurchasingController.php), dan [`ExportProjectReportCsvController.php`](file:///d:/Gawe/Yakobus%20web%20apps/yakobus-workspace-one/app/Http/Controllers/Export/ExportProjectReportCsvController.php) memasukkan `PENGURUS_YAYASAN` ke dalam otorisasi manajerial.
+   - Seluruh endpoint di [`CetakDokumenController.php`](../../app/Http/Controllers/Cetak/CetakDokumenController.php), [`CetakProgramKerjaController.php`](../../app/Http/Controllers/Cetak/CetakProgramKerjaController.php), [`CetakPurchasingController.php`](../../app/Http/Controllers/Cetak/CetakPurchasingController.php), dan [`ExportProjectReportCsvController.php`](../../app/Http/Controllers/Export/ExportProjectReportCsvController.php) memasukkan `PENGURUS_YAYASAN` ke dalam otorisasi manajerial.
