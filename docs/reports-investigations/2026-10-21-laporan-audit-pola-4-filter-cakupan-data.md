@@ -5,7 +5,7 @@
 - Tanggal: 21 Oktober 2026, Asia/Jakarta.
 - Pemicu: permintaan audit Pola 4 dalam [Catatan Target Sistem WS1](https://docs.google.com/document/d/1BaRnWkrlA57ri0Pbw1PbY-CrcV6mZ9y6qsFR0EfoDro/edit), bagian Rekap Isu; sumber diperbarui 20 Oktober 2026.
 - Acuan: HEAD `178004c5`, branch `dev`, setelah `06f686de`; working tree awal bersih.
-- Status: audit statis selesai; temuan implementasi dan keputusan bisnis dipisahkan; tidak mengubah aplikasi, test, data produksi, atau Google Docs.
+- Status audit awal: audit statis selesai; temuan implementasi dan keputusan bisnis dipisahkan; tidak mengubah aplikasi, test, data produksi, atau Google Docs. Keputusan lanjutan dan implementasi menu dicatat di bawah serta dalam laporan terpisah.
 - Pedoman: [AGENTS.md](../../AGENTS.md), [audit Pola 2](2026-10-20-laporan-audit-pola-2-label-definisi-angka.md), [audit Pola 3](2026-10-20-laporan-audit-pola-3-istilah-visual.md), [perbaikan istilah](2026-10-20-perbaikan-pola-3-istilah.md), dan [perbaikan warna/ikon](2026-10-20-perbaikan-pola-3-warna-ikon.md).
 
 ## 2. Ringkasan eksekutif
@@ -89,6 +89,15 @@ Cache daftar project pada `getProject()`/`getProjectByUnit()` memuat versi data,
 4. **Menu dan hak akses:** konfirmasi dashboard penjadwalan dihilangkan untuk PIC saja atau juga PIC_EVENT; Finance cukup proposal, event beranggaran, LPJ berarti menu disembunyikan atau endpoint juga ditolak? Untuk user multi-role, usulan pembatasan mengikuti role aktif; mode gabungan tetap menghormati hak role lain. Kalender Pendidikan dan Kalender Akademik eksternal harus diputuskan sebagai dua menu berbeda.
 
 Tidak ada keputusan baru di atas yang diterapkan. Perbaikan ACL/filter yang disepakati nantinya harus mencakup request langsung, role berubah, simulasi unit, parameter lintas unit, cache hit/miss, filter gabungan serta kasus pengguna berhak. Cakupan kalender peserta lintas unit harus dibuktikan dengan fixture positif dan negatif, bukan hanya jumlah record.
+
+### Keputusan lanjutan pengguna (menggantikan usulan audit awal)
+
+- Kalender unit yang dimaksud adalah API ke sistem penjadwalan eksternal, bukan editor Kalender Pendidikan. Cakupan awal mengikuti QueryUtils: unit melihat event unit sendiri dan PIC melihat event yang menjadi tanggung jawabnya. Saat filter jenjang aktif, data mengikuti filter aktif. Tidak mengadopsi usulan gabungan peserta lintas unit secara otomatis.
+- Pengguna menyatakan nomor 2 sudah jelas. Setiap perubahan terkait kalender tetap harus dikonfirmasikan terlebih dahulu; belum ada izin mengubah API/filter dalam tindak lanjut menu ini. Aturan tanggal mulai versus overlap tidak boleh dianggap sudah disetujui untuk diubah.
+- Nomor 3, konteks token/cache, ditunda. Ini temuan teknis dari audit, bukan permintaan eksplisit dokumen. Penyebab keluhan antarperangkat belum terbukti; jangan memperlakukannya sebagai kebutuhan bisnis yang harus diputuskan sekarang.
+- Pembatasan PIC/Finance hanya menyembunyikan menu; hak akses URL langsung tidak dicabut. Kondisi PIC_EVENT dipertahankan. Usulan dashboard Finance baru belum menjadi spesifikasi implementasi.
+- Pengguna secara eksplisit menyetujui menyembunyikan menu Kalender Pendidikan untuk role Finance; ini izin terbatas navigasi, bukan perubahan API kalender.
+- Tindak lanjut navigasi dicatat pada [laporan perbaikan menu Pola 4](2026-10-21-perbaikan-pola-4-menu-pic-finance.md). Temuan API/filter lainnya belum ditandai selesai.
 
 ## 7. Pemisahan Pola 2–3
 

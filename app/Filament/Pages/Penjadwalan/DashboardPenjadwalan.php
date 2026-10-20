@@ -21,7 +21,9 @@ use Filament\Schemas\Schema;
 
 class DashboardPenjadwalan extends Page
 {
-    use HasPageShield;
+    use HasPageShield {
+        shouldRegisterNavigation as protected shouldRegisterShieldNavigation;
+    }
     use HasFiltersForm;
 
     protected static ?string $navigationLabel = 'Dashboard penjadwalan';
@@ -31,6 +33,14 @@ class DashboardPenjadwalan extends Page
     protected static ?string $title = 'Dashboard penjadwalan';
     protected string $view = 'filament.pages.penjadwalan.dashboard-penjadwalan';
     protected static string|BackedEnum|null $navigationIcon = Heroicon::CalendarDateRange;
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return (auth()->user()?->hasRole([
+            'SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN',
+            'KEPALA_UNIT', 'UNIT', 'MANAJEMEN', 'PURCHASING', 'PIC_EVENT', 'PIC_LINIMASA',
+        ]) ?? false) && static::shouldRegisterShieldNavigation();
+    }
 
     public function filtersForm(Schema $form): Schema
     {
