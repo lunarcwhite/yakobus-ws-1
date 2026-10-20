@@ -3,7 +3,7 @@
 ## Metadata
 - Tanggal: 2026-10-20.
 - Pemicu: permintaan pengguna memeriksa kejanggalan AGENTS.md.
-- Status: temuan 1–4 diperbaiki pada pedoman; contoh pengujian bagian 12.F lolos lint, verifikasi runtime menunggu dependensi vendor. Temuan lain belum diubah.
+- Status: temuan 1–5 diperbaiki pada pedoman; contoh pengujian bagian 12.F lolos lint, verifikasi runtime menunggu dependensi vendor. Temuan lain belum diubah.
 - Cakupan: AGENTS.md, 886 baris. Tidak mengaudit seluruh implementasi aplikasi.
 
 ## Ringkasan
@@ -47,3 +47,7 @@ Bagian 11.D menghapus casting integer pada status mentah. Contoh menerima instan
 ## Tindak Lanjut Keempat
 Bagian 12.F mengganti contoh halaman tanpa boot dengan contoh terarah ApprovalHonorKeuangan yang mem-boot tabel, memastikan instans tabel tersedia, memanggil selectTab dan memeriksa binding status sebelum/sesudah tab, lalu memasang cache completed dan memanggil checkSyncStatus. Assert mencakup preservasi filter, isSyncing false, dan pembersihan cache; finally mengisolasi cache. Prasyarat fixture dan pengguna KEUANGAN disebut eksplisit. Pedoman juga mewajibkan fixture record cocok/tidak cocok serta test Livewire untuk membuktikan data terfilter, bukan hanya state filter. Tidak ada perubahan app/ atau test aplikasi.
 Verifikasi: contoh diekstrak dari Markdown dan php -l lulus; git diff --check lulus. Percobaan targeted test Ws2HonorFixDataServiceTest (booted table/dynamic query) tidak dapat dimulai karena vendor/autoload.php tidak tersedia. Tidak ada klaim runtime test lulus dan dependensi tidak diinstal dalam perubahan dokumentasi ini.
+
+## Tindak Lanjut Kelima
+Bagian 1.B.4, 10.1, dan 10.4 diselaraskan: migration/schema beserta perubahan lanjutannya menjadi bukti struktur, sedangkan fillable, cast, accessor, dan relasi hanya referensi model. SOP membedakan kolom FK dari constraint FK serta schema repository dari kondisi database yang sedang berjalan. Jika bukti tidak lengkap atau ada indikasi drift, inspeksi read-only pada koneksi relevan dilakukan hanya jika akses tersedia dan diizinkan; keterbatasan dilaporkan tanpa menebak atau mengubah schema. Tidak ada perubahan query, migration, model, atau aplikasi.
+Verifikasi: review diff ketiga bagian dan pencarian seluruh referensi fillable/migration pada AGENTS.md; git diff --check lulus. Test aplikasi tidak dijalankan untuk perubahan teks pedoman ini. Ketentuan kesetaraan schema test SQLite/MySQL adalah temuan terpisah yang belum diubah.

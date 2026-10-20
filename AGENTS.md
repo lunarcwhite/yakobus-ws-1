@@ -36,7 +36,8 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - **DILARANG** hanya menguji Model Eloquent atau Helper secara terisolasi.
    - **WAJIB** menyertakan test case yang mengeksekusi closure tersebut secara nyata (baik via invokasi closure langsung maupun `Livewire::test(...)`) guna memastikan tidak terjadi error SQL runtime tersembunyi (seperti kolom tidak ditemukan) saat closure dievaluasi Filament di antarmuka pengguna.
 4. **Verifikasi Wajib Foreign Key & Kolom Fisik Database**:
-   - Setiap kali menulis atau mengubah query (`where`, `whereHas`, `orWhere`, `join`, dll.), **WAJIB** memverifikasi nama kolom dan foreign key langsung dari file migration atau `$fillable` model terkait.
+   - Setiap kali menulis atau mengubah query (`where`, `whereHas`, `orWhere`, `join`, dll.), **WAJIB** memverifikasi tabel, nama kolom, dan foreign key dari migration/schema yang berlaku, termasuk migration lanjutan yang mengubah, mengganti nama, atau menghapus kolom. Ikuti SOP Bagian 10.4.
+   - `$fillable`, cast, accessor, dan definisi relasi model hanya referensi pendukung; semuanya **bukan bukti** bahwa kolom fisik tersedia. `$fillable` mengatur mass assignment, bukan definisi schema: kolom dapat ada tanpa tercantum di `$fillable`, dan atribut di `$fillable` belum tentu ada di database.
    - **DILARANG KERAS** menebak atau mengasumsikan nama foreign key tanpa pengecekan fisik.
 5. **Verifikasi Null Safety pada Rantai Relasi & Autentikasi**:
    - Selalu asumsikan relasi berpotensi bernilai `null` (data belum diisi, nullable foreign key, atau soft-deleted).
@@ -344,7 +345,7 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
      // BENAR (evaluasi aman via Collection setelah data model dimuat):
      Model::where(...)->get()->pluck('outputKunci', 'id')->toArray();
      ```
-   - Sebelum menyederhanakan suatu query dengan membuang `->get()`, AI **WAJIB** memeriksa file migration atau skema model Eloquent untuk memastikan apakah kolom tersebut benar-benar ada di tabel fisik.
+   - Sebelum menyederhanakan suatu query dengan membuang `->get()`, AI **WAJIB** memeriksa migration/schema yang berlaku untuk memastikan kolom fisik tersedia, serta model untuk membedakan kolom dari accessor. Definisi model saja tidak membuktikan keberadaan kolom; ikuti SOP Bagian 10.4.
 
 2. **Standar Event Listener pada Relation Manager (`$listeners`)**:
    - Ketika Relation Manager perlu me-refresh tampilannya saat event dari luar di-*dispatch* (contoh: `'proposalCreated'`), gunakan aksi bawaan resmi Livewire:
@@ -368,9 +369,10 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
        - Pada tabel `nota_realisasi_anggarans`, `penggunaan_anggarans`, `cash_ins`, `defisits`: kolom fisiknya adalah **`id_tanggal_frekuensi_pelaksanaan_project`**.
      - Kesalahan penulisan nama FK di query (`whereHas('realisasiAnggaran', fn($q) => $q->where('id_tanggal_frekuensi_pelaksanaan_project', ...))`) akan langsung melempar fatal exception `1054 Unknown column in 'where clause'`.
    - **Prosedur Tetap (SOP) Sebelum Menulis Query Baru atau Memodifikasi Kode**:
-     1. **Cek `$fillable` dan Relasi Model**: Buka model target (misal: [`RealisasiAnggaran.php`](app/Models/RealisasiAnggaran.php)) untuk melihat nama kolom foreign key yang didefinisikan pada relasi `belongsTo()` atau array `$fillable`.
-     2. **Cek File Migration Fisik Database**: Selalu cari migrasi tabel terkait di `database/migrations/` guna memvalidasi nama kolom riil yang dieksekusi di database MySQL.
-     3. **Review Query pada Closure Reaktif**: Seluruh query di dalam badge tab, dropdown options, conditional visibility, dan action form/table wajib menggunakan nama kolom fisik yang telah terverifikasi.
+     1. **Identifikasi Tabel dan Relasi pada Model**: Buka model target (misal: [`RealisasiAnggaran.php`](app/Models/RealisasiAnggaran.php)) untuk memeriksa nama tabel, koneksi, key relasi, cast, dan accessor. Gunakan `$fillable` sebagai petunjuk atribut mass assignment, bukan daftar kolom fisik.
+     2. **Validasi dari Migration/Schema yang Berlaku**: Telusuri `database/migrations/` dan schema dump jika tersedia, termasuk perubahan lanjutan terhadap tabel/kolom. Konfirmasi nama kolom serta key yang dipakai query terhadap definisi schema tersebut. Bedakan kolom foreign key dari constraint foreign key; keberadaan kolom tidak otomatis membuktikan constraint ada.
+     3. **Tangani Schema yang Tidak Dapat Dibuktikan atau Berbeda**: Jika tabel berasal dari sistem eksternal, riwayat migration tidak lengkap, atau ada indikasi schema drift, lakukan inspeksi schema secara read-only pada koneksi yang relevan jika akses tersedia dan diizinkan. Jangan mengklaim migration membuktikan kondisi database yang sedang berjalan; jika bukti belum tersedia, laporkan keterbatasannya dan jangan menebak nama kolom atau mengubah schema untuk membuat asumsi lolos.
+     4. **Review Query pada Closure Reaktif**: Seluruh query di dalam badge tab, dropdown options, conditional visibility, dan action form/table wajib menggunakan nama kolom fisik yang telah terverifikasi. Catat sumber verifikasi dan jalankan test yang mengeksekusi closure terkait sesuai Bagian 1.B.3.
 
 5. **Standar Typehint Closure Filament Table Summarizer (`Summarizer::using`)**:
    - Pada closure `Summarizer::make()->using(...)` di tabel Filament, parameter `$query` yang di-*inject* oleh engine Filament adalah instans dari **`\Illuminate\Database\Query\Builder`** (base query builder), **BUKAN** `\Illuminate\Database\Eloquent\Builder`.
