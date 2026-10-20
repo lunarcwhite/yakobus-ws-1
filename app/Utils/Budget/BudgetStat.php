@@ -991,6 +991,39 @@ class BudgetStat
         }
     }
 
+    /**
+     * Total honor submissions (event + non-event) untuk filter yang sama dengan scorecard.
+     *
+     * Dipakai oleh modal Preparation dan Reporting agar metrik honor memakai basis
+     * pengajuan honor yang sama, sehingga kedua modal menampilkan angka identik.
+     */
+    public static function getHonorSubmissionsTotal(array $filters = []): float
+    {
+        $approvedReporting = (bool) ($filters['approved_reporting'] ?? true);
+
+        $eventHonorQuery = \App\Models\HonorNonEkskur::query()
+            ->whereIn(
+                'id_anggaran_program_kerja',
+                self::getBudgetStats($filters)->select('anggaran_program_kerja.id')
+            )
+            ->whereHas('pengajuanHonor', function ($q) use ($approvedReporting) {
+                if ($approvedReporting) {
+                    $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+                } else {
+                    $q->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
+                }
+            });
+
+        if (!empty($filters['tahun_pelajaran'])) {
+            $eventHonorQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+        }
+
+        $eventHonor = (float) $eventHonorQuery->sum('jumlah_honor');
+        $nonEventHonor = (float) self::getNonEventHonorBudgetPhasesPerUnit($filters)->sum();
+
+        return $eventHonor + $nonEventHonor;
+    }
+
     public static function getBudgetPhasesPerCategory(array $filters = []): Collection
     {
         return self::getBudgetPhases($filters)

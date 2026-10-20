@@ -69,6 +69,20 @@ class BudgetScorecardDetailHelper
         $totalPersiapan = (float) $phases->sum('persiapan');
         $totalPelaporan = (float) $phases->sum('pelaporan');
 
+        // Opsi B: satu basis honor submissions untuk modal Preparation & Reporting.
+        $totalHonorSubmissions = BudgetStat::getHonorSubmissionsTotal([
+            'organization_id' => $orgId,
+            'tahun_pelajaran' => $tahunPelajaran,
+            'status_approval' => $statusApproval,
+            'strict_planning' => $strictPlanning,
+            'approved_preparation' => $approvedPreparation,
+            'approved_reporting' => $approvedReporting,
+            'exclude_bos' => $exclusions['exclude_bos'],
+            'exclude_investasi' => $exclusions['exclude_investasi'],
+            'only_bos' => $exclusions['only_bos'] ?? false,
+            'only_investasi' => $exclusions['only_investasi'] ?? false,
+        ]);
+
         // Base event query with tenant access control & filters
         $eventQuery = TanggalPelaksanaanKegiatan::query()
             ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
@@ -145,8 +159,8 @@ class BudgetScorecardDetailHelper
         return match ($key) {
             'design' => self::getDetailDesign($phases, $totalDesain, $totalRencana, $unitsRaw, $eventQuery, $exclusions, $buildPdfUrl),
             'planning' => self::getDetailPlanning($phases, $totalRencana, $totalPersiapan, $totalDesain, $unitsRaw, $eventQuery, $exclusions, $strictPlanning, $buildPdfUrl),
-            'preparation' => self::getDetailPreparation($phases, $totalPersiapan, $totalRencana, $unitsRaw, $eventIds, $exclusions, $buildPdfUrl),
-            'reporting' => self::getDetailReporting($phases, $totalPelaporan, $totalPersiapan, $unitsRaw, $eventIds, $buildPdfUrl),
+            'preparation' => self::getDetailPreparation($phases, $totalPersiapan, $totalRencana, $unitsRaw, $eventIds, $exclusions, $buildPdfUrl, $totalHonorSubmissions),
+            'reporting' => self::getDetailReporting($phases, $totalPelaporan, $totalPersiapan, $unitsRaw, $eventIds, $buildPdfUrl, $totalHonorSubmissions),
             'cash_in' => self::getDetailCashIn($cashInStats, $unitsRaw, $eventIds),
             'defisit' => self::getDetailDefisit($defisitStats, $unitsRaw, $eventIds),
             'sisa' => self::getDetailSisa($phases, $totalRencana, $totalPersiapan, $totalCashIn, $totalDefisit, $danaKeluarBersih, $sisa, $unitsRaw, $buildPdfUrl),
@@ -527,7 +541,7 @@ class BudgetScorecardDetailHelper
         ];
     }
 
-    protected static function getDetailPreparation($phases, float $totalPersiapan, float $totalRencana, $unitsRaw, array $eventIds, array $exclusions, \Closure $buildPdfUrl): array
+    protected static function getDetailPreparation($phases, float $totalPersiapan, float $totalRencana, $unitsRaw, array $eventIds, array $exclusions, \Closure $buildPdfUrl, float $totalHonorSubmissions): array
     {
         $pctSerap = $totalRencana > 0 ? round(($totalPersiapan / $totalRencana) * 100, 1) : 0.0;
 
@@ -615,19 +629,19 @@ class BudgetScorecardDetailHelper
             })
             ->all();
 
-        // Separate Honor vs Operational disbursement
-        $totalHonor = (float) ($phases->firstWhere('name', 'Honorarium Kegiatan')['persiapan'] ?? 0);
+        // Opsi B: honor memakai basis pengajuan honor yang sama dengan modal Reporting.
+        $totalHonor = $totalHonorSubmissions;
         $totalOperasional = max(0.0, $totalPersiapan - $totalHonor);
 
         return [
             'key' => 'preparation',
             'title' => 'Rincian Total Dana Dicairkan (Preparation)',
-            'subtitle' => 'Total pencairan dana operasional dan honorarium kegiatan yang telah disetujui Finance',
+            'subtitle' => 'Total pencairan dana non-honor dan honorarium kegiatan yang telah disetujui Finance. Kartu honorarium memakai basis pengajuan honor yang disetujui.',
             'badge' => FormatAngkaJadiMataUang::rupiah($totalPersiapan),
             'badge_color' => 'warning',
             'summary' => [
                 ['label' => 'Total Dana Dicairkan', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
-                ['label' => 'Pencairan Operasional', 'value' => FormatAngkaJadiMataUang::rupiah($totalOperasional), 'color' => 'info'],
+                ['label' => 'Pencairan Non-Honor', 'value' => FormatAngkaJadiMataUang::rupiah($totalOperasional), 'color' => 'info'],
                 ['label' => 'Honorarium Disetujui', 'value' => FormatAngkaJadiMataUang::rupiah($totalHonor), 'color' => 'success'],
                 ['label' => '% Serapan vs Planning', 'value' => $pctSerap . '%', 'color' => 'primary'],
             ],
@@ -639,7 +653,7 @@ class BudgetScorecardDetailHelper
         ];
     }
 
-    protected static function getDetailReporting($phases, float $totalPelaporan, float $totalPersiapan, $unitsRaw, array $eventIds, \Closure $buildPdfUrl): array
+    protected static function getDetailReporting($phases, float $totalPelaporan, float $totalPersiapan, $unitsRaw, array $eventIds, \Closure $buildPdfUrl, float $totalHonorSubmissions): array
     {
         $kepatuhanPct = $totalPersiapan > 0 ? round(($totalPelaporan / $totalPersiapan) * 100, 1) : 0.0;
 
@@ -729,13 +743,14 @@ class BudgetScorecardDetailHelper
             })
             ->all();
 
-        $totalHonor = (float) ($phases->firstWhere('name', 'Honorarium Kegiatan')['pelaporan'] ?? 0);
+        // Opsi B: honor memakai basis pengajuan honor yang sama dengan modal Preparation.
+        $totalHonor = $totalHonorSubmissions;
         $realisasiLpjNonHonor = max(0.0, $totalPelaporan - $totalHonor);
 
         return [
             'key' => 'reporting',
             'title' => 'Rincian Total Honor & Realisasi Budget (Reporting)',
-            'subtitle' => 'Total pertanggungjawaban dana yang telah diverifikasi (LPJ disetujui Finance) dan honorarium kegiatan',
+            'subtitle' => 'Total pertanggungjawaban dana yang telah diverifikasi (LPJ disetujui Finance) dan honorarium kegiatan. Kartu honorarium memakai basis pengajuan honor yang disetujui.',
             'badge' => FormatAngkaJadiMataUang::rupiah($totalPelaporan),
             'badge_color' => 'success',
             'summary' => [
