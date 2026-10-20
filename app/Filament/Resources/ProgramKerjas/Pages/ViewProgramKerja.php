@@ -23,6 +23,8 @@ class ViewProgramKerja extends ViewRecord
 {
     protected static string $resource = ProgramKerjaResource::class;
 
+    public bool $onlyApprovedPlanningProposals = false;
+
     protected function getHeaderActions(): array
     {
         $user = auth()->user();

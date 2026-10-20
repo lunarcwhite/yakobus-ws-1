@@ -4,7 +4,7 @@
 
 - Tanggal: 20 Oktober 2026 (Asia/Jakarta).
 - Pemicu: permintaan melanjutkan Pola 2 dalam [Catatan Target Sistem WS1](https://docs.google.com/document/d/1BaRnWkrlA57ri0Pbw1PbY-CrcV6mZ9y6qsFR0EfoDro/edit?tab=t.7nr8spn6ljek).
-- Status: audit statis; menunggu keputusan definisi bisnis sebelum implementasi.
+- Status: audit statis; keputusan lanjutan pengguna dicatat pada bagian 6. Filter tab Planning telah ditindaklanjuti dalam laporan terpisah.
 - Lingkup: scorecard, modal, monitoring anggaran, rekap web/PDF/Excel; inventaris awal jadwal Design/Planning dan Panduan Persekolahan.
 - Acuan: commit `cdda8003` dan [laporan perbaikan Pola 1](2026-10-20-perbaikan-sinkronisasi-angka-anggaran.md).
 
@@ -46,7 +46,7 @@ Tidak ada akses activity_log/database produksi, mutasi transaksi, atau perubahan
 
 ## 6. Keputusan dan rencana tindakan
 
-Konfirmasi sebelum implementasi:
+Pertanyaan pada audit awal (riwayat, sebelum keputusan pengguna):
 
 1. Pertahankan dua rasio dengan nama “Serapan Pencairan (Preparation / Planning)” dan “Serapan LPJ (LPJ / Planning)”, atau ubah metrik utama ke LPJ/Planning? Usulan pertama mempertahankan pedoman dan rumus saat ini. Jika memakai Reporting sebagai pembilang, jelaskan bahwa Reporting juga memuat honor pengajuan dan bukan LPJ murni.
 2. Usulan judul Preparation: “Total Pencairan & Pengajuan Honor (Preparation)”, dengan uraian Cash berdasarkan pengambilan, non-Cash berdasarkan rincian pengajuan sesuai filter approval, serta honor total pengajuan. Pastikan istilah bisnis untuk angka campuran ini.
@@ -54,6 +54,14 @@ Konfirmasi sebelum implementasi:
 4. Tentukan panduan yang dimaksud: guru, orang tua, atau keduanya. Jadwal Design/Planning memerlukan aturan acuan: snapshot historis Design versus daftar event aktif Planning, tanpa menyimpulkan keduanya wajib identik.
 
 Setelah keputusan, lakukan baseline terkait sebelum perubahan; sesuaikan label dan keterangan terhadap filter di web, modal, PDF, Excel, serta verifikasi closure nyata dan file keluaran. Tambahkan penjelasan numerator/denominator dan arti >100%, tanpa mengklaim alasan kasus produksi hanya dari rasio.
+
+### Keputusan lanjutan pengguna
+
+- Dua nama metrik disetujui: **Serapan Pencairan** dan **Serapan LPJ**, dengan rumus masing-masing tetap.
+- Judul **Total Pencairan & Pengajuan Honor (Preparation)** disetujui. Pengguna menegaskan honor Preparation mengambil seluruh pengajuan, sedangkan honor Reporting hanya yang sudah Approved Finance. Ini perbedaan status cakupan, bukan perbedaan basis nominal pengajuan.
+- Keyword sumber dana: **Bukan Dana BOS, Bukan Project Investasi**.
+- Pengguna menyatakan kasus data Design/Planning sudah diperbaiki. Design adalah data awal yang disnapshot; Planning adalah data terkini setelah pembaruan untuk fase selanjutnya. Tambahkan keterangan dan filter opsional Proposal Disetujui, default nonaktif. Implementasi terbatas bagian ini dicatat dalam [laporan filter Planning](2026-10-20-perbaikan-filter-proposal-tab-planning.md); bukan klaim seluruh Pola 2 selesai.
+- Panduan Persekolahan ditunda atas arahan pengguna untuk dikerjakan terakhir.
 
 ## 7. Verifikasi dan keterbatasan
 

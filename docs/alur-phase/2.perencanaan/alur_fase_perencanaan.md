@@ -9,6 +9,8 @@
 
 ## 1. Konteks
 
+Pada detail Project, tab tanggal pelaksanaan Design menjelaskan data awal/snapshot, sedangkan tab Planning menjelaskan data terkini untuk fase selanjutnya. Tab Planning menampilkan seluruh event project secara default. Filter opsional **Proposal Disetujui** (default nonaktif) membatasi daftar ke status `StatusApprovalProposal::readyForPersiapan()`; termasuk persetujuan akhir jalur tanpa anggaran. Filter ini hanya memengaruhi daftar event di tab, tidak mengubah snapshot, status, total project atau rekap cetak. Proposal disetujui tidak otomatis berarti seluruh approval perencanaan per frekuensi selesai.
+
 Fase Perencanaan dijalankan oleh **dua state machine independen**:
 
 | State machine | Kolom | Model | Skala |
