@@ -301,10 +301,16 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
    - **DILARANG KERAS** menggunakan fallback longgar seperti `return true;` di akhir method jika menu tersebut dirancang khusus untuk role tertentu (misal: hanya Kepala Unit).
 2. **Visibilitas Tombol Aksi (`Action::visible`, Table Actions, Form Actions)**:
    - Gunakan `->visible(fn() => $user->hasRole('NAMA_ROLE'))`.
+   - `visible()`, `disabled()`, dan menu navigasi hanya mengatur antarmuka; semuanya **bukan pengganti otorisasi server**.
    - **DILARANG** melakukan query manual ke tabel `model_has_roles` atau memanggil `$user->roles()` langsung untuk mengecek visibilitas tombol di antarmuka pengguna, karena akan merusak pengalaman pengguna saat beralih peran.
 3. **Keamanan Mode "Semua Peran (Gabungan)"**:
    - Pastikan setiap tombol dan menu yang dibuat tetap aman dan tidak saling bentrok saat pengguna berada dalam mode gabungan (ketika seluruh peran yang dimiliki aktif bersamaan).
    - Seluruh mutasi status wajib dikawal oleh state machine (contoh: [`ProgramKerjaStatusUpdater`](app/Services/ProgramKerjaStatusUpdater.php)) dan pengecekan organisasi (`id_organization`).
+4. **Otorisasi Ulang pada Handler Mutasi**:
+   - Setiap handler mutasi (Filament/Livewire action, endpoint, bulk action, dan operasi ekspor yang mengubah data) **WAJIB** memeriksa pengguna terautentikasi, peran aktif, akses organisasi, serta izin operasi/status record sebelum menulis data atau menjadwalkan efek samping. Gunakan policy/gate/service otorisasi terpusat yang sesuai; jangan hanya mengandalkan kondisi saat tombol dirender.
+   - Ambil record dari server melalui scope akses yang berlaku. ID record, unit, status, dan parameter dari properti publik Livewire atau request bukan bukti otorisasi. Untuk bulk action, validasi setiap record; jangan mengotorisasi seluruh batch hanya dari record pertama.
+   - Jika pengguna tidak berhak, hentikan aksi dengan respons penolakan otorisasi yang eksplisit (misalnya `AuthorizationException`/HTTP 403), tanpa mutasi data atau pengiriman job/notifikasi bisnis. Perubahan status tetap harus mengikuti state machine pada saat eksekusi.
+   - Tambahkan test pemanggilan handler secara langsung atau request Livewire/HTTP yang melewati visibilitas UI: pengguna tanpa hak, lintas unit, perubahan peran aktif, dan status record tidak sah wajib ditolak tanpa perubahan data atau efek samping; sertakan skenario pengguna berhak yang berhasil.
 
 ### D. Pencegahan Admin Lockout, Sesi Impersonasi & Audit Trail
 1. **Anti-Lockout Impersonasi**:
@@ -672,6 +678,7 @@ Untuk menjamin data tabel ter-load dengan benar sekaligus menjaga filter penggun
    - **DILARANG** mengoper objek Eloquent Builder statis langsung ke `$table->query($query)` jika kondisi query bergantung pada properti Livewire dinamis seperti `$this->activeTab`.
    - **Penyebab**: Pada siklus hidup Livewire, metode `table()` dievaluasi saat *booting* sebelum Livewire memperbarui nilai properti publik `$activeTab`. Jika menggunakan objek Builder statis, query akan terkunci secara permanen pada nilai tab sebelumnya.
    - **WAJIB**: Bungkus pembentukan query di dalam Closure agar selalu dievaluasi dinamis setiap kali Filament mengambil record:
+   - Nilai tab wajib berasal dari daftar yang diizinkan. Tolak nilai kosong/tidak dikenal secara eksplisit sebelum query dieksekusi; jangan menghapus filter status atau memilih tab pengganti diam-diam. Guard ini harus tetap berlaku saat properti publik Livewire dimodifikasi langsung, bukan hanya saat `selectTab()` dipanggil.
      ```php
      public function table(Table $table): Table
      {
@@ -684,7 +691,7 @@ Untuk menjamin data tabel ter-load dengan benar sekaligus menjaga filter penggun
                      'Approved' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
                      'Belum Ter-Rekap' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
                      'Rejected' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
-                     default => null,
+                     default => throw new \InvalidArgumentException('Tab status tidak dikenal.'),
                  };
 
                  return $query;
@@ -826,6 +833,7 @@ test('filter tetap aktif saat tab berubah dan sinkronisasi selesai pada tabel ak
 - Untuk membuktikan hasil query terfilter, sertakan fixture record yang cocok dan tidak cocok, lalu periksa record yang tampil melalui test Livewire/Filament; pemeriksaan `tableFilters` dan binding query di atas belum membuktikan hasil render atau isi data.
 - Jika halaman memiliki background sync, panggil handler penyelesaiannya dengan status cache/job terminal yang nyata dalam fixture. Test pergantian tab saja tidak boleh diberi label mencakup sync.
 - Test tabel aktif wajib mendeteksi penghapusan filter saat refresh. Test guard sebelum boot boleh tetap ada sebagai test tambahan.
+- Sertakan test tab tidak valid (kosong dan nilai tak dikenal) dengan memodifikasi `activeTab` secara langsung lalu mengevaluasi query tabel. Pastikan terjadi penolakan eksplisit sebelum record diambil, bukan query tanpa filter status; semua tab sah tetap harus menghasilkan filter status yang benar.
 
 ---
 
