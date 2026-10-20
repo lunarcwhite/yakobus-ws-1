@@ -416,7 +416,10 @@ class MonitoringScorecardDetailHelper
                     $filledOutput++;
                 }
 
-                $ev = $out->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
+                $freq = $out->tanggalFrekuensiPelaksanaanProject;
+                $ev = $freq?->tanggalPelaksanaanKegiatan;
+                $pelaksanaanUrl = $freq ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $freq->id])) . '?relation=output_kunci' : null;
+
                 $outputList[] = [
                     'id'            => $out->id,
                     'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Unnamed Event',
@@ -427,6 +430,7 @@ class MonitoringScorecardDetailHelper
                     'aktual'        => $out->aktual ?? 'Belum Diisi',
                     'status'        => $isFilled ? 'Terisi' : 'Belum Diisi',
                     'status_color'  => $isFilled ? 'success' : 'warning',
+                    'url'           => $pelaksanaanUrl,
                 ];
             }
         }
@@ -891,4 +895,14 @@ class MonitoringScorecardDetailHelper
             ],
         ];
     }
+
+    protected static function safeUrl(callable $callback): ?string
+    {
+        try {
+            return $callback();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
 }
+

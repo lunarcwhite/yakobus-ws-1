@@ -56,20 +56,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
 
-        $orgId = $this->filters['organization_id'] ?? null;
-        if (blank($orgId) || $orgId === 'all') {
-            $orgId = null;
-            $simOrgId = session('simulated_org_id');
-            if ($simOrgId) {
-                $orgId = (int) $simOrgId;
-            } elseif (auth()->user() && !auth()->user()->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])) {
-                $orgId = auth()->user()->organizationId();
-            }
-        } elseif (is_numeric($orgId)) {
-            $orgId = (int) $orgId;
-        } else {
-            $orgId = null;
-        }
+        $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
         $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);

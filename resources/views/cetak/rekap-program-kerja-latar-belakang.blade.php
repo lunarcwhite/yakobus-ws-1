@@ -372,11 +372,7 @@
         <div class="preview-section">
             <div class="preview-header">
                 <div class="preview-title">Preview Data</div>
-                @if (!Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT']))
                 <div class="data-count">{{ $programKerjas->count() }} Data</div>
-                @else
-                <div class="data-count">{{ $programKerjas->where('id_organization', Auth::user()->id_organization)->count() }} Data</div>
-                @endif
             </div>
 
             <div class="table-container">
@@ -397,11 +393,7 @@
                     </thead>
                     <tbody>
                         @php
-                        $filteredPrograms = !Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT'])
-                        ? $programKerjas
-                        : $programKerjas->where('id_organization', Auth::user()->id_organization);
-
-                        $no = 1;
+                        $filteredPrograms = $programKerjas;
                         @endphp
 
                         @forelse($filteredPrograms as $index => $programKerja)
@@ -409,7 +401,7 @@
                         $viewUrl = \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $programKerja->id]);
                         @endphp
                         <tr class="clickable-row" onclick="window.location.href='{{ $viewUrl }}'" style="cursor: pointer;">
-                            <td class="text-center">{{ Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT']) ? ($index + 1) : $no++ }}</td>
+                            <td class="text-center">{{ $index + 1 }}</td>
                             <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                             <td>
                                 <a href="{{ $viewUrl }}" style="color: #667eea; text-decoration: none; font-weight: 600;" onclick="event.stopPropagation();"><strong>{{ $programKerja->nama_program_kerja }}</strong></a>
@@ -447,39 +439,30 @@
 
     <script>
         function resetForm() {
-            document.getElementById('organization').value = 'all';
-            document.getElementById('status_approval').value = 'all';
-            document.getElementById('show_status_approval').value = '0';
-            document.getElementById('filterForm').submit();
+            window.location.href = "{{ route('program-kerja.cetak-rekap-latar-belakang') }}";
+        }
+
+        function getExportUrl(format) {
+            const form = document.getElementById('filterForm');
+            const url = new URL(form.action);
+            const formData = new FormData(form);
+
+            for (const [key, value] of formData.entries()) {
+                if (value !== '') {
+                    url.searchParams.set(key, value);
+                }
+            }
+
+            url.searchParams.set('cetak', format);
+            return url.toString();
         }
 
         function cetakPDF() {
-            const form = document.getElementById('filterForm');
-            const organization = document.getElementById('organization').value;
-            const statusApproval = document.getElementById('status_approval').value;
-            const showStatusApproval = document.getElementById('show_status_approval').value;
-
-            const url = new URL(form.action);
-            url.searchParams.set('organization', organization);
-            url.searchParams.set('status_approval', statusApproval);
-            url.searchParams.set('show_status_approval', showStatusApproval);
-            url.searchParams.set('cetak', 'pdf');
-
-            window.open(url.toString(), '_blank');
+            window.open(getExportUrl('pdf'), '_blank');
         }
 
         function exportExcel() {
-            const form = document.getElementById('filterForm');
-            const organization = document.getElementById('organization').value;
-            const statusApproval = document.getElementById('status_approval').value;
-            const showStatusApproval = document.getElementById('show_status_approval').value;
-
-            const url = new URL(form.action);
-            url.searchParams.set('organization', organization);
-            url.searchParams.set('status_approval', statusApproval);
-            url.searchParams.set('show_status_approval', showStatusApproval);
-            url.searchParams.set('cetak', 'excel');
-            window.open(url.toString(), '_blank');
+            window.open(getExportUrl('excel'), '_blank');
         }
     </script>
 </body>

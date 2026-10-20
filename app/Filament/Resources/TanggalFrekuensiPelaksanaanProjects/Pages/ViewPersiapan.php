@@ -30,25 +30,17 @@ class ViewPersiapan extends ViewRecord
 {
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
 
-    // public ?string $activeRelationManager = null;
+    public ?string $activeRelationManager = null;
 
-    // public function mount(int | string $record): void
-    // {
-    //     // 1. Jalankan mount bawaan untuk mengisi $this->record
-    //     parent::mount($record);
+    public function mount(int | string $record): void
+    {
+        parent::mount($record);
 
-    //     // 2. Jalankan logika penentuan tab aktif
-    //     $this->aktifRelation();
-    // }
-
-    // public function aktifRelation(): void
-    // {
-    //     if (! $this->record->linimasaProgramKerja()->exists()) {
-    //         $this->activeRelationManager = 'linimasa';
-    //     } else {
-    //         $this->activeRelationManager = null; // Default Filament
-    //     }
-    // }
+        $relation = request()->query('relation');
+        if ($relation && array_key_exists($relation, $this->getAllRelationManagers())) {
+            $this->activeRelationManager = $relation;
+        }
+    }
 
     protected $listeners = [
         'linimasaUpdated' => 'refreshData',

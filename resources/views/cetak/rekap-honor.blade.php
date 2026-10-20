@@ -521,40 +521,26 @@
 
     <script>
         function resetForm() {
-            document.getElementById('format').value = 'per-kegiatan';
-            document.getElementById('organization').value = 'all';
-            document.getElementById('bulan').value = '{{ \App\Enums\Bulan::getTargetMonthForDate(now()) }}';
-            if (document.getElementById('status')) {
-                document.getElementById('status').value = 'all_active';
+            window.location.href = "{{ route('honor.cetak-rekap') }}";
+        }
+
+        function getExportUrl(format) {
+            const form = document.getElementById('filterForm');
+            const url = new URL(form.action);
+            const formData = new FormData(form);
+
+            for (const [key, value] of formData.entries()) {
+                if (value !== '') {
+                    url.searchParams.set(key, value);
+                }
             }
-            if (document.getElementById('in_out')) {
-                document.getElementById('in_out').value = 'all';
-            }
-            if (document.getElementById('source')) {
-                document.getElementById('source').value = 'all';
-            }
-            document.getElementById('filterForm').submit();
+
+            url.searchParams.set('cetak', format);
+            return url.toString();
         }
 
         function cetakPDF() {
-            const form = document.getElementById('filterForm');
-            const format = document.getElementById('format').value;
-            const organization = document.getElementById('organization').value;
-            const bulan = document.getElementById('bulan').value;
-            const status = document.getElementById('status') ? document.getElementById('status').value : 'all_active';
-            const in_out = document.getElementById('in_out') ? document.getElementById('in_out').value : 'all';
-            const source = document.getElementById('source') ? document.getElementById('source').value : 'all';
-
-            const url = new URL(form.action);
-            url.searchParams.set('format', format);
-            url.searchParams.set('organization', organization);
-            url.searchParams.set('bulan', bulan);
-            url.searchParams.set('status', status);
-            url.searchParams.set('in_out', in_out);
-            url.searchParams.set('source', source);
-            url.searchParams.set('cetak', 'pdf');
-
-            window.open(url.toString(), '_blank');
+            window.open(getExportUrl('pdf'), '_blank');
         }
     </script>
 </body>

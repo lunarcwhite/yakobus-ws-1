@@ -10,6 +10,26 @@ use Illuminate\Support\Facades\Schema;
 class BudgetPhaseCalculator
 {
     /**
+     * Resolves active organization ID considering simulation mode and cross-unit roles.
+     */
+    public static function resolveOrganizationId(mixed $orgId = null): ?int
+    {
+        if (blank($orgId) || $orgId === 'all') {
+            $simOrgId = session('simulated_org_id');
+            if ($simOrgId) {
+                return (int) $simOrgId;
+            }
+            $user = auth()->user();
+            if ($user && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
+                return $user->organizationId();
+            }
+            return null;
+        }
+
+        return is_numeric($orgId) ? (int) $orgId : null;
+    }
+
+    /**
      * Menghitung total anggaran fase Desain untuk sebuah TanggalPelaksanaanKegiatan.
      * Mengambil dari UpdateAnggaranProgramKerja (backup) jika ada,
      * jika tidak ada menggunakan AnggaranProgramKerja.

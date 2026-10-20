@@ -885,6 +885,7 @@ class EvaluasiKuartalHelper
 
                     $lpjUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $f->id])) : null;
                     $frekUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id])) : null;
+                    $pelaksanaanUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $f->id])) . '?relation=output_kunci' : null;
                     $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
                     $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
                     $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
@@ -901,13 +902,14 @@ class EvaluasiKuartalHelper
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
-                        'url' => $lpjUrl ?? $frekUrl ?? $eventUrl,
+                        'url' => $pelaksanaanUrl ?? $lpjUrl ?? $frekUrl ?? $eventUrl,
                         'event_url' => $eventUrl,
                         'frekuensi_url' => $frekUrl,
+                        'pelaksanaan_url' => $pelaksanaanUrl,
                         'lpj_url' => $lpjUrl,
                         'proker_url' => $prokerUrl,
                         'unit_url' => $unitUrl,
-                        'action_label' => 'Lihat LPJ',
+                        'action_label' => 'Lihat Output Kunci',
                     ];
                 }
 

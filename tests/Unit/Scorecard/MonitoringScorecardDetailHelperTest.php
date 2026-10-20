@@ -567,7 +567,8 @@ it('returns correct structure for capaian_output key', function () {
         ->and($data['type'])->toBe('capaian_output')
         ->and($data['outputs'])->toHaveCount(1)
         ->and($data['outputs'][0]['output_kunci'])->toBe('100% siswa tampil di panggung')
-        ->and($data['outputs'][0]['status'])->toBe('Terisi');
+        ->and($data['outputs'][0]['status'])->toBe('Terisi')
+        ->and($data['outputs'][0]['url'])->toContain('pelaksanaan?relation=output_kunci');
 });
 
 it('returns correct structure for partisipasi_peserta key', function () {

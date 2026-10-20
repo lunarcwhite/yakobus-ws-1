@@ -227,6 +227,36 @@
             border-radius: 9999px;
             transition: width 0.3s ease;
         }
+
+        .msc-btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background-color: var(--msc-primary-light);
+            color: var(--msc-primary);
+            text-decoration: none;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .msc-btn-action:hover {
+            opacity: 0.85;
+            transform: translateY(-1px);
+        }
+
+        .msc-link {
+            color: var(--msc-primary);
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+
+        .msc-link:hover {
+            text-decoration: underline;
+        }
     </style>
 
     <!-- Header -->
@@ -386,6 +416,7 @@
                             <th>Target</th>
                             <th>Realisasi Aktual</th>
                             <th style="text-align: center;">Status</th>
+                            <th style="text-align: center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -395,11 +426,29 @@
                                     <div style="font-weight: 700;">{{ $out['nama_kegiatan'] ?? '-' }}</div>
                                     <div style="font-size: 0.75rem; color: var(--msc-text-muted);">{{ $out['unit'] ?? '-' }} ({{ $out['program_kerja'] ?? '-' }})</div>
                                 </td>
-                                <td style="font-weight: 600;">{{ $out['output_kunci'] ?? '-' }}</td>
+                                <td style="font-weight: 600;">
+                                    @if(!empty($out['url']))
+                                        <a href="{{ $out['url'] }}" target="_blank" class="msc-link" title="Buka Output Kunci di Pelaksanaan">
+                                            {{ $out['output_kunci'] ?? '-' }} ↗
+                                        </a>
+                                    @else
+                                        {{ $out['output_kunci'] ?? '-' }}
+                                    @endif
+                                </td>
                                 <td>{{ $out['target'] ?? '-' }}</td>
                                 <td>{{ $out['aktual'] ?? '-' }}</td>
                                 <td style="text-align: center;">
                                     <span class="msc-badge {{ $out['status_color'] ?? 'gray' }}">{{ $out['status'] ?? '-' }}</span>
+                                </td>
+                                <td style="text-align: center;">
+                                    @if(!empty($out['url']))
+                                        <a href="{{ $out['url'] }}" target="_blank" class="msc-btn-action" title="Buka Output Kunci di Pelaksanaan">
+                                            <span>Buka</span>
+                                            <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                        </a>
+                                    @else
+                                        <span style="color: var(--msc-text-muted);">-</span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

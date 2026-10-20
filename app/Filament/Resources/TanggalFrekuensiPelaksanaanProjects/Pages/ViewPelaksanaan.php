@@ -33,9 +33,17 @@ class ViewPelaksanaan extends ViewRecord
 {
     protected static string $resource = TanggalFrekuensiPelaksanaanProjectResource::class;
 
-    protected $listeners = [
-        'linimasaUpdated' => 'refreshData',
-    ];
+    public ?string $activeRelationManager = null;
+
+    public function mount(int | string $record): void
+    {
+        parent::mount($record);
+
+        $relation = request()->query('relation');
+        if ($relation && array_key_exists($relation, $this->getAllRelationManagers())) {
+            $this->activeRelationManager = $relation;
+        }
+    }
 
     public function refreshData()
     {

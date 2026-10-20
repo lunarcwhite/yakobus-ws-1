@@ -224,7 +224,7 @@ class TanggalFrekuensiPelaksanaanProject extends Model
                     'status' => false,
                     'message' => 'Kegiatan linimasa "Update Output Kunci" belum dibuat / disinkronkan.',
                     'action_label' => 'Isi Output Kunci di Pelaksanaan',
-                    'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]) . '?tab=Output+Kunci',
+                    'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]) . '?relation=output_kunci',
                 ];
             } elseif ((int)$outputTask->status !== 1 || $outputTask->aktual_selesai === null) {
                 $unfinishedCount = $actualOutputs->filter(fn($item) => empty($item->aktual))->count();
@@ -240,7 +240,7 @@ class TanggalFrekuensiPelaksanaanProject extends Model
                     'status' => false,
                     'message' => $message,
                     'action_label' => 'Isi Output Kunci di Pelaksanaan',
-                    'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]) . '?tab=Output+Kunci',
+                    'action_url' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $this->id]) . '?relation=output_kunci',
                 ];
             } else {
                 $reasons[] = [
