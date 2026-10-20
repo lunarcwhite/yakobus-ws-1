@@ -6,7 +6,7 @@
 |---|---|
 | Tanggal investigasi | 2026-10-20 |
 | Pemicu | Pertanyaan pengguna: mengapa `Honorarium Disetujui` pada modal *Total Dana Dicairkan* berbeda dengan `Realisasi Honorarium` pada modal *Total Honor & Realisasi Budget* |
-| Status | **Temuan terverifikasi — menunggu keputusan perbaikan** |
+| Status | **Selesai — Opsi B diterapkan dan terverifikasi** |
 | Modul | Dashboard Budget, Scorecard Budget, kategori `Honorarium Kegiatan` |
 | Filter data uji | Tahun pelajaran aktif, semua unit, `exclude_all`, `only_approved_plh=true`, `strict_planning=false`, `approved_preparation=true`, `approved_reporting=true`, `only_budgeted=true` |
 
@@ -28,6 +28,8 @@ Pada data uji lokal, selisih **Rp 32.754.116,34** terurai menjadi:
 1. **Rp 31.565.446,92** — selisih fase riil: pencairan langsung pada budget line honor ada, realisasi LPJ langsung pada budget line honor nol.
 2. **+ Rp 7.000.920,49** — pencairan kategori lain yang ikut dialokasikan ke kategori honor.
 3. **− Rp 5.812.251,07** — realisasi kategori lain yang ikut dialokasikan ke kategori honor.
+
+**Keputusan perbaikan:** pengguna memilih **Opsi B**. Kedua kartu ringkasan kini dihitung dari satu sumber yang sama, yaitu `BudgetStat::getHonorSubmissionsTotal()` (pengajuan honor event + non-event yang disetujui). Pada data uji lokal, kedua modal sama-sama menampilkan **Rp 25.250.000**. Tabel kategori di bawah kartu tetap menampilkan alokasi fase pencairan/LPJ; subtitle modal kini menjelaskan perbedaan basis tersebut.
 
 ---
 
@@ -58,10 +60,12 @@ Kasus ini bukan mutasi data, melainkan perbedaan hasil kalkulasi saat modal dibu
 
 ### 5.1 Dua label, dua fase
 
-| Modal | Label | Sumber nilai |
+| Modal | Label | Sumber nilai (setelah Opsi B) |
 |---|---|---|
-| Total Dana Dicairkan (Preparation) | `Honorarium Disetujui` | [`BudgetScorecardDetailHelper.php:619`](../../app/Utils/Scorecard/BudgetScorecardDetailHelper.php#L619) → `persiapan` |
-| Total Honor & Realisasi Budget (Reporting) | `Realisasi Honorarium` | [`BudgetScorecardDetailHelper.php:732`](../../app/Utils/Scorecard/BudgetScorecardDetailHelper.php#L732) → `pelaporan` |
+| Total Dana Dicairkan (Preparation) | `Honorarium Disetujui` | `BudgetStat::getHonorSubmissionsTotal()` → pengajuan honor disetujui |
+| Total Honor & Realisasi Budget (Reporting) | `Realisasi Honorarium` | `BudgetStat::getHonorSubmissionsTotal()` → pengajuan honor disetujui |
+
+Sebelum perbaikan, preparation membaca kolom `persiapan` dan reporting membaca kolom `pelaporan` dari kategori `Honorarium Kegiatan` di `BudgetScorecardDetailHelper`. Nilai fase tersebut masih dapat dilihat pada tabel kategori, tetapi tidak lagi dipakai untuk kartu ringkasan honor.
 
 ### 5.2 Alokasi proporsional event-level
 
@@ -135,35 +139,49 @@ Perbaikan pada alokasi kategori harus memverifikasi kartu, modal, grafik, serta 
 
 ## 8. Opsi Perbaikan
 
-### Opsi A — Hitung eksak per budget line (direkomendasikan)
+### 8.1 Opsi A — Hitung eksak per budget line (rekomendasi jangka panjang)
 
 - Ubah subquery pencairan/realisasi agar berkorelasi ke `anggaran_program_kerja.id`, bukan ke `tanggal_pelaksanaan_kegiatan.id`.
 - Hapus distribusi `$porsi`; gunakan nilai subquery per line langsung.
 - Hasil: kategori honor = transaksi honor sebenarnya + honor submissions; total event tetap sama.
 - Tambahkan regression test yang memastikan transaksi operasional tidak "bocor" ke kategori honor.
 
-### Opsi B — Samakan metrik honor di kedua modal
+### 8.2 Opsi B — Samakan metrik honor di kedua modal (dipilih)
 
 - Hitung `Honorarium Disetujui` dan `Realisasi Honorarium` dari sumber honor submissions yang sama (PengajuanHonor/HonorNonEkskur/HonorEkskur/Binpres/PM).
 - Kelebihan: kedua angka selalu sama dan mudah dipahami.
 - Kekurangan: perbedaan fase pencairan vs LPJ tidak lagi terlihat.
 
-### Opsi C — Perjelas label tanpa mengubah logika
+### 8.3 Opsi C — Perjelas label tanpa mengubah logika
 
 - Ganti label menjadi `Porsi Pencairan Kategori Honorarium` dan `Porsi Realisasi LPJ Kategori Honorarium`.
 - Tambahkan catatan bahwa nilai kategori adalah alokasi proporsional, bukan transaksi honor murni.
 - Cepat, tetapi tidak memperbaiki akurasi angka.
 
+### 8.4 Keputusan & implementasi Opsi B (dipilih)
+
+**Opsi B dipilih dan sudah diterapkan.** Perubahan yang dilakukan:
+
+1. [`BudgetStat::getHonorSubmissionsTotal()`](../../app/Utils/Budget/BudgetStat.php#L1000) menghitung total pengajuan honor event (`HonorNonEkskur.jumlah_honor` yang `pengajuanHonor`-nya disetujui) ditambah honor non-event (Honor Ekskur, Bina Prestasi Akademik/Non-Akademik, Pendalaman Materi).
+2. [`BudgetScorecardDetailHelper::getDetailData()`](../../app/Utils/Scorecard/BudgetScorecardDetailHelper.php#L73) menghitung nilai tersebut sekali, lalu meneruskannya ke `getDetailPreparation()` dan `getDetailReporting()`.
+3. Kedua modal memakai nilai yang sama; label preparation `Honorarium Disetujui` dan reporting `Realisasi Honorarium` kini menampilkan angka identik.
+4. Label `Pencairan Operasional` pada preparation diubah menjadi `Pencairan Non-Honor` agar sesuai dengan pengurangan honor submissions.
+5. Subtitle kedua modal menjelaskan bahwa kartu honor memakai basis pengajuan honor disetujui, sementara tabel kategori tetap menampilkan alokasi fase pencairan/LPJ.
+
+**Konsekuensi:** perbedaan fase pencairan vs LPJ untuk komponen honor tidak lagi terlihat pada kartu ringkasan. Jika kelak dibutuhkan angka honor eksak per budget line, Opsi A tetap dapat diterapkan sebagai penyempurnaan terpisah.
+
 ---
 
-## 9. Verifikasi & Rencana Pengujian
+## 9. Verifikasi & Pengujian
 
-1. **Reproduksi read-only** pada data uji lokal: nilai `persiapan` Rp 63.816.367,41 dan `pelaporan` Rp 31.062.251,07 berhasil direproduksi.
-2. **Test yang perlu ditambahkan** (jika Opsi A dipilih):
-   - Dua kategori (Honor dan Operasional) dengan pencairan/realisasi hanya pada line operasional → kategori honor harus **Rp 0**, bukan menerima alokasi.
-   - Pencairan/realisasi hanya pada line honor → kategori honor harus sama dengan nominal transaksi line honor.
-   - Jumlah seluruh kategori harus sama dengan total pencairan/realisasi event (tidak ada double counting).
-3. **Regression test terkait**:
+1. **Reproduksi read-only sebelum perbaikan** pada data uji lokal: nilai `persiapan` Rp 63.816.367,41 dan `pelaporan` Rp 31.062.251,07 berhasil direproduksi.
+2. **Verifikasi setelah Opsi B** pada data uji lokal: kedua modal sama-sama menampilkan **Rp 25.250.000**.
+3. **Regression test baru** di [`tests/Feature/Scorecard/BudgetScorecardDashboardTest.php`](../../tests/Feature/Scorecard/BudgetScorecardDashboardTest.php): membuat event dengan honor submissions Rp 500.000, pencairan hanya pada line operasional Rp 400.000, dan tanpa realisasi LPJ; memastikan kedua kartu honor tetap Rp 500.000 (sebelum perbaikan, preparation akan menunjukkan Rp 700.000 karena alokasi proporsional).
+4. **Sinkronisasi skema test**: kolom `id_anggaran_program_kerja` pada `realisasi_anggarans` ditambahkan ke skema SQLite test agar identik dengan produksi (migrasi `2026_09_25_110000`), karena relasi `RincianItemPencairanAnggaran` memicu sinkronisasi realisasi.
+5. **Hasil test**:
+   - Targeted: `php artisan test tests/Feature/Scorecard/BudgetScorecardDashboardTest.php tests/Unit/Scorecard/BudgetScorecardDetailHelperTest.php` — lulus.
+   - Full suite: `php artisan test` — **1043 passed, 5481 assertions, 0 failure**.
+6. **Regression test terkait**:
    - [`tests/Feature/Scorecard/BudgetScorecardDashboardTest.php`](../../tests/Feature/Scorecard/BudgetScorecardDashboardTest.php)
    - [`tests/Unit/Scorecard/BudgetScorecardDetailHelperTest.php`](../../tests/Unit/Scorecard/BudgetScorecardDetailHelperTest.php)
    - [`tests/Feature/Scorecard/ScorecardDashboardAnggaranSyncAuditTest.php`](../../tests/Feature/Scorecard/ScorecardDashboardAnggaranSyncAuditTest.php)
@@ -173,6 +191,6 @@ Perbaikan pada alokasi kategori harus memverifikasi kartu, modal, grafik, serta 
 
 ## 10. Rekomendasi
 
-Gunakan **Opsi A** agar angka kategori pada dashboard dan modal mencerminkan transaksi budget line yang sebenarnya. Opsi B/C dapat diterapkan sebagai penyempurnaan label setelah akurasi alokasi diperbaiki.
+**Opsi B telah diterapkan** agar kedua kartu ringkasan honor konsisten. Untuk akurasi distribusi per kategori (bukan hanya kartu ringkasan), **Opsi A tetap direkomendasikan sebagai pengembangan lanjutan**: subquery pencairan/realisasi perlu dikorelasikan ke `anggaran_program_kerja.id`, bukan ke event, sehingga tabel kategori honor mencerminkan transaksi line honor yang sebenarnya.
 
-**Status:** menunggu keputusan pengguna sebelum perubahan kode dilakukan.
+**Status:** selesai untuk Opsi B; Opsi A menjadi backlog penyempurnaan.
