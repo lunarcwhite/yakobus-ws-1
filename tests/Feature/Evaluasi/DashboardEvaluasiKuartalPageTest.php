@@ -587,3 +587,84 @@ it('mounts viewDetail action and renders modal with audit source, accountability
     expect($outputModalHtml)->toContain('Submit Pelaksanaan');
 });
 
+it('renders scorecard without mini-grid box and displays deleted output items with names', function () {
+    Role::findOrCreate('SUPER_ADMIN');
+    $user = User::create([
+        'name' => 'Super Admin Test',
+        'email' => 'admin_test_del@test.com',
+    ]);
+    $user->assignRole('SUPER_ADMIN');
+    Auth::login($user);
+
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+        'status_active' => true,
+    ]);
+
+    $org = Organization::create([
+        'nama_organization' => 'Unit SMP',
+        'is_active' => true,
+        'is_tampilkan' => true,
+    ]);
+
+    $proker = \App\Models\ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Penulisan Ilmiah',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+    ]);
+
+    $event = \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Workshop Karya Ilmiah Remaja',
+        'tanggal_mulai_kegiatan' => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-02',
+    ]);
+
+    $freq = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-08-01',
+        'tanggal_selesai' => '2026-08-02',
+        'pelaksanaan_submitted_at' => '2026-08-05 10:00:00',
+    ]);
+
+    // Active output
+    \App\Models\KegiatanOutputKunci::create([
+        'id_tgl_event' => $event->id,
+        'output_kunci' => 'Naskah Makalah Ilmiah',
+    ]);
+
+    // Log deleted output with transformed key Output Outcome
+    \Illuminate\Support\Facades\DB::table('activity_log')->insert([
+        'subject_type' => \App\Models\KegiatanOutputKunci::class,
+        'event' => 'deleted',
+        'properties' => json_encode([
+            'old' => [
+                'Tgl Event' => (string) $event->id,
+                'Output Outcome' => 'Draf Proposal Penelitian Terhapus',
+            ],
+        ]),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    Livewire::test(DashboardEvaluasiKuartal::class)
+        ->assertSuccessful()
+        ->assertDontSeeHtml('class="kpi-mini-grid"')
+        ->assertSee('Rincian Output Dihapus:')
+        ->assertSee('Draf Proposal Penelitian Terhapus')
+        ->assertSee('Workshop Karya Ilmiah Remaja');
+
+    $drill = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('output', 'dihapus', 'Q1', null, $tp->id);
+    $deletedItem = collect($drill['items'])->firstWhere('type', 'dihapus');
+    expect($deletedItem)->not->toBeNull();
+    expect($deletedItem['nama_item'])->toBe('Draf Proposal Penelitian Terhapus');
+
+    $modalHtml = view('filament.pages.evaluasi-kuartal.detail-modal', ['data' => $drill])->render();
+    expect($modalHtml)->toContain('Draf Proposal Penelitian Terhapus');
+    expect($modalHtml)->toContain('Output Dihapus dari Perencanaan');
+});
+

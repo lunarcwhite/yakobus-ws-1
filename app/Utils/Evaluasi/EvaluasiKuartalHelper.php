@@ -247,6 +247,7 @@ class EvaluasiKuartalHelper
         $activeOutputsCount = $activeOutputs->count();
 
         $deletedOutputCount = 0;
+        $deletedOutputsList = [];
         if (!empty($submittedEventIds)) {
             $deletedLogs = DB::table('activity_log')
                 ->where('subject_type', KegiatanOutputKunci::class)
@@ -259,11 +260,39 @@ class EvaluasiKuartalHelper
                 $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
                 if ($evLogId && in_array((int) $evLogId, $submittedEventIds)) {
                     $deletedOutputCount++;
+                    $evObj = $events->firstWhere('id', (int) $evLogId);
+                    $outputName = trim($old['Output Outcome'] ?? $old['output_outcome'] ?? $old['Output Kunci'] ?? $old['output_kunci'] ?? '');
+                    if ($outputName === '' && !empty($old['id_output_outcome'])) {
+                        $outputName = OutputOutcome::find($old['id_output_outcome'])?->output_kunci ?? '';
+                    }
+                    if ($outputName === '') {
+                        $outputName = 'Output #' . ($old['Id'] ?? $dl->subject_id ?? 'Unknown');
+                    }
+                    $deletedOutputsList[] = [
+                        'nama_output' => $outputName,
+                        'nama_kegiatan' => $evObj?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                        'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'target' => $old['Target'] ?? $old['target'] ?? null,
+                    ];
                 }
             }
         }
         $totalRegisteredOutputs = $activeOutputsCount + $deletedOutputCount;
         $pctDeleted = $totalRegisteredOutputs > 0 ? round(($deletedOutputCount / $totalRegisteredOutputs) * 100, 1) : 0.0;
+
+        $deletedSummary = [];
+        foreach ($deletedOutputsList as $del) {
+            $key = $del['nama_output'] . '|' . $del['nama_kegiatan'];
+            if (!isset($deletedSummary[$key])) {
+                $deletedSummary[$key] = [
+                    'nama_output' => $del['nama_output'],
+                    'nama_kegiatan' => $del['nama_kegiatan'],
+                    'unit' => $del['unit'],
+                    'count' => 0,
+                ];
+            }
+            $deletedSummary[$key]['count']++;
+        }
 
         // B. Output Tersubmit Tanpa Dokumen Luaran (Khusus frekuensi yang telah submit pelaksanaan)
         $pelaksanaanOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $submittedFreqIds)->get();
@@ -398,6 +427,8 @@ class EvaluasiKuartalHelper
                 'submitted_freqs_count' => $submittedFreqs->count(),
                 'pct_deleted' => $pctDeleted,
                 'deleted_count' => $deletedOutputCount,
+                'deleted_items' => $deletedOutputsList,
+                'deleted_items_summary' => array_values($deletedSummary),
                 'active_outputs' => $activeOutputsCount,
                 'total_registered_outputs' => $totalRegisteredOutputs,
                 // Backward compatibility keys
@@ -951,19 +982,30 @@ class EvaluasiKuartalHelper
                             $prokerUrl = $evObj?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $evObj->id_program_kerja])) : null;
                             $unitUrl = $evObj?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $evObj->programKerja->organization->nama_organization])) : null;
 
+                            $outputName = trim($old['Output Outcome'] ?? $old['output_outcome'] ?? $old['Output Kunci'] ?? $old['output_kunci'] ?? '');
+                            if ($outputName === '' && !empty($old['id_output_outcome'])) {
+                                $outputName = OutputOutcome::find($old['id_output_outcome'])?->output_kunci ?? '';
+                            }
+                            if ($outputName === '') {
+                                $outputName = 'Output #' . ($old['Id'] ?? $dl->subject_id ?? 'Unknown');
+                            }
+
+                            $targetVal = $old['Target'] ?? $old['target'] ?? null;
+                            $targetInfo = !empty($targetVal) ? "Target: {$targetVal}" : '-';
+
                             $items[] = [
                                 'type' => 'dihapus',
                                 'is_lpj_submitted' => (bool) $isLpjSubmitted,
                                 'kategori_audit' => 'Output Dihapus',
-                                'nama_item' => $old['Output Kunci'] ?? $old['output_kunci'] ?? 'Output Dihapus',
-                                'target_info' => !empty($old['Target']) ? "Target: {$old['Target']}" : (!empty($old['target']) ? "Target: {$old['target']}" : '-'),
+                                'nama_item' => $outputName,
+                                'target_info' => $targetInfo,
                                 'nama_kegiatan' => $evObj?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                                 'nama_proker' => $evObj?->programKerja?->nama_program_kerja ?? '-',
                                 'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
                                 'realisasi_info' => 'Dihapus dari Perencanaan',
                                 'status_label' => 'Dihapus Pasca-Desain ⚠️',
                                 'status_color' => 'danger',
-                                'audit_reason' => "Terekam penghapusan output kunci dari event '{$evObj?->nama_kegiatan}' pada riwayat aktivitas tanggal " . Carbon::parse($dl->created_at)->format('d M Y H:i') . '.',
+                                'audit_reason' => "Terekam penghapusan output '{$outputName}' dari event '{$evObj?->nama_kegiatan}' pada riwayat aktivitas tanggal " . Carbon::parse($dl->created_at)->format('d M Y H:i') . '.',
                                 'url' => $eventUrl ?? $prokerUrl,
                                 'event_url' => $eventUrl,
                                 'proker_url' => $prokerUrl,

@@ -155,25 +155,6 @@
                     <span>Dihitung dari event yang sudah submit pelaksanaan</span>
                 </div>
 
-                <!-- TIGA MINI-METRIK SEJAJAR -->
-                <div class="kpi-mini-grid">
-                    <div class="mini-metric-item" title="Tingkat kehadiran peserta pada kegiatan">
-                        <span class="mini-metric-label">Kehadiran Peserta</span>
-                        <span class="mini-metric-num text-success">{{ $summary['outputs']['pct_kehadiran'] }}%</span>
-                        <span class="mini-metric-sub">{{ number_format($summary['outputs']['total_hadir_peserta']) }}/{{ number_format($summary['outputs']['total_target_peserta']) }} Hadir</span>
-                    </div>
-                    <div class="mini-metric-item" title="Output tersubmit tanpa dokumen luaran (upload file attachment)">
-                        <span class="mini-metric-label">Tanpa Dokumen Luaran</span>
-                        <span class="mini-metric-num {{ $summary['outputs']['unattached_outputs'] > 0 ? 'text-danger' : 'text-success' }}">{{ $summary['outputs']['pct_unattached'] }}%</span>
-                        <span class="mini-metric-sub">{{ $summary['outputs']['unattached_outputs'] }}/{{ $summary['outputs']['total_lpj_outputs'] }} Output</span>
-                    </div>
-                    <div class="mini-metric-item" title="Output kunci yang dihapus dari perencanaan event">
-                        <span class="mini-metric-label">Output Dihapus</span>
-                        <span class="mini-metric-num {{ $summary['outputs']['deleted_count'] > 0 ? 'text-danger' : 'text-muted' }}">{{ $summary['outputs']['pct_deleted'] }}%</span>
-                        <span class="mini-metric-sub">{{ $summary['outputs']['deleted_count'] }} Terhapus (Log)</span>
-                    </div>
-                </div>
-
                 <div class="kpi-context-hint">
                     dari <strong>{{ $summary['outputs']['submitted_events_count'] ?? 0 }} Event</strong> telah submit pelaksanaan (dari {{ $summary['total_events'] }} event terdaftar)
                 </div>
@@ -197,6 +178,28 @@
                         <span>Output Dihapus (Log)</span>
                         <strong>{{ $summary['outputs']['deleted_count'] }} Output ({{ $summary['outputs']['pct_deleted'] }}%)</strong>
                     </div>
+
+                    @if(!empty($summary['outputs']['deleted_items_summary']))
+                        <div class="kpi-deleted-preview"
+                             x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'dihapus', heading: 'Output Kunci Dihapus Pasca-Desain (Audit Log) ⚠️' })"
+                             title="Klik untuk audit rincian output dihapus">
+                            <div class="deleted-preview-header">
+                                <span class="deleted-preview-title">Rincian Output Dihapus:</span>
+                            </div>
+                            <div class="deleted-tags-list">
+                                @foreach($summary['outputs']['deleted_items_summary'] as $delItem)
+                                    <div class="deleted-tag-item">
+                                        <span class="del-dot">🗑️</span>
+                                        <span class="del-name">{{ $delItem['nama_output'] }}</span>
+                                        @if($delItem['count'] > 1)
+                                            <span class="del-count">({{ $delItem['count'] }}x)</span>
+                                        @endif
+                                        <span class="del-ev">&bull; {{ \Illuminate\Support\Str::limit($delItem['nama_kegiatan'], 38) }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                 </div>
                 <div class="card-drilldown-hint">
                     <span>🔍</span> Klik untuk audit rincian capaian output &amp; dokumen
@@ -612,48 +615,86 @@
             color: #64748b;
         }
 
-        /* 3 Mini Metrics Sejajar */
-        .kpi-mini-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 0.35rem;
-            background: rgba(0, 0, 0, 0.02);
-            border: 1px solid var(--border-color, #e2e8f0);
-            border-radius: 0.65rem;
-            padding: 0.6rem 0.4rem;
+        /* Preview Output Dihapus di Scorecard */
+        .kpi-deleted-preview {
+            margin-top: 0.4rem;
+            padding: 0.45rem 0.6rem;
+            background-color: rgba(239, 68, 68, 0.05);
+            border: 1px dashed rgba(239, 68, 68, 0.35);
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .kpi-deleted-preview:hover {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.6);
+        }
+        .dark .kpi-deleted-preview {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-color: rgba(248, 113, 113, 0.35);
+        }
+        .dark .kpi-deleted-preview:hover {
+            background-color: rgba(239, 68, 68, 0.18);
+            border-color: rgba(248, 113, 113, 0.6);
+        }
+        .deleted-preview-title {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #dc2626;
             margin-bottom: 0.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
         }
-        .dark .kpi-mini-grid {
-            background: rgba(255, 255, 255, 0.03);
-            border-color: #334155;
+        .dark .deleted-preview-title {
+            color: #fca5a5;
         }
-        .mini-metric-item {
+        .deleted-tags-list {
             display: flex;
             flex-direction: column;
-            align-items: center;
-            text-align: center;
-            gap: 0.15rem;
+            gap: 0.2rem;
+            max-height: 125px;
+            overflow-y: auto;
         }
-        .mini-metric-label {
-            font-size: 0.68rem;
-            font-weight: 600;
-            color: #64748b;
-            line-height: 1.2;
+        .deleted-tag-item {
+            font-size: 0.675rem;
+            line-height: 1.3;
+            color: var(--text-color, #334155);
+            display: flex;
+            align-items: baseline;
+            gap: 0.25rem;
         }
-        .dark .mini-metric-label {
-            color: #94a3b8;
+        .dark .deleted-tag-item {
+            color: #cbd5e1;
         }
-        .mini-metric-num {
-            font-size: 1.2rem;
-            font-weight: 800;
-            line-height: 1.2;
-        }
-        .mini-metric-sub {
+        .deleted-tag-item .del-dot {
             font-size: 0.65rem;
-            color: #64748b;
-            line-height: 1.2;
+            flex-shrink: 0;
         }
-        .dark .mini-metric-sub {
+        .deleted-tag-item .del-name {
+            font-weight: 700;
+            color: #b91c1c;
+        }
+        .dark .deleted-tag-item .del-name {
+            color: #f87171;
+        }
+        .deleted-tag-item .del-count {
+            font-size: 0.62rem;
+            background: rgba(220, 38, 38, 0.12);
+            color: #dc2626;
+            padding: 0 0.25rem;
+            border-radius: 9999px;
+            font-weight: 700;
+        }
+        .dark .deleted-tag-item .del-count {
+            background: rgba(248, 113, 113, 0.2);
+            color: #fca5a5;
+        }
+        .deleted-tag-item .del-ev {
+            font-size: 0.64rem;
+            color: #64748b;
+        }
+        .dark .deleted-tag-item .del-ev {
             color: #94a3b8;
         }
         .kpi-context-hint {
