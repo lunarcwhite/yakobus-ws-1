@@ -178,28 +178,6 @@
                         <span>Output Dihapus (Log)</span>
                         <strong>{{ $summary['outputs']['deleted_count'] }} Output ({{ $summary['outputs']['pct_deleted'] }}%)</strong>
                     </div>
-
-                    @if(!empty($summary['outputs']['deleted_items_summary']))
-                        <div class="kpi-deleted-preview"
-                             x-on:click.stop="$wire.mountAction('viewDetail', { key: 'output', filter_type: 'dihapus', heading: 'Output Kunci Dihapus Pasca-Desain (Audit Log) ⚠️' })"
-                             title="Klik untuk audit rincian output dihapus">
-                            <div class="deleted-preview-header">
-                                <span class="deleted-preview-title">Rincian Output Dihapus:</span>
-                            </div>
-                            <div class="deleted-tags-list">
-                                @foreach($summary['outputs']['deleted_items_summary'] as $delItem)
-                                    <div class="deleted-tag-item">
-                                        <span class="del-dot">🗑️</span>
-                                        <span class="del-name">{{ $delItem['nama_output'] }}</span>
-                                        @if($delItem['count'] > 1)
-                                            <span class="del-count">({{ $delItem['count'] }}x)</span>
-                                        @endif
-                                        <span class="del-ev">&bull; {{ \Illuminate\Support\Str::limit($delItem['nama_kegiatan'], 38) }}</span>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
                 </div>
                 <div class="card-drilldown-hint">
                     <span>🔍</span> Klik untuk audit rincian capaian output &amp; dokumen
@@ -615,88 +593,6 @@
             color: #64748b;
         }
 
-        /* Preview Output Dihapus di Scorecard */
-        .kpi-deleted-preview {
-            margin-top: 0.4rem;
-            padding: 0.45rem 0.6rem;
-            background-color: rgba(239, 68, 68, 0.05);
-            border: 1px dashed rgba(239, 68, 68, 0.35);
-            border-radius: 0.5rem;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .kpi-deleted-preview:hover {
-            background-color: rgba(239, 68, 68, 0.1);
-            border-color: rgba(239, 68, 68, 0.6);
-        }
-        .dark .kpi-deleted-preview {
-            background-color: rgba(239, 68, 68, 0.1);
-            border-color: rgba(248, 113, 113, 0.35);
-        }
-        .dark .kpi-deleted-preview:hover {
-            background-color: rgba(239, 68, 68, 0.18);
-            border-color: rgba(248, 113, 113, 0.6);
-        }
-        .deleted-preview-title {
-            font-size: 0.68rem;
-            font-weight: 700;
-            color: #dc2626;
-            margin-bottom: 0.25rem;
-            display: flex;
-            align-items: center;
-            gap: 0.25rem;
-        }
-        .dark .deleted-preview-title {
-            color: #fca5a5;
-        }
-        .deleted-tags-list {
-            display: flex;
-            flex-direction: column;
-            gap: 0.2rem;
-            max-height: 125px;
-            overflow-y: auto;
-        }
-        .deleted-tag-item {
-            font-size: 0.675rem;
-            line-height: 1.3;
-            color: var(--text-color, #334155);
-            display: flex;
-            align-items: baseline;
-            gap: 0.25rem;
-        }
-        .dark .deleted-tag-item {
-            color: #cbd5e1;
-        }
-        .deleted-tag-item .del-dot {
-            font-size: 0.65rem;
-            flex-shrink: 0;
-        }
-        .deleted-tag-item .del-name {
-            font-weight: 700;
-            color: #b91c1c;
-        }
-        .dark .deleted-tag-item .del-name {
-            color: #f87171;
-        }
-        .deleted-tag-item .del-count {
-            font-size: 0.62rem;
-            background: rgba(220, 38, 38, 0.12);
-            color: #dc2626;
-            padding: 0 0.25rem;
-            border-radius: 9999px;
-            font-weight: 700;
-        }
-        .dark .deleted-tag-item .del-count {
-            background: rgba(248, 113, 113, 0.2);
-            color: #fca5a5;
-        }
-        .deleted-tag-item .del-ev {
-            font-size: 0.64rem;
-            color: #64748b;
-        }
-        .dark .deleted-tag-item .del-ev {
-            color: #94a3b8;
-        }
         .kpi-context-hint {
             font-size: 0.725rem;
             color: #64748b;

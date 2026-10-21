@@ -654,9 +654,8 @@ it('renders scorecard without mini-grid box and displays deleted output items wi
     Livewire::test(DashboardEvaluasiKuartal::class)
         ->assertSuccessful()
         ->assertDontSeeHtml('class="kpi-mini-grid"')
-        ->assertSee('Rincian Output Dihapus:')
-        ->assertSee('Draf Proposal Penelitian Terhapus')
-        ->assertSee('Workshop Karya Ilmiah Remaja');
+        ->assertDontSeeHtml('class="kpi-deleted-preview"')
+        ->assertSee('Output Dihapus (Log)');
 
     $drill = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('output', 'dihapus', 'Q1', null, $tp->id);
     $deletedItem = collect($drill['items'])->firstWhere('type', 'dihapus');
