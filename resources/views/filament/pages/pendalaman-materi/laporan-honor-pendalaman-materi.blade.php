@@ -90,7 +90,7 @@
                 @else
                     <div class="pm-table-wrap">
                         <table class="pm-table">
-                            <thead><tr><th>Unit</th><th>Mata Pelajaran / PM</th><th>Kelas</th><th>Guru / Pengajar</th><th class="pm-center">Pertemuan</th><th class="pm-right">Fee / Pertemuan</th><th class="pm-center">Detail</th><th class="pm-center">Absensi</th></tr></thead>
+                            <thead><tr><th>Unit</th><th>Mata Pelajaran / PM</th><th>Kelas</th><th>Guru / Pengajar</th><th class="pm-center">Pertemuan</th><th class="pm-right">Fee / Pertemuan</th><th class="table-action-heading">Aksi</th></tr></thead>
                             <tbody>
                                 @foreach ($laporanData as $row)
                                     @php
@@ -114,15 +114,13 @@
                                                 <span class="pm-fee-empty">Belum diset</span>
                                             @endif
                                         </td>
-                                        <td class="pm-center">
-                                            <button type="button" class="pm-detail-btn" onclick="openPmDetail(this)" data-nama="{{ $guruName }}" data-pm="{{ $row['nama_pm'] ?? $row['nama_kegiatan'] ?? '-' }}" data-detail="{{ $detailJson }}">Lihat ({{ count($detailPertemuan) }})</button>
-                                        </td>
-                                        <td class="pm-center">
-                                            @if ($firstAbsensi)
-                                                <a href="{{ $firstAbsensi }}" target="_blank" rel="noopener noreferrer" class="pm-link">Lihat Absensi</a>
-                                            @else
-                                                <span style="color:#9ca3af;">-</span>
-                                            @endif
+                                        <td class="table-action-cell">
+                                            <x-table-row-actions>
+                                                <button type="button" class="pm-detail-btn" onclick="openPmDetail(this)" data-nama="{{ $guruName }}" data-pm="{{ $row['nama_pm'] ?? $row['nama_kegiatan'] ?? '-' }}" data-detail="{{ $detailJson }}">Lihat Detail ({{ count($detailPertemuan) }})</button>
+                                                @if ($firstAbsensi)
+                                                    <a href="{{ $firstAbsensi }}" target="_blank" rel="noopener noreferrer" class="pm-link">Lihat Absensi</a>
+                                                @endif
+                                            </x-table-row-actions>
                                         </td>
                                     </tr>
                                 @endforeach

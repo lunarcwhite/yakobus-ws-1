@@ -90,7 +90,7 @@
                 @else
                     <div class="bp-table-wrap">
                         <table class="bp-table">
-                            <thead><tr><th>Unit</th><th>Kegiatan</th><th>Kelas</th><th>Pelatih</th><th class="bp-center">Pertemuan</th><th class="bp-right">Fee / Pertemuan</th><th class="bp-center">Detail</th><th class="bp-center">Absensi</th></tr></thead>
+                            <thead><tr><th>Unit</th><th>Kegiatan</th><th>Kelas</th><th>Pelatih</th><th class="bp-center">Pertemuan</th><th class="bp-right">Fee / Pertemuan</th><th class="table-action-heading">Aksi</th></tr></thead>
                             <tbody>
                                 @foreach ($laporanData as $row)
                                     @php
@@ -104,8 +104,7 @@
                                         <td style="white-space:nowrap;">{{ $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '-') }}</td>
                                         <td class="bp-center"><span class="bp-count-badge">{{ $row['total_pertemuan'] ?? 0 }}x</span></td>
                                         <td class="bp-right">@if ($fee !== null)<span class="bp-fee">Rp {{ number_format($fee, 0, ',', '.') }}</span>@else<span class="bp-fee-empty">belum diset</span>@endif</td>
-                                        <td class="bp-center"><button type="button" class="bp-detail-btn" onclick="bpOpenModal(this)" data-title="{{ $row['bina_prestasi'] ?? 'Bina Prestasi' }}" data-subtitle="{{ ($row['nama_kelas'] ?? '-') . ' · ' . ($row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '-')) }}" data-details='@json($row['detail_pertemuan'] ?? [])'>Lihat</button></td>
-                                        <td class="bp-center">@if (!empty($row['link_absensi']))<a class="bp-link" href="{{ $row['link_absensi'] }}" target="_blank">Lihat</a>@else<span class="bp-fee-empty">-</span>@endif</td>
+                                        <td class="table-action-cell"><x-table-row-actions><button type="button" class="bp-detail-btn" onclick="bpOpenModal(this)" data-title="{{ $row['bina_prestasi'] ?? 'Bina Prestasi' }}" data-subtitle="{{ ($row['nama_kelas'] ?? '-') . ' · ' . ($row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '-')) }}" data-details='@json($row['detail_pertemuan'] ?? [])'>Lihat Detail</button>@if (!empty($row['link_absensi']))<a class="bp-link" href="{{ $row['link_absensi'] }}" target="_blank">Lihat Absensi</a>@endif</x-table-row-actions></td>
                                     </tr>
                                 @endforeach
                             </tbody>

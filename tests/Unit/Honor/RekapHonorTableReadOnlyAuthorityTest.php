@@ -283,7 +283,8 @@ test('RekapHonorPerOrangsTable record actions protect EditAction and merge_into 
         'total_honor' => 500000,
     ]);
 
-    $actions = collect($table->getActions())->keyBy(fn($act) => $act->getName());
+    $table->getRecordActions();
+    $actions = collect($table->getFlatActions())->keyBy(fn($act) => $act->getName());
 
     $viewAction = $actions->get('view');
     $editAction = $actions->get('edit');
@@ -456,7 +457,8 @@ test('non-keuangan user with direct update permission is still read-only on tabl
     $dibayarkanCol->record($record);
     expect($dibayarkanCol->isDisabled())->toBeTrue();
 
-    $actions = collect($table->getActions())->keyBy(fn($act) => $act->getName());
+    $table->getRecordActions();
+    $actions = collect($table->getFlatActions())->keyBy(fn($act) => $act->getName());
     $editAction = $actions->get('edit');
     $editAction->record($record);
     expect($editAction->isVisible())->toBeFalse();

@@ -104,6 +104,10 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::HEAD_END,
                 fn(): string => Blade::render('@include(\'filament.components.date-input-theme\')')
             )
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn(): string => view('filament.components.table-actions-theme')->render()
+            )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')
                     ->url(fn() => route('go.penjadwalan'))

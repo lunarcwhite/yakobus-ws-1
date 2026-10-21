@@ -521,7 +521,7 @@
                                 <th>Planning</th>
                                 <th>Selisih (Design - Planning)</th>
                                 <th style="width: 20%;">Porsi dari Total</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -551,12 +551,12 @@
                                             <div class="bsc-progress-bar-fill fill-info" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -626,7 +626,7 @@
                                 <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Sisa Plafon</th>
                                 <th style="width: 20%;">% Serapan Pencairan</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -653,12 +653,12 @@
                                             <div class="bsc-progress-bar-fill fill-primary" style="width: {{ min(100, $u['serap_pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -724,7 +724,7 @@
                                 <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Sisa Anggaran</th>
                                 <th style="width: 20%;">% Penyerapan</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -751,12 +751,12 @@
                                             <div class="bsc-progress-bar-fill {{ $u['pct'] < 50 ? 'fill-info' : ($u['pct'] < 85 ? 'fill-warning' : 'fill-danger') }}" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -826,7 +826,7 @@
                                 <th>Realisasi LPJ & Honor</th>
                                 <th>Selisih (Cair - LPJ)</th>
                                 <th style="width: 20%;">Rasio Reporting / Preparation</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -853,12 +853,12 @@
                                             <div class="bsc-progress-bar-fill {{ $u['pct'] < 40 ? 'fill-danger' : ($u['pct'] < 75 ? 'fill-warning' : 'fill-success') }}" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -929,7 +929,7 @@
                                 <th>Transfer Bank</th>
                                 <th>Jumlah Transaksi</th>
                                 <th style="width: 20%;">% Porsi dari Total</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -960,12 +960,12 @@
                                             <div class="bsc-progress-bar-fill fill-success" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -999,7 +999,7 @@
                                 <th>Transfer Bank</th>
                                 <th>Jumlah Transaksi</th>
                                 <th style="width: 20%;">% Porsi dari Total</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1030,12 +1030,12 @@
                                             <div class="bsc-progress-bar-fill fill-danger" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -1118,7 +1118,7 @@
                                 <th>Defisit (+)</th>
                                 <th>Dana Keluar Bersih</th>
                                 <th>Sisa Budget Tersedia</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1141,12 +1141,12 @@
                                     <td class="bsc-mono" style="font-weight: 700; color: {{ ($u['sisa_val'] ?? 0) > 0 ? 'var(--bsc-warning-text)' : 'var(--bsc-danger-text)' }};">
                                         {{ $u['sisa'] }}
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif

@@ -4,7 +4,7 @@
 
 - Tanggal: 21 Oktober 2026, Asia/Jakarta.
 - Pemicu: permintaan melanjutkan pembahasan Pola 5 satu per satu sebelum perubahan kode.
-- Status: pembahasan kolom/aksi kanan aktif; urutan tanggal di-skip pengguna; belum ada perubahan aplikasi.
+- Status: urutan tanggal di-skip pengguna; aksi kanan disetujui dan ditindaklanjuti dalam [laporan perbaikan](2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md). Bagian audit awal di bawah merekam kondisi sebelum implementasi.
 - Sumber: [tab keluhan](https://docs.google.com/document/d/1BaRnWkrlA57ri0Pbw1PbY-CrcV6mZ9y6qsFR0EfoDro/edit?tab=t.7nr8spn6ljek).
 - Kondisi awal: branch `dev`, HEAD `52b6b9e3`, working tree bersih sebelum pencatatan ini.
 

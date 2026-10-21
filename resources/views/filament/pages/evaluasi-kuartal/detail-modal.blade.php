@@ -565,7 +565,7 @@
                         <th style="width: 9rem;">Tgl Submit Proposal</th>
                         <th style="width: 8rem; text-align: center;">Status Selisih</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
-                        <th style="width: 6rem; text-align: center;">Aksi</th>
+                        <th class="table-action-heading" style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'budget')
                         <th>Nama Kegiatan & Project</th>
                         <th style="width: 5.5rem;">Unit</th>
@@ -573,14 +573,14 @@
                         <th style="width: 8.5rem; text-align: right;">Pagu Perencanaan</th>
                         <th style="width: 8rem; text-align: right;">Selisih</th>
                         <th style="width: 10rem;">Status Perubahan</th>
-                        <th style="width: 6rem; text-align: center;">Aksi</th>
+                        <th class="table-action-heading" style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'output')
                         <th>Indikator / Output / Target</th>
                         <th>Nama Kegiatan &amp; Project</th>
                         <th style="width: 6rem;">Unit</th>
                         <th style="width: 11rem;">Realisasi / Dokumen</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
-                        <th style="width: 6rem; text-align: center;">Aksi</th>
+                        <th class="table-action-heading" style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'linimasa')
                         <th>Task Checklist Linimasa</th>
                         <th>Event Pelaksanaan</th>
@@ -588,7 +588,7 @@
                         <th style="width: 7.5rem;">Target Selesai</th>
                         <th style="width: 7.5rem;">Aktual Selesai</th>
                         <th style="width: 11rem;">Status Linimasa</th>
-                        <th style="width: 6rem; text-align: center;">Aksi</th>
+                        <th class="table-action-heading" style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'lpj')
                         <th>Nama Kegiatan Selesai</th>
                         <th style="width: 6rem;">Unit</th>
@@ -596,7 +596,7 @@
                         <th style="width: 7.5rem;">Tenggat H+30</th>
                         <th style="width: 7.5rem;">Tgl Submit LPJ</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
-                        <th style="width: 6rem; text-align: center;">Aksi</th>
+                        <th class="table-action-heading" style="width: 6rem; text-align: center;">Aksi</th>
                     @endif
                 </tr>
             </thead>
@@ -665,12 +665,12 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
-                            <td style="text-align: center; vertical-align: middle;">
+                            <td class="table-action-cell" style="text-align: center; vertical-align: middle;">
                                 @if(!empty($item['url']))
-                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                    <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
                                         <span>{{ $item['action_label'] ?? 'Buka' }}</span>
                                         <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                    </a>
+                                    </a></x-table-row-actions>
                                 @else
                                     <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
                                 @endif
@@ -725,12 +725,12 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
-                            <td style="text-align: center; vertical-align: middle;">
+                            <td class="table-action-cell" style="text-align: center; vertical-align: middle;">
                                 @if(!empty($item['url']))
-                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                    <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
                                         <span>{{ $item['action_label'] ?? 'Buka' }}</span>
                                         <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                    </a>
+                                    </a></x-table-row-actions>
                                 @else
                                     <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
                                 @endif
@@ -793,12 +793,12 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
-                            <td style="text-align: center; vertical-align: middle;">
+                            <td class="table-action-cell" style="text-align: center; vertical-align: middle;">
                                 @if(!empty($item['url']))
-                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                    <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
                                         <span>{{ $item['action_label'] ?? 'Buka' }}</span>
                                         <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                    </a>
+                                    </a></x-table-row-actions>
                                 @else
                                     <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
                                 @endif
@@ -849,12 +849,12 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
-                            <td style="text-align: center; vertical-align: middle;">
+                            <td class="table-action-cell" style="text-align: center; vertical-align: middle;">
                                 @if(!empty($item['url']))
-                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                    <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
                                         <span>{{ $item['action_label'] ?? 'Buka' }}</span>
                                         <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                    </a>
+                                    </a></x-table-row-actions>
                                 @else
                                     <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
                                 @endif
@@ -903,12 +903,12 @@
                                     {{ $item['status_label'] }}
                                 </span>
                             </td>
-                            <td style="text-align: center; vertical-align: middle;">
+                            <td class="table-action-cell" style="text-align: center; vertical-align: middle;">
                                 @if(!empty($item['url']))
-                                    <a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
+                                    <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="eval-btn-action" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka Halaman' }}">
                                         <span>{{ $item['action_label'] ?? 'Buka' }}</span>
                                         <svg style="width: 11px; height: 11px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                    </a>
+                                    </a></x-table-row-actions>
                                 @else
                                     <span style="font-size: 0.72rem; color: var(--em-text-muted);">-</span>
                                 @endif

@@ -35,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(\Filament\Tables\Table::class, \App\Filament\Tables\Table::class);
     }
 
     /**

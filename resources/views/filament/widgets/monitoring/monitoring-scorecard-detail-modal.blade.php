@@ -416,7 +416,7 @@
                             <th>Target</th>
                             <th>Realisasi Aktual</th>
                             <th style="text-align: center;">Status</th>
-                            <th style="text-align: center;">Aksi</th>
+                            <th class="table-action-heading" style="text-align: center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -440,12 +440,12 @@
                                 <td style="text-align: center;">
                                     <span class="msc-badge {{ $out['status_color'] ?? 'gray' }}">{{ $out['status'] ?? '-' }}</span>
                                 </td>
-                                <td style="text-align: center;">
+                                <td class="table-action-cell" style="text-align: center;">
                                     @if(!empty($out['url']))
-                                        <a href="{{ $out['url'] }}" target="_blank" class="msc-btn-action" title="Buka Output Kunci di Pelaksanaan">
+                                        <x-table-row-actions><a href="{{ $out['url'] }}" target="_blank" class="msc-btn-action" title="Buka Output Kunci di Pelaksanaan">
                                             <span>Buka</span>
                                             <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                        </a>
+                                        </a></x-table-row-actions>
                                     @else
                                         <span style="color: var(--msc-text-muted);">-</span>
                                     @endif

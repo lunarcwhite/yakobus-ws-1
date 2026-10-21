@@ -470,7 +470,7 @@
                                 <th>PIC</th>
                                 <th>Status</th>
                                 <th>Tanggal Dibuat</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -506,12 +506,12 @@
                                         </span>
                                     </td>
                                     <td class="sc-mono" style="color: var(--sc-text-muted);">{{ $item['created_at'] }}</td>
-                                    <td style="text-align: center;" x-on:click.stop>
+                                    <td class="table-action-cell" style="text-align: center;" x-on:click.stop>
                                         @if(!empty($item['url']))
-                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka di tab baru">
+                                            <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka di tab baru">
                                                 <span>Buka</span>
                                                 <span>↗</span>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             -
                                         @endif
@@ -539,7 +539,7 @@
                                 <th>Jadwal Kegiatan</th>
                                 <th>Total Anggaran</th>
                                 <th>Tanggal Diajukan</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -576,12 +576,12 @@
                                         {{ $item['total_anggaran'] }}
                                     </td>
                                     <td class="sc-mono" style="color: var(--sc-text-muted);">{{ $item['tanggal'] }}</td>
-                                    <td style="text-align: center;" x-on:click.stop>
+                                    <td class="table-action-cell" style="text-align: center;" x-on:click.stop>
                                         @if(!empty($item['url']))
-                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka review di tab baru">
+                                            <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka review di tab baru">
                                                 <span>Buka</span>
                                                 <span>↗</span>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             -
                                         @endif
@@ -655,7 +655,7 @@
                                 <th>Frekuensi</th>
                                 <th>Jadwal Pelaksanaan</th>
                                 <th>Status Perencanaan</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -712,12 +712,12 @@
                                             {{ $ev['status_label'] }}
                                         </span>
                                     </td>
-                                    <td style="text-align: center;" x-on:click.stop>
+                                    <td class="table-action-cell" style="text-align: center;" x-on:click.stop>
                                         @if(!empty($ev['url']))
-                                            <a href="{{ $ev['url'] }}" target="_blank" class="sc-btn-action" title="Buka kegiatan di tab baru">
+                                            <x-table-row-actions><a href="{{ $ev['url'] }}" target="_blank" class="sc-btn-action" title="Buka kegiatan di tab baru">
                                                 <span>Buka</span>
                                                 <span>↗</span>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             -
                                         @endif
@@ -800,7 +800,7 @@
                                 <th>Unit</th>
                                 <th>Jumlah Indikator</th>
                                 <th style="width: 30%;">% Capaian Outcome</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -838,12 +838,12 @@
                                             <div class="sc-progress-bar-fill fill-{{ $proker['color'] }}" style="width: {{ min(100, $proker['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;" x-on:click.stop>
+                                    <td class="table-action-cell" style="text-align: center;" x-on:click.stop>
                                         @if(!empty($proker['url']))
-                                            <a href="{{ $proker['url'] }}" target="_blank" class="sc-btn-action" title="Buka program kerja di tab baru">
+                                            <x-table-row-actions><a href="{{ $proker['url'] }}" target="_blank" class="sc-btn-action" title="Buka program kerja di tab baru">
                                                 <span>Buka</span>
                                                 <span>↗</span>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             -
                                         @endif
@@ -876,7 +876,7 @@
                                 <th>Jadwal Pelaksanaan</th>
                                 <th>Nominal Dicairkan</th>
                                 <th>Tanggal Pengajuan</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -926,12 +926,12 @@
                                     </td>
                                     <td class="sc-mono" style="font-weight: 700; color: var(--sc-primary-text);">{{ $item['nominal'] }}</td>
                                     <td class="sc-mono" style="color: var(--sc-text-muted);">{{ $item['tanggal'] }}</td>
-                                    <td style="text-align: center;" x-on:click.stop>
+                                    <td class="table-action-cell" style="text-align: center;" x-on:click.stop>
                                         @if(!empty($item['url']))
-                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka pengajuan pencairan">
+                                            <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka pengajuan pencairan">
                                                 <span>Buka</span>
                                                 <span>↗</span>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             -
                                         @endif
@@ -956,7 +956,7 @@
                                 <th>Unit</th>
                                 <th>Bulan</th>
                                 <th>Total Honor</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -988,12 +988,12 @@
                                     </td>
                                     <td>{{ $item['bulan'] }}</td>
                                     <td class="sc-mono" style="font-weight: 700; color: var(--sc-warning-text);">{{ $item['nominal'] }}</td>
-                                    <td style="text-align: center;" x-on:click.stop>
+                                    <td class="table-action-cell" style="text-align: center;" x-on:click.stop>
                                         @if(!empty($item['url']))
-                                            <a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka pengajuan honor">
+                                            <x-table-row-actions><a href="{{ $item['url'] }}" target="_blank" class="sc-btn-action" title="Buka pengajuan honor">
                                                 <span>Buka</span>
                                                 <span>↗</span>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             -
                                         @endif

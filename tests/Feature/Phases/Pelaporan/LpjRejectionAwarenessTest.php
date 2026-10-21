@@ -373,7 +373,8 @@ test('list frekuensi lpj action button highlights rejection with Perbaiki LPJ la
     $page->record = $kegiatan->id;
     $table = $page->table(\Filament\Tables\Table::make($page));
 
-    $recordActions = $table->getActions();
+    $table->getRecordActions();
+    $recordActions = $table->getFlatActions();
     $viewAction = collect($recordActions)->first(fn($a) => $a instanceof \Filament\Tables\Actions\ViewAction || $a->getName() === 'view');
 
     expect($viewAction)->not->toBeNull();
@@ -441,7 +442,8 @@ test('lpj event table column displays red warning status badge when a frequency 
     expect($statusCol->getColor($state))->toBe('danger');
     expect($statusCol->getTooltip($state))->toContain('Kwitansi hilang');
 
-    $actions = $table->getActions();
+    $table->getRecordActions();
+    $actions = $table->getFlatActions();
     $lihatAction = collect($actions)->first(fn($a) => $a->getName() === 'lihat_persiapan');
     expect($lihatAction)->not->toBeNull();
     $lihatAction->record($kegiatan);
