@@ -1,5 +1,7 @@
 # Audit Pola 3: istilah, bahasa, warna, dan ikon
 
+> Tindak lanjut 21 Oktober 2026: pengguna meminta keluhan warna kalender merah dan akhir pekan dimasukkan ke [backlog](2026-10-21-backlog-tindak-lanjut-pola-2-4-dashboard-finance.md). Investigasi dan perubahan kalender ditunda sampai diminta dilanjutkan; kasus tidak ditandai selesai dan tidak ada verifikasi runtime baru pada pencatatan ini.
+
 ## 1. Metadata
 
 - Tanggal: 20 Oktober 2026 (Asia/Jakarta).

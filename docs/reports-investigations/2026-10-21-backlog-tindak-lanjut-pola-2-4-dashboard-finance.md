@@ -64,6 +64,7 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 ## 5. Ditunda — Jangan Mulai Otomatis
 
+- **Pola 3 — warna kalender merah dan akhir pekan:** pada 21 Oktober 2026 pengguna meminta keluhan ini dimasukkan ke backlog. Catatan awal menyebut kegiatan pemicu tanggal merah belum jelas serta Sabtu–Minggu ikut merah ketika suatu minggu ditandai merah. Status kasus terkini belum diverifikasi; jangan tandai selesai atau menyimpulkan akar masalah. Investigasi/perubahan ditunda sampai pengguna meminta dilanjutkan; perubahan kalender tetap memerlukan konfirmasi. Tidak ada perubahan kode atau pengujian runtime baru pada pencatatan ini.
 - **Pola 1 — JP penjadwalan: menunggu aturan baru.** Pada 21 Oktober 2026 pengguna meminta kasus ini disimpan di backlog karena ada aturan baru yang belum diterima. Cakupan keluhan awal: status “Ada Bentrok” meski supply JP sama dengan demand, serta kegiatan guru ikut dihitung dalam kebutuhan JP murid. Jangan menutup kasus, menyimpulkan aturan lama salah, atau memulai investigasi/perubahan kalkulasi sampai pengguna memberikan aturan baru. Setelah aturan tersedia, cocokkan skenario dan ekspektasi sebelum implementasi serta pengujian. Tidak ada perubahan kode atau verifikasi runtime baru pada pencatatan ini.
 - **P4-03, konteks token/cache kalender:** pengguna meminta nomor 3 di-skip/ditunda. Simpan sebagai catatan teknis, bukan pekerjaan aktif, kecuali pengguna mengangkatnya kembali.
 - **Panduan Persekolahan:** tetap menjadi pekerjaan terakhir sebagaimana dicatat pada bagian 3.
