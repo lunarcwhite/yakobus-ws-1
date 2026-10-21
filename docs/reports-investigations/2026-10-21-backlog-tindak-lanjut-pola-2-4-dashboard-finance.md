@@ -6,6 +6,7 @@
 - **Acuan:** [audit Pola 2](2026-10-20-laporan-audit-pola-2-label-definisi-angka.md), [audit Pola 3](2026-10-20-laporan-audit-pola-3-istilah-visual.md), [audit Pola 4](2026-10-21-laporan-audit-pola-4-filter-cakupan-data.md), [audit Pola 5](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md), [perbaikan aksi kanan](2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md), dan [laporan Dashboard Finance](2026-10-21-laporan-implementasi-dashboard-finance.md).
 - **Sumber keluhan:** [Google Docs, tab pola keluhan](https://docs.google.com/document/d/1BaRnWkrlA57ri0Pbw1PbY-CrcV6mZ9y6qsFR0EfoDro/edit?tab=t.7nr8spn6ljek).
 - Nama file backlog dipertahankan agar tautan dari laporan lama tetap berlaku; judul dan cakupannya kini mencakup Pola 5–6.
+- **Sinkronisasi dokumen sumber 21 Oktober 2026:** tab Rekap Isu pada Catatan Target Sistem WS1 diperbarui dengan ringkasan status request/keluhan. Daftar ringkas terkini tersedia di bagian 10; catatan historis tetap dipertahankan.
 
 ## 1. Prinsip Melanjutkan
 
@@ -136,3 +137,24 @@ Rujukan: [audit awal](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md
 Saat memulai: baca ulang sumber dan cocokkan dengan versi terbaru; utamakan bukti waktu request/query/render, bedakan pembukaan pertama dan berikutnya, serta pertahankan peran aktif, ACL unit/tahun dan filter yang sama saat membandingkan. Jangan menyatakan bottleneck atau keberhasilan optimasi sebelum ada pengukuran. Perubahan aplikasi tetap mengikuti baseline, targeted/full suite serta verifikasi hilir di AGENTS.md.
 
 Pencatatan ini hanya mengubah dokumentasi. Tidak ada kode, data produksi atau pengujian aplikasi baru; review isi, tautan lokal dan `git diff --check` dilakukan sebelum commit.
+
+## 10. Daftar Ringkas yang Belum Diimplementasikan
+
+Daftar ini merangkum item yang sudah dibahas dalam audit/backlog, bukan audit baru seluruh request historis C1–C6. Pencatatan status tidak membuka kembali atau memulai pekerjaan yang ditunda.
+
+| Item | Sisa pekerjaan | Status |
+| --- | --- | --- |
+| P5-01 | Prioritas/lebar kolom informasi kanan | Aksi kanan selesai; desain kolom belum, Pola 5 ditunda |
+| P5-02 | Budget project dan rincian event dalam satu tabel | Belum diimplementasikan; Pola 5 ditunda |
+| P5-03 | Mengganti 10 besar anggaran dengan informasi per unit/divisi | Belum disepakati/diimplementasikan; Pola 5 ditunda |
+| P5-04 | Posisi setelah simpan dan pemilihan PIC berulang | Belum diimplementasikan; Pola 5 ditunda |
+| P5-06 | Cover PDF dan jarak paragraf | Belum diimplementasikan; Pola 5 ditunda |
+| Dashboard Finance | Redesain versi pertama dan penetapan istilah | Menunggu umpan balik; versi pertama sudah ada |
+| JP penjadwalan | Aturan bentrok dan demand kegiatan guru/murid | Menunggu aturan baru |
+| Warna kalender | Tanggal merah dan akhir pekan | Ditunda |
+| P4-03 | Konteks token/cache kalender | Di-skip/ditunda |
+| P5-05 | Penyamaan urutan event dari tanggal awal | Di-skip pengguna |
+| Panduan Persekolahan | Keterangan data yang otomatis ditarik sistem | Ditunda, dikerjakan terakhir |
+| P6-03 | Loading kalender dan perbedaan antarperangkat/akun | Belum ditindaklanjuti; mengikuti penundaan kalender |
+
+**Sudah diimplementasikan, menunggu validasi:** P6-01/P6-02 bukan lagi item tanpa implementasi. Optimasi dan indikator loading telah diterapkan; validasi waktu loading pada data lokal pengguna masih tersisa. Full suite terbaru: 1.167 test/6.429 assertion dan 5 test JavaScript lulus pada commit `8df0febe`. Cache persisten/rincian lintas request belum diterapkan dan belum menjadi kebutuhan yang disepakati; jangan otomatis menambahkannya ke daftar pekerjaan wajib.
