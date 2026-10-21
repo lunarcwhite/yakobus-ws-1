@@ -76,3 +76,5 @@ Tidak ada endpoint baru, perubahan API, migration, atau script perbaikan transak
 ## 8. Batas cakupan
 
 Keluhan honor salah bulan, JP penjadwalan, dan keluhan UX/performa lainnya dalam dokumen sumber merupakan kasus terpisah. Pekerjaan ini menangani rekonsiliasi anggaran dan label pada jalur yang disentuh; tidak mengklaim seluruh label aplikasi sudah diganti.
+
+**Status lanjutan 21 Oktober 2026:** pengguna menyatakan kasus honor salah bulan (contoh Natalya) seharusnya sudah selesai. Kasus tersebut dicatat selesai menurut informasi pengguna dan tidak menjadi investigasi aktif kecuali ada laporan baru. Ini bukan hasil perubahan kode atau verifikasi runtime baru; status JP penjadwalan tidak ikut ditutup.

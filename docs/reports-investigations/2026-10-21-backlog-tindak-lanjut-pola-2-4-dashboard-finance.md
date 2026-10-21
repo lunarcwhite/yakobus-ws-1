@@ -69,6 +69,8 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 ## 6. Selesai — Jangan Diulang
 
+- **Pola 1 — honor salah bulan (contoh Natalya):** pada 21 Oktober 2026 pengguna menyatakan kasus tersebut seharusnya sudah selesai. Dicatat selesai menurut informasi pengguna dan tidak menjadi investigasi aktif; buka kembali hanya bila ada laporan kasus baru. Tidak ada perubahan kode, reproduksi data, atau verifikasi runtime baru pada penutupan ini. Penutupan ini tidak mencakup JP penjadwalan atau seluruh kasus honor lainnya.
+
 - **P4-04:** kedua endpoint daftar kalender memakai irisan tanggal inklusif per occurrence; event lintas bulan tetap tampil. Lihat [laporan perbaikan](2026-10-21-perbaikan-pola-4-rentang-kalender.md). Perubahan kalender berikutnya tetap dikonfirmasikan kepada pengguna.
 
 - **Rekap Honor Per Unit hanya menampilkan SMA:** dikonfirmasi selesai oleh pengguna pada 21 Oktober 2026; tidak ada perubahan kode pada penutupan ini.
