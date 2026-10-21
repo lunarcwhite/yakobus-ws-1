@@ -4,6 +4,8 @@
 
 ## 1. Metadata
 
+> Status lanjutan 21 Oktober 2026: pengguna juga mengonfirmasi keluhan Rekap Honor Per Unit yang hanya menampilkan SMA sudah selesai. Item ditutup tanpa perubahan kode atau pengujian runtime baru; kebutuhan reproduksi yang disebut dalam audit awal di bawah tidak lagi menjadi tindak lanjut aktif.
+
 - Tanggal: 21 Oktober 2026, Asia/Jakarta.
 - Pemicu: permintaan audit Pola 4 dalam [Catatan Target Sistem WS1](https://docs.google.com/document/d/1BaRnWkrlA57ri0Pbw1PbY-CrcV6mZ9y6qsFR0EfoDro/edit), bagian Rekap Isu; sumber diperbarui 20 Oktober 2026.
 - Acuan: HEAD `178004c5`, branch `dev`, setelah `06f686de`; working tree awal bersih.

@@ -56,9 +56,9 @@ Pilihan organisasi tidak tersedia/tidak berhak serta parameter berformat salah d
 
 ### Rekap Honor Per Unit hanya menampilkan SMA
 
-**Status:** Belum tereproduksi; tunggu kasus data/filter.
+**Status:** Selesai berdasarkan konfirmasi eksplisit pengguna pada 21 Oktober 2026. Tidak perlu meminta contoh reproduksi atau melanjutkan investigasi kecuali pengguna membuka kembali item ini.
 
-Audit tidak menemukan pembatas SMA pada query agregasi. Sebelum perubahan, minta contoh unit, tahun, status, filter, dan baris yang diharapkan/hilang; reproduksi kombinasi SMA+SMP dan periksa interaksi scope tahun dengan filter tabel. Jangan mengubah query berdasarkan laporan historis saja.
+Audit awal tidak menemukan pembatas SMA pada query agregasi dan belum mereproduksi kasus historis. Catatan ini dipertahankan sebagai riwayat; penutupan berdasarkan konfirmasi pengguna, bukan klaim perubahan kode atau pengujian runtime baru.
 
 Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-4-filter-cakupan-data.md).
 
@@ -68,6 +68,8 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 - **Panduan Persekolahan:** tetap menjadi pekerjaan terakhir sebagaimana dicatat pada bagian 3.
 
 ## 6. Selesai — Jangan Diulang
+
+- **Rekap Honor Per Unit hanya menampilkan SMA:** dikonfirmasi selesai oleh pengguna pada 21 Oktober 2026; tidak ada perubahan kode pada penutupan ini.
 
 - **P4-02:** opsi unit/kelas dan jadwal kelas dikonfirmasi selesai oleh pengguna pada 21 Oktober 2026; tidak dibuka ulang otomatis dan tidak ada perubahan kode pada penutupan ini.
 
@@ -82,5 +84,5 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 1. Tinjau dashboard Finance versi sekarang dan permintaan sumber; minta umpan balik terarah sebelum redesain.
 2. P4-02 sudah ditutup atas konfirmasi pengguna; bahas P4-04 sebelum perubahan kalender apa pun.
 3. Jangan mengulang label/penjelasan Pola 2 serta P4-06 yang sudah ditindaklanjuti dalam laporan 21 Oktober; periksa hasil verifikasi finalnya.
-4. Investigasi Rekap Honor Per Unit setelah contoh reproduksi tersedia.
+4. Rekap Honor Per Unit sudah dikonfirmasi selesai; jangan mengulang investigasi tanpa laporan baru pengguna.
 5. Pertahankan P4-03 dan Panduan Persekolahan dalam status ditunda sesuai arahan.
