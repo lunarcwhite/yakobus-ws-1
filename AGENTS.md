@@ -144,6 +144,31 @@ Setiap pembuatan atau modifikasi antarmuka visual kustom di dalam `resources/vie
    - Gunakan warna cetak eksplisit dan layout yang kompatibel dengan renderer (misalnya tabel atau block). Periksa ukuran kertas, margin, pemisahan halaman, header/footer, dan keterbacaan melalui PDF hasil render, bukan hanya preview HTML.
    - Jika Blade digunakan untuk browser sekaligus PDF, pisahkan aturan styling kedua kanal secara eksplisit agar tema browser tidak mengubah hasil cetak.
 
+### A. Standar Tombol Aksi Tabel (Kanan, Terkelompok & Sticky)
+
+Aturan ini berlaku untuk aksi **per baris record** pada tabel browser: Filament Resource, Page, Relation Manager, Table Widget, tabel Blade kustom dan tabel di dalam modal.
+
+1. **Posisi & Pengelompokan Wajib**:
+   - Seluruh aksi per baris **WAJIB** berada di ujung kanan dan dikelompokkan dalam satu tombol dropdown berlabel **“Aksi”**. Jangan menaruhnya di kiri atau menampilkan kembali beberapa tombol aksi berjajar di luar menu.
+   - Kolom aksi beserta header-nya **WAJIB tetap terlihat saat scroll horizontal** (`position: sticky; right: 0`). Tabel yang memakai layout kartu menempatkan menu setelah konten dengan perataan kanan.
+   - Tabel tanpa aksi atau record yang seluruh aksinya tersembunyi tidak boleh menampilkan tombol Aksi kosong.
+2. **Gunakan Implementasi Terpusat**:
+   - Untuk Filament, gunakan factory `Filament\Tables\Table::make(...)` atau instance `$table` yang diberikan framework. Binding pada [AppServiceProvider](app/Providers/AppServiceProvider.php) mengarah ke [App\Filament\Tables\Table](app/Filament/Tables/Table.php), yang mengatur menu, posisi `AfterCells`, perataan kanan dan cache menu. **DILARANG** melewatinya dengan `new Filament\Tables\Table(...)` pada kode aplikasi atau membuat pengaturan posisi kiri tersendiri.
+   - Untuk tabel Blade kustom, gunakan [komponen `<x-table-row-actions>`](resources/views/components/table-row-actions.blade.php) di sel paling kanan; beri class `table-action-cell` pada `<td>` dan `table-action-heading` pada `<th>`. Gabungkan kontrol per baris seperti Detail dan Absensi ke menu ini, dengan mempertahankan kondisi ketersediaan masing-masing aksi.
+   - Gunakan [table-actions-theme](resources/views/filament/components/table-actions-theme.blade.php) yang dimuat oleh [AdminPanelProvider](app/Providers/Filament/AdminPanelProvider.php); jangan menduplikasi aturan sticky/tema per halaman atau mengubah file `vendor/`.
+3. **Menu Tidak Boleh Terpotong atau Tertutup**:
+   - Gunakan dropdown `bottom-end` dengan teleport bawaan Filament agar menu melewati area overflow tabel.
+   - Sel sticky harus memiliki background solid sesuai tema, border/pemisah dan lapisan yang benar. Menu terbuka harus tampil di atas sel sticky baris lain; pertahankan penanganan fokus/menu terbuka pada CSS terpusat.
+   - Tetap dukung tema terang/gelap, scroll horizontal dan area sempit. Jangan memaksa seluruh kolom muat dengan mengecilkan teks atau menyembunyikan informasi penting tanpa keputusan pengguna.
+4. **Pertahankan Perilaku & Otorisasi**:
+   - Pengelompokan hanya mengubah presentasi. Pertahankan nama action, handler asli, record yang dituju, URL, tab baru, konfirmasi, `visible()`, `disabled()`, tooltip, serta otorisasi server sesuai Bagian 8.C.4.
+   - Pada tombol Blade, pertahankan `onclick`, atribut `data-*` dan kondisi link; tutup dropdown setelah pemilihan aksi tanpa menghalangi handler atau navigasinya.
+   - Tombol tambah/header, bulk action, tombol form, kontrol input sel serta link navigasi pada isi data mengikuti fungsi masing-masing; jangan memasukkannya ke menu record secara otomatis. Aturan ini tidak mengubah layout cetak/PDF/Excel; CSS sticky hanya untuk media `screen`.
+5. **Verifikasi Wajib**:
+   - Gunakan [TableActionsPresentationTest](tests/Feature/Tables/TableActionsPresentationTest.php) dan [HonorReportTableActionsTest](tests/Feature/Tables/HonorReportTableActionsTest.php) sebagai rujukan regresi. Cari action melalui `getAction($name)` atau `getFlatActions()` ketika menguji handler/aturan bisnis; jangan mengasumsikan elemen `getRecordActions()`/`getActions()` selalu berupa action tunggal, karena dapat berupa `ActionGroup`.
+   - Uji render menu per record, kondisi aksi nyata, record/URL tujuan dan handler yang relevan. Untuk perubahan presentasi terpusat, verifikasi browser pada tabel lebar, scroll horizontal, tema terang/gelap, area sempit, baris pertama/terakhir dan tabel dalam modal; pastikan menu tidak tertutup baris lain.
+   - Tetap jalankan baseline, targeted test dan full suite sesuai Bagian 1 serta telusuri kanal hilir sesuai Bagian 14. Rincian implementasi: [laporan Pola 5](docs/reports-investigations/2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md).
+
 ---
 
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi
