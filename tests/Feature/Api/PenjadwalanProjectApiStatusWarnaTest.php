@@ -513,6 +513,86 @@ class PenjadwalanProjectApiStatusWarnaTest extends TestCase
         ];
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('overlapRangeCases')]
+    public function test_calendar_returns_overlapping_occurrences_and_preserves_access_scope(bool $byUnit, array $params, array $expected): void
+    {
+        Model::unguard($this->previousUnguarded);
+        \Spatie\Permission\Models\Role::findOrCreate('UNIT', 'web');
+        $this->user->assignRole('UNIT');
+        $foreignOrg = \DB::table('organization')->insertGetId(['nama_organization' => 'SMP']);
+        $ranges = [
+            ['cross-left', '2026-10-28', '2026-11-03', $this->org->id],
+            ['cross-right', '2026-11-28', '2026-12-03', $this->org->id],
+            ['enclosing', '2026-10-01', '2026-12-31', $this->org->id],
+            ['inside', '2026-11-12', '2026-11-15', $this->org->id],
+            ['touch-start', '2026-10-30', '2026-11-01', $this->org->id],
+            ['touch-end', '2026-11-30', '2026-12-02', $this->org->id],
+            ['single-day', '2026-11-01', '2026-11-01', $this->org->id],
+            ['before', '2026-10-01', '2026-10-31', $this->org->id],
+            ['after', '2026-12-01', '2026-12-03', $this->org->id],
+            ['foreign-overlap', '2026-10-28', '2026-11-03', $foreignOrg],
+        ];
+        foreach ($ranges as [$name, $start, $end, $organization]) {
+            $program = \DB::table('program_kerja')->insertGetId([
+                'nama_program_kerja' => $name, 'id_organization' => $organization,
+                'id_tahun_pelajaran' => $this->tahunPelajaran->id,
+            ]);
+            $event = \DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
+                'nama_kegiatan' => $name, 'id_program_kerja' => $program,
+                'tanggal_mulai_kegiatan' => $start, 'tanggal_selesai_kegiatan' => $end,
+                'frekuensi' => 0, 'is_active' => true,
+            ]);
+            \DB::table('tanggal_frekuensi_pelaksanaan_projects')->insert([
+                'id_tanggal_pelaksanaan_kegiatan' => $event, 'tanggal_mulai' => $start,
+                'tanggal_selesai' => $end, 'is_active' => true,
+            ]);
+            if ($name === 'before') {
+                // The parent's two separate sessions straddle November; neither session overlaps it.
+                \DB::table('tanggal_pelaksanaan_kegiatan')->where('id', $event)->update(['tanggal_selesai_kegiatan' => '2026-12-03']);
+                \DB::table('tanggal_frekuensi_pelaksanaan_projects')->insert([
+                    'id_tanggal_pelaksanaan_kegiatan' => $event, 'tanggal_mulai' => '2026-12-01',
+                    'tanggal_selesai' => '2026-12-03', 'is_active' => true,
+                ]);
+            }
+            if ($name === 'inside') {
+                // A partial date must not reach Carbon::parse(null) through a start-only filter.
+                \DB::table('tanggal_frekuensi_pelaksanaan_projects')->insert([
+                    'id_tanggal_pelaksanaan_kegiatan' => $event, 'tanggal_mulai' => null,
+                    'tanggal_selesai' => '2026-11-15', 'is_active' => true,
+                ]);
+            }
+        }
+        $path = $byUnit ? '/api/units/SD/projects' : '/api/project-activities';
+        $url = $path . '?' . http_build_query($params);
+        $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+        $scheduleVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
+        $queryHash = md5(json_encode($params));
+        $oldKey = $byUnit
+            ? "projects_unit:pic_scope_v2:{$cacheVersion}:{$scheduleVersion}:unit_SD:user_{$this->user->id}:q_{$queryHash}"
+            : "projects_list:pic_scope_v2:{$cacheVersion}:{$scheduleVersion}:user_{$this->user->id}:q_{$queryHash}";
+        Cache::put($oldKey, [], 60);
+        $response = $this->actingAs($this->user)->getJson($url)->assertOk();
+        $this->assertEqualsCanonicalizing($expected, collect($response->json('data'))->pluck('nama')->all());
+        $crossing = collect($response->json('data'))->firstWhere('nama', 'cross-left');
+        $this->assertSame('2026-10-28', $crossing['tanggalMulai']);
+        $this->assertSame('2026-11-03', $crossing['tanggalSelesai']);
+        $cached = $this->getJson($url)->assertOk();
+        $this->assertSame($response->json('data'), $cached->json('data'));
+    }
+
+    public static function overlapRangeCases(): array
+    {
+        $overlapping = ['cross-left', 'cross-right', 'enclosing', 'inside', 'touch-start', 'touch-end', 'single-day'];
+        $cases = [];
+        foreach ([false, true] as $byUnit) {
+            $prefix = $byUnit ? 'unit' : 'list';
+            $cases[$prefix . ' bounded'] = [$byUnit, ['start_date' => '2026-11-01', 'end_date' => '2026-11-30'], $overlapping];
+            $cases[$prefix . ' start only'] = [$byUnit, ['start_date' => '2026-11-01'], array_merge($overlapping, ['after', 'before'])];
+            $cases[$prefix . ' end only'] = [$byUnit, ['end_date' => '2026-11-30'], array_merge($overlapping, ['before'])];
+        }
+        return $cases;
+    }
+
     public function test_public_and_auth_status_warna_endpoint_returns_data(): void
     {
         $publicRes = $this->getJson('/api/public/status-warna');

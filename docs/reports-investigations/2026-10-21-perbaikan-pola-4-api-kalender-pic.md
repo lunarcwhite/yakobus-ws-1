@@ -1,5 +1,7 @@
 # Perbaikan Pola 4: cakupan API kalender dan filter jenjang PIC
 
+> Tindak lanjut: [perbaikan rentang kalender P4-04](2026-10-21-perbaikan-pola-4-rentang-kalender.md) menerapkan irisan tanggal setelah persetujuan pengguna dan menaikkan namespace cache menjadi `pic_scope_v3_overlap`. Penjelasan `pic_scope_v2` dan belum diubahnya rentang tanggal di bawah merekam kondisi pada commit implementasi PIC.
+
 ## 1. Metadata
 
 - Tanggal: 21 Oktober 2026, Asia/Jakarta.

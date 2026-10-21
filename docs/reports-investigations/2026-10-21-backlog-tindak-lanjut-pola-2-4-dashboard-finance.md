@@ -44,9 +44,9 @@ Catatan audit tentang `getKelas()`/`getUnits()` dan parameter `unit_name` dipert
 
 ### P4-04 — Semantik rentang tanggal kalender
 
-**Status:** Keputusan belum ada; perubahan kalender memerlukan konfirmasi eksplisit.
+**Status:** Selesai setelah pengguna menetapkan event yang masih berlangsung harus tetap tampil, termasuk event lintas bulan. Implementasi irisan tanggal terverifikasi: 1.137 test, 6.143 assertion lulus; lihat [laporan P4-04](2026-10-21-perbaikan-pola-4-rentang-kalender.md).
 
-Audit menemukan filter tanggal mulai saja. Belum ditetapkan apakah rentang kalender harus memasukkan event yang beririsan dengan rentang pilihan atau hanya event yang tanggal mulainya berada di dalam rentang. Jangan ubah query kalender sebelum pengguna memilih semantik dan mengonfirmasi perubahan.
+Aturan yang disetujui: occurrence tampil jika tanggal mulai tidak melewati akhir rentang dan tanggal selesai tidak mendahului awal rentang. Batas inklusif; penilaian per occurrence, bukan rentang induk yang menaungi sesi terpisah. Contoh 28 Oktober–3 November tetap tampil pada kalender November. Perubahan kalender berikutnya tetap memerlukan konfirmasi pengguna.
 
 ### P4-06 — Filter unit tidak valid pada Rekap Latar Belakang
 
@@ -69,6 +69,8 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 ## 6. Selesai — Jangan Diulang
 
+- **P4-04:** kedua endpoint daftar kalender memakai irisan tanggal inklusif per occurrence; event lintas bulan tetap tampil. Lihat [laporan perbaikan](2026-10-21-perbaikan-pola-4-rentang-kalender.md). Perubahan kalender berikutnya tetap dikonfirmasikan kepada pengguna.
+
 - **Rekap Honor Per Unit hanya menampilkan SMA:** dikonfirmasi selesai oleh pengguna pada 21 Oktober 2026; tidak ada perubahan kode pada penutupan ini.
 
 - **P4-02:** opsi unit/kelas dan jadwal kelas dikonfirmasi selesai oleh pengguna pada 21 Oktober 2026; tidak dibuka ulang otomatis dan tidak ada perubahan kode pada penutupan ini.
@@ -82,7 +84,7 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 ## 7. Urutan Sesi Berikutnya
 
 1. Tinjau dashboard Finance versi sekarang dan permintaan sumber; minta umpan balik terarah sebelum redesain.
-2. P4-02 sudah ditutup atas konfirmasi pengguna; bahas P4-04 sebelum perubahan kalender apa pun.
+2. P4-02 ditutup atas konfirmasi pengguna dan P4-04 sudah diperbaiki serta terverifikasi; jangan mengulang pekerjaan ini. Konfirmasikan perubahan kalender baru kepada pengguna.
 3. Jangan mengulang label/penjelasan Pola 2 serta P4-06 yang sudah ditindaklanjuti dalam laporan 21 Oktober; periksa hasil verifikasi finalnya.
 4. Rekap Honor Per Unit sudah dikonfirmasi selesai; jangan mengulang investigasi tanpa laporan baru pengguna.
 5. Pertahankan P4-03 dan Panduan Persekolahan dalam status ditunda sesuai arahan.

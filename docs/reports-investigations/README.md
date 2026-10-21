@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-21 | [Rentang kalender P4-04](2026-10-21-perbaikan-pola-4-rentang-kalender.md) | Event lintas bulan tetap tampil selama beririsan dengan rentang, dua endpoint daftar dan cache | Selesai / 1.137 test, 6.143 assertion lulus |
 | 2026-10-21 | [Label Pola 2, cakupan honor, dan validasi unit rekap](2026-10-21-perbaikan-label-pola-2-dan-validasi-unit-rekap.md) | Istilah/rasio, honor Preparation selain ditolak Finance, paritas rekap, HTTP 403 untuk unit tidak valid | Selesai / 1.131 test, 6.107 assertion lulus; Panduan Persekolahan tetap ditunda |
 | 2026-10-21 | [Backlog tindak lanjut Pola 2–4 dan Dashboard Finance](2026-10-21-backlog-tindak-lanjut-pola-2-4-dashboard-finance.md) | Item terbuka, keputusan yang perlu klarifikasi, pekerjaan ditunda, dan perubahan selesai agar tidak diulang | Backlog untuk sesi berikutnya |
 | 2026-10-21 | [Implementasi Dashboard Finance](2026-10-21-laporan-implementasi-dashboard-finance.md) | KPI pencairan Cash/Transfer, LPJ berbudget menunggu Finance, monitoring event berbudget | Implementasi versi pertama teruji (1.123 test, 5.973 assertion); redesain masih terbuka sesuai backlog |

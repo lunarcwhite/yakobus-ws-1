@@ -28,7 +28,7 @@ class PenjadwalanProjectApiController extends Controller
         $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
         $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "projects_list:pic_scope_v2:{$cacheVersion}:{$scheduleCacheVersion}:user_{$userId}:q_{$queryParams}";
+        $cacheKey = "projects_list:pic_scope_v3_overlap:{$cacheVersion}:{$scheduleCacheVersion}:user_{$userId}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request) {
             $query = $this->buildBaseQuery($request);
@@ -54,7 +54,7 @@ class PenjadwalanProjectApiController extends Controller
         $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
         $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "projects_unit:pic_scope_v2:{$cacheVersion}:{$scheduleCacheVersion}:unit_{$unitName}:user_{$userId}:q_{$queryParams}";
+        $cacheKey = "projects_unit:pic_scope_v3_overlap:{$cacheVersion}:{$scheduleCacheVersion}:unit_{$unitName}:user_{$userId}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request, $unitName) {
             $unit = Organization::where('nama_organization', $unitName)->firstOrFail();
@@ -424,12 +424,12 @@ class PenjadwalanProjectApiController extends Controller
                 });
         }
 
-        // Date Filter applied directly to occurrence table!
-        if ($request->has('start_date') && $request->has('end_date')) {
-            $query->whereBetween('tanggal_mulai', [$request->start_date, $request->end_date]);
-        } elseif ($request->has('start_date')) {
-            $query->where('tanggal_mulai', '>=', $request->start_date);
-        } elseif ($request->has('end_date')) {
+        // Include each occurrence that overlaps the requested range, including its boundaries.
+        if ($request->has('start_date')) {
+            $query->whereNotNull('tanggal_mulai')
+                ->where('tanggal_selesai', '>=', $request->start_date);
+        }
+        if ($request->has('end_date')) {
             $query->where('tanggal_mulai', '<=', $request->end_date);
         }
 

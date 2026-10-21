@@ -69,6 +69,8 @@ Cache daftar project pada `getProject()`/`getProjectByUnit()` memuat versi data,
 
 ### P4-04 — Filter rentang mengambil tanggal mulai saja (temuan tambahan)
 
+**Keputusan lanjutan 21 Oktober 2026:** pengguna menetapkan event yang masih berlangsung harus tetap tampil pada rentang kalender yang dibuka. Implementasi dan hasil verifikasi dicatat dalam [laporan P4-04](2026-10-21-perbaikan-pola-4-rentang-kalender.md); uraian berikut merupakan kondisi audit awal.
+
 `buildBaseQuery()` pada API project memakai `whereBetween(tanggal_mulai, ...)`. Event yang dimulai sebelum rentang dan masih berlangsung di dalamnya tidak terambil. Bila kontrak kalender adalah semua event yang beririsan dengan rentang, logika ini tidak memenuhi kontrak tersebut. Pastikan frontend benar-benar mengirim batas viewport sebelum menyatakan ini penyebab event hilang. Untuk event berbentuk sesi terpisah, tiap occurrence tetap dinilai tersendiri.
 
 ### P4-05 — Matriks menu PIC/Finance belum diterapkan eksplisit
