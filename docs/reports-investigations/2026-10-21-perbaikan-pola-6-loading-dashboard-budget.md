@@ -58,3 +58,39 @@ Cetak PDF, Excel, API, tabel Monitoring Budget dan helper rincian tidak memakai 
 ## 8. Tindak Lanjut
 
 Prioritas implementasi yang disetujui diterapkan tanpa membuka pekerjaan ditunda. P6-01/P6-02 tetap terbuka untuk pengukuran pada akun/filter/data pengguna, profiling rekonsiliasi halaman dan rincian/per-unit. Widget di bawah viewport yang belum dimuat tetap mengikuti lazy loading; status bersama melacak pekerjaan yang sedang aktif, bukan mengklaim semua widget di luar viewport sudah diambil. Indikator di HTML belum dapat terlihat sebelum respons HTML awal tiba.
+
+## 9. Tindak Lanjut Keluhan Lokal Lebih dari 10 Detik
+
+### Pemicu, objek dan kronologi
+
+Pengguna melaporkan halaman Dashboard Budget pada perangkat lokal memerlukan lebih dari 10 detik sampai seluruh konten tampil, setelah implementasi prioritas. Angka ini laporan pengguna, bukan pengukuran browser oleh agent. Pemeriksaan berikut dilakukan read-only, tanpa mengubah server, konfigurasi, data atau aplikasi. Working tree awal bersih. Tidak membaca activity log dan tidak menyimpulkan mutasi transaksi.
+
+### Bukti lokal
+
+Snapshot perangkat menunjukkan AMD Ryzen 5 PRO 5650U, 12 logical processor, sekitar 15,3 GiB RAM terdeteksi sistem. Pada snapshot lanjutan CPU load 2% dan RAM bebas sekitar 3,8 GiB. Snapshot tersebut bukan sampel pada seluruh interval dashboard lambat; tidak membuktikan bahwa CPU, RAM atau disk tidak pernah menjadi batas.
+
+Proses lokal terdeteksi memakai `artisan serve` dan PHP built-in server (`-S`). HTTP client tanpa cookie login mengukur:
+
+| Target | Hasil | Waktu satu pengamatan |
+| --- | --- | --- |
+| `http://localhost:8000/admin/login` | HTTP 200, halaman login | 3.052 ms |
+| `/admin/dashboard-anggaran` pada host yang sama | Mengikuti redirect, hasil akhir `/admin/login` | 5.537 ms |
+| `http://127.0.0.1:8000/js/budget-dashboard-loading.js` | HTTP 200, aset statis | 13.994 ms |
+| `/admin/login` pada 127.0.0.1, setelah aset | HTTP 200 | 1.080 ms |
+| `/admin/login` pada 127.0.0.1, pengulangan | HTTP 200 | 890 ms |
+
+Client membaca respons lengkap; waktunya mencakup koneksi, antrean, server dan transfer. Ini bukan TTFB murni, waktu SQL atau render browser. Pengamatan `localhost` dan `127.0.0.1` dilakukan berurutan, bukan eksperimen terkontrol untuk membandingkan host. Request dashboard tidak terautentikasi dan belum mengukur kalkulasi dashboard yang dilihat pengguna. Permintaan dari browser pengguna yang bersamaan tidak dipantau, sehingga waktu 14 detik pada aset statis tidak otomatis berarti file JavaScript lambat dieksekusi.
+
+Lingkungan `.env` menunjukkan mode local/debug, cache dan session berbasis database, serta Pulse aktif. Xdebug tidak ada pada CLI PHP yang diperiksa; ini tidak memverifikasi konfigurasi semua SAPI. Konfigurasi tersebut dicatat sebagai konteks, bukan penyebab yang terbukti; tidak dinonaktifkan sepihak.
+
+### Analisis dan tindak lanjut
+
+Ada jeda yang sudah muncul pada HTTP sebelum rendering grafik. Menyalahkan kemampuan perangkat belum didukung bukti. Antrean server lokal menjadi kandidat penting karena bahkan aset statis sempat menunggu hampir 14 detik, sementara login berikutnya lebih cepat. [Dokumentasi resmi PHP](https://www.php.net/commandline.webserver) menyatakan built-in server memakai satu proses single-threaded dan request yang memblokir dapat menahan aplikasi; multiple workers tidak didukung pada Windows. Kode `ServeCommand` Laravel juga memakai satu worker secara default. Ini penjelasan mekanisme yang mungkin, bukan bukti pasti antrean pada pengamatan tersebut.
+
+Pengguna kemudian mengonfirmasi filter muncul cepat, scorecard lebih lambat, dan chart/tabel paling lama; aplikasi dijalankan menggunakan `php artisan serve` dengan Laragon. Keterangan ini konsisten dengan biaya widget setelah halaman induk tampil dan kemungkinan antrean request. Laragon sebagai penyedia lingkungan PHP tidak mengganti server HTTP yang dipakai perintah `artisan serve`. Perlu rekam waterfall halaman dashboard terautentikasi untuk membedakan request widget, aset, waktu tunggu server, SQL dan render grafik. Pengamatan saat ini belum membuktikan kontribusi masing-masing.
+
+Prioritas berikutnya: profil satu kalkulasi chart dan tabel yang paling lambat, kurangi query di dalam perhitungan itu, lalu evaluasi pola request widget berdasarkan waterfall. Fixture implementasi masih mencatat 167 query pada satu lifecycle grafik bulanan/kategori walaupun hitung ulang antargetter sudah dihilangkan. Angka fixture tidak boleh disamakan dengan jumlah query database lokal pengguna. Jangan mengubah server, menonaktifkan debug/monitoring atau menambah cache lintas request tanpa bukti dan cakupan yang jelas. Optimasi aplikasi tetap diperlukan meskipun kelak lingkungan server lokal dibandingkan.
+
+### Verifikasi
+
+Tidak ada perubahan aplikasi/test atau klaim benchmark produksi. Untuk tambahan dokumentasi ini, review isi, tautan lokal yang ditambah dan `git diff --check` dilakukan; full suite tidak diulang karena kode aplikasi tidak berubah. Hasil full suite implementasi pada bagian 7 tetap merupakan hasil run sebelumnya.
