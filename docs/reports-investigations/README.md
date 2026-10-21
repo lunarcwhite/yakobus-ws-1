@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-21 | [Audit awal Pola 5](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md) | Struktur tabel, navigasi dan cetak; usulan mulai dari urutan tanggal event | Menunggu klarifikasi layar / belum mengubah aplikasi |
 | 2026-10-21 | [Keselarasan budget lintas halaman](2026-10-21-perbaikan-keselarasan-budget-lintas-halaman.md) | Sumber angka Design/Planning, filter tabel, empat bagian BOS/investasi, cetak dan Excel | Selesai / 1.144 test, 6.276 assertion lulus |
 | 2026-10-21 | [Perbaikan Approved Planning berbasis proposal](2026-10-21-perbaikan-approved-planning-proposal.md) | Toggle Approved Planning memfilter event berdasarkan proposal final pada semua kanal anggaran | Selesai / 1.139 test, 6.187 assertion lulus |
 | 2026-10-21 | [Audit ulang keluhan Dashboard Budget](2026-10-21-investigasi-keluhan-dashboard-budget.md) | Keselarasan Design/RKT/ekspor, beda Approved Planning dengan proposal, presisi dua desimal | Audit selesai / 62 test, 451 assertion lulus; filter proposal dashboard belum terpenuhi |
