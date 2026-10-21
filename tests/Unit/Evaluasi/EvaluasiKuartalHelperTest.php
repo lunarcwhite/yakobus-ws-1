@@ -757,6 +757,10 @@ it('calculates output pillar with % deleted, % unattached LPJ outputs, and % hyb
     // Total registered = 2 active + 1 deleted = 3. 1 deleted / 3 = 33.3%
     expect($summary['outputs']['deleted_count'])->toBe(1);
     expect($summary['outputs']['pct_deleted'])->toBe(33.3);
+    expect($summary['outputs']['deleted_items'])->toHaveCount(1);
+    expect($summary['outputs']['deleted_items'][0]['nama_output'])->toBe('Spanduk Kegiatan');
+    expect($summary['outputs']['deleted_items_summary'])->toHaveCount(1);
+    expect($summary['outputs']['deleted_items_summary'][0]['nama_output'])->toBe('Spanduk Kegiatan');
 
     // Drilldown
     $drill = EvaluasiKuartalHelper::getDrillDownData('output', 'all', 'Q1', null, $tp->id);
@@ -765,6 +769,10 @@ it('calculates output pillar with % deleted, % unattached LPJ outputs, and % hyb
     expect($drill['stats']['Event Submit Pelaksanaan'])->toBe('1 Event');
     expect($drill['filter_tabs'])->toHaveKeys(['all', 'tanpa_dokumen', 'kehadiran', 'dihapus']);
     expect(count($drill['items']))->toBeGreaterThanOrEqual(3);
+
+    $deletedItem = collect($drill['items'])->firstWhere('type', 'dihapus');
+    expect($deletedItem)->not->toBeNull();
+    expect($deletedItem['nama_item'])->toBe('Spanduk Kegiatan');
 
     $kehadiranItem = collect($drill['items'])->firstWhere('type', 'kehadiran');
     expect($kehadiranItem)->not->toBeNull();
