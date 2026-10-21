@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-21 | [Optimasi render dan loading Dashboard Budget Pola 6](2026-10-21-perbaikan-pola-6-loading-dashboard-budget.md) | Cache selama lifecycle grafik, hasil bersama judul/series, spinner/timer dan pesan gagal | Prioritas teruji: 1.160 test/6.376 assertion, 5 test JavaScript; profiling akun pengguna tersisa |
 | 2026-10-21 | [Audit Pola 6: loading Dashboard Budget](2026-10-21-laporan-audit-pola-6-loading-rincian-scorecard.md) | Halaman awal, filter dan rincian; pengulangan agregasi grafik terbukti pada probe terisolasi, usulan indikator loading | Belum implementasi/profiling browser; 49 test, 460 assertion lulus |
 | 2026-10-21 | [Aksi tabel Pola 5 di kanan](2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md) | Dropdown Aksi dan kolom sticky pada tabel Filament, modal dan laporan kustom | Selesai / 1.155 test, 6.348 assertion lulus |
 | 2026-10-21 | [Audit awal Pola 5](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md) | Struktur tabel, navigasi dan cetak; urutan tanggal di-skip pengguna | Aksi kanan ditindaklanjuti pada laporan perbaikan |

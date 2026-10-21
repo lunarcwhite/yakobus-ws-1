@@ -2,19 +2,15 @@
 
 namespace App\Filament\Widgets\Anggaran;
 
-
 use App\Models\Organization;
 use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
-use App\Utils\Budget\BudgetStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
-use Illuminate\Support\Facades\Auth;
-use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Support\RawJs;
-
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
+use Illuminate\Support\Facades\Auth;
 
-class AnggaranPerKategoriChart extends ApexChartWidget
+class AnggaranPerKategoriChart extends BudgetChartWidget
 {
     use HasPageShield;
     use InteractsWithPageFilters;
@@ -30,18 +26,10 @@ class AnggaranPerKategoriChart extends ApexChartWidget
         return parent::__get($property);
     }
 
-    public function rendering(): void
-    {
-        $this->updateOptions();
-    }
-
-    public function updatedPageFilters(): void
-    {
-        $this->updateOptions();
-    }
-
     protected static ?string $chartId = 'anggaranPerKategoriChart';
+
     protected static ?string $heading = 'Budget Kategori Overview';
+
     protected static ?int $sort = 3;
 
     protected string|int|array $columnSpan = 'full';
@@ -54,6 +42,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
     protected function getExclusions(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
+
         return BudgetPhaseCalculator::determineExclusions($currentFilter);
     }
 
@@ -67,7 +56,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
         $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
         $exclusions = $this->getExclusions();
 
-        $phases = BudgetStat::getBudgetPhasesPerCategory([
+        $phases = $this->budgetPhases('category', [
             'organization_id' => $orgId,
             'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
             'status_approval' => $statusApproval,
@@ -82,7 +71,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
         $total = $strictPlanning ? $phases->sum('desain') : $phases->sum('perencanaan');
 
-        return "Budget Overview : " . FormatAngkaJadiMataUang::rupiah($total);
+        return 'Budget Overview : '.FormatAngkaJadiMataUang::rupiah($total);
     }
 
     protected function getSubheading(): ?string
@@ -90,14 +79,15 @@ class AnggaranPerKategoriChart extends ApexChartWidget
         $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
 
         if (blank($orgId)) {
-            return "Distribusi budget category seluruh unit/division";
+            return 'Distribusi budget category seluruh unit/division';
         }
 
         $org = Organization::find($orgId);
-        return "Unit/division: " . ($org?->nama_organization ?? 'Internal');
+
+        return 'Unit/division: '.($org?->nama_organization ?? 'Internal');
     }
 
-    protected function getOptions(): array
+    protected function buildBudgetOptions(): array
     {
         $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
@@ -107,7 +97,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
         $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
         $exclusions = $this->getExclusions();
 
-        $distribusiKategori = BudgetStat::getBudgetPhasesPerCategory([
+        $distribusiKategori = $this->budgetPhases('category', [
             'organization_id' => $orgId,
             'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
             'status_approval' => $statusApproval,
@@ -151,19 +141,19 @@ class AnggaranPerKategoriChart extends ApexChartWidget
             'series' => [
                 [
                     'name' => 'Fase Design',
-                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
+                    'data' => $distribusiKategori->map(fn ($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
                 ],
                 [
                     'name' => 'Fase Planning',
-                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['perencanaan']])->toArray(),
+                    'data' => $distribusiKategori->map(fn ($item) => ['x' => $item['name'], 'y' => $item['perencanaan']])->toArray(),
                 ],
                 [
                     'name' => 'Fase Preparation',
-                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['persiapan']])->toArray(),
+                    'data' => $distribusiKategori->map(fn ($item) => ['x' => $item['name'], 'y' => $item['persiapan']])->toArray(),
                 ],
                 [
                     'name' => 'Fase Reporting',
-                    'data' => $distribusiKategori->map(fn($item) => ['x' => $item['name'], 'y' => $item['pelaporan']])->toArray(),
+                    'data' => $distribusiKategori->map(fn ($item) => ['x' => $item['name'], 'y' => $item['pelaporan']])->toArray(),
                 ],
             ],
             'colors' => ['#6366f1', '#f59e0b', '#10b981', '#ec4899'], // Indigo, Amber, Emerald, Pink
@@ -194,7 +184,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
         ];
     }
 
-    protected function extraJsOptions(): ?RawJs
+    protected function budgetExtraJsOptions(): ?RawJs
     {
         return RawJs::make(<<<'JS'
         {
@@ -276,7 +266,7 @@ class AnggaranPerKategoriChart extends ApexChartWidget
 
     protected function getFooter(): \Illuminate\Support\HtmlString
     {
-        return new \Illuminate\Support\HtmlString("
+        return new \Illuminate\Support\HtmlString('
             <style>
                 #anggaranPerKategoriChart .apexcharts-tooltip {
                     background: transparent !important;
@@ -284,6 +274,6 @@ class AnggaranPerKategoriChart extends ApexChartWidget
                     box-shadow: none !important;
                 }
             </style>
-        ");
+        ');
     }
 }

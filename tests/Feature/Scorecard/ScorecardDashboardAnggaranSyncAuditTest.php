@@ -4,8 +4,8 @@ namespace Tests\Feature\Scorecard;
 
 use App\Enums\JenisPengembalian;
 use App\Enums\StatusApproval;
-use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Filament\Widgets\Anggaran\BudgetPhaseChartWidget;
 use App\Filament\Widgets\Anggaran\BudgetStatsOverview;
 use App\Http\Controllers\Cetak\CetakProgramKerjaController;
@@ -20,7 +20,6 @@ use App\Models\PengajuanHonor;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\ProgramKerja;
 use App\Models\RealisasiAnggaran;
-use App\Models\RincianHonor;
 use App\Models\RincianItemPencairanAnggaran;
 use App\Models\SumberDana;
 use App\Models\TahunPelajaran;
@@ -29,7 +28,6 @@ use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\UpdateAnggaranProgramKerja;
 use App\Models\User;
 use App\Utils\Budget\BudgetPhaseCalculator;
-use App\Utils\Budget\BudgetStat;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Scorecard\BudgetScorecardDetailHelper;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +36,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
-use Tests\TestCase;
 
 function budgetSyncFixture(string $roleName = 'SUPER_ADMIN'): array
 {
@@ -57,13 +54,13 @@ function budgetSyncFixture(string $roleName = 'SUPER_ADMIN'): array
         $lines = [];
         foreach (['spp' => 1000.12345, 'bos' => 2000.54321] as $slug => $amount) {
             $source = SumberDana::create(['sumber_dana' => strtoupper($slug), 'slug' => $slug]);
-            $item = ItemAnggaran::create(['nama_item_anggaran' => 'Item ' . $slug, 'kategori_item_anggaran_id' => $category->id]);
+            $item = ItemAnggaran::create(['nama_item_anggaran' => 'Item '.$slug, 'kategori_item_anggaran_id' => $category->id]);
             $lines[$slug] = AnggaranProgramKerja::create(['id_program_kerja' => $pk->id, 'id_tanggal_pelaksanaan_kegiatan' => $event->id, 'id_item_anggaran' => $item->id, 'id_sumber_dana' => $source->id, 'harga_satuan' => $amount, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
         }
+
         return compact('tp', 'org', 'otherOrg', 'user', 'pk', 'event', 'freq', 'lines');
     });
 }
-
 
 beforeEach(function () {
     Cache::flush();
@@ -80,7 +77,7 @@ beforeEach(function () {
         $table->boolean('status_approved')->default(0);
     });
 
-    if (!Schema::hasTable('roles')) {
+    if (! Schema::hasTable('roles')) {
         Schema::create('roles', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -89,7 +86,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('model_has_roles')) {
+    if (! Schema::hasTable('model_has_roles')) {
         Schema::create('model_has_roles', function (Blueprint $table) {
             $table->unsignedBigInteger('role_id');
             $table->string('model_type');
@@ -98,7 +95,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('permissions')) {
+    if (! Schema::hasTable('permissions')) {
         Schema::create('permissions', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -107,7 +104,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('model_has_permissions')) {
+    if (! Schema::hasTable('model_has_permissions')) {
         Schema::create('model_has_permissions', function (Blueprint $table) {
             $table->unsignedBigInteger('permission_id');
             $table->string('model_type');
@@ -116,14 +113,14 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('role_has_permissions')) {
+    if (! Schema::hasTable('role_has_permissions')) {
         Schema::create('role_has_permissions', function (Blueprint $table) {
             $table->unsignedBigInteger('permission_id');
             $table->unsignedBigInteger('role_id');
         });
     }
 
-    if (!Schema::hasTable('activity_log')) {
+    if (! Schema::hasTable('activity_log')) {
         Schema::create('activity_log', function (Blueprint $table) {
             $table->id();
             $table->string('log_name')->nullable();
@@ -137,7 +134,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('bidang')) {
+    if (! Schema::hasTable('bidang')) {
         Schema::create('bidang', function (Blueprint $table) {
             $table->id();
             $table->string('nama_bidang')->nullable();
@@ -145,7 +142,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('users')) {
+    if (! Schema::hasTable('users')) {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name')->nullable();
@@ -155,7 +152,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('user_organization')) {
+    if (! Schema::hasTable('user_organization')) {
         Schema::create('user_organization', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_user')->nullable();
@@ -166,7 +163,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('organization')) {
+    if (! Schema::hasTable('organization')) {
         Schema::create('organization', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_bidang')->nullable();
@@ -178,7 +175,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('siswas')) {
+    if (! Schema::hasTable('siswas')) {
         Schema::create('siswas', function (Blueprint $table) {
             $table->id();
             $table->string('nama_lengkap')->nullable();
@@ -187,7 +184,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('kelas')) {
+    if (! Schema::hasTable('kelas')) {
         Schema::create('kelas', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_jenjang')->nullable();
@@ -195,7 +192,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('employee')) {
+    if (! Schema::hasTable('employee')) {
         Schema::create('employee', function (Blueprint $table) {
             $table->id();
             $table->string('nama')->nullable();
@@ -204,7 +201,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('peran')) {
+    if (! Schema::hasTable('peran')) {
         Schema::create('peran', function (Blueprint $table) {
             $table->id();
             $table->string('peran')->nullable();
@@ -212,7 +209,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('darci')) {
+    if (! Schema::hasTable('darci')) {
         Schema::create('darci', function (Blueprint $table) {
             $table->id();
             $table->string('darci')->nullable();
@@ -220,7 +217,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('program_kerja_aktor')) {
+    if (! Schema::hasTable('program_kerja_aktor')) {
         Schema::create('program_kerja_aktor', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -231,7 +228,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('aktor')) {
+    if (! Schema::hasTable('aktor')) {
         Schema::create('aktor', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -244,7 +241,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('tahun_pelajaran')) {
+    if (! Schema::hasTable('tahun_pelajaran')) {
         Schema::create('tahun_pelajaran', function (Blueprint $table) {
             $table->id();
             $table->string('tahun_pelajaran')->nullable();
@@ -255,7 +252,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('program_kerja')) {
+    if (! Schema::hasTable('program_kerja')) {
         Schema::create('program_kerja', function (Blueprint $table) {
             $table->id();
             $table->string('nama_program_kerja')->nullable();
@@ -273,7 +270,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('outcome')) {
+    if (! Schema::hasTable('outcome')) {
         Schema::create('outcome', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -283,7 +280,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('indikator_outcomes')) {
+    if (! Schema::hasTable('indikator_outcomes')) {
         Schema::create('indikator_outcomes', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_outcome')->nullable();
@@ -294,7 +291,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('sasaran_peserta_program_kerja')) {
+    if (! Schema::hasTable('sasaran_peserta_program_kerja')) {
         Schema::create('sasaran_peserta_program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_event')->nullable();
@@ -303,7 +300,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+    if (! Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
         Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -316,7 +313,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+    if (! Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
         Schema::create('tanggal_frekuensi_pelaksanaan_projects', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
@@ -326,7 +323,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('kategori_item_anggaran')) {
+    if (! Schema::hasTable('kategori_item_anggaran')) {
         Schema::create('kategori_item_anggaran', function (Blueprint $table) {
             $table->id();
             $table->string('nama_kategori_item_anggaran')->nullable();
@@ -334,7 +331,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('item_anggaran')) {
+    if (! Schema::hasTable('item_anggaran')) {
         Schema::create('item_anggaran', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('kategori_item_anggaran_id')->nullable();
@@ -343,7 +340,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('sumber_danas')) {
+    if (! Schema::hasTable('sumber_danas')) {
         Schema::create('sumber_danas', function (Blueprint $table) {
             $table->id();
             $table->string('sumber_dana');
@@ -354,7 +351,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('anggaran_program_kerja')) {
+    if (! Schema::hasTable('anggaran_program_kerja')) {
         Schema::create('anggaran_program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -371,7 +368,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('update_anggaran_program_kerja')) {
+    if (! Schema::hasTable('update_anggaran_program_kerja')) {
         Schema::create('update_anggaran_program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -388,7 +385,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('pengajuan_pencairan_anggarans')) {
+    if (! Schema::hasTable('pengajuan_pencairan_anggarans')) {
         Schema::create('pengajuan_pencairan_anggarans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
@@ -401,7 +398,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('rincian_item_pencairan_anggarans')) {
+    if (! Schema::hasTable('rincian_item_pencairan_anggarans')) {
         Schema::create('rincian_item_pencairan_anggarans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
@@ -411,7 +408,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('pengajuan_anggaran_diambil')) {
+    if (! Schema::hasTable('pengajuan_anggaran_diambil')) {
         Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
@@ -420,7 +417,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('penggunaan_anggarans')) {
+    if (! Schema::hasTable('penggunaan_anggarans')) {
         Schema::create('penggunaan_anggarans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
@@ -430,7 +427,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('realisasi_anggarans')) {
+    if (! Schema::hasTable('realisasi_anggarans')) {
         Schema::create('realisasi_anggarans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
@@ -446,7 +443,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('approval_lpj')) {
+    if (! Schema::hasTable('approval_lpj')) {
         Schema::create('approval_lpj', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
@@ -455,7 +452,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('cash_ins')) {
+    if (! Schema::hasTable('cash_ins')) {
         Schema::create('cash_ins', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
@@ -471,7 +468,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('defisits')) {
+    if (! Schema::hasTable('defisits')) {
         Schema::create('defisits', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
@@ -487,7 +484,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('rincian_honor')) {
+    if (! Schema::hasTable('rincian_honor')) {
         Schema::create('rincian_honor', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
@@ -498,7 +495,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('pengajuan_honors')) {
+    if (! Schema::hasTable('pengajuan_honors')) {
         Schema::create('pengajuan_honors', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_organization')->nullable();
@@ -520,7 +517,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('honor_non_ekskurs')) {
+    if (! Schema::hasTable('honor_non_ekskurs')) {
         Schema::create('honor_non_ekskurs', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
@@ -530,7 +527,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('honor')) {
+    if (! Schema::hasTable('honor')) {
         Schema::create('honor', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -546,7 +543,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('honor_ekskurs')) {
+    if (! Schema::hasTable('honor_ekskurs')) {
         Schema::create('honor_ekskurs', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -561,7 +558,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('fee_transports')) {
+    if (! Schema::hasTable('fee_transports')) {
         Schema::create('fee_transports', function (Blueprint $table) {
             $table->id();
             $table->double('jumlah')->default(60000);
@@ -569,7 +566,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('bi_weekly_dates')) {
+    if (! Schema::hasTable('bi_weekly_dates')) {
         Schema::create('bi_weekly_dates', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_event')->nullable();
@@ -579,7 +576,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('bi_weekly_dates_desains')) {
+    if (! Schema::hasTable('bi_weekly_dates_desains')) {
         Schema::create('bi_weekly_dates_desains', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_event')->nullable();
@@ -853,7 +850,7 @@ test('comprehensive audit: scorecard numbers match between widgets, modal drill-
 
     // Verify CTA URL includes all active filter parameters
     expect($detailPrep['cta_url'])->not->toContain('strict_planning=1');
-    expect($detailPrep['cta_url'])->toContain('status_approval=' . StatusApproval::DIAPPROVE_PLH->value);
+    expect($detailPrep['cta_url'])->toContain('status_approval='.StatusApproval::DIAPPROVE_PLH->value);
 
     // Test CTA URL with strict_planning = true
     $filtersStrict = array_merge($filters, ['strict_planning' => true]);
@@ -1143,6 +1140,7 @@ test('approved planning toggle updates real widgets monitoring and exported amou
             'id_tanggal_pelaksanaan_kegiatan' => $event->id, 'id_item_anggaran' => $line->id_item_anggaran,
             'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 7000,
             'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
+
         return $event;
     });
     $db = \Illuminate\Support\Facades\DB::class;
@@ -1228,7 +1226,7 @@ test('source rows include all events and reconcile with the scorecard beyond ten
     $this->actingAs($f['user']);
     Model::unguarded(function () use ($f) {
         for ($index = 1; $index <= 11; $index++) {
-            $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $f['pk']->id, 'nama_kegiatan' => 'Tambahan ' . $index, 'tanggal_mulai_kegiatan' => '2026-09-10', 'frekuensi' => 0]);
+            $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $f['pk']->id, 'nama_kegiatan' => 'Tambahan '.$index, 'tanggal_mulai_kegiatan' => '2026-09-10', 'frekuensi' => 0]);
             AnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tanggal_pelaksanaan_kegiatan' => $event->id, 'id_item_anggaran' => $f['lines']['spp']->id_item_anggaran, 'id_sumber_dana' => $f['lines']['spp']->id_sumber_dana, 'harga_satuan' => 100]);
         }
     });
@@ -1266,7 +1264,9 @@ test('rekap and source totals preserve source filters and partial cash for every
         expect((float) $data['totalBosSemuaProject'])->toBe(0.0);
     }
     if ($phase === 'preparation') {
-        $expected = match ($sourceFilter) {'only_bos' => 500.0, 'exclude_all' => 250.0, 'show_all' => 750.0};
+        $expected = match ($sourceFilter) {
+            'only_bos' => 500.0, 'exclude_all' => 250.0, 'show_all' => 750.0
+        };
         expect($detail['sources_total'])->toEqualWithDelta($expected, 0.000001)
             ->and($detail['sources'][0]['url'])->toContain('/pencairan');
     }
@@ -1294,7 +1294,7 @@ test('honor uses the full submission amount consistently with independent approv
     PengajuanHonor::create(['honorable_type' => \App\Models\HonorNonEkskur::class, 'honorable_id' => $honorId, 'id_organization' => $f['org']->id, 'bulan' => '9', 'tahun' => 2026, 'total_amount' => 135, 'status_approval' => StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value]);
     $filters = ['tahun_pelajaran' => $f['tp']->id, 'approved_preparation' => $approvedPreparation, 'approved_reporting' => $approvedReporting];
     foreach (['preparation', 'reporting'] as $phase) {
-        $expected = $phase === 'preparation' || !$approvedReporting ? 135.0 : 0.0;
+        $expected = $phase === 'preparation' || ! $approvedReporting ? 135.0 : 0.0;
         $detail = BudgetScorecardDetailHelper::getDetailData($phase, $filters);
         expect($detail['sources_total'])->toEqual($expected)
             ->and($detail['summary'][2]['value'])->toBe(FormatAngkaJadiMataUang::rupiah($expected));
@@ -1305,7 +1305,7 @@ test('honor uses the full submission amount consistently with independent approv
     $chart->pageFilters = $filters;
     $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
     foreach ([2, 3] as $seriesIndex) {
-        expect(collect($options['series'][$seriesIndex]['data'])->sum('y'))->toEqual($seriesIndex === 2 || !$approvedReporting ? 135.0 : 0.0);
+        expect(collect($options['series'][$seriesIndex]['data'])->sum('y'))->toEqual($seriesIndex === 2 || ! $approvedReporting ? 135.0 : 0.0);
     }
 })->with([[true, true], [true, false], [false, true], [false, false]]);
 
@@ -1356,14 +1356,14 @@ test('preparation includes pending event and central honors but excludes rejecte
         $sheetBytes = \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX);
         $directory = storage_path('framework/testing/pola2-labels');
         \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
-        $path = $directory . '/' . $phase . '.xlsx';
+        $path = $directory.'/'.$phase.'.xlsx';
         file_put_contents($path, $sheetBytes);
         $rows = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet()->toArray();
         expect(implode(' ', array_map(fn ($row) => implode(' ', $row), $rows)))->toContain('Sumber Bukan BOS');
         $request = Request::create($detail['cta_url'], 'GET', ['cetak' => 'pdf']);
         $bytes = app(CetakProgramKerjaController::class)->cetakRekap($request)->getContent();
         expect($bytes)->toStartWith('%PDF-');
-        file_put_contents($directory . '/' . $phase . '.pdf', $bytes);
+        file_put_contents($directory.'/'.$phase.'.pdf', $bytes);
     }
     $chart = new BudgetPhaseChartWidget;
     $chart->pageFilters = $filters;
@@ -1408,7 +1408,8 @@ test('RKT table description executes its closure using Design and the filtered p
     $this->actingAs($f['user']);
     $line = $f['lines']['spp'];
     UpdateAnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tgl_event' => $f['event']->id, 'id_anggaran_program_kerja' => $line->id, 'id_item_anggaran' => $line->id_item_anggaran, 'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 1200.12345]);
-    $page = new class extends \App\Filament\Resources\ProgramKerjas\Pages\ListProgramKerjas {
+    $page = new class extends \App\Filament\Resources\ProgramKerjas\Pages\ListProgramKerjas
+    {
         public array $selectedProjectIds = [];
 
         public function getFilteredTableQuery(): ?\Illuminate\Database\Eloquent\Builder
@@ -1465,7 +1466,7 @@ test('real excel and pdf outputs preserve filtered project values and decimal pr
     $data = $controller->cetakRekap($request)->getData();
     $directory = storage_path('framework/testing/budget-sync');
     \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
-    $excelPath = $directory . '/design-spp.xlsx';
+    $excelPath = $directory.'/design-spp.xlsx';
     file_put_contents($excelPath, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX));
     $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($excelPath)->getActiveSheet();
     $projectRows = collect($sheet->toArray(null, true, false))->filter(fn ($row) => $row[2] === $f['pk']->nama_program_kerja);
@@ -1475,14 +1476,14 @@ test('real excel and pdf outputs preserve filtered project values and decimal pr
         ->and((float) $row[4])->toEqualWithDelta(1000.12345, 0.000001)
         ->and((float) $row[5])->toBe(0.0);
     $projectRowIndex = $projectRows->keys()->first() + 1;
-    expect($sheet->getStyle('D' . $projectRowIndex)->getNumberFormat()->getFormatCode())->toBe('#,##0.##');
+    expect($sheet->getStyle('D'.$projectRowIndex)->getNumberFormat()->getFormatCode())->toBe('#,##0.##');
     $pdfHtml = view('pdf.rekap-program-kerja', $data)->render();
     expect($pdfHtml)->toContain('1.000,12')->not->toContain('2.000,54')
         ->not->toContain('Unit Pembanding');
     $request->merge(['cetak' => 'pdf']);
     $pdf = $controller->cetakRekap($request)->getContent();
     expect($pdf)->toStartWith('%PDF-');
-    file_put_contents($directory . '/design-spp.pdf', $pdf);
+    file_put_contents($directory.'/design-spp.pdf', $pdf);
 });
 
 test('four allocation buckets reconcile Design dashboard detail print and real exports including BOS investments', function () {
@@ -1534,7 +1535,7 @@ test('four allocation buckets reconcile Design dashboard detail print and real e
         if ($filter === 'show_all') {
             expect($summary['design']['investasi'])->toBe(['spp' => 355.5, 'bos' => 400.0])
                 ->and($summary['planning']['total'])->toEqualWithDelta(3756.16666, 0.000001);
-            $path = $directory . '/reconciliation-all.xlsx';
+            $path = $directory.'/reconciliation-all.xlsx';
             file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX));
             $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
             $rows = collect($sheet->toArray(null, true, false));
@@ -1546,7 +1547,7 @@ test('four allocation buckets reconcile Design dashboard detail print and real e
             $request->merge(['cetak' => 'pdf']);
             $pdf = $controller->cetakRekap($request)->getContent();
             expect($pdf)->toStartWith('%PDF-');
-            file_put_contents($directory . '/reconciliation-all.pdf', $pdf);
+            file_put_contents($directory.'/reconciliation-all.pdf', $pdf);
         }
     }
 });
@@ -1565,10 +1566,22 @@ test('budget RKT and approval table summaries use the filtered project dataset a
     $f = budgetSyncFixture();
     $this->actingAs($f['user']);
     foreach ([
-        [new class extends \App\Filament\Resources\ProgramKerjas\Pages\ListProgramKerjas { use FiltersReconciliationProjects; }, \App\Filament\Resources\ProgramKerjas\Tables\ProgramKerjasTable::class],
-        [new class extends \App\Filament\Resources\AnggaranProgramKerjas\Pages\ListAnggaranProgramKerjas { use FiltersReconciliationProjects; }, \App\Filament\Resources\AnggaranProgramKerjas\Tables\AnggaranProgramKerjasTable::class],
-        [new class extends \App\Filament\Resources\ApprovalProgramKerjas\Pages\ListApprovalProgramKerjas { use FiltersReconciliationProjects; }, \App\Filament\Resources\ApprovalProgramKerjas\Tables\ApprovalProgramKerjasTable::class],
-        [new class extends \App\Filament\Pages\ProgramKerja\AjukanKePlh { use FiltersReconciliationProjects; }, \App\Filament\Pages\ProgramKerja\AjukanKePlh::class],
+        [new class extends \App\Filament\Resources\ProgramKerjas\Pages\ListProgramKerjas
+        {
+            use FiltersReconciliationProjects;
+        }, \App\Filament\Resources\ProgramKerjas\Tables\ProgramKerjasTable::class],
+        [new class extends \App\Filament\Resources\AnggaranProgramKerjas\Pages\ListAnggaranProgramKerjas
+        {
+            use FiltersReconciliationProjects;
+        }, \App\Filament\Resources\AnggaranProgramKerjas\Tables\AnggaranProgramKerjasTable::class],
+        [new class extends \App\Filament\Resources\ApprovalProgramKerjas\Pages\ListApprovalProgramKerjas
+        {
+            use FiltersReconciliationProjects;
+        }, \App\Filament\Resources\ApprovalProgramKerjas\Tables\ApprovalProgramKerjasTable::class],
+        [new class extends \App\Filament\Pages\ProgramKerja\AjukanKePlh
+        {
+            use FiltersReconciliationProjects;
+        }, \App\Filament\Pages\ProgramKerja\AjukanKePlh::class],
     ] as [$page, $tableClass]) {
         $page->selectedProjectIds = [$f['pk']->id];
         $table = $tableClass === \App\Filament\Pages\ProgramKerja\AjukanKePlh::class
@@ -1581,3 +1594,40 @@ test('budget RKT and approval table summaries use the filtered project dataset a
     }
 });
 
+test('budget charts reuse actual SQL results for heading and options but refresh on the next Livewire request', function (string $chartClass) {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all'];
+    $chart = new $chartClass;
+    $chart->pageFilters = $filters;
+    $chart->dropdownOpen = true;
+    $db = \Illuminate\Support\Facades\DB::class;
+    $db::enableQueryLog();
+    $db::flushQueryLog();
+    $start = hrtime(true);
+    $chart->mount();
+    $chart->rendering();
+    $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+    $queriesBeforeHeading = count($db::getQueryLog());
+    $heading = (new \ReflectionMethod($chart, 'getHeading'))->invoke($chart);
+    expect(count($db::getQueryLog()))->toBe($queriesBeforeHeading)
+        ->and($heading)->toContain('Budget Overview')
+        ->and($queriesBeforeHeading)->toBeGreaterThan(0);
+    $profile = ['chart' => $chartClass, 'queries' => $queriesBeforeHeading,
+        'sql_ms' => array_sum(array_column($db::getQueryLog(), 'time')),
+        'mount_render_heading_ms' => (hrtime(true) - $start) / 1000000];
+    $db::disableQueryLog();
+    \Illuminate\Support\Facades\File::ensureDirectoryExists(storage_path('framework/testing/pola6'));
+    file_put_contents(storage_path('framework/testing/pola6/'.class_basename($chartClass).'.json'), json_encode($profile, JSON_PRETTY_PRINT));
+
+    $chart->pageFilters = array_merge($filters, ['budget_filter' => 'only_bos']);
+    $bos = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+    expect($bos)->not->toBe($options);
+    $component = \Livewire\Livewire::test($chartClass, ['pageFilters' => $filters])->assertSuccessful();
+    $f['lines']['spp']->update(['harga_satuan' => 3000]);
+    $component->call('$refresh')->assertSuccessful()->assertDispatched('updateOptions');
+    expect($component->get('options'))->not->toBe($options);
+})->with([
+    [\App\Filament\Widgets\Anggaran\AnggaranPerBulanChart::class],
+    [\App\Filament\Widgets\Anggaran\AnggaranPerKategoriChart::class],
+]);

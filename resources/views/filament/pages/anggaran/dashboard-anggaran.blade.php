@@ -1,4 +1,5 @@
-<x-filament-panels::page>
+<x-filament-panels::page data-budget-dashboard x-data="budgetDashboardLoading()" x-bind:aria-busy="busy">
+    @include('filament.widgets.anggaran.budget-loading-status')
     @include('filament.widgets.anggaran.budget-reconciliation', [
         'summary' => \App\Utils\Budget\BudgetReconciliation::summarize(\App\Utils\Budget\BudgetReconciliation::dashboardFilters($this->filters ?? [])),
         'scope' => 'Ringkasan mengikuti filter tahun, unit, approval project, dan sumber/kategori Dashboard Budget. Pilih filter yang sama di cetak/Excel untuk membandingkan angka.',

@@ -4,11 +4,10 @@ namespace App\Filament\Widgets\Anggaran;
 
 use App\Utils\Budget\BudgetPhaseCalculator;
 use Filament\Support\RawJs;
-use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Support\Facades\DB;
 
-class SumberDanaDonutChart extends ApexChartWidget
+class SumberDanaDonutChart extends BudgetChartWidget
 {
     use InteractsWithPageFilters;
 
@@ -23,16 +22,6 @@ class SumberDanaDonutChart extends ApexChartWidget
         return parent::__get($property);
     }
 
-    public function rendering(): void
-    {
-        $this->updateOptions();
-    }
-
-    public function updatedPageFilters(): void
-    {
-        $this->updateOptions();
-    }
-
     protected static ?string $chartId = 'sumberDanaDonutChart';
 
     protected static ?string $heading = 'Distribusi Sumber Dana';
@@ -41,7 +30,7 @@ class SumberDanaDonutChart extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'half';
 
-    protected function getOptions(): array
+    protected function buildBudgetOptions(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
@@ -78,7 +67,7 @@ class SumberDanaDonutChart extends ApexChartWidget
         } elseif ($excludeBos) {
             $query->where(function ($q) {
                 $q->where('sumber_danas.slug', '!=', 'bos')
-                  ->orWhereNull('anggaran_program_kerja.id_sumber_dana');
+                    ->orWhereNull('anggaran_program_kerja.id_sumber_dana');
             });
         }
         if ($onlyInvestasi) {
@@ -102,7 +91,7 @@ class SumberDanaDonutChart extends ApexChartWidget
         $data = $query->get();
 
         $labels = $data->pluck('name')->toArray();
-        $series = $data->pluck('total')->map(fn($val) => (float) $val)->toArray();
+        $series = $data->pluck('total')->map(fn ($val) => (float) $val)->toArray();
 
         if (empty($series)) {
             $labels = ['Tidak Ada Data'];
@@ -165,7 +154,7 @@ class SumberDanaDonutChart extends ApexChartWidget
         ];
     }
 
-    protected function extraJsOptions(): ?RawJs
+    protected function budgetExtraJsOptions(): ?RawJs
     {
         return RawJs::make(<<<'JS'
         {

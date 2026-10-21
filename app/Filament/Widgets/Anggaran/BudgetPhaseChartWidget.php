@@ -2,15 +2,13 @@
 
 namespace App\Filament\Widgets\Anggaran;
 
-use App\Utils\Budget\BudgetStat;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
-use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Utils\Budget\BudgetStat;
 use Filament\Support\RawJs;
-use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
-class BudgetPhaseChartWidget extends ApexChartWidget
+class BudgetPhaseChartWidget extends BudgetChartWidget
 {
     use InteractsWithPageFilters;
 
@@ -25,16 +23,6 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         return parent::__get($property);
     }
 
-    public function rendering(): void
-    {
-        $this->updateOptions();
-    }
-
-    public function updatedPageFilters(): void
-    {
-        $this->updateOptions();
-    }
-
     protected static ?string $chartId = 'budgetPhaseChartWidget';
 
     protected static ?string $heading = 'Perbandingan Budget per Fase';
@@ -43,7 +31,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'full';
 
-    protected function getOptions(): array
+    protected function buildBudgetOptions(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
@@ -158,7 +146,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 
         // Include organizations that only have non-event honors but no event activities
         foreach ($extraPreparationHonorsByUnit as $extraOrgName => $extraHonorVal) {
-            if (!isset($grouped[$extraOrgName]) && (float) $extraHonorVal > 0) {
+            if (! isset($grouped[$extraOrgName]) && (float) $extraHonorVal > 0) {
                 $categories[] = $extraOrgName;
                 $desainData[] = [
                     'x' => $extraOrgName,
@@ -261,7 +249,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         ];
     }
 
-    protected function extraJsOptions(): ?RawJs
+    protected function budgetExtraJsOptions(): ?RawJs
     {
         return RawJs::make(<<<'JS'
         {
@@ -343,7 +331,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 
     protected function getFooter(): \Illuminate\Support\HtmlString
     {
-        return new \Illuminate\Support\HtmlString("
+        return new \Illuminate\Support\HtmlString('
             <style>
                 #budgetPhaseChartWidget .apexcharts-tooltip {
                     background: transparent !important;
@@ -351,6 +339,6 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                     box-shadow: none !important;
                 }
             </style>
-        ");
+        ');
     }
 }
