@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-21 | [Audit awal Pola 6: loading rincian scorecard](2026-10-21-laporan-audit-pola-6-loading-rincian-scorecard.md) | Pemanggilan detail ulang, persiapan data Anggaran dan agregasi per unit; usulan profiling satu kartu | Audit statis / belum profiling atau perubahan aplikasi |
 | 2026-10-21 | [Aksi tabel Pola 5 di kanan](2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md) | Dropdown Aksi dan kolom sticky pada tabel Filament, modal dan laporan kustom | Selesai / 1.155 test, 6.348 assertion lulus |
 | 2026-10-21 | [Audit awal Pola 5](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md) | Struktur tabel, navigasi dan cetak; urutan tanggal di-skip pengguna | Aksi kanan ditindaklanjuti pada laporan perbaikan |
 | 2026-10-21 | [Keselarasan budget lintas halaman](2026-10-21-perbaikan-keselarasan-budget-lintas-halaman.md) | Sumber angka Design/Planning, filter tabel, empat bagian BOS/investasi, cetak dan Excel | Selesai / 1.144 test, 6.276 assertion lulus |
