@@ -5,7 +5,7 @@
 - Tanggal: 21 Oktober 2026, Asia/Jakarta.
 - Pemicu: keluhan kolom kanan tertutup dari ED, PIC dan Head pada tab sumber audit.
 - Keputusan pengguna: tombol aksi per baris tetap di kanan dan dikelompokkan ke dalam tombol Aksi.
-- Status: selesai; baseline, targeted, full suite dan pemeriksaan browser fixture lulus.
+- Status: implementasi awal lulus verifikasi yang dicatat di bawah; regresi posisi dropdown di modal kemudian dilaporkan pengguna dan ditindaklanjuti dalam [laporan koreksi modal](2026-10-21-perbaikan-posisi-menu-aksi-modal-scorecard.md). Pemeriksaan browser awal belum mereproduksi konteks modal Filament asli.
 - Branch awal: `dev`, HEAD sebelum perubahan `a5187a77`.
 - Acuan: [audit awal Pola 5](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md).
 

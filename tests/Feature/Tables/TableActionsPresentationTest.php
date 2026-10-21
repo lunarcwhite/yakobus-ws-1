@@ -93,5 +93,17 @@ it('preserves action destinations and custom table menu links', function () {
     $html = \Illuminate\Support\Facades\Blade::render(
         '<x-table-row-actions><a href="/example/42" target="_blank">Buka</a></x-table-row-actions>'
     );
-    expect($html)->toContain('Aksi', 'href="/example/42"', 'target="_blank"', '.teleport');
+    expect($html)->toContain('Aksi', 'href="/example/42"', 'target="_blank"', 'popover="auto"');
+});
+
+it('renders native popovers within the real drill-down modal focus scope', function () {
+    $test = Livewire::test(\Tests\Fixtures\ModalTableActionsComponent::class);
+    $test->assertSee('Event Modal 1')->assertSee('Event Modal 8');
+    $dom = new DOMDocument;
+    @$dom->loadHTML($test->html());
+    $xpath = new DOMXPath($dom);
+    $modal = '//div[@id="scorecard-actions-regression"]';
+    expect($xpath->query($modal.'//td[contains(@class,"table-action-cell")]//*[@popover="auto"]')->length)->toBe(8)
+        ->and($xpath->query($modal.'//*[@popover="auto"]//a[@href="#modal-event-3"]')->length)->toBe(1)
+        ->and($test->html())->toContain('getBoundingClientRect()', 'hidePopover()', 'togglePopover()');
 });

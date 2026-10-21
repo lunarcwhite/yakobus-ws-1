@@ -74,6 +74,7 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 ## 6. Selesai — Jangan Diulang
 
 - **Pola 5 — akses tombol aksi kanan:** dropdown Aksi per baris di ujung kanan dan kolom sticky telah diterapkan pada tabel Filament, empat modal kustom dan empat template laporan honor. Commit `9306f11e`; **1.155 test, 6.348 assertion lulus**. Standarnya dibakukan di AGENTS.md bagian 5.A pada commit `50de773c`. Lihat [laporan perbaikan](2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md). Ini menutup akses tombol aksi, bukan klaim seluruh kolom informasi sudah terlihat bersamaan tanpa scroll atau seluruh Pola 5 selesai.
+  - Regresi menu Aksi meleset/tertinggal di modal dilaporkan pengguna setelahnya. Koreksi dan hasil verifikasi terbaru dicatat pada [laporan posisi menu modal](2026-10-21-perbaikan-posisi-menu-aksi-modal-scorecard.md); gunakan laporan tersebut untuk status final, bukan pengujian fixture halaman biasa pada implementasi awal. Prioritas sesi baru tetap Pola 6 setelah koreksi ini selesai.
 
 - **Pola 1 — honor salah bulan (contoh Natalya):** pada 21 Oktober 2026 pengguna menyatakan kasus tersebut seharusnya sudah selesai. Dicatat selesai menurut informasi pengguna dan tidak menjadi investigasi aktif; buka kembali hanya bila ada laporan kasus baru. Tidak ada perubahan kode, reproduksi data, atau verifikasi runtime baru pada penutupan ini. Penutupan ini tidak mencakup JP penjadwalan atau seluruh kasus honor lainnya.
 

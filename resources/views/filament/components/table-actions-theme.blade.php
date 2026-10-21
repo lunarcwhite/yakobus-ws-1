@@ -5,6 +5,7 @@
             --table-action-bg: #ffffff;
             --table-action-alt-bg: #f9fafb;
             --table-action-border: #e5e7eb;
+            --table-action-text: #18181b;
             --table-action-shadow: -5px 0 8px -6px rgb(0 0 0 / 25%);
         }
 
@@ -12,6 +13,7 @@
             --table-action-bg: #18181b;
             --table-action-alt-bg: #242427;
             --table-action-border: #3f3f46;
+            --table-action-text: #fafafa;
             --table-action-shadow: -5px 0 8px -6px rgb(0 0 0 / 70%);
         }
 
@@ -63,6 +65,21 @@
         .table-row-actions {
             display: inline-flex;
             justify-content: flex-end;
+        }
+
+        .table-row-actions-menu[popover] {
+            position: fixed;
+            inset: auto;
+            margin: 0;
+            padding: 0.25rem;
+            width: 14rem;
+            max-width: calc(100vw - 16px);
+            overflow: auto;
+            background: var(--table-action-bg);
+            color: var(--table-action-text);
+            border: 1px solid var(--table-action-border);
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
         }
 
         .table-row-actions-menu a,
