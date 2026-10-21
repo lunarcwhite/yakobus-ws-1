@@ -977,7 +977,13 @@ class EvaluasiKuartalHelper
                             $cntDeleted++;
                             $evObj = $events->firstWhere('id', (int) $evLogId);
                             $freks = $evObj?->tanggalFrekuensiPelaksanaanProject;
+                            $subFrek = $freks?->firstWhere('pelaksanaan_submitted_at', '!=', null) ?? $freks?->first();
                             $isLpjSubmitted = $freks ? $freks->contains(fn($f) => $f->lpj_submitted_at !== null) : false;
+
+                            $pelaksanaanBase = $subFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $subFrek->id])) : null;
+                            $pelaksanaanUrl = $pelaksanaanBase ? "{$pelaksanaanBase}?relation=output_kunci" : null;
+                            $frekUrl = $subFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $subFrek->id])) : null;
+                            $lpjUrl = $subFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $subFrek->id])) : null;
                             $eventUrl = $evObj ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $evObj->id])) : null;
                             $prokerUrl = $evObj?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $evObj->id_program_kerja])) : null;
                             $unitUrl = $evObj?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $evObj->programKerja->organization->nama_organization])) : null;
@@ -1006,11 +1012,14 @@ class EvaluasiKuartalHelper
                                 'status_label' => 'Dihapus Pasca-Desain ⚠️',
                                 'status_color' => 'danger',
                                 'audit_reason' => "Terekam penghapusan output '{$outputName}' dari event '{$evObj?->nama_kegiatan}' pada riwayat aktivitas tanggal " . Carbon::parse($dl->created_at)->format('d M Y H:i') . '.',
-                                'url' => $eventUrl ?? $prokerUrl,
+                                'url' => $pelaksanaanUrl ?? $eventUrl ?? $prokerUrl,
                                 'event_url' => $eventUrl,
+                                'frekuensi_url' => $frekUrl,
+                                'pelaksanaan_url' => $pelaksanaanUrl,
+                                'lpj_url' => $lpjUrl,
                                 'proker_url' => $prokerUrl,
                                 'unit_url' => $unitUrl,
-                                'action_label' => 'Lihat Event',
+                                'action_label' => $pelaksanaanUrl ? 'Lihat Output Kunci' : 'Lihat Event',
                             ];
                         }
                     }

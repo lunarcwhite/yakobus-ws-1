@@ -662,9 +662,78 @@ it('renders scorecard without mini-grid box and displays deleted output items wi
     $deletedItem = collect($drill['items'])->firstWhere('type', 'dihapus');
     expect($deletedItem)->not->toBeNull();
     expect($deletedItem['nama_item'])->toBe('Draf Proposal Penelitian Terhapus');
+    expect($deletedItem['action_label'])->toBe('Lihat Output Kunci');
+    expect($deletedItem['pelaksanaan_url'])->toContain('/pelaksanaan?relation=output_kunci');
+    expect($deletedItem['url'])->toContain('/pelaksanaan?relation=output_kunci');
 
     $modalHtml = view('filament.pages.evaluasi-kuartal.detail-modal', ['data' => $drill])->render();
     expect($modalHtml)->toContain('Draf Proposal Penelitian Terhapus');
     expect($modalHtml)->toContain('Output Dihapus dari Perencanaan');
+    expect($modalHtml)->toContain('Lihat Output Kunci');
 });
+
+it('provides audit log of deleted outputs in OutputKunciFrekuensiKegiatanRelationManager and modal view', function () {
+    Role::findOrCreate('SUPER_ADMIN');
+    $user = User::create([
+        'name' => 'Admin Auditor',
+        'email' => 'auditor@test.com',
+    ]);
+    $user->assignRole('SUPER_ADMIN');
+    Auth::login($user);
+
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $org = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+    $proker = \App\Models\ProgramKerja::create(['nama_program_kerja' => 'Proker Olahraga', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+    $event = \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Turnamen Futsal Antar Kelas',
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-12',
+    ]);
+
+    $freq = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-08-10',
+        'tanggal_selesai' => '2026-08-12',
+        'pelaksanaan_submitted_at' => '2026-08-15 10:00:00',
+    ]);
+
+    // Insert deleted log for this event
+    \Illuminate\Support\Facades\DB::table('activity_log')->insert([
+        'subject_type' => \App\Models\KegiatanOutputKunci::class,
+        'event' => 'deleted',
+        'causer_id' => $user->id,
+        'properties' => json_encode([
+            'old' => [
+                'Tgl Event' => (string) $event->id,
+                'Output Outcome' => 'Piala Bergilir dan Medali Juara',
+                'Target' => '3 Set Piala',
+            ],
+        ]),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $relManager = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\OutputKunciFrekuensiKegiatanRelationManager();
+    $relManager->ownerRecord = $freq;
+
+    $deletedOutputs = $relManager->getDeletedOutputsFromPlanning();
+    expect($deletedOutputs)->toHaveCount(1);
+    expect($deletedOutputs[0]['nama_output'])->toBe('Piala Bergilir dan Medali Juara');
+    expect($deletedOutputs[0]['target'])->toBe('3 Set Piala');
+    expect($deletedOutputs[0]['causer_name'])->toBe('Admin Auditor');
+
+    // Test the modal component blade renders correctly with the audit data
+    $modalView = view('filament.components.riwayat-output-dihapus-modal', [
+        'deleted' => $deletedOutputs,
+        'event' => $event,
+    ])->render();
+
+    expect($modalView)->toContain('Audit Log Output Kunci Dihapus Pasca-Desain');
+    expect($modalView)->toContain('Piala Bergilir dan Medali Juara');
+    expect($modalView)->toContain('3 Set Piala');
+    expect($modalView)->toContain('Admin Auditor');
+    expect($modalView)->toContain('Turnamen Futsal Antar Kelas');
+});
+
 
