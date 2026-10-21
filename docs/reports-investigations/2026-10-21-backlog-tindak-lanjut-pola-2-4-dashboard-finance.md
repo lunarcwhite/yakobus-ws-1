@@ -123,6 +123,8 @@ Rujukan: [audit awal](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md
 
 **Implementasi prioritas, 21 Oktober 2026:** pengguna kemudian menyetujui [optimasi render grafik dan status loading](2026-10-21-perbaikan-pola-6-loading-dashboard-budget.md). Empat grafik memakai cache sebatas lifecycle render, judul/series bulanan dan kategori memakai hasil agregasi bersama; status spinner/timer mengikuti request serta grafik selesai, dengan pesan gagal. Targeted 77 test/555 assertion dan 5 test JavaScript lulus; hasil full suite tersedia pada laporan implementasi. P6-01/P6-02 belum ditutup seluruhnya: profiling pada akun/data pengguna, pekerjaan rekonsiliasi halaman induk dan rincian/per-unit masih tersisa. Status pekerjaan selesai/ditunda lainnya tidak berubah.
 
+**Analisis lanjutan, 21 Oktober 2026:** [profil query chart/tabel/modal](2026-10-21-investigasi-query-dashboard-budget-dan-drilldown.md) mengukur 4 bentuk fixture dan pembukaan ulang modal Livewire. Usulan P6-Q1 (schema/tahun), P6-Q2 (fase/grup tabel), P6-Q3 (pekerjaan modal/per-unit) belum diimplementasikan. Profil menunjukkan pengulangan metadata serta statistik kartu saat modal dibuka; ini tidak menutup keluhan waktu tunggu pada akun/data pengguna. Antrean lokal diuji terpisah pada login/aset, bukan dashboard terautentikasi.
+
 | ID | Keluhan sumber | Acuan waktu / tindak lanjut awal |
 | --- | --- | --- |
 | P6-01 | Loading saat membuka rincian scorecard masih lama dan berulang | C6, 22–23 September dan 13 Oktober 2026. **Usulan item pertama** karena keluhannya berulang dan alur kliknya dapat diisolasi. Pastikan dashboard/kartu, akun/peran, filter dan waktu tunggu yang dimaksud; ukur request pembuka modal, query dan render sebelum menyimpulkan penyebab. |
