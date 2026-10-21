@@ -119,6 +119,7 @@ Spesifikasi kontrak dan integrasi dengan Portal SSO Terpusat:
 Arsip forensik anomali data transaksi, audit saldo finansial, dan klarifikasi investigasi sistem:
 
 - 📋 **[README.md](reports-investigations/README.md)**: Panduan tata kelola, format standar, dan indeks laporan audit.
+- 🗂️ **[Backlog tindak lanjut Pola 2–4 dan Dashboard Finance](reports-investigations/2026-10-21-backlog-tindak-lanjut-pola-2-4-dashboard-finance.md)**: Status item tertunda, klarifikasi yang diperlukan, penundaan, serta daftar pekerjaan selesai agar tidak diulang.
 - 🔍 **[2026-10-13-investigasi-cash-in-event-7-kaih.md](reports-investigations/2026-10-13-investigasi-cash-in-event-7-kaih.md)**: Analisa forensik terbentuknya data Cash In otomatis pada event 7KAIH (Unit TK).
 - 🧾 **[2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md](reports-investigations/2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md)**: Tindak lanjut, perbaikan sistem, dan pemecahan pencairan multi-bulan Event 7KAIH.
 - 📚 **[2026-10-20-laporan-audit-dokumentasi.md](reports-investigations/2026-10-20-laporan-audit-dokumentasi.md)**: Audit kualitas, konsistensi, integritas tautan, dan status dokumentasi `docs/`.

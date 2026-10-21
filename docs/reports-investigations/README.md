@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-21 | [Backlog tindak lanjut Pola 2–4 dan Dashboard Finance](2026-10-21-backlog-tindak-lanjut-pola-2-4-dashboard-finance.md) | Item terbuka, keputusan yang perlu klarifikasi, pekerjaan ditunda, dan perubahan selesai agar tidak diulang | Backlog untuk sesi berikutnya |
 | 2026-10-21 | [Implementasi Dashboard Finance](2026-10-21-laporan-implementasi-dashboard-finance.md) | KPI pencairan Cash/Transfer, LPJ berbudget menunggu Finance, monitoring event berbudget | Selesai / 1.123 test, 5.973 assertion lulus |
 | 2026-10-21 | [Perbaikan API kalender PIC Pola 4](2026-10-21-perbaikan-pola-4-api-kalender-pic.md) | Filter jenjang lintas unit berdasarkan peserta, penugasan personal PIC dan undangan unit, kedua endpoint daftar | Selesai / 1.119 test, 5.950 assertion lulus; konteks token/cache tetap ditunda |
 | 2026-10-21 | [Perbaikan menu PIC/Finance Pola 4](2026-10-21-perbaikan-pola-4-menu-pic-finance.md) | Visibilitas Dashboard Penjadwalan PIC, Kalender Pendidikan Finance dan Rekap Latar Belakang Finance; PIC_EVENT dipertahankan | Selesai / 1.106 test, 5.898 assertion lulus; API kalender menunggu konfirmasi |
