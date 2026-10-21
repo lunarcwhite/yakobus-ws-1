@@ -118,6 +118,8 @@ Rujukan: [audit awal](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md
 
 **Status:** Siap dibahas pada sesi baru; belum ada audit performa, profiling atau perbaikan Pola 6 pada sesi pencatatan backlog ini. Pernyataan berikut berasal dari keluhan historis, bukan pengukuran performa kode terbaru.
 
+**Tindak lanjut 21 Oktober 2026:** [Audit awal dan pemeriksaan lanjutan Dashboard Budget](2026-10-21-laporan-audit-pola-6-loading-rincian-scorecard.md#8-pemeriksaan-lanjutan-halaman-awal-dan-pergantian-filter) telah dilakukan untuk P6-01 serta P6-02. Pengguna mengonfirmasi hampir semua rincian, pemuatan halaman awal dan pembaruan filter lambat, serta menginginkan indikator loading. Probe terisolasi membuktikan pengulangan pemanggilan agregasi grafik; 49 test terkait (460 assertion) lulus. Belum ada pengukuran SQL/request browser representatif atau implementasi aplikasi. P6-01/P6-02 tetap terbuka; temuan dan usulan dibahas sebelum perubahan kode. P6-03 serta semua penundaan pada bagian 7–8 tetap berlaku.
+
 | ID | Keluhan sumber | Acuan waktu / tindak lanjut awal |
 | --- | --- | --- |
 | P6-01 | Loading saat membuka rincian scorecard masih lama dan berulang | C6, 22–23 September dan 13 Oktober 2026. **Usulan item pertama** karena keluhannya berulang dan alur kliknya dapat diisolasi. Pastikan dashboard/kartu, akun/peran, filter dan waktu tunggu yang dimaksud; ukur request pembuka modal, query dan render sebelum menyimpulkan penyebab. |
