@@ -1,9 +1,11 @@
-# Backlog Tindak Lanjut Pola 2–4 dan Dashboard Finance
+# Backlog Tindak Lanjut Pola 2–6 dan Dashboard Finance
 
 - **Diperbarui:** 21 Oktober 2026
 - **Tujuan:** Menjaga konteks pekerjaan tertunda untuk sesi berikutnya.
-- **Status:** Backlog diperbarui selama tindak lanjut label Pola 2 dan validasi unit rekap; lihat [laporan perbaikan](2026-10-21-perbaikan-label-pola-2-dan-validasi-unit-rekap.md) untuk hasil verifikasi final.
-- **Acuan:** [audit Pola 2](2026-10-20-laporan-audit-pola-2-label-definisi-angka.md), [audit Pola 3](2026-10-20-laporan-audit-pola-3-istilah-visual.md), [audit Pola 4](2026-10-21-laporan-audit-pola-4-filter-cakupan-data.md), dan [laporan Dashboard Finance](2026-10-21-laporan-implementasi-dashboard-finance.md).
+- **Status:** Pengguna meminta sisa keluhan disimpan ke backlog dan sesi baru memprioritaskan Pola 6. Pola 5 ditunda kecuali aksi kanan yang sudah selesai; lihat bagian 8–9.
+- **Acuan:** [audit Pola 2](2026-10-20-laporan-audit-pola-2-label-definisi-angka.md), [audit Pola 3](2026-10-20-laporan-audit-pola-3-istilah-visual.md), [audit Pola 4](2026-10-21-laporan-audit-pola-4-filter-cakupan-data.md), [audit Pola 5](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md), [perbaikan aksi kanan](2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md), dan [laporan Dashboard Finance](2026-10-21-laporan-implementasi-dashboard-finance.md).
+- **Sumber keluhan:** [Google Docs, tab pola keluhan](https://docs.google.com/document/d/1BaRnWkrlA57ri0Pbw1PbY-CrcV6mZ9y6qsFR0EfoDro/edit?tab=t.7nr8spn6ljek).
+- Nama file backlog dipertahankan agar tautan dari laporan lama tetap berlaku; judul dan cakupannya kini mencakup Pola 5–6.
 
 ## 1. Prinsip Melanjutkan
 
@@ -71,6 +73,8 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 ## 6. Selesai — Jangan Diulang
 
+- **Pola 5 — akses tombol aksi kanan:** dropdown Aksi per baris di ujung kanan dan kolom sticky telah diterapkan pada tabel Filament, empat modal kustom dan empat template laporan honor. Commit `9306f11e`; **1.155 test, 6.348 assertion lulus**. Standarnya dibakukan di AGENTS.md bagian 5.A pada commit `50de773c`. Lihat [laporan perbaikan](2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md). Ini menutup akses tombol aksi, bukan klaim seluruh kolom informasi sudah terlihat bersamaan tanpa scroll atau seluruh Pola 5 selesai.
+
 - **Pola 1 — honor salah bulan (contoh Natalya):** pada 21 Oktober 2026 pengguna menyatakan kasus tersebut seharusnya sudah selesai. Dicatat selesai menurut informasi pengguna dan tidak menjadi investigasi aktif; buka kembali hanya bila ada laporan kasus baru. Tidak ada perubahan kode, reproduksi data, atau verifikasi runtime baru pada penutupan ini. Penutupan ini tidak mencakup JP penjadwalan atau seluruh kasus honor lainnya.
 
 - **P4-04:** kedua endpoint daftar kalender memakai irisan tanggal inklusif per occurrence; event lintas bulan tetap tampil. Lihat [laporan perbaikan](2026-10-21-perbaikan-pola-4-rentang-kalender.md). Perubahan kalender berikutnya tetap dikonfirmasikan kepada pengguna.
@@ -87,8 +91,39 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 ## 7. Urutan Sesi Berikutnya
 
-1. Tinjau dashboard Finance versi sekarang dan permintaan sumber; minta umpan balik terarah sebelum redesain.
-2. P4-02 ditutup atas konfirmasi pengguna dan P4-04 sudah diperbaiki serta terverifikasi; jangan mengulang pekerjaan ini. Konfirmasikan perubahan kalender baru kepada pengguna.
-3. Jangan mengulang label/penjelasan Pola 2 serta P4-06 yang sudah ditindaklanjuti dalam laporan 21 Oktober; periksa hasil verifikasi finalnya.
-4. Rekap Honor Per Unit sudah dikonfirmasi selesai; jangan mengulang investigasi tanpa laporan baru pengguna.
-5. JP penjadwalan menunggu aturan baru dari pengguna; pertahankan P4-03 dan Panduan Persekolahan dalam status ditunda sesuai arahan.
+1. **Mulai Pola 6 — loading lambat berulang**, sesuai arahan terbaru pengguna. Baca AGENTS.md, sumber keluhan dan bagian 9, lalu periksa kode terbaru sebelum mengusulkan satu item pertama untuk dibahas. Jelaskan temuan dan usulan sebelum mengubah kode; tanyakan bila kebutuhan atau reproduksi belum jelas.
+2. Simpan sisa Pola 5 pada bagian 8; jangan melanjutkannya otomatis di sesi Pola 6. Aksi kanan sudah selesai; urutan tanggal di-skip pengguna.
+3. Jangan membuka ulang pekerjaan Pola 1–4 yang selesai. P4-02, P4-04, rekap honor per unit, label/penjelasan Pola 2 serta P4-06 tetap mengikuti status penutupan sebelumnya.
+4. JP penjadwalan tetap menunggu aturan baru; warna kalender merah/akhir pekan, P4-03 token/cache dan Panduan Persekolahan tetap ditunda. Setiap perubahan kalender tetap memerlukan konfirmasi pengguna.
+5. Redesain Dashboard Finance tetap terpisah, bukan prioritas sesi berikutnya. Saat pengguna meminta melanjutkannya, tinjau versi sekarang dan minta umpan balik terarah sebelum redesain, sesuai bagian 2.
+
+## 8. Sisa Pola 5 — Ditunda Saat Beralih ke Pola 6
+
+**Status:** Belum selesai; disimpan atas arahan pengguna pada 21 Oktober 2026. ID P5 di bawah menjadi penanda backlog untuk sesi berikutnya, bukan nomor butir asli pada dokumen sumber.
+
+| ID | Keluhan / kebutuhan | Status dan langkah saat dilanjutkan |
+| --- | --- | --- |
+| P5-01 | Kolom informasi kanan membutuhkan scroll sampai ujung | Akses tombol aksi selesai, tetapi prioritas/lebar kolom informasi belum didesain ulang. Perbaikan tidak menyembunyikan kolom atau menjanjikan semua informasi muat sekaligus. Saat dilanjutkan, konfirmasikan kolom penting per jenis tabel dan ukuran layar; jangan mengulang implementasi menu Aksi. |
+| P5-02 | Penelusuran budget project beserta event turunannya dalam satu tabel | Belum dibahas/diimplementasikan. Keluhan sumber menyebut Tabel Kesehatan Budget tingkat project dan Monitoring Budget tingkat event terpisah. Bahas bentuk rincian yang dibutuhkan, fase dan filter yang sama sebelum desain; pertahankan rekonsiliasi angka yang sudah selesai. |
+| P5-03 | Informasi 10 besar project/event beranggaran terbesar diminta diganti informasi per unit/divisi | Belum dibahas/diimplementasikan. Inventarisasi lokasi 10 besar yang masih ada, lalu sepakati informasi/metrik per unit dan cakupan peran. Jangan menyamakan permintaan ini dengan izin redesain Dashboard Finance. |
+| P5-04 | Setelah menyimpan kembali ke submenu Event; pengguna kehilangan posisi pengisian dan harus memilih PIC ulang | Belum dibahas/diimplementasikan. Telusuri alur popup awal, penyimpanan tiap bagian dan PIC yang dimaksud. Tanyakan tujuan setelah simpan serta kapan PIC boleh berubah; jangan menetapkan default atau menyalin PIC sepihak. |
+| P5-05 | Urutan event dari tanggal paling awal belum konsisten | **Di-skip pengguna**, bukan selesai. Rencana penyamaan dibatalkan sebelum perubahan kode. Daftar Event utama dan Monitoring Tanggal sudah memiliki urutan naik pada pemeriksaan statis; layar target dan acuan Design/Planning belum diputuskan. Jangan mulai lagi tanpa permintaan pengguna. |
+| P5-06 | Cover preview terlihat benar tetapi PDF tidak presisi; jarak paragraf berlebih sejak preview | Belum dibahas/diimplementasikan. Minta/identifikasi dokumen dan template yang dimaksud, lalu bandingkan preview dengan PDF hasil render nyata. Catatan halaman kosong template gabungan pada laporan rekonsiliasi bukan bukti akar masalah keluhan cover; jangan menyimpulkan kasus cetak ini sudah selesai. |
+
+Rujukan: [audit awal](2026-10-21-laporan-audit-pola-5-struktur-navigasi-cetak.md) dan [laporan aksi kanan](2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md).
+
+**Catatan teknis terpisah dari keluhan sumber:** fixture browser modal Detail PM menampilkan rincian kosong pada jalur encode/parse JSON bawaan, sebagaimana dicatat dalam laporan aksi kanan. Handler/ekspresi payload tidak diubah pada pekerjaan menu. Jika kelak ditindaklanjuti, reproduksi dan periksa serialisasi lebih dulu; ini bukan klaim kejadian pada data produksi dan bukan pekerjaan otomatis sesi Pola 6.
+
+## 9. Pola 6 — Loading Lambat Berulang, Prioritas Sesi Baru
+
+**Status:** Siap dibahas pada sesi baru; belum ada audit performa, profiling atau perbaikan Pola 6 pada sesi pencatatan backlog ini. Pernyataan berikut berasal dari keluhan historis, bukan pengukuran performa kode terbaru.
+
+| ID | Keluhan sumber | Acuan waktu / tindak lanjut awal |
+| --- | --- | --- |
+| P6-01 | Loading saat membuka rincian scorecard masih lama dan berulang | C6, 22–23 September dan 13 Oktober 2026. **Usulan item pertama** karena keluhannya berulang dan alur kliknya dapat diisolasi. Pastikan dashboard/kartu, akun/peran, filter dan waktu tunggu yang dimaksud; ukur request pembuka modal, query dan render sebelum menyimpulkan penyebab. |
+| P6-02 | Menerapkan filter juga lama | C6, 13 Oktober 2026. Identifikasi filter/halaman serta ukur pembaruan tabel, kartu, grafik dan rincian yang ikut terpicu. Jangan mengurangi cakupan data atau mengubah rumus untuk mempercepat tampilan. |
+| P6-03 | Kalender tidak berubah setelah ditunggu 10 menit; loading lama dan hasil berbeda antarperangkat/akun | C1, 2 Juni 2026 saat simulasi dengan pengurus/akun ED, serta catatan tanpa tanggal untuk akun unit vs ED dan tablet vs laptop. Pisahkan performa dari perbedaan cakupan data; jangan membuka ulang penutupan Pola 4 atau item token/cache P4-03. Investigasi/perubahan kalender mengikuti persetujuan pengguna; jangan langsung menjadikan dugaan cache sebagai akar masalah. |
+
+Saat memulai: baca ulang sumber dan cocokkan dengan versi terbaru; utamakan bukti waktu request/query/render, bedakan pembukaan pertama dan berikutnya, serta pertahankan peran aktif, ACL unit/tahun dan filter yang sama saat membandingkan. Jangan menyatakan bottleneck atau keberhasilan optimasi sebelum ada pengukuran. Perubahan aplikasi tetap mengikuti baseline, targeted/full suite serta verifikasi hilir di AGENTS.md.
+
+Pencatatan ini hanya mengubah dokumentasi. Tidak ada kode, data produksi atau pengujian aplikasi baru; review isi, tautan lokal dan `git diff --check` dilakukan sebelum commit.
