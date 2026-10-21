@@ -2,8 +2,8 @@
 
 namespace App\Filament\Widgets\Anggaran;
 
-use App\Utils\Budget\BudgetStat;
 use App\Utils\Budget\BudgetPhaseCalculator;
+use App\Utils\Budget\BudgetStat;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Scorecard\BudgetScorecardDetailHelper;
 use Filament\Actions\Action;
@@ -11,30 +11,50 @@ use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
 class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
 {
-    use InteractsWithPageFilters;
-    use InteractsWithActions;
+    use InteractsWithActions {
+        mountAction as private mountBudgetAction;
+    }
     use InteractsWithForms;
+    use InteractsWithPageFilters;
 
     protected ?string $pollingInterval = null;
 
     protected string $view = 'filament.widgets.anggaran.budget-stats-overview';
 
+    public function content(\Filament\Schemas\Schema $schema): \Filament\Schemas\Schema
+    {
+        // Action resolution discovers schemas, but only a full card render needs stats.
+        return $schema->components(fn () => [$this->getSectionContentComponent()]);
+    }
+
+    public function mountAction(string $name, array $arguments = [], array $context = []): mixed
+    {
+        $result = $this->mountBudgetAction($name, $arguments, $context);
+        if ($name === 'viewBudgetDetail' && $this->getMountedAction() !== null) {
+            // Filament dehydrates the mounted action as an action-modals partial.
+            $this->skipRender();
+        }
+
+        return $result;
+    }
+
     public function viewBudgetDetailAction(): Action
     {
         return Action::make('viewBudgetDetail')
-            ->modalHeading(fn(array $arguments) => $arguments['heading'] ?? 'Rincian Scorecard Budget')
+            ->modalHeading(fn (array $arguments) => $arguments['heading'] ?? 'Rincian Scorecard Budget')
             ->modalWidth('4xl')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
             ->modalContent(function (array $arguments) {
                 $key = $arguments['key'] ?? '';
                 $data = BudgetScorecardDetailHelper::getDetailData($key, $this->filters);
+
                 return view('filament.widgets.anggaran.budget-scorecard-detail-modal', [
                     'key' => $key,
                     'data' => $data,
@@ -182,4 +202,3 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         ];
     }
 }
-

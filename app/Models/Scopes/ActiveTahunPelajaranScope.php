@@ -29,19 +29,21 @@ class ActiveTahunPelajaranScope implements Scope
     public function apply(Builder $builder, Model $model): void
     {
         $currentId = TahunPelajaran::currentId();
-        if (!$currentId) {
+        if (! $currentId) {
             return;
         }
 
         if ($this->customCallback) {
             ($this->customCallback)($builder, $currentId, $model);
+
             return;
         }
 
         if ($this->column) {
-            if (\Illuminate\Support\Facades\Schema::hasColumn($model->getTable(), $this->column)) {
-                $builder->where($model->getTable() . '.' . $this->column, $currentId);
+            if (app(\App\Utils\Database\ReadQueryContext::class)->hasColumn($model->getTable(), $this->column, $model->getConnection())) {
+                $builder->where($model->getTable().'.'.$this->column, $currentId);
             }
+
             return;
         }
 
@@ -49,12 +51,14 @@ class ActiveTahunPelajaranScope implements Scope
             $builder->whereHas($this->relationPath, function (Builder $q) use ($currentId) {
                 $relatedModel = $q->getModel();
                 $table = $relatedModel->getTable();
-                if (\Illuminate\Support\Facades\Schema::hasColumn($table, 'id_tahun_pelajaran')) {
-                    $q->where($table . '.id_tahun_pelajaran', $currentId);
-                } elseif (\Illuminate\Support\Facades\Schema::hasColumn($table, 'tahun_pelajaran_id')) {
-                    $q->where($table . '.tahun_pelajaran_id', $currentId);
+                $context = app(\App\Utils\Database\ReadQueryContext::class);
+                if ($context->hasColumn($table, 'id_tahun_pelajaran', $relatedModel->getConnection())) {
+                    $q->where($table.'.id_tahun_pelajaran', $currentId);
+                } elseif ($context->hasColumn($table, 'tahun_pelajaran_id', $relatedModel->getConnection())) {
+                    $q->where($table.'.tahun_pelajaran_id', $currentId);
                 }
             });
+
             return;
         }
     }

@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Schema;
 
 class TahunPelajaran extends Model
 {
@@ -49,20 +48,22 @@ class TahunPelajaran extends Model
      */
     public static function currentId(): ?int
     {
-        if (!Schema::hasTable('tahun_pelajaran')) {
+        $context = app(\App\Utils\Database\ReadQueryContext::class);
+        $connection = (new static)->getConnection();
+        if (! $context->hasTable('tahun_pelajaran', $connection)) {
             return null;
         }
 
         $user = Auth::user();
         $canOverride = true;
 
-        if ($user && method_exists($user, 'hasAnyRole') && Schema::hasTable('roles')) {
+        if ($user && method_exists($user, 'hasAnyRole') && $context->hasTable('roles', $connection)) {
             $managerialRoles = ['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN', 'KEPALA_UNIT', 'UNIT', 'MANAJEMEN', 'PURCHASING'];
             $restrictedRoles = ['PIC', 'PIC_EVENT', 'PIC_LINIMASA'];
 
             if ($user->hasAnyRole($managerialRoles)) {
                 $activeRole = method_exists($user, 'currentActiveRole') ? $user->currentActiveRole() : session('active_role');
-                $canOverride = !($activeRole && in_array($activeRole, $restrictedRoles, true));
+                $canOverride = ! ($activeRole && in_array($activeRole, $restrictedRoles, true));
             } else {
                 $canOverride = false;
             }
@@ -75,12 +76,14 @@ class TahunPelajaran extends Model
             }
         }
 
-        return static::latestActive()?->value('id') ?? static::latest('id')?->value('id');
+        return $context->remember($connection, 'active_tahun_pelajaran',
+            fn () => static::latestActive()?->value('id') ?? static::latest('id')?->value('id'));
     }
 
     public static function current(): ?self
     {
         $id = static::currentId();
+
         return $id ? static::withoutGlobalScopes()->find($id) : null;
     }
 
@@ -114,6 +117,7 @@ class TahunPelajaran extends Model
         if (preg_match('/^\d{4}$/', trim((string) $this->tahun_pelajaran), $matches)) {
             return (int) $matches[0];
         }
+
         return now()->year;
     }
 
@@ -128,7 +132,7 @@ class TahunPelajaran extends Model
         if (preg_match('/^\d{4}$/', trim((string) $this->tahun_pelajaran), $matches)) {
             return (int) $matches[0] + 1;
         }
+
         return now()->year + 1;
     }
 }
-

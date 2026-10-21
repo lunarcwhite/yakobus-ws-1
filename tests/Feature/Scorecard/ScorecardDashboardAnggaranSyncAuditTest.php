@@ -1631,3 +1631,126 @@ test('budget charts reuse actual SQL results for heading and options but refresh
     [\App\Filament\Widgets\Anggaran\AnggaranPerBulanChart::class],
     [\App\Filament\Widgets\Anggaran\AnggaranPerKategoriChart::class],
 ]);
+
+class BudgetModalPerformanceProbe extends BudgetStatsOverview
+{
+    protected static bool $isDiscovered = false;
+
+    public static int $statBuilds = 0;
+
+    protected function getStats(): array
+    {
+        self::$statBuilds++;
+
+        return parent::getStats();
+    }
+}
+
+function budgetPerformanceTimelineSchema(): void
+{
+    foreach ([
+        '2025_12_02_192734_create_linimasa_program_kerjas_table.php',
+        '2026_04_19_193915_add_field_on_linimasa_program_kerja_table.php',
+        '2026_04_20_000911_alter_table_linimasa_program_kerja.php',
+        '2026_04_22_151127_add_slug_url_on_linimasa_event.php',
+        '2026_05_17_212221_update_tipe_data_kegiatan_linimasa_program_kerja.php',
+        '2026_05_03_192946_create_linimasa_event_frekuensis_table.php',
+    ] as $migration) {
+        (require database_path('migrations/'.$migration))->up();
+    }
+}
+
+test('monitoring evaluates real phase label and color closures with one phase lookup and no model cache attributes', function () {
+    budgetPerformanceTimelineSchema();
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $widget = new \App\Filament\Widgets\Anggaran\MonitoringBudget;
+    $widget->pageFilters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all'];
+    $table = $widget->getTable();
+    $record = $table->getQuery()->first();
+    $attributes = $record->getAttributes();
+    $db = \Illuminate\Support\Facades\DB::class;
+    $db::enableQueryLog();
+    $db::flushQueryLog();
+    $phaseColumn = $table->getColumn('fase_berjalan')->record($record);
+    $statusColumn = $table->getColumn('status_fase_event')->record($record);
+    expect($phaseColumn->getState())->toBe('Desain');
+    expect($statusColumn->getState())->toContain('Program Kerja:');
+    expect($statusColumn->getColor($statusColumn->getState()))->not->toBeNull();
+    $frequencyQueries = collect($db::getQueryLog())->filter(fn ($query) => str_starts_with($query['query'], 'select * from "tanggal_frekuensi_pelaksanaan_projects"'));
+    $db::disableQueryLog();
+    expect($frequencyQueries)->toHaveCount(1)
+        ->and($record->getAttributes())->toBe($attributes);
+    Model::withoutEvents(fn () => $record->update(['nama_kegiatan' => 'After phase render']));
+    expect($record->fresh()->nama_kegiatan)->toBe('After phase render');
+});
+
+test('batch cash flow retains null payment totals counts and scoped event ids with two data queries', function () {
+    // Production migration declares both fields nullable; the older shared fixture did not.
+    Schema::table('cash_ins', function (Blueprint $table) {
+        $table->integer('jenis_pengembalian')->nullable()->change();
+        $table->double('jumlah_yang_dikembalikan')->nullable()->change();
+    });
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $db = \Illuminate\Support\Facades\DB::class;
+    foreach ([[150.12, 1], [20, 2], [70, null], [null, 1]] as [$amount, $payment]) {
+        $db::table('cash_ins')->insert(['id_tanggal_frekuensi_pelaksanaan_project' => $f['freq']->id,
+            'jumlah_yang_dikembalikan' => $amount, 'jenis_pengembalian' => $payment]);
+    }
+    $db::table('defisits')->insert(['id_tanggal_frekuensi_pelaksanaan_project' => $f['freq']->id,
+        'jumlah_defisit' => 10.33, 'jenis_pembayaran' => 1]);
+    $context = app(\App\Utils\Database\ReadQueryContext::class);
+    $context->hasTable('cash_ins');
+    $context->hasTable('defisits');
+    $db::enableQueryLog();
+    $db::flushQueryLog();
+    $rows = BudgetPhaseCalculator::getCashFlowBreakdownByEvent([$f['event']->id]);
+    expect($db::getQueryLog())->toHaveCount(2);
+    $db::disableQueryLog();
+    $cash = $rows['cash_in']->get($f['event']->id);
+    expect((float) $cash->total)->toEqualWithDelta(240.12, 0.000001)
+        ->and((float) $cash->cash)->toEqualWithDelta(150.12, 0.000001)
+        ->and((float) $cash->transfer)->toBe(20.0)
+        ->and((int) $cash->count)->toBe(4);
+    expect((float) $rows['defisit']->get($f['event']->id)->total)->toEqualWithDelta(10.33, 0.000001);
+    expect(BudgetPhaseCalculator::getTotalCashInForEvents([$f['event']->id])['total'])->toEqualWithDelta(240.12, 0.000001);
+    expect(BudgetPhaseCalculator::getCashFlowBreakdownByEvent([999999])['cash_in'])->toBeEmpty();
+});
+
+test('budget modal response contains its real partial without rebuilding cards and preserves unit access', function (string $role) {
+    $f = budgetSyncFixture($role);
+    Model::withoutEvents(fn () => Model::unguarded(function () use ($f) {
+        $pencairan = PengajuanPencairanAnggaran::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $f['event']->id,
+            'id_tgl_frekuensi' => $f['freq']->id, 'jenis_pencairan_anggaran' => 'Transfer',
+            'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value,
+            'total_pencairan' => 100, 'total_amount' => 100,
+        ]);
+        RincianItemPencairanAnggaran::create([
+            'id_pencairan_anggaran' => $pencairan->id, 'id_anggaran' => $f['lines']['spp']->id,
+            'jumlah_pengajuan' => 100,
+        ]);
+    }));
+    $this->actingAs($f['user']);
+    BudgetModalPerformanceProbe::$statBuilds = 0;
+    $component = \Livewire\Livewire::test(BudgetModalPerformanceProbe::class, ['pageFilters' => [
+        'tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all',
+    ]])->assertSuccessful();
+    $builds = BudgetModalPerformanceProbe::$statBuilds;
+    $component->call('mountAction', 'viewBudgetDetail', ['key' => 'preparation', 'heading' => 'Preparation Query Audit'])
+        ->assertSuccessful()->assertSet('mountedActions.0.arguments.key', 'preparation');
+    $partial = implode('', $component->effects['partials'] ?? []);
+    expect($partial)->toContain('Preparation Query Audit')
+        ->and(BudgetModalPerformanceProbe::$statBuilds)->toBe($builds);
+    if ($role === 'SUPER_ADMIN') {
+        expect($partial)->toContain($f['event']->nama_kegiatan);
+    } else {
+        expect($partial)->not->toContain($f['event']->nama_kegiatan);
+    }
+    $component->call('unmountAction');
+    $builds = BudgetModalPerformanceProbe::$statBuilds;
+    $component->call('mountAction', 'viewBudgetDetail', ['key' => 'design', 'heading' => 'Design Query Audit'])->assertSuccessful();
+    expect(implode('', $component->effects['partials'] ?? []))->toContain('Design Query Audit')
+        ->and(BudgetModalPerformanceProbe::$statBuilds)->toBe($builds);
+})->with([['SUPER_ADMIN'], ['KEPALA_UNIT']]);
