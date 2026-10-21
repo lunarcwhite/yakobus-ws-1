@@ -76,7 +76,8 @@ Semua method menerima parameter `$excludeBos` (default: `true`) dan `$onlyBos` (
 
 **Aturan:** Selalu dari `anggaran_program_kerja` (tabel aktif).
 - **Jika `strictPlanning=false`:** SUM semua `total_budget_line`
-- **Jika `strictPlanning=true`:** Hitung anggaran aktif jika snapshot Design tersedia untuk sumber dana yang dipilih. Untuk event yang awalnya tidak beranggaran (tidak memiliki snapshot), hanya baris eksplisit `input_phase='Planning'` pada project yang disetujui Executive Director yang dihitung. Approval project saja tidak mengubah baris Design menjadi Planning. Aturan yang sama berlaku pada scorecard, chart, rincian unit, dan rekap PDF/Excel.
+- **Jika `strictPlanning=true` (Approved Planning aktif):** SUM anggaran aktif hanya untuk event dengan proposal pada status final `StatusApprovalProposal::readyForPersiapan()`: `DIAPPROVE_FINANCE`, `DIAPPROVE_KEPALA_UNIT`, atau `DIAPPROVE_UNIT`, sesuai jalur approval yang sudah berlaku. Proposal belum ada, masih diajukan/dieskalasi, atau ditolak tidak berkontribusi pada Planning. Snapshot Design dan approval project bukan pengganti approval proposal. Status Executive Director pada jalur eskalasi belum termasuk status siap Persiapan; tidak menambah status baru secara sepihak.
+- Toggle nonaktif tetap menghitung seluruh Planning sesuai filter, tanpa syarat proposal. Filter tahun, unit, approval project dan sumber dana tetap berlaku terpisah. Aturan yang sama dipakai kartu, grafik fase/bulanan/kategori/sumber dana, monitoring, rincian dan rekap web/PDF/Excel. Toggle hanya menyaring nominal Planning; Design, Preparation dan Reporting tetap mengikuti aturan masing-masing. Event tanpa proposal approved dapat tetap tampil pada monitoring dengan Planning nol untuk mempertahankan informasi fase lain.
 
 **Digunakan oleh:** Widget monitoring yang perlu membedakan "planning yang sudah di-approve" vs "semua planning".
 
@@ -113,7 +114,7 @@ Digunakan di Filament Table / widget untuk efisiensi (single query dengan `addSe
 | Method | Mengembalikan |
 |--------|--------------|
 | `getDesignBudgetSubquery($excludeBos, $onlyBos)` | Subquery dengan CASE: backup exists → SUM backup, else SUM aktif |
-| `getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos)` | Jika strict: CASE backup exists → SUM aktif, else 0. Jika tidak: langsung SUM aktif |
+| `getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos)` | Jika strict: SUM aktif untuk event dengan proposal disetujui (readyForPersiapan). Jika tidak: SUM aktif tanpa syarat proposal |
 | `getExecutionBudgetSubquery($excludeBos, $onlyBos)` | SUM `jumlah` dari `penggunaan_anggaran` via frekuensi |
 | `getRealisasiBudgetSubquery($excludeBos, $onlyBos)` | SUM `total` dari `realisasi_anggaran` via frekuensi |
 | `getPersiapanBudget($event, $excludeBos, $onlyBos)` / `getPersiapanBudgetSubquery()` | SUM `jumlah_pengajuan` dari `rincian_item_pencairan_anggarans` JOIN `pengajuan_pencairan_anggarans` WHERE `status_approval = DIAPPROVE_FINANCE` (Untuk `jenis_pencairan_anggaran = 'Cash'`, hanya menghitung proporsi yang sudah diambil via `pengajuan_anggaran_diambil`) |

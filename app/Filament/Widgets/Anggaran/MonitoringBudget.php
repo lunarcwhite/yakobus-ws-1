@@ -93,7 +93,9 @@ class MonitoringBudget extends TableWidget
                     $designSubquery = BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
                     $planningSubquery = BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
 
-                    $query->whereRaw("({$designSubquery->toSql()}) != ({$planningSubquery->toSql()})");
+                    $query->whereRaw("({$designSubquery->toSql()}) != ({$planningSubquery->toSql()})", [
+                        ...$designSubquery->getBindings(), ...$planningSubquery->getBindings(),
+                    ]);
                 }
 
                 $faseFilter = $this->filters['fase_berjalan'] ?? null;

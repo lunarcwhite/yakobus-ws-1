@@ -624,7 +624,7 @@
         </div>
 
         <p style="font-size: 12px; line-height: 1.6; margin-bottom: 16px;">
-            Planning: {{ ($strictPlanning ?? false) ? 'sesuai filter Approved Planning aktif' : 'data terkini sesuai filter aktif' }}.
+            Planning: {{ ($strictPlanning ?? false) ? 'hanya proposal disetujui (Approved Planning aktif)' : 'data terkini sesuai filter aktif' }}.
             Preparation: Cash mengikuti pengambilan; non-Cash mengikuti rincian pengajuan sesuai filter; pengajuan honor selain ditolak Finance.
             Reporting: realisasi LPJ dan pengajuan honor {{ ($approvedReporting ?? true) ? 'Approved Finance' : 'selain ditolak Finance sesuai filter aktif' }}; honor bukan realisasi nota.
             Sisa dihitung minimum nol dari Planning dikurangi Preparation bersih setelah Cash In dan Defisit; bukan saldo kas.

@@ -65,28 +65,23 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $onlyNewPlanningLines = false;
-        if ($strictPlanning) {
-            $backupQuery = \App\Models\UpdateAnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                ->where('id_tgl_event', $eventId);
-            self::applyBosFilter($backupQuery, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-            if (!$backupQuery->exists()) {
-                // An event with no Design budget has no snapshot to copy. Only
-                // explicit Planning additions on an approved project qualify.
-                $onlyNewPlanningLines = true;
-            }
-        }
-
         $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
-        if ($onlyNewPlanningLines) {
-            $activeQuery->where('input_phase', 'Planning')
-                ->whereHas('programKerja', fn ($query) => $query
-                    ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                    ->where('status_approval', \App\Enums\StatusApproval::DIAPPROVE_PLH));
+        if ($strictPlanning) {
+            $activeQuery->whereIn('id_tanggal_pelaksanaan_kegiatan', self::approvedPlanningEventIds());
         }
         self::applyBosFilter($activeQuery, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         return (float) $activeQuery->sum('total_budget_line');
+    }
+
+    public static function approvedPlanningEventIds(): \Illuminate\Database\Query\Builder
+    {
+        // The enclosing budget query owns year/unit scoping, including historical years.
+        return DB::table('approval_proposal')
+            ->select('id_tanggal_pelaksanaan_kegiatan')
+            ->whereIn('status_approved', \App\Enums\StatusApprovalProposal::values(
+                \App\Enums\StatusApprovalProposal::readyForPersiapan()
+            ));
     }
 
     /**
@@ -122,20 +117,14 @@ class BudgetPhaseCalculator
             $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : "";
         }
         if ($strictPlanning) {
-            $approvedProject = \App\Enums\StatusApproval::DIAPPROVE_PLH->value;
-            return DB::query()->selectRaw("CASE 
-                WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
-                THEN COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
-                ELSE COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja
-                    WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id
-                    AND input_phase = 'Planning' {$bosCondition}
-                    AND EXISTS (SELECT 1 FROM program_kerja
-                        WHERE program_kerja.id = tanggal_pelaksanaan_kegiatan.id_program_kerja
-                        AND program_kerja.status_approval = {$approvedProject})), 0)
-            END");
-        } else {
-            return DB::query()->selectRaw("COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)");
+            return DB::table('anggaran_program_kerja')
+                ->selectRaw('COALESCE(SUM(total_budget_line), 0)')
+                ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                ->whereIn('id_tanggal_pelaksanaan_kegiatan', self::approvedPlanningEventIds())
+                ->when($excludeBos || $onlyBos, fn ($query) => self::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos));
         }
+
+        return DB::query()->selectRaw("COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)");
     }
 
     /**

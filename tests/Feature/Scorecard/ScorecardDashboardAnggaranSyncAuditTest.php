@@ -68,6 +68,13 @@ function budgetSyncFixture(string $roleName = 'SUPER_ADMIN'): array
 beforeEach(function () {
     Cache::flush();
 
+    Schema::create('approval_proposal', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->boolean('status_approved')->default(0);
+    });
+
     if (!Schema::hasTable('roles')) {
         Schema::create('roles', function (Blueprint $table) {
             $table->id();
@@ -334,6 +341,7 @@ beforeEach(function () {
     if (!Schema::hasTable('sumber_danas')) {
         Schema::create('sumber_danas', function (Blueprint $table) {
             $table->id();
+            $table->string('sumber_dana')->default('SPP');
             $table->string('nama')->nullable();
             $table->string('nama_sumber_dana')->nullable();
             $table->string('slug')->nullable();
@@ -1076,7 +1084,7 @@ test('audit: simulated_org_id consistently filters scorecard, modal, and export 
     expect($viewData['programKerjas'][0]->id)->toBe($pk1->id);
 });
 
-test('strict planning requires a snapshot of the selected source across calculator, modal, chart and rekap', function () {
+test('strict planning requires approved proposals rather than snapshots across calculator modal chart and rekap', function () {
     $f = budgetSyncFixture();
     $this->actingAs($f['user']);
     $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all', 'strict_planning' => true];
@@ -1092,6 +1100,12 @@ test('strict planning requires a snapshot of the selected source across calculat
 
     $line = $f['lines']['spp'];
     $line->update(['input_phase' => 'Planning']);
+    expect(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, true))->toBe(0.0);
+    \Illuminate\Support\Facades\DB::table('approval_proposal')->insert([
+        'id_program_kerja' => $f['pk']->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $f['event']->id,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
     $newPlanning = BudgetScorecardDetailHelper::getDetailData('planning', $filters);
     expect($newPlanning['sources_total'])->toEqualWithDelta(1000.12345, 0.000001)
         ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, true))->toEqualWithDelta(1000.12345, 0.000001);
@@ -1105,8 +1119,90 @@ test('strict planning requires a snapshot of the selected source across calculat
     expect($spp['sources_total'])->toEqualWithDelta(1000.12345, 0.000001)
         ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, true))->toEqualWithDelta(1000.12345, 0.000001);
     $bos = BudgetScorecardDetailHelper::getDetailData('planning', array_merge($filters, ['budget_filter' => 'only_bos']));
-    expect($bos['sources_total'])->toBe(0.0)
-        ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], false, true, true))->toBe(0.0);
+    expect($bos['sources_total'])->toEqualWithDelta(2000.54321, 0.000001)
+        ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], false, true, true))->toEqualWithDelta(2000.54321, 0.000001);
+});
+
+test('approved planning toggle updates real widgets monitoring and exported amounts while off preserves all planning', function () {
+    Schema::create('program_kerja_investasis', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja')->nullable();
+        $table->timestamps();
+    });
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $line = $f['lines']['spp'];
+    UpdateAnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tgl_event' => $f['event']->id,
+        'id_anggaran_program_kerja' => $line->id, 'id_item_anggaran' => $line->id_item_anggaran,
+        'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 9000]);
+    $other = Model::unguarded(function () use ($f, $line) {
+        $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $f['pk']->id,
+            'nama_kegiatan' => 'Belum Disetujui', 'tanggal_mulai_kegiatan' => '2026-09-10',
+            'tanggal_selesai_kegiatan' => '2026-09-10', 'frekuensi' => 0]);
+        AnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id,
+            'id_tanggal_pelaksanaan_kegiatan' => $event->id, 'id_item_anggaran' => $line->id_item_anggaran,
+            'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 7000,
+            'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
+        return $event;
+    });
+    $db = \Illuminate\Support\Facades\DB::class;
+    $db::table('approval_proposal')->insert([
+        ['id_program_kerja' => $f['pk']->id, 'id_tanggal_pelaksanaan_kegiatan' => $f['event']->id,
+            'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE->value],
+        ['id_program_kerja' => $f['pk']->id, 'id_tanggal_pelaksanaan_kegiatan' => $other->id,
+            'status_approved' => StatusApprovalProposal::DIAJUKAN->value],
+    ]);
+    $charts = [new BudgetPhaseChartWidget,
+        new \App\Filament\Widgets\Anggaran\AnggaranPerBulanChart,
+        new \App\Filament\Widgets\Anggaran\AnggaranPerKategoriChart];
+    $donut = new \App\Filament\Widgets\Anggaran\SumberDanaDonutChart;
+    $top = new \App\Filament\Widgets\Anggaran\TopProjectsChart;
+    $stats = new BudgetStatsOverview;
+    foreach ([false, true, false] as $strict) {
+        $expected = $strict ? 1000.12345 : 8000.12345;
+        $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all', 'strict_planning' => $strict];
+        $stats->pageFilters = $filters;
+        $cards = (new \ReflectionMethod($stats, 'getStats'))->invoke($stats);
+        expect($cards[1]->getValue())->toBe(FormatAngkaJadiMataUang::rupiah($expected));
+        foreach ($charts as $chart) {
+            $chart->pageFilters = $filters;
+            $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+            expect(collect($options['series'][1]['data'])->sum('y'))->toEqualWithDelta($expected, 0.000001);
+        }
+        $donut->pageFilters = $filters;
+        expect(array_sum((new \ReflectionMethod($donut, 'getOptions'))->invoke($donut)['series']))
+            ->toEqualWithDelta($expected, 0.000001);
+        $top->pageFilters = $filters;
+        $topOptions = (new \ReflectionMethod($top, 'getOptions'))->invoke($top);
+        expect(array_sum($topOptions['series'][0]['data']))->toEqualWithDelta($expected, 0.000001);
+        $monitor = new \App\Filament\Widgets\Anggaran\MonitoringBudget;
+        $monitor->pageFilters = $filters;
+        $rows = $monitor->getTable()->getQuery()->withoutEagerLoads()->get();
+        expect((float) $rows->sum('budget_perencanaan'))->toEqualWithDelta($expected, 0.000001);
+        $monitor->pageFilters = array_merge($filters, ['selisih_budget' => true]);
+        $differentRows = $monitor->getTable()->getQuery()->withoutEagerLoads()->get();
+        expect($differentRows->pluck('id')->all())->toContain($f['event']->id);
+        $detail = BudgetScorecardDetailHelper::getDetailData('planning', $filters);
+        expect($detail['sources_total'])->toEqualWithDelta($expected, 0.000001);
+        $request = Request::create($detail['cta_url']);
+        $controller = app(CetakProgramKerjaController::class);
+        $data = $controller->cetakRekap($request)->getData();
+        expect((float) $data['subTotalSemuaProject'])->toEqualWithDelta($expected, 0.000001);
+        $path = storage_path('framework/testing/budget-sync/planning-proposal.xlsx');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($path));
+        file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX));
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+        $row = collect($sheet->toArray(null, true, false))->first(fn ($row) => $row[2] === $f['pk']->nama_program_kerja);
+        expect((float) $row[3])->toEqualWithDelta($expected, 0.000001);
+        expect(view('pdf.rekap-program-kerja', $data)->render())->toContain(FormatAngkaJadiMataUang::rupiah($expected, false));
+        $request->merge(['cetak' => 'pdf']);
+        expect($controller->cetakRekap($request)->getContent())->toStartWith('%PDF-');
+    }
+    // Approval changes must be read live; a Design snapshot never grants approval.
+    $db::table('approval_proposal')->where('id_tanggal_pelaksanaan_kegiatan', $f['event']->id)
+        ->update(['status_approved' => StatusApprovalProposal::DIREJECT_FINANCE->value]);
+    expect(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, true))->toBe(0.0)
+        ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, false))->toEqualWithDelta(1000.12345, 0.000001);
 });
 
 test('finance rekap keeps the selected cross-unit context and rejects unavailable units', function () {

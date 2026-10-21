@@ -633,7 +633,7 @@ class BudgetScorecardDetailHelper
         return [
             'key' => 'planning',
             'title' => 'Rincian Total Rencana Budget (Planning)',
-            'subtitle' => ($strictPlanning ? 'Planning mengikuti filter Approved Planning aktif.' : 'Planning memakai anggaran terkini sesuai filter aktif.') . ' Serapan Pencairan = Preparation / Planning × 100%; di atas 100% berarti Preparation melebihi Planning. Sisa alokasi = maksimum nol dari Planning − Preparation, sebelum Cash In dan Defisit; bukan saldo kas.',
+            'subtitle' => ($strictPlanning ? 'Planning hanya dari event dengan proposal disetujui (Approved Planning aktif).' : 'Planning memakai anggaran terkini sesuai filter aktif.') . ' Serapan Pencairan = Preparation / Planning × 100%; di atas 100% berarti Preparation melebihi Planning. Sisa alokasi = maksimum nol dari Planning − Preparation, sebelum Cash In dan Defisit; bukan saldo kas.',
             'badge' => FormatAngkaJadiMataUang::rupiah($totalRencana),
             'badge_color' => 'primary',
             'summary' => [

@@ -363,7 +363,12 @@ class BudgetStat
                 ->toArray();
         }
 
-        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $eventIdsWithBackup, $eventSubqueryTotals, $approvedReporting) {
+        $approvedPlanningEventIds = $strictPlanning
+            ? BudgetPhaseCalculator::approvedPlanningEventIds()
+                ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->pluck('id_tanggal_pelaksanaan_kegiatan')->flip()->all()
+            : [];
+
+        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $approvedPlanningEventIds, $eventIdsWithBackup, $eventSubqueryTotals, $approvedReporting) {
             $eventId = $line->id_tanggal_pelaksanaan_kegiatan;
             $eventSub = $eventSubqueryTotals[$eventId] ?? null;
             $eventHasBackup = isset($eventIdsWithBackup[$eventId]);
@@ -373,10 +378,8 @@ class BudgetStat
                 ? (float) ($line->backup_total ?? 0)
                 : (($line->input_phase === 'Planning') ? 0.0 : (float) $line->total_budget_line);
 
-            // Perencanaan: dari SQL total_budget_line + logika strictPlanning
-            $isNewPlanningLine = $line->input_phase === 'Planning'
-                && $line->programKerja?->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH;
-            $planning = (!$strictPlanning || $eventHasBackup || $isNewPlanningLine)
+            // Approved Planning uses proposal approval, independently of Design snapshots.
+            $planning = (!$strictPlanning || isset($approvedPlanningEventIds[$eventId]))
                 ? (float) $line->total_budget_line : 0.0;
 
             // Distribusi proporsional nilai subquery per-event ke setiap budget line

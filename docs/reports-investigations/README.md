@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-21 | [Perbaikan Approved Planning berbasis proposal](2026-10-21-perbaikan-approved-planning-proposal.md) | Toggle Approved Planning memfilter event berdasarkan proposal final pada semua kanal anggaran | Selesai / 1.139 test, 6.187 assertion lulus |
 | 2026-10-21 | [Audit ulang keluhan Dashboard Budget](2026-10-21-investigasi-keluhan-dashboard-budget.md) | Keselarasan Design/RKT/ekspor, beda Approved Planning dengan proposal, presisi dua desimal | Audit selesai / 62 test, 451 assertion lulus; filter proposal dashboard belum terpenuhi |
 | 2026-10-21 | [Rentang kalender P4-04](2026-10-21-perbaikan-pola-4-rentang-kalender.md) | Event lintas bulan tetap tampil selama beririsan dengan rentang, dua endpoint daftar dan cache | Selesai / 1.137 test, 6.143 assertion lulus |
 | 2026-10-21 | [Label Pola 2, cakupan honor, dan validasi unit rekap](2026-10-21-perbaikan-label-pola-2-dan-validasi-unit-rekap.md) | Istilah/rasio, honor Preparation selain ditolak Finance, paritas rekap, HTTP 403 untuk unit tidak valid | Selesai / 1.131 test, 6.107 assertion lulus; Panduan Persekolahan tetap ditunda |

@@ -133,7 +133,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                 ]),
 
             Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))
-                ->description($strictPlanning ? 'Planning sesuai filter Approved Planning aktif' : 'Planning terkini sesuai filter aktif')
+                ->description($strictPlanning ? 'Planning dari proposal disetujui (Approved Planning aktif)' : 'Planning terkini sesuai filter aktif')
                 ->color('primary')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'planning', heading: 'Rincian Total Rencana Budget (Planning)' })",

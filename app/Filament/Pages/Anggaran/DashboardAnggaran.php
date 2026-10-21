@@ -107,7 +107,7 @@ class DashboardAnggaran extends Page
                                 ->live(),
                             Toggle::make('strict_planning')
                                 ->label('Approved Planning')
-                                ->helperText('Hitung Planning dari snapshot Design atau pos baru Planning pada project yang disetujui Executive Director.')
+                                ->helperText('Aktif: hanya anggaran event dengan proposal disetujui. Nonaktif: seluruh anggaran Planning sesuai filter.')
                                 ->default(false)
                                 ->live(),
                             Toggle::make('approved_preparation')

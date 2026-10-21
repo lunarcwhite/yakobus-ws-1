@@ -442,7 +442,7 @@
                 @elseif($filterBudgetPhase === 'design')
                     Anggaran awal fase Design (snapshot <code>update_anggaran_program_kerja</code>) termasuk komitmen yang dihapus saat planning.
                 @elseif($filterBudgetPhase === 'planning')
-                    {{ ($strictPlanning ?? false) ? 'Planning sesuai filter Approved Planning aktif.' : 'Planning terkini sesuai filter aktif.' }}
+                    {{ ($strictPlanning ?? false) ? 'Planning dari proposal disetujui (Approved Planning aktif).' : 'Planning terkini sesuai filter aktif.' }}
                 @elseif($filterBudgetPhase === 'preparation')
                     Pencairan sesuai filter approval dan total pengajuan honor selain ditolak Finance.
                 @elseif(in_array($filterBudgetPhase, ['realisasi', 'reporting']))

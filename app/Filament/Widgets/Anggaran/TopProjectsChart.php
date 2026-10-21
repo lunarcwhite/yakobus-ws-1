@@ -62,7 +62,6 @@ class TopProjectsChart extends ApexChartWidget
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
         $query = \App\Models\AnggaranProgramKerja::query()
-            ->leftJoin('update_anggaran_program_kerja', 'anggaran_program_kerja.id', '=', 'update_anggaran_program_kerja.id_anggaran_program_kerja')
             ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
             ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
             ->whereNull('program_kerja.deleted_at')
@@ -76,10 +75,9 @@ class TopProjectsChart extends ApexChartWidget
         }
 
         if ($strictPlanning) {
-            $query->select('program_kerja.nama_program_kerja as name', DB::raw('SUM(COALESCE(update_anggaran_program_kerja.total_budget_line, anggaran_program_kerja.total_budget_line)) as total'));
-        } else {
-            $query->select('program_kerja.nama_program_kerja as name', DB::raw('SUM(anggaran_program_kerja.total_budget_line) as total'));
+            $query->whereIn('anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', BudgetPhaseCalculator::approvedPlanningEventIds());
         }
+        $query->select('program_kerja.nama_program_kerja as name', DB::raw('SUM(anggaran_program_kerja.total_budget_line) as total'));
 
         if ($onlyBos) {
             $query->whereIn('anggaran_program_kerja.id_sumber_dana', function ($sq) {

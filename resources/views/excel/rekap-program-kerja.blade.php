@@ -176,7 +176,7 @@
                 @elseif($filterBudgetPhase === 'design')
                     * Anggaran awal Design dari snapshot; event tanpa snapshot mengikuti aturan fase Design.
                 @elseif($filterBudgetPhase === 'planning')
-                    {{ ($strictPlanning ?? false) ? '* Planning sesuai filter Approved Planning aktif.' : '* Planning terkini sesuai filter aktif.' }}
+                    {{ ($strictPlanning ?? false) ? '* Planning dari proposal disetujui (Approved Planning aktif).' : '* Planning terkini sesuai filter aktif.' }}
                 @elseif($filterBudgetPhase === 'preparation')
                     * Total Pencairan &amp; Pengajuan Honor (Preparation): pencairan sesuai filter approval; honor selain ditolak Finance.
                 @elseif($filterBudgetPhase === 'execution')

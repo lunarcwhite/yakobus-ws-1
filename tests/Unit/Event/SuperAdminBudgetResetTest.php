@@ -567,7 +567,7 @@ test('SuperAdminBudgetResetHelper::convertToNewPlanningBudget clears baseline sn
     // 3. getDesignBudget harus mengembalikan 0.0 dan getPlanningBudget mengembalikan total
     $event->refresh();
     expect(\App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event))->toBe(0.0)
-        ->and(\App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, strictPlanning: true))->toBe(7730000.0);
+        ->and(\App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, strictPlanning: false))->toBe(7730000.0);
 
     // 4. EventBudgetRuleHelper harus menandainya sebagai Budget line baru (Design: Rp 0)
     $rule = \App\Utils\Event\EventBudgetRuleHelper::checkBudgetRule($event);
