@@ -64,6 +64,7 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 ## 5. Ditunda — Jangan Mulai Otomatis
 
+- **Pola 1 — JP penjadwalan: menunggu aturan baru.** Pada 21 Oktober 2026 pengguna meminta kasus ini disimpan di backlog karena ada aturan baru yang belum diterima. Cakupan keluhan awal: status “Ada Bentrok” meski supply JP sama dengan demand, serta kegiatan guru ikut dihitung dalam kebutuhan JP murid. Jangan menutup kasus, menyimpulkan aturan lama salah, atau memulai investigasi/perubahan kalkulasi sampai pengguna memberikan aturan baru. Setelah aturan tersedia, cocokkan skenario dan ekspektasi sebelum implementasi serta pengujian. Tidak ada perubahan kode atau verifikasi runtime baru pada pencatatan ini.
 - **P4-03, konteks token/cache kalender:** pengguna meminta nomor 3 di-skip/ditunda. Simpan sebagai catatan teknis, bukan pekerjaan aktif, kecuali pengguna mengangkatnya kembali.
 - **Panduan Persekolahan:** tetap menjadi pekerjaan terakhir sebagaimana dicatat pada bagian 3.
 
@@ -89,4 +90,4 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 2. P4-02 ditutup atas konfirmasi pengguna dan P4-04 sudah diperbaiki serta terverifikasi; jangan mengulang pekerjaan ini. Konfirmasikan perubahan kalender baru kepada pengguna.
 3. Jangan mengulang label/penjelasan Pola 2 serta P4-06 yang sudah ditindaklanjuti dalam laporan 21 Oktober; periksa hasil verifikasi finalnya.
 4. Rekap Honor Per Unit sudah dikonfirmasi selesai; jangan mengulang investigasi tanpa laporan baru pengguna.
-5. Pertahankan P4-03 dan Panduan Persekolahan dalam status ditunda sesuai arahan.
+5. JP penjadwalan menunggu aturan baru dari pengguna; pertahankan P4-03 dan Panduan Persekolahan dalam status ditunda sesuai arahan.
