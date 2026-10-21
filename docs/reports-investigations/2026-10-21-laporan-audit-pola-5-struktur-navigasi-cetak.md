@@ -4,7 +4,7 @@
 
 - Tanggal: 21 Oktober 2026, Asia/Jakarta.
 - Pemicu: permintaan melanjutkan pembahasan Pola 5 satu per satu sebelum perubahan kode.
-- Status: menunggu klarifikasi layar dan keputusan kebutuhan; belum ada perubahan aplikasi.
+- Status: pembahasan kolom/aksi kanan aktif; urutan tanggal di-skip pengguna; belum ada perubahan aplikasi.
 - Sumber: [tab keluhan](https://docs.google.com/document/d/1BaRnWkrlA57ri0Pbw1PbY-CrcV6mZ9y6qsFR0EfoDro/edit?tab=t.7nr8spn6ljek).
 - Kondisi awal: branch `dev`, HEAD `52b6b9e3`, working tree bersih sebelum pencatatan ini.
 
@@ -41,3 +41,23 @@ Pola 1–4 selesai tidak dibuka ulang. JP menunggu aturan baru, warna kalender m
 ## 7. Verifikasi
 
 Pemeriksaan statis repository dan pembacaan sumber melalui Google Drive. Belum menjalankan aplikasi, interaksi browser, baseline, suite atau render PDF pada sesi ini; tidak ada klaim reproduksi runtime maupun kompatibilitas database produksi. Perubahan hanya dokumentasi; tautan lokal diperiksa dan `git diff --check` dijalankan sebelum commit.
+
+## 8. Tindak lanjut — kolom kanan dan tombol aksi
+
+Pengguna membatalkan rencana penyamaan urutan tanggal sebelum perubahan kode. Baseline sempat dimulai: dua test TanggalPelaksanaanSortTest lulus, kemudian proses dihentikan atas arahan skip; bukan hasil baseline lengkap. Pembahasan kini khusus keluhan kolom kanan tertutup, berlaku untuk ED, PIC dan Head di seluruh tabel.
+
+### Bukti repository
+
+- Daftar Event secara eksplisit menaruh aksi sebelum kolom, sedangkan [RKT Project](../../app/Filament/Resources/ProgramKerjas/Tables/ProgramKerjasTable.php) dan [Monitoring Event](../../app/Filament/Pages/Event/MonitoringEvent.php) tidak menetapkan posisi aksi secara eksplisit.
+- Implementasi Filament terpasang (`vendor/filament/tables/src/Table/Concerns/HasRecordActions.php`) memakai AfterColumns untuk tabel standar ketika posisi tidak ditetapkan. Konfigurasi tabel dengan layout konten dapat berbeda.
+- CSS tabel Filament memakai `whitespace-nowrap` pada tbody; beberapa kolom aplikasi sudah memakai wrap/toggleable, tetapi belum menjadi aturan konsisten untuk semua tabel.
+- [AdminPanelProvider](../../app/Providers/Filament/AdminPanelProvider.php) belum menetapkan maxContentWidth panel; belum ditemukan aturan sticky aksi tabel global pada provider dan komponen yang diperiksa. Ini hasil pemeriksaan statis terbatas, bukan pembuktian semua CSS runtime.
+- Ada tabel Blade kustom dengan overflow horizontal, misalnya [history-table](../../resources/views/filament/components/history-table.blade.php); perbaikan Filament saja tidak otomatis mencakup tabel kustom.
+
+### Analisis dan usulan untuk dibahas
+
+Bedakan akses tombol aksi dengan keterbacaan kolom informasi. Memindahkan aksi ke kiri membantu akses awal, tetapi tidak membuat seluruh informasi muat atau menjaga aksi terlihat setelah scroll. Kandidat desain utama: kolom aksi ringkas yang tetap terlihat saat scroll, identitas record tetap mudah dikenali, teks panjang dibungkus, serta kolom sekunder tersedia melalui pilihan kolom/detail. Kolom penting harus disepakati per jenis tabel; jangan menyembunyikannya sepihak. Lebar konten yang lebih luas dapat membantu tetapi tidak menjamin semua kolom muat.
+
+Pilihan posisi yang perlu disepakati: aksi tetap di kanan dan dibuat sticky, atau aksi di kiri dengan identitas record di dekatnya. Sticky pada layar sempit dapat mengurangi ruang baca dan harus diuji pada laptop/tablet, light/dark, dropdown aksi, selection, grouping serta tabel dalam modal. Banyak aksi perlu diringkas secara selektif agar tidak memakan ruang. Scroll horizontal masih mungkin diperlukan untuk data sekunder; jangan menjanjikan seluruh kolom terlihat bersamaan pada semua ukuran layar.
+
+Belum ada perubahan aplikasi atau keputusan desain. Jika disetujui, inventarisasi seluruh tabel Filament dan Blade kustom, validasi contoh ED/PIC/Head, jalankan baseline/targeted/full suite serta pemeriksaan browser. Aturan sticky khusus browser tidak boleh masuk ke layout PDF/Excel. Urutan tanggal, seluruh penundaan dan redesain Finance tetap di luar pekerjaan ini.
