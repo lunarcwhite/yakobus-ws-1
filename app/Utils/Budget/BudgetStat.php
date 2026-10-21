@@ -400,7 +400,7 @@ class BudgetStat
 
             // Group honors by their administrative month
             $honorsByMonth = $line->honorNonEkskurs
-                ->filter(function ($h) use ($approvedReporting) {
+                ->filter(function ($h) {
                     $submission = $h->pengajuanHonor;
                     if ($submission === null) {
                         return false; // No submission exists to contribute to the submission-based total.
@@ -408,9 +408,7 @@ class BudgetStat
                     if (!is_numeric($submission->total_amount)) {
                         throw new \DomainException('Total pengajuan honor wajib numerik.');
                     }
-                    return $approvedReporting
-                        ? $submission->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE
-                        : $submission->status_approval !== \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE;
+                    return $submission->status_approval !== \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE;
                 })
                 ->groupBy(fn($h) => (int) ($h->pengajuanHonor?->bulan ?? 0));
 
@@ -418,8 +416,12 @@ class BudgetStat
 
             // 1. Base event month record
             $eventMonthApprovedHonor = 0.0;
+            $eventMonthReportingHonor = 0.0;
             if ($honorsByMonth->has($eventMonthNum)) {
                 $eventMonthApprovedHonor = (float) $honorsByMonth->get($eventMonthNum)->sum(fn ($honor) => $honor->pengajuanHonor->total_amount);
+                $eventMonthReportingHonor = (float) $honorsByMonth->get($eventMonthNum)
+                    ->filter(fn ($honor) => !$approvedReporting || $honor->pengajuanHonor->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
+                    ->sum(fn ($honor) => $honor->pengajuanHonor->total_amount);
                 $honorsByMonth->forget($eventMonthNum);
             }
 
@@ -432,7 +434,7 @@ class BudgetStat
                 'perencanaan' => $planning,
                 'persiapan' => $persiapanSql + $eventMonthApprovedHonor,
                 'pelaksanaan' => $pelaksanaanSql,
-                'pelaporan' => $eventMonthApprovedHonor + $realisasiSql,
+                'pelaporan' => $eventMonthReportingHonor + $realisasiSql,
             ];
 
             // 2. Extra records for other months that have approved honors
@@ -452,7 +454,9 @@ class BudgetStat
                     'perencanaan' => 0.0,
                     'persiapan' => $honorAmount,
                     'pelaksanaan' => 0.0,
-                    'pelaporan' => $honorAmount,
+                    'pelaporan' => (float) $honors
+                        ->filter(fn ($honor) => !$approvedReporting || $honor->pengajuanHonor->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
+                        ->sum(fn ($honor) => $honor->pengajuanHonor->total_amount),
                 ];
             }
 
@@ -564,8 +568,8 @@ class BudgetStat
                 $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
             });
         } else {
-            $query->whereDoesntHave('pengajuanHonor', function ($q) {
-                $q->where('status_approval', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
+            $query->whereHas('pengajuanHonor', function ($q) {
+                $q->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
             });
         }
 
@@ -725,7 +729,8 @@ class BudgetStat
      */
     public static function getHonorEkskurBudgetPhases(array $filters = []): Collection
     {
-        $filteredHonors = self::getResolvedHonorEkskurs($filters);
+        $reportingHonors = self::getResolvedHonorEkskurs($filters)->keyBy('id');
+        $filteredHonors = self::getResolvedHonorEkskurs(array_replace($filters, ['approved_reporting' => false]));
         if ($filteredHonors->isEmpty()) {
             return collect();
         }
@@ -745,7 +750,7 @@ class BudgetStat
                 }
             }
             return (int) $b;
-        })->map(function ($group, $monthNum) use ($categoryName) {
+        })->map(function ($group, $monthNum) use ($categoryName, $reportingHonors) {
             $monthNum = (int) $monthNum;
             $monthName = ($monthNum >= 1 && $monthNum <= 12)
                 ? Carbon::create()->month($monthNum)->translatedFormat('F')
@@ -763,7 +768,7 @@ class BudgetStat
                 'perencanaan' => 0.0,
                 'persiapan' => $totalAmount,
                 'pelaksanaan' => 0.0,
-                'pelaporan' => $totalAmount,
+                'pelaporan' => (float) $reportingHonors->only($group->pluck('id')->all())->sum('calculated_amount'),
             ];
         })->values();
     }
@@ -822,11 +827,7 @@ class BudgetStat
             ->whereIn('source', $sources)
             ->with(['organization']);
 
-        if ($approvedReporting) {
-            $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
-        } else {
-            $query->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
-        }
+        $query->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
 
         $targetOrgId = !empty($filters['organization_id']) ? (int) $filters['organization_id'] : null;
         $allowedOrgIds = QueryUtils::getAllowedOrganizationIds();
@@ -886,7 +887,7 @@ class BudgetStat
                 }
             }
             return (int) $b;
-        })->map(function ($group, $monthNum) use ($categoryName) {
+        })->map(function ($group, $monthNum) use ($categoryName, $approvedReporting) {
             $monthNum = (int) $monthNum;
             $monthName = ($monthNum >= 1 && $monthNum <= 12)
                 ? Carbon::create()->month($monthNum)->translatedFormat('F')
@@ -904,7 +905,9 @@ class BudgetStat
                 'perencanaan' => 0.0,
                 'persiapan' => $totalAmount,
                 'pelaksanaan' => 0.0,
-                'pelaporan' => $totalAmount,
+                'pelaporan' => (float) $group
+                    ->filter(fn ($honor) => !$approvedReporting || $honor->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
+                    ->sum('total_amount'),
             ];
         })->values();
     }

@@ -88,12 +88,12 @@ class ScorecardStatsWidget extends BaseWidget implements HasActions, HasForms
             Group::make($overviewStats)->columns(count($overviewStats))->columnSpanFull(),
 
             Group::make([
-                Stat::make('Serapan Budget', $stats['budget_pelaksanaan_pct'] . '%')
+                Stat::make('Serapan Pencairan', $stats['budget_pelaksanaan_pct'] . '%')
                     ->color($stats['budget_pelaksanaan_pct'] < 10 ? 'danger' : ($stats['budget_pelaksanaan_pct'] < 30 ? 'warning' : 'info'))
                     ->description('Pencairan (Persiapan) vs Perencanaan')
                     ->descriptionIcon('heroicon-m-banknotes')
                     ->extraAttributes([
-                        'x-on:click' => "\$wire.mountAction('viewScorecardDetail', { key: 'budget_pelaksanaan', heading: 'Rincian Serapan Budget' })",
+                        'x-on:click' => "\$wire.mountAction('viewScorecardDetail', { key: 'budget_pelaksanaan', heading: 'Rincian Serapan Pencairan' })",
                         'title' => 'Klik untuk melihat rincian serapan pencairan anggaran per kategori',
                     ]),
 

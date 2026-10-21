@@ -128,6 +128,10 @@ class CetakProgramKerjaController extends Controller
             'only_investasi' => $onlyInvestasi,
         ];
         $ekskurHonorsByProker = \App\Utils\Budget\BudgetStat::getHonorEkskurBudgetPerProgramKerja($ekskurHonorFilters);
+        $ekskurPreparationByProker = \App\Utils\Budget\BudgetStat::getHonorEkskurBudgetPerProgramKerja(array_replace($ekskurHonorFilters, ['approved_reporting' => false]));
+        if ($filterBudgetPhase === 'preparation') {
+            $ekskurHonorsByProker = $ekskurPreparationByProker;
+        }
 
         foreach ($programKerjas as $programKerja) {
             $totalBudget = 0;
@@ -140,9 +144,9 @@ class CetakProgramKerjaController extends Controller
                     $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, false, true);
                     $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, $excludeBos, $onlyBos);
                 } elseif ($filterBudgetPhase === 'preparation') {
-                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, true, false, $approvedPreparation, $approvedReporting);
-                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, false, true, $approvedPreparation, $approvedReporting);
-                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, $excludeBos, $onlyBos, $approvedPreparation, $approvedReporting);
+                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, true, false, $approvedPreparation, false);
+                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, false, true, $approvedPreparation, false);
+                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, $excludeBos, $onlyBos, $approvedPreparation, false);
                 } elseif (in_array($filterBudgetPhase, ['realisasi', 'reporting'])) {
                     $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, true, false, $approvedReporting);
                     $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, false, true, $approvedReporting);
@@ -219,7 +223,7 @@ class CetakProgramKerjaController extends Controller
             'approved_reporting' => $approvedReporting,
         ];
         $extraHonorPhases = \App\Utils\Budget\BudgetStat::getBinaPrestasiAndPendalamanMateriBudgetPhases($extraHonorFilters);
-        $unitHonors = (float) $extraHonorPhases->sum('persiapan');
+        $unitHonors = (float) $extraHonorPhases->sum(in_array($filterBudgetPhase, ['reporting', 'realisasi'], true) ? 'pelaporan' : 'persiapan');
 
         $subTotalSemuaProject = (float) $programKerjas->sum('custom_total_budget');
         $totalSppSemuaProject = (float) $programKerjas->sum('custom_val_spp');
@@ -243,15 +247,15 @@ class CetakProgramKerjaController extends Controller
             $totalPersiapanProker = 0.0;
             foreach ($programKerjas as $pk) {
                 foreach ($pk->tanggalPelaksanaanKegiatan as $ev) {
-                    $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $excludeBos, $onlyBos, $approvedPreparation, $approvedReporting);
+                    $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $excludeBos, $onlyBos, $approvedPreparation, false);
                 }
                 if (!$onlyBos && !$onlyInvestasi) {
-                    $totalPersiapanProker += (float) ($ekskurHonorsByProker->get($pk->id) ?? 0.0);
+                    $totalPersiapanProker += (float) ($ekskurPreparationByProker->get($pk->id) ?? 0.0);
                 }
             }
         }
 
-        $totalPersiapanGross = $totalPersiapanProker + $unitHonors;
+        $totalPersiapanGross = $totalPersiapanProker + (float) $extraHonorPhases->sum('persiapan');
         $danaKeluarBersih = max(0.0, $totalPersiapanGross - $totalCashIn + $totalDefisit);
         $sisaBudgetTersedia = max(0.0, $totalPlanningSemuaProject - $danaKeluarBersih);
 
@@ -266,6 +270,9 @@ class CetakProgramKerjaController extends Controller
             'filterBudgetPhase' => $filterBudgetPhase,
             'filterTahunAjaran' => $filterTahunAjaran,
             'filterBudgetFilter' => $filterBudgetFilter,
+            'strictPlanning' => $strictPlanning,
+            'approvedPreparation' => $approvedPreparation,
+            'approvedReporting' => $approvedReporting,
             'filterOrganization' => $filterOrganization,
             'selectedOrganizationLabel' => $filterOrganization === 'all'
                 ? 'Seluruh Unit'
@@ -314,6 +321,7 @@ class CetakProgramKerjaController extends Controller
     public function cetakRekapLatarBelakang(Request $request)
     {
         $user = Auth::user();
+        abort_unless($user, 403);
         $tahunAjarans = TahunPelajaran::all();
         if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
@@ -324,9 +332,13 @@ class CetakProgramKerjaController extends Controller
 
         // Ambil nilai filter dari request (tanpa filterInvestasi & filterBudgetPhase)
         $filterOrganization = $request->input('organization', 'all');
-        if ($filterOrganization !== 'all' && ! $organizations->contains('id', (int) $filterOrganization)) {
-            $filterOrganization = $organizations->first()?->id ? (string) $organizations->first()->id : 'all';
-        }
+        abort_unless(
+            $filterOrganization === 'all' || (is_scalar($filterOrganization)
+                && preg_match('/^[1-9][0-9]*$/D', (string) $filterOrganization)
+                && $organizations->contains('id', (int) $filterOrganization)),
+            403,
+            'Unit yang dipilih tidak tersedia atau tidak dapat diakses.'
+        );
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', StatusApproval::DIAPPROVE_PLH->value);

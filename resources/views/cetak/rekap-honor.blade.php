@@ -454,6 +454,7 @@
                         <label for="status">Status Approval</label>
                         <select name="status" id="status">
                             <option value="all_active" {{ ($filterStatus ?? 'all_active') === 'all_active' ? 'selected' : '' }}>Semua (Pending & Approved)</option>
+                            <option value="not_rejected_finance" {{ ($filterStatus ?? '') === 'not_rejected_finance' ? 'selected' : '' }}>Semua Pengajuan selain Ditolak Finance</option>
                             <option value="approved_finance" {{ ($filterStatus ?? '') === 'approved_finance' ? 'selected' : '' }}>Hanya Approved Keuangan</option>
                             <option value="pending_finance" {{ ($filterStatus ?? '') === 'pending_finance' ? 'selected' : '' }}>Menunggu Approval Keuangan (Pending)</option>
                         </select>

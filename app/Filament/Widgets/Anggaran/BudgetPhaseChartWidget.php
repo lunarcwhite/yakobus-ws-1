@@ -93,6 +93,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
                 'budget_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                 'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                'budget_honor_preparation' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, false),
                 'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
             ])
             ->get();
@@ -110,6 +111,15 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         ]);
 
         $categories = [];
+        $extraPreparationHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'organization_id' => $orgId,
+            'tahun_pelajaran' => $tahunPelajaran,
+            'approved_reporting' => false,
+            'exclude_bos' => $excludeBos,
+            'exclude_investasi' => $excludeInvestasi,
+            'only_bos' => $onlyBos,
+            'only_investasi' => $onlyInvestasi,
+        ]);
         $desainData = [];
         $perencanaanData = [];
         $persiapanData = [];
@@ -119,7 +129,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             $extraHonor = (float) ($extraHonorsByUnit[$orgName] ?? 0);
             $desainVal = (float) $orgEvents->sum('budget_desain');
             $perencanaanVal = (float) $orgEvents->sum('budget_perencanaan');
-            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor') + $extraHonor;
+            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor_preparation') + (float) ($extraPreparationHonorsByUnit[$orgName] ?? 0);
             $pelaporanVal = (float) $orgEvents->sum('budget_honor') + (float) $orgEvents->sum('budget_realisasi') + $extraHonor;
 
             // Skip organizations with no budget to keep the chart clean
@@ -147,7 +157,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         }
 
         // Include organizations that only have non-event honors but no event activities
-        foreach ($extraHonorsByUnit as $extraOrgName => $extraHonorVal) {
+        foreach ($extraPreparationHonorsByUnit as $extraOrgName => $extraHonorVal) {
             if (!isset($grouped[$extraOrgName]) && (float) $extraHonorVal > 0) {
                 $categories[] = $extraOrgName;
                 $desainData[] = [
@@ -164,7 +174,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                 ];
                 $pelaporanData[] = [
                     'x' => $extraOrgName,
-                    'y' => (float) $extraHonorVal,
+                    'y' => (float) ($extraHonorsByUnit[$extraOrgName] ?? 0),
                 ];
             }
         }

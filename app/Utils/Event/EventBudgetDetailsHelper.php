@@ -730,7 +730,7 @@ class EventBudgetDetailsHelper
         $honorQuery = HonorNonEkskur::query()
             ->where('id_tanggal_pelaksanaan_kegiatan', $event->id)
             ->whereHas('pengajuanHonor', function ($q) {
-                $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE);
+                $q->where('status_approval', '!=', StatusApprovalProposal::DIREJECT_FINANCE);
             });
 
         if ($frekuensi && $isMultiTanggal && $frekuensi->tanggal_mulai) {
@@ -897,7 +897,7 @@ class EventBudgetDetailsHelper
 
             $htmlSections .= "
                 <div style='margin-bottom: 24px;'>
-                    <h4 style='font-size: 0.875rem; font-weight: 700; color: #374151; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Rincian Honor (Disetujui Finance)</h4>
+                    <h4 style='font-size: 0.875rem; font-weight: 700; color: #374151; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;'>Pengajuan Honor (selain ditolak Finance)</h4>
                     <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
                         <table style='width: 100%; border-collapse: collapse; text-align: left;'>
                             <thead>
@@ -991,7 +991,7 @@ class EventBudgetDetailsHelper
             return [
                 \Filament\Forms\Components\Placeholder::make('no_preparation_budget')
                     ->hiddenLabel()
-                    ->content('Event ini tidak memiliki detail anggaran persiapan (pencairan / honor yang disetujui finance).'),
+                    ->content('Event ini tidak memiliki pencairan atau pengajuan honor selain ditolak Finance.'),
             ];
         }
 

@@ -1197,8 +1197,8 @@ test('honor uses the full submission amount consistently with independent approv
     ]);
     PengajuanHonor::create(['honorable_type' => \App\Models\HonorNonEkskur::class, 'honorable_id' => $honorId, 'id_organization' => $f['org']->id, 'bulan' => '9', 'tahun' => 2026, 'total_amount' => 135, 'status_approval' => StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value]);
     $filters = ['tahun_pelajaran' => $f['tp']->id, 'approved_preparation' => $approvedPreparation, 'approved_reporting' => $approvedReporting];
-    $expected = $approvedReporting ? 0.0 : 135.0;
     foreach (['preparation', 'reporting'] as $phase) {
+        $expected = $phase === 'preparation' || !$approvedReporting ? 135.0 : 0.0;
         $detail = BudgetScorecardDetailHelper::getDetailData($phase, $filters);
         expect($detail['sources_total'])->toEqual($expected)
             ->and($detail['summary'][2]['value'])->toBe(FormatAngkaJadiMataUang::rupiah($expected));
@@ -1209,9 +1209,103 @@ test('honor uses the full submission amount consistently with independent approv
     $chart->pageFilters = $filters;
     $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
     foreach ([2, 3] as $seriesIndex) {
-        expect(collect($options['series'][$seriesIndex]['data'])->sum('y'))->toEqual($expected);
+        expect(collect($options['series'][$seriesIndex]['data'])->sum('y'))->toEqual($seriesIndex === 2 || !$approvedReporting ? 135.0 : 0.0);
     }
 })->with([[true, true], [true, false], [false, true], [false, false]]);
+
+test('pattern two labels follow approval filters without claiming honor is receipt realization', function (bool $approved) {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $filters = ['tahun_pelajaran' => $f['tp']->id, 'strict_planning' => $approved, 'approved_reporting' => $approved];
+    $widget = new BudgetStatsOverview;
+    $widget->pageFilters = $filters;
+    $stats = (new \ReflectionMethod($widget, 'getStats'))->invoke($widget);
+    expect($stats[2]->getLabel())->toBe('Total Pencairan & Pengajuan Honor (Preparation)')
+        ->and($stats[1]->getDescription())->toContain($approved ? 'Approved Planning aktif' : 'terkini sesuai filter aktif');
+    foreach (['planning', 'preparation', 'reporting', 'sisa'] as $phase) {
+        $detail = BudgetScorecardDetailHelper::getDetailData($phase, $filters);
+        $html = html_entity_decode(view('filament.widgets.anggaran.budget-scorecard-detail-modal', ['data' => $detail, 'key' => $phase])->render());
+        expect($html)->not->toContain('Kepatuhan LPJ')->not->toContain('Realisasi Honorarium')->not->toContain('Planning Terkunci');
+        if ($phase === 'reporting') {
+            expect($html)->toContain($approved ? 'Pengajuan Honor (Approved Finance)' : 'Pengajuan Honor (selain ditolak Finance)')
+                ->toContain('bukan realisasi nota')->toContain('Rasio Reporting / Preparation');
+        }
+        if ($phase === 'preparation') {
+            expect($html)->toContain('selain ditolak Finance')->toContain('Preparation / Planning')
+                ->and($detail['secondary_cta_url'])->toContain('status=not_rejected_finance');
+        }
+    }
+})->with([true, false]);
+
+test('preparation includes pending event and central honors but excludes rejected submissions across every budget channel', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    foreach ([StatusApprovalProposal::DIAJUKAN_KE_FINANCE, StatusApprovalProposal::DIAPPROVE_FINANCE, StatusApprovalProposal::DIREJECT_FINANCE] as $status) {
+        $honorId = \Illuminate\Support\Facades\DB::table('rincian_honor')->insertGetId([
+            'id_tanggal_pelaksanaan_kegiatan' => $f['event']->id,
+            'id_anggaran_program_kerja' => $f['lines']['spp']->id,
+            'jumlah_honor' => 100, 'bulan' => '10',
+        ]);
+        PengajuanHonor::create(['honorable_type' => \App\Models\HonorNonEkskur::class, 'honorable_id' => $honorId, 'id_organization' => $f['org']->id, 'bulan' => '10', 'tahun' => 2026, 'total_amount' => 135, 'status_approval' => $status->value]);
+        PengajuanHonor::create(['source' => 'Bina Prestasi Akademik', 'id_organization' => $f['org']->id, 'bulan' => '10', 'tahun' => 2026, 'fee' => 200, 'total_amount' => 200, 'status_approval' => $status->value]);
+    }
+    $filters = ['tahun_pelajaran' => $f['tp']->id];
+    foreach (['preparation' => 670.0, 'reporting' => 335.0] as $phase => $expected) {
+        $detail = BudgetScorecardDetailHelper::getDetailData($phase, $filters);
+        expect($detail['sources_total'])->toBe($expected)
+            ->and(array_sum(array_column($detail['units'], $phase === 'preparation' ? 'persiapan_val' : 'pelaporan_val')))->toBe($expected);
+        $data = app(CetakProgramKerjaController::class)->cetakRekap(Request::create($detail['cta_url']))->getData();
+        expect((float) $data['subTotalSemuaProject'] + (float) $data['unitHonors'])->toBe($expected)
+            ->and((float) $data['totalPersiapanGross'])->toBe(670.0);
+        $sheetBytes = \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX);
+        $directory = storage_path('framework/testing/pola2-labels');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+        $path = $directory . '/' . $phase . '.xlsx';
+        file_put_contents($path, $sheetBytes);
+        $rows = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet()->toArray();
+        expect(implode(' ', array_map(fn ($row) => implode(' ', $row), $rows)))->toContain('Sumber Bukan BOS');
+        $request = Request::create($detail['cta_url'], 'GET', ['cetak' => 'pdf']);
+        $bytes = app(CetakProgramKerjaController::class)->cetakRekap($request)->getContent();
+        expect($bytes)->toStartWith('%PDF-');
+        file_put_contents($directory . '/' . $phase . '.pdf', $bytes);
+    }
+    $chart = new BudgetPhaseChartWidget;
+    $chart->pageFilters = $filters;
+    $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+    expect(collect($options['series'][2]['data'])->sum('y'))->toBe(670.0)
+        ->and(collect($options['series'][3]['data'])->sum('y'))->toBe(335.0);
+    $widget = new \App\Filament\Widgets\Anggaran\MonitoringBudget;
+    $widget->pageFilters = $filters;
+    $event = $widget->getTable()->getQuery()->setEagerLoads([])->where('tanggal_pelaksanaan_kegiatan.id', $f['event']->id)->firstOrFail();
+    expect($widget->getTable()->getColumn('budget_persiapan')->record($event)->getState())->toBe(270.0)
+        ->and($widget->getTable()->getColumn('budget_pelaporan')->record($event)->getState())->toBe(135.0);
+});
+
+test('pending ekskur submissions contribute only to preparation while rejected and unsubmitted honors do not', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    foreach ([StatusApprovalProposal::DIAJUKAN_KE_FINANCE, StatusApprovalProposal::DIAPPROVE_FINANCE, StatusApprovalProposal::DIREJECT_FINANCE, null] as $status) {
+        $honor = \Illuminate\Database\Eloquent\Model::unguarded(fn () => \App\Models\HonorEkskur::withoutEvents(fn () => \App\Models\HonorEkskur::create([
+            'id_program_kerja' => $f['pk']->id, 'id_organization' => $f['org']->id, 'bulan' => 9, 'fee' => 100,
+        ])));
+        if ($status !== null) {
+            PengajuanHonor::create(['honorable_type' => \App\Models\HonorEkskur::class, 'honorable_id' => $honor->id, 'source' => 'Ekskur', 'id_organization' => $f['org']->id, 'bulan' => '9', 'tahun' => 2026, 'fee' => 100, 'total_amount' => 100, 'status_approval' => $status->value]);
+        }
+    }
+    $filters = ['tahun_pelajaran' => $f['tp']->id];
+    foreach (['preparation' => 200.0, 'reporting' => 100.0] as $phase => $expected) {
+        $detail = BudgetScorecardDetailHelper::getDetailData($phase, $filters);
+        expect($detail['sources_total'])->toBe($expected);
+        $data = app(CetakProgramKerjaController::class)->cetakRekap(Request::create($detail['cta_url']))->getData();
+        expect((float) $data['subTotalSemuaProject'])->toBe($expected)
+            ->and((float) $data['totalPersiapanGross'])->toBe(200.0);
+    }
+    $chart = new BudgetPhaseChartWidget;
+    $chart->pageFilters = $filters;
+    $options = (new \ReflectionMethod($chart, 'getOptions'))->invoke($chart);
+    expect(collect($options['series'][2]['data'])->sum('y'))->toBe(200.0)
+        ->and(collect($options['series'][3]['data'])->sum('y'))->toBe(100.0);
+});
 
 test('RKT table description executes its closure using Design and the filtered project scope', function () {
     $f = budgetSyncFixture();

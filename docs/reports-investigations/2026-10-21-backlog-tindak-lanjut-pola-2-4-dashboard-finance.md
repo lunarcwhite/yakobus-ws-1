@@ -2,7 +2,7 @@
 
 - **Diperbarui:** 21 Oktober 2026
 - **Tujuan:** Menjaga konteks pekerjaan tertunda untuk sesi berikutnya.
-- **Status:** Backlog; tidak ada perubahan aplikasi yang dilakukan saat pencatatan ini.
+- **Status:** Backlog diperbarui selama tindak lanjut label Pola 2 dan validasi unit rekap; lihat [laporan perbaikan](2026-10-21-perbaikan-label-pola-2-dan-validasi-unit-rekap.md) untuk hasil verifikasi final.
 - **Acuan:** [audit Pola 2](2026-10-20-laporan-audit-pola-2-label-definisi-angka.md), [audit Pola 3](2026-10-20-laporan-audit-pola-3-istilah-visual.md), [audit Pola 4](2026-10-21-laporan-audit-pola-4-filter-cakupan-data.md), dan [laporan Dashboard Finance](2026-10-21-laporan-implementasi-dashboard-finance.md).
 
 ## 1. Prinsip Melanjutkan
@@ -25,13 +25,11 @@
 
 ## 3. Sisa Pola 2 — Label dan Penjelasan Angka
 
-**Status:** Keputusan istilah/definisi telah dibuat, tetapi tindak lanjut belum seluruhnya diterapkan menurut audit. Periksa kode terbaru sebelum mengubahnya.
+**Status:** Label, penjelasan angka, dan pemisahan cakupan honor telah diterapkan dalam [tindak lanjut 21 Oktober](2026-10-21-perbaikan-label-pola-2-dan-validasi-unit-rekap.md); hasil pengujian final dicatat di laporan tersebut. Panduan Persekolahan tetap ditunda.
 
-- Terapkan label **Serapan Pencairan** dan **Serapan LPJ** tanpa mengubah rumus yang sudah disepakati.
-- Terapkan judul **Total Pencairan & Pengajuan Honor (Preparation)** dan keyword sumber **Bukan Dana BOS, Bukan Project Investasi** pada tempat yang belum konsisten.
-- Pastikan keterangan Planning menjelaskan apakah data mengikuti filter aktif.
-- Bedakan pada Reporting total pengajuan honor berstatus **Approved Finance** dari realisasi berdasarkan nota.
-- Jelaskan numerator/denominator rasio, arti hasil di atas 100%, serta definisi sisa; jangan membuka ulang perbaikan rumus Pola 1 yang telah selesai.
+- Label **Serapan Pencairan**, **Serapan LPJ**, **Total Pencairan & Pengajuan Honor (Preparation)** dan keyword **Bukan Dana BOS, Bukan Project Investasi** telah diterapkan pada jalur terkait.
+- Planning menjelaskan filter aktif; rasio menjelaskan pembilang/penyebut dan arti di atas 100%; sisa dijelaskan sebagai sisa alokasi dengan batas nol, bukan saldo kas.
+- Pengguna mengonfirmasi Preparation mencakup seluruh pengajuan honor **selain ditolak Finance**, termasuk yang belum disetujui. Reporting tetap mengikuti Approved Reporting (default hanya Approved Finance); honor adalah total pengajuan, bukan nota. Ini menggantikan kesamaan cakupan honor kedua fase pada implementasi lama.
 - **Panduan Persekolahan** ditunda pengguna untuk dikerjakan terakhir; jangan mulai sebelum item lain selesai atau pengguna mengubah prioritas.
 
 Rujukan rinci: [audit Pola 2](2026-10-20-laporan-audit-pola-2-label-definisi-angka.md) dan bagian pemisahan Pola 2 pada [audit Pola 3](2026-10-20-laporan-audit-pola-3-istilah-visual.md).
@@ -52,9 +50,9 @@ Audit menemukan filter tanggal mulai saja. Belum ditetapkan apakah rentang kalen
 
 ### P4-06 — Filter unit tidak valid pada Rekap Latar Belakang
 
-**Status:** Belum diterapkan.
+**Status:** Penolakan eksplisit HTTP 403 telah diterapkan atas persetujuan pengguna; hasil pengujian final dicatat dalam [laporan perbaikan](2026-10-21-perbaikan-label-pola-2-dan-validasi-unit-rekap.md).
 
-Audit menemukan pilihan organisasi yang tidak valid dapat diam-diam diganti ke organisasi pertama atau `all`. Tindak lanjut yang diusulkan adalah menolak parameter tidak valid secara eksplisit, tetapi kontrak respons/error perlu diperiksa sebelum implementasi. Percobaan perubahan sebelumnya sudah dibatalkan; jangan menganggapnya telah masuk kode atau test.
+Pilihan organisasi tidak tersedia/tidak berhak serta parameter berformat salah ditolak dengan pesan “Unit yang dipilih tidak tersedia atau tidak dapat diakses.” pada web, PDF dan Excel. Parameter tidak dikirim tetap menggunakan pilihan awal `all` dengan ACL yang berlaku. Percobaan lama yang dibatalkan bukan bukti implementasi; acuan kini adalah laporan tindak lanjut di atas.
 
 ### Rekap Honor Per Unit hanya menampilkan SMA
 
@@ -81,6 +79,6 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 1. Tinjau dashboard Finance versi sekarang dan permintaan sumber; minta umpan balik terarah sebelum redesain.
 2. Konfirmasi apakah P4-02 masih terbuka; bahas P4-04 sebelum perubahan kalender apa pun.
-3. Kerjakan label/penjelasan Pola 2 yang sudah disetujui setelah memeriksa implementasi terbaru.
-4. Tangani P4-06 dan investigasi Rekap Honor Per Unit setelah kontrak error serta contoh reproduksi tersedia.
+3. Jangan mengulang label/penjelasan Pola 2 serta P4-06 yang sudah ditindaklanjuti dalam laporan 21 Oktober; periksa hasil verifikasi finalnya.
+4. Investigasi Rekap Honor Per Unit setelah contoh reproduksi tersedia.
 5. Pertahankan P4-03 dan Panduan Persekolahan dalam status ditunda sesuai arahan.

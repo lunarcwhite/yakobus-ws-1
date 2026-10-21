@@ -482,7 +482,7 @@ it('returns correct structure for budget_pelaksanaan key', function () {
     $data = ScorecardDetailHelper::getDetailData('budget_pelaksanaan');
 
     expect($data['key'])->toBe('budget_pelaksanaan');
-    expect($data['title'])->toContain('Rincian Serapan Budget');
+    expect($data['title'])->toContain('Rincian Serapan Pencairan');
     expect($data['summary'])->toBeArray();
     expect($data['categories'])->toBeArray();
     expect($data['cta_url'])->not->toBeNull();

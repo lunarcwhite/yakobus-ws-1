@@ -1,5 +1,7 @@
 # Perbaikan Pola 4: navigasi PIC dan Finance
 
+> Status lanjutan 21 Oktober 2026: API kalender telah diperbaiki pada [laporan API kalender PIC](2026-10-21-perbaikan-pola-4-api-kalender-pic.md). Dashboard Finance versi pertama juga telah [diimplementasikan](2026-10-21-laporan-implementasi-dashboard-finance.md), dengan kebutuhan redesain masih terbuka pada [backlog](2026-10-21-backlog-tindak-lanjut-pola-2-4-dashboard-finance.md). Pernyataan belum diimplementasikan di bawah menggambarkan kondisi saat pekerjaan navigasi dilakukan.
+
 ## 1. Metadata
 
 - Tanggal: 21 Oktober 2026, Asia/Jakarta.

@@ -142,6 +142,7 @@ class MonitoringBudget extends TableWidget
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
                         'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                        'budget_honor_preparation' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, false),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
                         'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                         'budget_cash_in' => BudgetPhaseCalculator::getCashInBudgetSubquery(),
@@ -245,7 +246,7 @@ class MonitoringBudget extends TableWidget
                     ->action(EventBudgetDetailsHelper::getBudgetDetailsAction()),
                 TextColumn::make('budget_persiapan')
                     ->label('Preparation Budget')
-                    ->state(fn($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
+                    ->state(fn($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor_preparation ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(false)
@@ -261,7 +262,8 @@ class MonitoringBudget extends TableWidget
                         ->tooltip('Klik untuk melihat rincian budget pelaporan')
                         ->action(EventBudgetDetailsHelper::getReportingBudgetDetailsAction()),
                     TextColumn::make('penyerapan')
-                        ->label('Penyerapan')
+                        ->label('Serapan LPJ')
+                        ->tooltip('Reporting (realisasi LPJ + pengajuan honor sesuai filter) / Planning × 100%. Di atas 100% berarti nominal Reporting melebihi Planning, bukan persentase jumlah LPJ selesai.')
                         ->state(function ($record) {
                             $planning = (float) ($record->budget_perencanaan ?? 0);
                             $lpj = (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0);
@@ -316,6 +318,7 @@ class MonitoringBudget extends TableWidget
                 'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
                 'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                'budget_honor_preparation' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, false),
                 'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
                 'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
             ])
@@ -323,7 +326,7 @@ class MonitoringBudget extends TableWidget
 
         $desain = (float) $events->sum('budget_desain');
         $planning = (float) $events->sum('budget_perencanaan');
-        $persiapan = (float) $events->sum(fn ($e) => (float) ($e->budget_pencairan_persiapan ?? 0) + (float) ($e->budget_honor ?? 0));
+        $persiapan = (float) $events->sum(fn ($e) => (float) ($e->budget_pencairan_persiapan ?? 0) + (float) ($e->budget_honor_preparation ?? 0));
         $lpj = (float) $events->sum(fn ($e) => (float) ($e->budget_honor ?? 0) + (float) ($e->budget_realisasi ?? 0));
         $penyerapan = $planning > 0 ? round(($lpj / $planning) * 100, 1) : 0.0;
 

@@ -22,7 +22,7 @@
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Unit / Divisi</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Project</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Budget Project (sesuai filter)</th>
-            <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">SPP / Uang Kegiatan</th>
+            <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Sumber Bukan BOS</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Dana BOS</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Mulai</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Selesai</th>
@@ -86,14 +86,14 @@
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $unitHonors }}</td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $unitHonors }}</td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">0</td>
-            <td colspan="3" style="border: 1px solid #000000; font-style: italic; font-size: 8pt; color: #64748b;">Honor rutin bulanan non-event (SMP &amp; SMA) disetujui Keuangan &mdash; di luar RAB project</td>
+            <td colspan="3" style="border: 1px solid #000000; font-style: italic; font-size: 8pt; color: #64748b;">Honor rutin bulanan non-event (SMP &amp; SMA) sesuai cakupan fase dan filter approval &mdash; di luar RAB project</td>
         </tr>
         <tr>
             <td colspan="3" style="border: 1px solid #000000; text-align: right; font-weight: bold;">
                 @if($isPreparation)
-                    TOTAL DANA DICAIRKAN (PREPARATION)
+                    TOTAL PENCAIRAN &amp; PENGAJUAN HONOR (PREPARATION)
                 @else
-                    TOTAL REALISASI (REPORTING)
+                    TOTAL HONOR &amp; REALISASI LPJ (REPORTING)
                 @endif
             </td>
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">{{ $displayTotalBudget }}</td>
@@ -138,7 +138,7 @@
         <tr>
             <td colspan="3" style="font-size: 9pt; font-weight: bold;">
                 @if(($filterBudgetPhase ?? 'all') === 'preparation')
-                    Total Dana Dicairkan Bersih (Disbursed Net):
+                    Preparation Bersih (Disbursed Net):
                 @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
                     Total Realisasi Bersih (Reporting Net):
                 @else
@@ -157,7 +157,7 @@
             <td colspan="5"></td>
         </tr>
         <tr>
-            <td colspan="9" style="font-size: 8pt; font-style: italic; color: #64748b;">*Catatan: Honor narasumber, juri, dan pelatih kegiatan sudah melekat di dalam Subtotal Anggaran Project. Baris Honor Terpusat hanya mencatat pengajuan honor rutin non-event bulanan (SMP &amp; SMA) yang disetujui Keuangan.</td>
+            <td colspan="9" style="font-size: 8pt; font-style: italic; color: #64748b;">*Catatan: Honor narasumber, juri, dan pelatih kegiatan sudah melekat di dalam Subtotal Anggaran Project. Baris Honor Terpusat hanya mencatat pengajuan honor rutin non-event bulanan (SMP &amp; SMA) sesuai cakupan fase dan filter approval.</td>
         </tr>
         @endif
         <tr>
@@ -174,21 +174,26 @@
                 @if(($filterBudgetPhase ?? 'all') === 'all')
                     * Anggaran diambil dari data aktif saat ini (tabel anggaran_program_kerja)
                 @elseif($filterBudgetPhase === 'design')
-                    * Anggaran diambil dari data backup awal fase Design (tabel update_anggaran_program_kerja) atau otomatis menggunakan data aktif jika backup kosong.
+                    * Anggaran awal Design dari snapshot; event tanpa snapshot mengikuti aturan fase Design.
                 @elseif($filterBudgetPhase === 'planning')
-                    * Anggaran diambil dari Planning aktif (tabel anggaran_program_kerja).
+                    {{ ($strictPlanning ?? false) ? '* Planning sesuai filter Approved Planning aktif.' : '* Planning terkini sesuai filter aktif.' }}
+                @elseif($filterBudgetPhase === 'preparation')
+                    * Total Pencairan &amp; Pengajuan Honor (Preparation): pencairan sesuai filter approval; honor selain ditolak Finance.
                 @elseif($filterBudgetPhase === 'execution')
                     * Anggaran dihitung berdasarkan pengeluaran/penggunaan dana (tabel penggunaan_anggaran).
-                @elseif($filterBudgetPhase === 'realisasi')
-                    * Anggaran dihitung berdasarkan laporan realisasi akhir (tabel realisasi_anggaran).
+                @elseif(in_array($filterBudgetPhase, ['realisasi', 'reporting'], true))
+                    * Reporting: realisasi LPJ dan total pengajuan honor sesuai filter Approved Reporting; honor bukan realisasi nota.
                 @endif
             </td>
         </tr>
         <tr>
-            <td colspan="9" style="font-size: 9pt;">- SPP / Uang Kegiatan: Menghitung sumber non-BOS, termasuk baris tanpa sumber dana, sesuai filter yang dipilih. Sumber di luar filter bernilai nol.</td>
+            <td colspan="9" style="font-size: 9pt;">- Sumber Bukan BOS: Menghitung sumber non-BOS, termasuk baris tanpa sumber dana, sesuai filter yang dipilih. Sumber di luar filter bernilai nol.</td>
         </tr>
         <tr>
             <td colspan="9" style="font-size: 9pt;">- Dana BOS: Menghitung baris anggaran bersumber dana dengan slug 'bos'.</td>
+        </tr>
+        <tr>
+            <td colspan="9" style="font-size: 9pt;">- Filter sumber aktif: {{ $filterBudgetFilter === 'exclude_all' ? 'Bukan Dana BOS, Bukan Project Investasi' : $filterBudgetFilter }}. Sisa = maksimum nol dari Planning dikurangi Preparation bersih (Preparation - Cash In + Defisit, minimum nol); bukan saldo kas.</td>
         </tr>
         <tr>
             <td colspan="9" style="font-size: 9pt;">- Pengecualian: Project yang telah dihapus (deleted) tidak dihitung. @if(($filterInvestasi ?? 'all') === 'non-investasi') Project kategori investasi dikecualikan dari rekap ini. @endif</td>

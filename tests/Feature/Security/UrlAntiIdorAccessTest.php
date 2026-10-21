@@ -1075,10 +1075,48 @@ it('confines organization filter injection to users assigned organizations on re
 
     // User A tries to inject ?organization=SMP_ID into cetak-rekap-latar-belakang
     $response = $this->actingAs($userA)->get("/program-kerja/cetak-rekap-latar-belakang?organization={$orgB->id}");
+    $response->assertForbidden();
+    $response->assertDontSee('Proker SMP Tersembunyi');
+
+    $response = $this->actingAs($userA)->get("/program-kerja/cetak-rekap-latar-belakang?organization={$orgA->id}");
     $response->assertOk();
     $response->assertSee('Proker SD Terlihat');
     $response->assertDontSee('Proker SMP Tersembunyi');
 });
+
+it('rejects unavailable background rekap units consistently for preview pdf and excel', function (string $format) {
+    $own = Organization::create(['nama_organization' => 'Unit Sah']);
+    $other = Organization::create(['nama_organization' => 'Unit Lain']);
+    $year = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027']);
+    $user = User::create(['name' => 'Kepala Unit Rekap', 'email' => 'unit_rekap@test.com', 'password' => bcrypt('secret')]);
+    $user->assignRole('KEPALA_UNIT');
+    $user->organizations()->attach($own->id);
+    ProgramKerja::create(['id_organization' => $own->id, 'id_tahun_pelajaran' => $year->id, 'nama_program_kerja' => 'Project Sah']);
+    $params = ['cetak' => $format, 'tahun_ajaran' => $year->id, 'status_approval' => 'all'];
+    foreach ([$other->id, 999999, '', 'abc', $own->id . 'abc', 0, -1, [$own->id]] as $invalid) {
+        $this->actingAs($user)->get(route('program-kerja.cetak-rekap-latar-belakang', array_merge($params, ['organization' => $invalid])))
+            ->assertForbidden()->assertDontSee('Project Sah');
+    }
+    $response = $this->actingAs($user)->get(route('program-kerja.cetak-rekap-latar-belakang', array_merge($params, ['organization' => $own->id])));
+    $response->assertOk();
+    if ($format === 'pdf') {
+        expect($response->getContent())->toStartWith('%PDF-');
+    } elseif ($format === 'excel') {
+        $response->assertDownload();
+    } else {
+        $response->assertSee('Project Sah');
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $options = (new \DOMXPath($document))->query('//select[@id="organization"]/option');
+        $values = [];
+        foreach ($options as $option) {
+            $values[] = $option->getAttribute('value');
+        }
+        expect($values)->toBe(['all', (string) $own->id]);
+    }
+    $this->actingAs($user)->get(route('program-kerja.cetak-rekap-latar-belakang', $params))->assertOk();
+    $this->actingAs($user)->get(route('program-kerja.cetak-rekap-latar-belakang', array_merge($params, ['organization' => 'all'])))->assertOk();
+})->with(['', 'pdf', 'excel']);
 
 it('super-admin can access records and previews across all organizations', function () {
     $orgA = Organization::create(['nama_organization' => 'SD', 'nama_organization_full' => 'SD Santo Yakobus']);
@@ -1122,7 +1160,7 @@ it('super-admin can access records and previews across all organizations', funct
     $response->assertOk();
     $response->assertSee('Preview Data');
     $response->assertSee('Total Budget Project');
-    $response->assertSee('SPP / Uang Kegiatan');
+    $response->assertSee('Sumber Bukan BOS');
     $response->assertSee('Dana BOS');
 });
 
@@ -1139,7 +1177,7 @@ it('displays total budget information below preview data heading on cetak rekap'
     $response->assertOk();
     $response->assertSee('Preview Data');
     $response->assertSee('Total Budget Project');
-    $response->assertSee('SPP / Uang Kegiatan');
+    $response->assertSee('Sumber Bukan BOS');
     $response->assertSee('Dana BOS');
     $response->assertSee('budget-summary-container');
     $response->assertSee('card-total');

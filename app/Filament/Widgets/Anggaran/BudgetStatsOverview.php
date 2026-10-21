@@ -133,27 +133,27 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                 ]),
 
             Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))
-                ->description('Total alokasi budget dikunci')
+                ->description($strictPlanning ? 'Planning sesuai filter Approved Planning aktif' : 'Planning terkini sesuai filter aktif')
                 ->color('primary')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'planning', heading: 'Rincian Total Rencana Budget (Planning)' })",
                     'title' => 'Klik untuk melihat rincian alokasi budget planning dan sisa plafon',
                 ]),
 
-            Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
-                ->description('Total pencairan dana disetujui')
+            Stat::make('Total Pencairan & Pengajuan Honor (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
+                ->description('Pencairan dan pengajuan honor sesuai filter aktif')
                 ->color('warning')
                 ->extraAttributes([
-                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'preparation', heading: 'Rincian Total Dana Dicairkan (Preparation)' })",
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'preparation', heading: 'Rincian Total Pencairan & Pengajuan Honor (Preparation)' })",
                     'title' => 'Klik untuk melihat rincian pencairan operasional & honorarium',
                 ]),
 
             Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
-                ->description('Total honor dan realisasi budget')
+                ->description('Pengajuan honor dan realisasi LPJ sesuai filter aktif')
                 ->color('success')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'reporting', heading: 'Rincian Total Honor & Realisasi Budget (Reporting)' })",
-                    'title' => 'Klik untuk melihat rincian realisasi LPJ disetujui dan kepatuhan pencairan',
+                    'title' => 'Klik untuk melihat sumber Reporting dan rasio nominal Reporting terhadap Preparation',
                 ]),
 
             Stat::make('Total Cash In', FormatAngkaJadiMataUang::rupiah($totalCashIn))
@@ -173,7 +173,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                 ]),
 
             Stat::make('Sisa Budget Tersedia', FormatAngkaJadiMataUang::rupiah($sisa))
-                ->description('Sisa alokasi planning setelah Cash In & Defisit')
+                ->description('Planning dikurangi Preparation bersih; minimum nol, bukan saldo kas')
                 ->color($sisa > 0 ? 'warning' : 'danger')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'sisa', heading: 'Rincian Rekonsiliasi & Sisa Budget Tersedia' })",

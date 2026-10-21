@@ -1,7 +1,7 @@
 # Laporan Implementasi Dashboard Finance
 
 - **Tanggal:** 21 Oktober 2026
-- **Status:** Selesai / test targeted dan full suite lulus
+- **Status:** Implementasi versi pertama selesai dan teruji; kebutuhan redesain masih terbuka karena hasil dinilai belum memuaskan oleh pengguna. Lihat [backlog tindak lanjut](2026-10-21-backlog-tindak-lanjut-pola-2-4-dashboard-finance.md).
 - **Referensi:** `Catatan Target Sistem WS1`, konfirmasi bisnis di task dashboard Finance
 
 ## Ringkasan

@@ -1,10 +1,12 @@
 # Audit Pola 2: label, definisi angka, dan sumber data
 
+> Tindak lanjut 21 Oktober 2026: label/penjelasan dan pemisahan cakupan honor telah diterapkan; lihat [laporan perbaikan](2026-10-21-perbaikan-label-pola-2-dan-validasi-unit-rekap.md) untuk hasil verifikasi. Temuan dan rencana di bawah merekam kondisi audit awal. Panduan Persekolahan tetap ditunda.
+
 ## 1. Metadata
 
 - Tanggal: 20 Oktober 2026 (Asia/Jakarta).
 - Pemicu: permintaan melanjutkan Pola 2 dalam [Catatan Target Sistem WS1](https://docs.google.com/document/d/1BaRnWkrlA57ri0Pbw1PbY-CrcV6mZ9y6qsFR0EfoDro/edit?tab=t.7nr8spn6ljek).
-- Status: audit statis; keputusan lanjutan pengguna dicatat pada bagian 6. Filter tab Planning telah ditindaklanjuti dalam laporan terpisah.
+- Status: sebagian diterapkan; filter/keterangan tab Planning serta label/definisi dan cakupan honor telah ditindaklanjuti dalam laporan terpisah. Panduan Persekolahan tetap ditunda. Temuan di bawah merekam kondisi audit awal.
 - Lingkup: scorecard, modal, monitoring anggaran, rekap web/PDF/Excel; inventaris awal jadwal Design/Planning dan Panduan Persekolahan.
 - Acuan: commit `cdda8003` dan [laporan perbaikan Pola 1](2026-10-20-perbaikan-sinkronisasi-angka-anggaran.md).
 

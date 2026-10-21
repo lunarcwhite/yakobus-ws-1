@@ -89,7 +89,7 @@ class DashboardAnggaran extends Page
                             Select::make('budget_filter')
                                 ->label('Filter Kategori/Tipe Budget')
                                 ->options([
-                                    'exclude_all' => 'Hanya SPP',
+                                    'exclude_all' => 'Bukan Dana BOS, Bukan Project Investasi',
                                     'exclude_bos' => 'Kecualikan dana BOS',
                                     'exclude_investasi' => 'Kecualikan Project Investasi',
                                     'show_all' => 'Tampilkan Semua',

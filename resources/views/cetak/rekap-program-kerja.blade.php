@@ -451,7 +451,7 @@
                 <div class="form-group">
                     <label for="budget_filter">Filter Sumber / Tipe Budget</label>
                     <select name="budget_filter" id="budget_filter">
-                        <option value="exclude_all" {{ ($filterBudgetFilter ?? 'exclude_all') == 'exclude_all' ? 'selected' : '' }}>Hanya SPP (Default Scorecard)</option>
+                        <option value="exclude_all" {{ ($filterBudgetFilter ?? 'exclude_all') == 'exclude_all' ? 'selected' : '' }}>Bukan Dana BOS, Bukan Project Investasi</option>
                         <option value="exclude_bos" {{ ($filterBudgetFilter ?? '') == 'exclude_bos' ? 'selected' : '' }}>Kecualikan Dana BOS</option>
                         <option value="exclude_investasi" {{ ($filterBudgetFilter ?? '') == 'exclude_investasi' ? 'selected' : '' }}>Kecualikan Project Investasi</option>
                         <option value="show_all" {{ ($filterBudgetFilter ?? '') == 'show_all' ? 'selected' : '' }}>Tampilkan Semua (SPP, BOS & Investasi)</option>
@@ -585,7 +585,7 @@
                 <div class="budget-card-header">
                     <span class="budget-card-title">
                         @if($isPreparation)
-                            Total Dana Dicairkan (Preparation)
+                            Total Pencairan &amp; Pengajuan Honor (Preparation)
                         @elseif($isReporting)
                             Total Realisasi Budget (Reporting)
                         @else
@@ -606,11 +606,11 @@
 
             <div class="budget-summary-card card-spp">
                 <div class="budget-card-header">
-                    <span class="budget-card-title">SPP / Uang Kegiatan</span>
+                    <span class="budget-card-title">Sumber Bukan BOS</span>
                     <span class="budget-card-icon-pill">SPP</span>
                 </div>
                 <div class="budget-card-value">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalSpp, false) }}</div>
-                <div class="budget-card-subtext">Alokasi SPP &amp; Yayasan</div>
+                <div class="budget-card-subtext">Sumber bukan BOS sesuai filter aktif</div>
             </div>
 
             <div class="budget-summary-card card-bos">
@@ -623,6 +623,12 @@
             </div>
         </div>
 
+        <p style="font-size: 12px; line-height: 1.6; margin-bottom: 16px;">
+            Planning: {{ ($strictPlanning ?? false) ? 'sesuai filter Approved Planning aktif' : 'data terkini sesuai filter aktif' }}.
+            Preparation: Cash mengikuti pengambilan; non-Cash mengikuti rincian pengajuan sesuai filter; pengajuan honor selain ditolak Finance.
+            Reporting: realisasi LPJ dan pengajuan honor {{ ($approvedReporting ?? true) ? 'Approved Finance' : 'selain ditolak Finance sesuai filter aktif' }}; honor bukan realisasi nota.
+            Sisa dihitung minimum nol dari Planning dikurangi Preparation bersih setelah Cash In dan Defisit; bukan saldo kas.
+        </p>
         @if(isset($totalCashIn) || isset($totalDefisit) || isset($unitHonors))
         <div class="reconciliation-box" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 24px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
@@ -641,10 +647,10 @@
                     <span style="display: block; font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.3;">Akumulasi RAB Project (sudah termasuk honor kegiatan &amp; narasumber)</span>
                 </div>
                 @if(($unitHonors ?? 0) > 0)
-                <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;" title="Honor non-event rutin bulanan (Bina Prestasi Akademik, Non-Akademik & Pendalaman Materi) yang disetujui Keuangan. Di luar honor kegiatan/narasumber yang sudah melekat di Subtotal Project.">
+                <div style="background: #f8fafc; border-radius: 8px; padding: 10px 14px; border: 1px solid #e2e8f0;" title="Honor non-event rutin bulanan (Bina Prestasi Akademik, Non-Akademik & Pendalaman Materi) sesuai cakupan fase dan filter approval. Di luar honor kegiatan/narasumber yang sudah melekat di Subtotal Project.">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
                         <span style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #4f46e5;">Honor Terpusat (Bina Prestasi &amp; PM)</span>
-                        <span style="font-size: 10px; cursor: help; color: #4338ca; background: #e0e7ff; border-radius: 9999px; padding: 1px 6px; font-weight: 600;" title="Honor rutin bulanan non-event (Bina Prestasi Akademik, Non-Akademik & Pendalaman Materi) unit SMP & SMA yang disetujui Finance. Honor kegiatan lainnya sudah melekat di Subtotal Project.">Non-Event</span>
+                        <span style="font-size: 10px; cursor: help; color: #4338ca; background: #e0e7ff; border-radius: 9999px; padding: 1px 6px; font-weight: 600;" title="Honor rutin bulanan non-event (Bina Prestasi Akademik, Non-Akademik & Pendalaman Materi) unit SMP & SMA sesuai cakupan fase dan filter approval. Honor kegiatan lainnya sudah melekat di Subtotal Project.">Non-Event</span>
                     </div>
                     <span style="display: block; font-size: 15px; font-weight: 700; color: #4f46e5; margin-top: 2px;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</span>
                     <span style="display: block; font-size: 10.5px; color: #64748b; margin-top: 4px; line-height: 1.3;">Rutin bulanan disetujui Keuangan (di luar RAB project)</span>
@@ -674,7 +680,7 @@
                 <div style="background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border-radius: 8px; padding: 10px 14px; border: 1px solid #cbd5e1;">
                     <span style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #334155;">
                         @if(($filterBudgetPhase ?? 'all') === 'preparation')
-                            Total Dana Dicairkan Bersih:
+                            Preparation Bersih:
                         @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
                             Total Realisasi Bersih:
                         @else
@@ -716,7 +722,7 @@
                         <th style="width: 120px;">Unit / Divisi</th>
                         <th>Project</th>
                         <th>Budget Project (sesuai filter)</th>
-                        <th>SPP / Uang Kegiatan</th>
+                        <th>Sumber Bukan BOS</th>
                         <th>Dana BOS</th>
                         <th style="width: 100px;">Tanggal Mulai</th>
                         <th style="width: 100px;">Tanggal Selesai</th>
@@ -799,15 +805,15 @@
                         <td><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
                         <td><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
                         <td><strong>Rp 0</strong></td>
-                        <td colspan="4"><span style="font-size: 11px; color: #64748b; font-style: italic;">Honor rutin bulanan non-event (SMP &amp; SMA) disetujui Keuangan &mdash; di luar RAB project</span></td>
+                        <td colspan="4"><span style="font-size: 11px; color: #64748b; font-style: italic;">Honor rutin bulanan non-event (SMP &amp; SMA) sesuai cakupan fase dan filter approval &mdash; di luar RAB project</span></td>
                     </tr>
                     <tr style="background-color: #f1f5f9; font-size: 13.5px;">
                         <td colspan="3" class="text-right">
                             <strong>
                                 @if($isPreparation)
-                                    TOTAL DANA DICAIRKAN (PREPARATION)
+                                    TOTAL PENCAIRAN &amp; PENGAJUAN HONOR (PREPARATION)
                                 @else
-                                    TOTAL REALISASI (REPORTING)
+                                    TOTAL HONOR &amp; REALISASI LPJ (REPORTING)
                                 @endif
                             </strong>
                         </td>
@@ -821,7 +827,7 @@
                         <td colspan="10" class="text-right">
                             <strong>
                                 @if($hasExtraHonor)
-                                    Total {{ $isPreparation ? 'dana dicairkan' : 'realisasi' }} {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}
+                                    Total {{ $isPreparation ? 'pencairan dan pengajuan honor' : 'honor dan realisasi LPJ' }} {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}
                                 @else
                                     Total project budget {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}
                                 @endif

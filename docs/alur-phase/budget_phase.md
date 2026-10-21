@@ -1,7 +1,7 @@
 # Dokumentasi Budget Phase — Dashboard Anggaran
 
 > **Dibuat:** 2026-07-17
-> **Terakhir diperbarui:** 2026-07-30 (Sembunyikan fase Pelaksanaan/Execution dari Dashboard Anggaran)
+> **Terakhir diperbarui:** 2026-10-21 (Pemisahan cakupan pengajuan honor Preparation dan Reporting)
 > **Cakupan:** [BudgetPhaseCalculator.php](../../app/Utils/Budget/BudgetPhaseCalculator.php), [BudgetStat.php](../../app/Utils/Budget/BudgetStat.php), [EventBudgetDetailsHelper.php](../../app/Utils/Event/EventBudgetDetailsHelper.php), dan widget di [DashboardAnggaran.php](../../app/Filament/Pages/Anggaran/DashboardAnggaran.php)
 
 ---
@@ -19,8 +19,8 @@ Desain ──► Perencanaan ──► Persiapan ──► Pelaksanaan ──►
 |---|------|----------------|-------------------|-------------|
 | 1 | **Desain** | Design | `update_anggaran_program_kerja` (backup) → fallback `anggaran_program_kerja` | `total_budget_line` |
 | 2 | **Perencanaan** | Planning | `anggaran_program_kerja` (data aktif) | `total_budget_line` |
-| 3 | **Persiapan** | Preparation | `rincian_item_pencairan_anggarans` + `pengajuan_pencairan_anggarans` (`DIAPPROVE_FINANCE`; Cash hanya yang diambil) + `pengajuan_honor` (Non-Ekskur & Ekskur `DIAPPROVE_FINANCE`) | `jumlah_pengajuan` (Cash: proporsional diambil) + `total_amount` honor |
-| — | **Honor** | Honor | `pengajuan_honor` (hanya `DIAPPROVE_FINANCE`; Non-Ekskur via Event, Ekskur via `ProgramKerja` & `ProkerIsEkskur`) | `total_amount` (masuk Persiapan & Pelaporan sekaligus) |
+| 3 | **Persiapan** | Preparation | Pencairan sesuai filter Approved Preparation (Cash proporsional pengambilan) + `pengajuan_honors` Non-Ekskur, Ekskur, Bina Prestasi dan Pendalaman Materi selain `DIREJECT_FINANCE` | `jumlah_pengajuan` (Cash proporsional) + `total_amount` honor |
+| — | **Honor** | Honor | `pengajuan_honors`: Preparation mencakup seluruh pengajuan selain ditolak Finance; Reporting hanya Approved Finance saat Approved Reporting aktif, selain ditolak saat filter itu nonaktif | Basis nominal tetap total pengajuan, bukan realisasi nota; besar Preparation dan Reporting dapat berbeda |
 | 4 | ~~**Pelaksanaan**~~ | ~~Execution~~ | `penggunaan_anggaran` via `tanggal_frekuensi_pelaksanaan_projects` (sudah tidak ditampilkan di Dashboard, digantikan Realisasi di LPJ) | `jumlah` |
 | 5 | **Pelaporan** | Reporting | `realisasi_anggaran` via `tanggal_frekuensi_pelaksanaan_projects` + `pengajuan_honor` (Non-Ekskur & Ekskur `DIAPPROVE_FINANCE`) | `total` + `total_amount` honor |
 
@@ -82,6 +82,10 @@ Semua method menerima parameter `$excludeBos` (default: `true`) dan `$onlyBos` (
 
 **Kontrak rekonsiliasi (20 Oktober 2026):** total RKT memakai **Design** untuk project hasil filter tabel (SPP, non-investasi). Honor scorecard, rincian, chart dan rekap mengacu pada **total pengajuan honor**, termasuk komponen tambahan, sesuai filter persetujuan honor. Preparation mempertahankan filter approval pencairan yang independen dari filter approval honor/Reporting. Detail angka menyediakan seluruh event dan tambahan honor pembentuk total. Nominal tampil maksimal dua desimal; data tersimpan dan nilai numerik Excel tetap presisi. Lihat [laporan perbaikan](../reports-investigations/2026-10-20-perbaikan-sinkronisasi-angka-anggaran.md).
 
+**Keputusan 21 Oktober 2026 menggantikan kesamaan cakupan honor antar fase:** Preparation memuat semua pengajuan honor selain ditolak Finance, termasuk yang menunggu persetujuan. Reporting mengikuti Approved Reporting; default hanya Approved Finance. Toggle Approved Preparation hanya mengatur pencairan operasional. Aturan ini berlaku pada kartu, sumber rincian, chart, monitoring, serta rekap web/PDF/Excel. Helper operasional LPJ/plafon yang menghitung honor approved tidak diubah.
+
+**Label dan rasio:** Serapan Pencairan = Preparation / Planning × 100%; Serapan LPJ pada monitoring = Reporting / Planning × 100% (Reporting mencakup pengajuan honor). Rasio Reporting / Preparation membandingkan nominal, bukan jumlah LPJ selesai. Hasil di atas 100% berarti pembilang melebihi penyebut. Sisa dashboard = maksimum nol dari Planning dikurangi maksimum nol dari (Preparation − Cash In + Defisit), bukan saldo kas. Sisa alokasi di rincian Planning/per kategori belum memasukkan Cash In/Defisit.
+
 ### 2.4 `getExecutionBudget($event, $excludeBos, $onlyBos)`
 
 > **Status per 2026-07-30:** Method dan subquery-nya TIDAK lagi digunakan di widget Dashboard Anggaran karena alur penggunaan anggaran sudah digantikan oleh Realisasi di LPJ. Method tetap dipertahankan di `BudgetPhaseCalculator` untuk backward compatibility query internal (`BudgetStat::getBudgetPhases()`). Lihat ponytail comment di source code.
@@ -113,7 +117,7 @@ Digunakan di Filament Table / widget untuk efisiensi (single query dengan `addSe
 | `getExecutionBudgetSubquery($excludeBos, $onlyBos)` | SUM `jumlah` dari `penggunaan_anggaran` via frekuensi |
 | `getRealisasiBudgetSubquery($excludeBos, $onlyBos)` | SUM `total` dari `realisasi_anggaran` via frekuensi |
 | `getPersiapanBudget($event, $excludeBos, $onlyBos)` / `getPersiapanBudgetSubquery()` | SUM `jumlah_pengajuan` dari `rincian_item_pencairan_anggarans` JOIN `pengajuan_pencairan_anggarans` WHERE `status_approval = DIAPPROVE_FINANCE` (Untuk `jenis_pencairan_anggaran = 'Cash'`, hanya menghitung proporsi yang sudah diambil via `pengajuan_anggaran_diambil`) |
-| `getHonorBudget($event, $excludeBos, $onlyBos)` / `getHonorBudgetSubquery()` | SUM `total_amount` dari `pengajuan_honor` WHERE `status_approval = DIAPPROVE_FINANCE` |
+| `getHonorBudget($event, $excludeBos, $onlyBos, $approvedOnly)` / `getHonorBudgetSubquery()` | SUM `pengajuan_honors.total_amount`; default Approved Finance. Dashboard Preparation mengirim `false` untuk seluruh pengajuan selain ditolak Finance; Reporting mengikuti filter Approved Reporting. |
 | `getCashInBudget($event)` / `getCashInBudgetSubquery()` | SUM `jumlah_yang_dikembalikan` dari `cash_ins` via `tanggal_frekuensi_pelaksanaan_projects` |
 | `getTotalCashInForEvents(array $eventIds)` | Menghitung array total `CashIn` beserta pecahan `cash` & `transfer` untuk daftar event ID |
 | `getDefisitBudget($event)` / `getDefisitBudgetSubquery()` | SUM `jumlah_defisit` dari `defisits` via `tanggal_frekuensi_pelaksanaan_projects` |
@@ -149,7 +153,7 @@ Menyediakan modal aksi Filament untuk melihat rincian item anggaran di setiap fa
 |---------------|---------------|------|-------------------------|
 | `getDesignBudgetDetailsAction()` | Detail Anggaran Awal (Desain) Event | Desain | `update_anggaran_program_kerja` (fallback `anggaran_program_kerja`) |
 | `getBudgetDetailsAction()` | Detail Anggaran Event | Perencanaan | `anggaran_program_kerja` (menampilkan badge perubahan vs Desain) |
-| `getPreparationBudgetDetailsAction()` | Detail Anggaran Persiapan Event | Persiapan | `rincian_item_pencairan_anggarans` (`DIAPPROVE_FINANCE`; Cash hanya yang diambil) + `rincian_honor` (`DIAPPROVE_FINANCE`) + `cash_ins` (Rincian & Total Pengembalian Dana CashIn) |
+| `getPreparationBudgetDetailsAction()` | Detail Anggaran Persiapan Event | Persiapan | `rincian_item_pencairan_anggarans` (`DIAPPROVE_FINANCE`; Cash hanya yang diambil) + `rincian_honor` dengan pengajuan selain ditolak Finance + `cash_ins` (Rincian & Total Pengembalian Dana CashIn) |
 | `getExecutionBudgetDetailsAction()` | Detail Anggaran Pelaksanaan Event | Pelaksanaan | `penggunaan_anggarans` via `tanggal_frekuensi_pelaksanaan_projects` |
 | `getReportingBudgetDetailsAction()` | Detail Anggaran Pelaporan Event | Pelaporan | `realisasi_anggarans` (lengkap dengan link attachment Nota, badge Auto Sync Transfer vs Manual, seksi rincian CashIn, seksi rincian Defisit LPJ, dan kartu ringkasan Net Disbursed vs Realisasi) + `rincian_honor` (`DIAPPROVE_FINANCE`) |
 

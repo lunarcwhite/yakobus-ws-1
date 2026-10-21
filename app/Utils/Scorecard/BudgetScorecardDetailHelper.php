@@ -93,14 +93,14 @@ class BudgetScorecardDetailHelper
         $totalPersiapan = (float) $phases->sum('persiapan');
         $totalPelaporan = (float) $phases->sum('pelaporan');
 
-        // Opsi B: satu basis honor submissions untuk modal Preparation & Reporting.
+        // Preparation mencakup semua pengajuan selain ditolak; Reporting mengikuti approval aktif.
         $totalHonorSubmissions = BudgetStat::getHonorSubmissionsTotal([
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'status_approval' => $statusApproval,
             'strict_planning' => $strictPlanning,
             'approved_preparation' => $approvedPreparation,
-            'approved_reporting' => $approvedReporting,
+            'approved_reporting' => $key === 'preparation' ? false : $approvedReporting,
             'exclude_bos' => $exclusions['exclude_bos'],
             'exclude_investasi' => $exclusions['exclude_investasi'],
             'only_bos' => $exclusions['only_bos'] ?? false,
@@ -137,7 +137,8 @@ class BudgetScorecardDetailHelper
         $danaKeluarBersih = max(0.0, $totalPersiapan - $totalCashIn + $totalDefisit);
         $sisa = max(0.0, $totalRencana - $danaKeluarBersih);
 
-        $honorPrintUrl = self::honorPrintUrl($orgId);
+        $honorStatus = $key === 'preparation' || !$approvedReporting ? 'not_rejected_finance' : 'approved_finance';
+        $honorPrintUrl = self::honorPrintUrl($orgId, $honorStatus);
 
         $buildPdfUrl = function (?string $phase = null) use ($orgId, $tahunPelajaran, $currentFilter, $statusApproval, $strictPlanning, $approvedPreparation, $approvedReporting, $onlyBudgeted) {
             $params = [];
@@ -214,6 +215,16 @@ class BudgetScorecardDetailHelper
             'reporting' => 'pelaporan',
             default => null,
         };
+        $honorDescription = $approvedReporting ? 'Pengajuan Honor (Approved Finance)' : 'Pengajuan Honor (selain ditolak Finance)';
+        if ($key === 'preparation') {
+            $detail['subtitle'] = 'Cash mengikuti proporsi pengambilan dana; non-Cash mengikuti rincian pengajuan ' . ($approvedPreparation ? 'Approved Finance' : 'sesuai filter aktif') . '. Honor memakai total pengajuan selain ditolak Finance, termasuk yang belum disetujui; bukan realisasi nota. Serapan Pencairan = Preparation / Planning × 100%; di atas 100% berarti Preparation melebihi Planning.';
+            $detail['summary'][2]['label'] = 'Pengajuan Honor (selain ditolak Finance)';
+            $detail['secondary_cta_label'] = 'Buka Rekap Honor (selain ditolak Finance)';
+        } elseif ($key === 'reporting') {
+            $detail['subtitle'] = 'Realisasi LPJ ' . ($approvedReporting ? 'yang disetujui Finance' : 'sesuai filter aktif') . ' ditambah total ' . $honorDescription . '; honor bukan realisasi nota. Rasio Reporting / Preparation × 100% membandingkan nominal, bukan jumlah LPJ selesai. Di atas 100% berarti nominal Reporting melebihi Preparation.';
+            $detail['summary'][2]['label'] = $honorDescription;
+            $detail['secondary_cta_label'] = $approvedReporting ? 'Buka Rekap Honor (Approved Finance)' : 'Buka Rekap Honor (selain ditolak Finance)';
+        }
         if ($phaseColumn !== null) {
             $events = (clone $eventQuery)->with(['programKerja' => fn ($query) => $query
                 ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->with('organization')])->get()->keyBy('id');
@@ -326,6 +337,7 @@ class BudgetScorecardDetailHelper
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
                 'budget_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                 'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                'budget_honor_preparation' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, false),
                 'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
             ])
             ->get();
@@ -342,7 +354,16 @@ class BudgetScorecardDetailHelper
             'only_investasi' => $onlyInvestasi,
         ]);
 
-        $allOrgNames = $grouped->keys()->merge($extraHonorsByUnit->keys())->unique();
+        $extraPreparationHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'organization_id' => $orgId,
+            'tahun_pelajaran' => $tahunPelajaran,
+            'approved_reporting' => false,
+            'exclude_bos' => $excludeBos,
+            'exclude_investasi' => $excludeInvestasi,
+            'only_bos' => $onlyBos,
+            'only_investasi' => $onlyInvestasi,
+        ]);
+        $allOrgNames = $grouped->keys()->merge($extraPreparationHonorsByUnit->keys())->unique();
 
         $unitRows = collect();
 
@@ -352,7 +373,7 @@ class BudgetScorecardDetailHelper
 
             $desainVal = (float) $orgEvents->sum('budget_desain');
             $perencanaanVal = (float) $orgEvents->sum('budget_perencanaan');
-            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor') + $extraHonor;
+            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor_preparation') + (float) ($extraPreparationHonorsByUnit[$orgName] ?? 0);
             $pelaporanVal = (float) $orgEvents->sum('budget_honor') + (float) $orgEvents->sum('budget_realisasi') + $extraHonor;
 
             $orgEventIds = $orgEvents->pluck('id')->filter()->unique()->toArray();
@@ -514,7 +535,7 @@ class BudgetScorecardDetailHelper
             'badge_color' => 'info',
             'summary' => [
                 ['label' => 'Total Pengajuan (Design)', 'value' => FormatAngkaJadiMataUang::rupiah($totalDesain), 'color' => 'info'],
-                ['label' => 'Total Terkunci (Planning)', 'value' => FormatAngkaJadiMataUang::rupiah($totalRencana), 'color' => 'primary'],
+                ['label' => 'Total Planning', 'value' => FormatAngkaJadiMataUang::rupiah($totalRencana), 'color' => 'primary'],
                 ['label' => 'Selisih Design vs Planning', 'value' => ($selisih >= 0 ? '+' : '') . FormatAngkaJadiMataUang::rupiah($selisih), 'color' => $selisih != 0 ? 'warning' : 'success'],
                 ['label' => 'Jumlah Event Berbudget', 'value' => $totalEvents . ' Event', 'color' => 'gray'],
             ],
@@ -580,7 +601,7 @@ class BudgetScorecardDetailHelper
             ->get()
             ->map(function ($ev) use ($exclusions, $strictPlanning) {
                 $plan = BudgetPhaseCalculator::getPlanningBudget($ev, $exclusions['exclude_bos'], $strictPlanning, $exclusions['only_bos'] ?? false);
-                $prep = BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $exclusions['exclude_bos'], $exclusions['only_bos'] ?? false, true);
+                $prep = BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $exclusions['exclude_bos'], $exclusions['only_bos'] ?? false, true, false);
                 $jadwalArr = DisplayJadwalPelaksanaan::fetch($ev);
                 $evUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
                 $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
@@ -612,14 +633,14 @@ class BudgetScorecardDetailHelper
         return [
             'key' => 'planning',
             'title' => 'Rincian Total Rencana Budget (Planning)',
-            'subtitle' => 'Alokasi plafon anggaran yang telah dikunci dan disetujui sebagai acuan maksimal pencairan dana',
+            'subtitle' => ($strictPlanning ? 'Planning mengikuti filter Approved Planning aktif.' : 'Planning memakai anggaran terkini sesuai filter aktif.') . ' Serapan Pencairan = Preparation / Planning × 100%; di atas 100% berarti Preparation melebihi Planning. Sisa alokasi = maksimum nol dari Planning − Preparation, sebelum Cash In dan Defisit; bukan saldo kas.',
             'badge' => FormatAngkaJadiMataUang::rupiah($totalRencana),
             'badge_color' => 'primary',
             'summary' => [
-                ['label' => 'Total Planning Terkunci', 'value' => FormatAngkaJadiMataUang::rupiah($totalRencana), 'color' => 'primary'],
-                ['label' => 'Dana Dicairkan (Preparation)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
+                ['label' => 'Total Planning', 'value' => FormatAngkaJadiMataUang::rupiah($totalRencana), 'color' => 'primary'],
+                ['label' => 'Pencairan & Pengajuan Honor (Preparation)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
                 ['label' => 'Sisa Plafon Tersedia', 'value' => FormatAngkaJadiMataUang::rupiah($sisaAlokasi), 'color' => 'success'],
-                ['label' => '% Komitmen Pencairan', 'value' => $pctSerap . '%', 'color' => $pctSerap < 50 ? 'info' : ($pctSerap < 85 ? 'warning' : 'danger')],
+                ['label' => 'Serapan Pencairan', 'value' => $pctSerap . '%', 'color' => $pctSerap < 50 ? 'info' : ($pctSerap < 85 ? 'warning' : 'danger')],
             ],
             'categories' => $categories,
             'units' => $units,
@@ -723,21 +744,21 @@ class BudgetScorecardDetailHelper
 
         return [
             'key' => 'preparation',
-            'title' => 'Rincian Total Dana Dicairkan (Preparation)',
-            'subtitle' => 'Total pencairan dana non-honor dan honorarium kegiatan yang telah disetujui Finance. Kartu honorarium memakai basis pengajuan honor yang disetujui.',
+            'title' => 'Rincian Total Pencairan & Pengajuan Honor (Preparation)',
+            'subtitle' => 'Pencairan dan total pengajuan honor sesuai cakupan fase dan filter aktif.',
             'badge' => FormatAngkaJadiMataUang::rupiah($totalPersiapan),
             'badge_color' => 'warning',
             'summary' => [
-                ['label' => 'Total Dana Dicairkan', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
+                ['label' => 'Total Pencairan & Pengajuan Honor', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
                 ['label' => 'Pencairan Non-Honor', 'value' => FormatAngkaJadiMataUang::rupiah($totalOperasional), 'color' => 'info'],
                 [
-                    'label' => 'Honorarium Disetujui',
+                    'label' => 'Pengajuan Honor',
                     'value' => FormatAngkaJadiMataUang::rupiah($totalHonor),
                     'color' => 'success',
                     'url' => $honorPrintUrl,
                     'link_label' => 'Buka Rekap Honor',
                 ],
-                ['label' => '% Serapan vs Planning', 'value' => $pctSerap . '%', 'color' => 'primary'],
+                ['label' => 'Serapan Pencairan', 'value' => $pctSerap . '%', 'color' => 'primary'],
             ],
             'categories' => $categories,
             'units' => $units,
@@ -846,20 +867,20 @@ class BudgetScorecardDetailHelper
         return [
             'key' => 'reporting',
             'title' => 'Rincian Total Honor & Realisasi Budget (Reporting)',
-            'subtitle' => 'Total pertanggungjawaban dana yang telah diverifikasi (LPJ disetujui Finance) dan honorarium kegiatan. Kartu honorarium memakai basis pengajuan honor yang disetujui.',
+            'subtitle' => 'Realisasi LPJ dan total pengajuan honor sesuai filter aktif. Honor bukan realisasi nota.',
             'badge' => FormatAngkaJadiMataUang::rupiah($totalPelaporan),
             'badge_color' => 'success',
             'summary' => [
-                ['label' => 'Total Realisasi (Reporting)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPelaporan), 'color' => 'success'],
+                ['label' => 'Total Honor & Realisasi LPJ (Reporting)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPelaporan), 'color' => 'success'],
                 ['label' => 'Realisasi LPJ (Non-Honor)', 'value' => FormatAngkaJadiMataUang::rupiah($realisasiLpjNonHonor), 'color' => 'info'],
                 [
-                    'label' => 'Realisasi Honorarium',
+                    'label' => 'Pengajuan Honor',
                     'value' => FormatAngkaJadiMataUang::rupiah($totalHonor),
                     'color' => 'warning',
                     'url' => $honorPrintUrl,
                     'link_label' => 'Buka Rekap Honor',
                 ],
-                ['label' => '% Kepatuhan LPJ (vs Cair)', 'value' => $kepatuhanPct . '%', 'color' => $kepatuhanPct < 50 ? 'warning' : 'success'],
+                ['label' => 'Rasio Reporting / Preparation', 'value' => $kepatuhanPct . '%', 'color' => $kepatuhanPct < 50 ? 'warning' : 'success'],
             ],
             'categories' => $categories,
             'units' => $units,
@@ -1074,7 +1095,7 @@ class BudgetScorecardDetailHelper
         return [
             'key' => 'sisa',
             'title' => 'Rincian Rekonsiliasi & Sisa Budget Tersedia',
-            'subtitle' => 'Kalkulasi sisa anggaran tersedia berdasarkan formula rekonsiliasi kas: Alokasi Planning dikurangi Dana Keluar Bersih',
+            'subtitle' => 'Sisa = maksimum nol dari Planning − maksimum nol dari (Preparation − Cash In + Defisit). Ini sisa alokasi, bukan saldo kas. Sisa per kategori belum memperhitungkan Cash In dan Defisit.',
             'badge' => FormatAngkaJadiMataUang::rupiah($sisa),
             'badge_color' => $sisa > 0 ? 'warning' : 'danger',
             'summary' => [

@@ -512,7 +512,7 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Pengajuan Awal (Design)</th>
-                                <th>Terkunci (Planning)</th>
+                                <th>Planning</th>
                                 <th>Selisih (Design - Planning)</th>
                                 <th style="width: 20%;">Porsi dari Total</th>
                                 <th style="width: 5rem; text-align: center;">Aksi</th>
@@ -572,7 +572,7 @@
                             <tr>
                                 <th>Kategori Anggaran</th>
                                 <th>Pengajuan Awal (Design)</th>
-                                <th>Terkunci (Planning)</th>
+                                <th>Planning</th>
                                 <th>Selisih (Design - Planning)</th>
                                 <th style="width: 20%;">Porsi dari Total</th>
                             </tr>
@@ -616,8 +616,8 @@
                         <thead>
                             <tr>
                                 <th>Unit / Organisasi</th>
-                                <th>Alokasi Terkunci (Planning)</th>
-                                <th>Dana Dicairkan (Preparation)</th>
+                                <th>Alokasi Planning</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Sisa Plafon</th>
                                 <th style="width: 20%;">% Serapan Pencairan</th>
                                 <th style="width: 5rem; text-align: center;">Aksi</th>
@@ -673,8 +673,8 @@
                         <thead>
                             <tr>
                                 <th>Kategori Anggaran</th>
-                                <th>Alokasi Terkunci (Planning)</th>
-                                <th>Dana Dicairkan (Preparation)</th>
+                                <th>Alokasi Planning</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Sisa Plafon</th>
                                 <th style="width: 20%;">% Porsi Terhadap Total</th>
                             </tr>
@@ -704,7 +704,7 @@
 
 
 
-    <!-- Content: 3. Total Dana Dicairkan (Preparation) -->
+    <!-- Content: 3. Total Pencairan &amp; Pengajuan Honor (Preparation) -->
     @elseif($key === 'preparation')
         @if(!empty($data['units']))
             <div>
@@ -715,7 +715,7 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Alokasi Planning</th>
-                                <th>Dana Dicairkan (Preparation)</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Sisa Anggaran</th>
                                 <th style="width: 20%;">% Penyerapan</th>
                                 <th style="width: 5rem; text-align: center;">Aksi</th>
@@ -776,7 +776,7 @@
                             <tr>
                                 <th>Kategori Anggaran</th>
                                 <th>Planning</th>
-                                <th>Dana Dicairkan</th>
+                                <th>Pencairan &amp; Pengajuan Honor</th>
                                 <th>Sisa Anggaran</th>
                                 <th style="width: 20%;">% Penyerapan</th>
                             </tr>
@@ -816,10 +816,10 @@
                         <thead>
                             <tr>
                                 <th>Unit / Organisasi</th>
-                                <th>Dana Dicairkan (Preparation)</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Realisasi LPJ & Honor</th>
                                 <th>Selisih (Cair - LPJ)</th>
-                                <th style="width: 20%;">% Kepatuhan LPJ</th>
+                                <th style="width: 20%;">Rasio Reporting / Preparation</th>
                                 <th style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
@@ -877,10 +877,10 @@
                         <thead>
                             <tr>
                                 <th>Kategori Anggaran</th>
-                                <th>Dana Dicairkan (Preparation)</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Realisasi LPJ (Reporting)</th>
                                 <th>Selisih (Cair - LPJ)</th>
-                                <th style="width: 20%;">% Kepatuhan LPJ</th>
+                                <th style="width: 20%;">Rasio Reporting / Preparation</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1162,7 +1162,7 @@
                             <tr>
                                 <th>Kategori Anggaran</th>
                                 <th>Alokasi Planning</th>
-                                <th>Dana Dicairkan (Gross)</th>
+                                <th>Preparation (Gross)</th>
                                 <th>Realisasi LPJ</th>
                                 <th>Sisa Budget Plafon</th>
                             </tr>

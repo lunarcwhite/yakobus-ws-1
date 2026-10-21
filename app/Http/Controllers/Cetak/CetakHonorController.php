@@ -57,6 +57,8 @@ class CetakHonorController extends Controller
         // Filter by approval status
         if ($filterStatus === 'approved_finance') {
             $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+        } elseif ($filterStatus === 'not_rejected_finance') {
+            $query->where('status_approval', '!=', StatusApprovalProposal::DIREJECT_FINANCE->value);
         } elseif ($filterStatus === 'pending_finance') {
             $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value);
         } else {
@@ -254,6 +256,7 @@ class CetakHonorController extends Controller
         // Check if PDF generation is requested
         if ($request->has('cetak') && $request->cetak === 'pdf') {
             $statusLabel = match ($filterStatus) {
+                'not_rejected_finance' => 'Semua Pengajuan selain Ditolak Finance',
                 'approved_finance' => 'Hanya Approved Keuangan',
                 'pending_finance' => 'Menunggu Approval Keuangan (Pending)',
                 default => 'Semua (Pending & Approved Keuangan)',

@@ -45,7 +45,8 @@ class MonitoringBudgetTableTest extends TestCase
         $this->assertEquals('LPJ', $columns['budget_pelaporan']->getLabel());
 
         $this->assertArrayHasKey('penyerapan', $columns);
-        $this->assertEquals('Penyerapan', $columns['penyerapan']->getLabel());
+        $this->assertEquals('Serapan LPJ', $columns['penyerapan']->getLabel());
+        $this->assertStringContainsString('Reporting', $columns['penyerapan']->getTooltip());
 
         // 3. ColumnGroup verification
         $this->assertTrue($table->hasColumnGroups());

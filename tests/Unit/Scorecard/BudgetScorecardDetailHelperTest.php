@@ -676,7 +676,7 @@ it('returns correct structure for preparation key', function () {
 
     expect($data)->toBeArray()
         ->and($data['key'])->toBe('preparation')
-        ->and($data['title'])->toContain('Dana Dicairkan (Preparation)')
+        ->and($data['title'])->toContain('Pencairan & Pengajuan Honor (Preparation)')
         ->and($data['summary'])->toBeArray()
         ->and($data['units'])->toBeArray()->not->toBeEmpty()
         ->and($data['units'][0])->toHaveKeys(['unit', 'perencanaan', 'persiapan', 'sisa', 'serap_pct', 'porsi_pct'])

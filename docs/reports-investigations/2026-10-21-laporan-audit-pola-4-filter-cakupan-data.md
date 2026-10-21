@@ -1,5 +1,7 @@
 # Audit Pola 4: filter dan cakupan data
 
+> Tindak lanjut terbaru: P4-06 (filter unit Rekap Latar Belakang) telah diperbaiki dengan penolakan HTTP 403 dan dropdown berbasis daftar unit yang diizinkan, atas persetujuan pengguna. Lihat [laporan perbaikan label dan validasi unit](2026-10-21-perbaikan-label-pola-2-dan-validasi-unit-rekap.md). Uraian temuan awal di bawah tetap menjadi riwayat; status API kalender dan menu mengikuti laporan lanjutan masing-masing.
+
 ## 1. Metadata
 
 - Tanggal: 21 Oktober 2026, Asia/Jakarta.

@@ -229,7 +229,7 @@
                 <th class="col-unit">Unit / Divisi</th>
                 <th class="col-project">Project</th>
                 <th class="col-budget">Budget Project (sesuai filter)</th>
-                <th class="col-budget">SPP / Uang Kegiatan</th>
+                <th class="col-budget">Sumber Bukan BOS</th>
                 <th class="col-budget">Dana BOS</th>
                 <th class="col-date">Mulai</th>
                 <th class="col-date">Selesai</th>
@@ -301,15 +301,15 @@
                 <td class="text-right"><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
                 <td class="text-right"><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
                 <td class="text-right"><strong>Rp 0</strong></td>
-                <td colspan="3" style="font-size: 7.5pt; font-style: italic; color: #64748b;">Honor rutin non-event bulanan (SMP &amp; SMA) disetujui Keuangan &mdash; di luar RAB project</td>
+                <td colspan="3" style="font-size: 7.5pt; font-style: italic; color: #64748b;">Honor rutin non-event bulanan (SMP &amp; SMA) sesuai cakupan fase dan filter approval &mdash; di luar RAB project</td>
             </tr>
             <tr style="background-color: #eee;">
                 <td colspan="3" class="text-right">
                     <strong>
                         @if($isPreparation)
-                            TOTAL DANA DICAIRKAN (PREPARATION)
+                            TOTAL PENCAIRAN &amp; PENGAJUAN HONOR (PREPARATION)
                         @else
-                            TOTAL REALISASI (REPORTING)
+                            TOTAL HONOR &amp; REALISASI LPJ (REPORTING)
                         @endif
                     </strong>
                 </td>
@@ -323,7 +323,7 @@
                 <td colspan="9" class="text-right">
                     <strong>
                         @if($hasExtraHonor)
-                            Total {{ $isPreparation ? 'dana dicairkan' : 'realisasi' }} {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}
+                            Total {{ $isPreparation ? 'pencairan dan pengajuan honor' : 'honor dan realisasi LPJ' }} {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}
                         @else
                             Total project budget {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}
                         @endif
@@ -366,7 +366,7 @@
             <tr style="border-top: 1px solid #cbd5e1;">
                 <td style="padding-top: 4px; font-weight: bold;">
                     @if(($filterBudgetPhase ?? 'all') === 'preparation')
-                        Total Dana Dicairkan Bersih (Disbursed Net):
+                        Preparation Bersih (Disbursed Net):
                     @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
                         Total Realisasi Bersih (Reporting Net):
                     @else
@@ -385,7 +385,7 @@
             </tr>
             <tr>
                 <td colspan="2" style="padding-top: 6px; font-size: 7pt; color: #64748b; font-style: italic; border-top: 1px dashed #cbd5e1;">
-                    *Catatan: Honor narasumber, juri, dan pelatih kegiatan sudah melekat di dalam Subtotal Anggaran Project. Baris Honor Terpusat hanya mencatat pengajuan honor rutin non-event bulanan (SMP &amp; SMA) yang disetujui Keuangan.
+                    *Catatan: Honor narasumber, juri, dan pelatih kegiatan sudah melekat di dalam Subtotal Anggaran Project. Baris Honor Terpusat hanya mencatat pengajuan honor rutin non-event bulanan (SMP &amp; SMA) sesuai cakupan fase dan filter approval.
                 </td>
             </tr>
         </table>
@@ -426,7 +426,7 @@
             <li><strong>Filter Sumber Dana / Kategori:</strong>
                 @php
                     $bfLabels = [
-                        'exclude_all' => 'Hanya SPP (Default Scorecard)',
+                        'exclude_all' => 'Bukan Dana BOS, Bukan Project Investasi',
                         'exclude_bos' => 'Kecualikan Dana BOS',
                         'exclude_investasi' => 'Kecualikan Project Investasi',
                         'show_all' => 'Semua Sumber Dana (SPP, BOS & Investasi)',
@@ -434,25 +434,28 @@
                         'only_investasi' => 'Hanya Project Investasi',
                     ];
                 @endphp
-                {{ $bfLabels[$filterBudgetFilter ?? 'exclude_all'] ?? 'Hanya SPP' }}
+                {{ $bfLabels[$filterBudgetFilter ?? 'exclude_all'] ?? 'Bukan Dana BOS, Bukan Project Investasi' }}
             </li>
             <li><strong>Fase Budget ({{ strtoupper(($filterBudgetPhase ?? 'ALL / ACTIVE') === 'realisasi' ? 'reporting' : ($filterBudgetPhase ?? 'ALL / ACTIVE')) }}):</strong>
                 @if(($filterBudgetPhase ?? 'all') === 'all')
-                    Anggaran aktif saat ini (Planning Planning).
+                    Anggaran aktif saat ini (Planning terkini).
                 @elseif($filterBudgetPhase === 'design')
                     Anggaran awal fase Design (snapshot <code>update_anggaran_program_kerja</code>) termasuk komitmen yang dihapus saat planning.
                 @elseif($filterBudgetPhase === 'planning')
-                    Alokasi rencana anggaran yang dikunci (Planning).
+                    {{ ($strictPlanning ?? false) ? 'Planning sesuai filter Approved Planning aktif.' : 'Planning terkini sesuai filter aktif.' }}
                 @elseif($filterBudgetPhase === 'preparation')
-                    Total dana dicairkan disetujui Finance (Pencairan operasional & Honorarium kegiatan).
+                    Pencairan sesuai filter approval dan total pengajuan honor selain ditolak Finance.
                 @elseif(in_array($filterBudgetPhase, ['realisasi', 'reporting']))
-                    Total realisasi LPJ disetujui Finance beserta honorarium kegiatan.
+                    Realisasi LPJ dan total pengajuan honor mengikuti filter Approved Reporting; honor bukan realisasi nota.
                 @elseif($filterBudgetPhase === 'execution')
                     Anggaran penggunaan dana (Pelaksanaan).
                 @endif
             </li>
-            <li><strong>SPP / Uang Kegiatan:</strong> Menghitung sumber non-BOS, termasuk baris tanpa sumber dana, sesuai filter yang dipilih. Sumber di luar filter bernilai nol.</li>
+            <li><strong>Sumber Bukan BOS:</strong> Menghitung sumber non-BOS, termasuk baris tanpa sumber dana, sesuai filter yang dipilih. Sumber di luar filter bernilai nol.</li>
             <li><strong>Dana BOS:</strong> Menghitung baris anggaran bersumber dana dengan slug 'bos'.</li>
+            <li><strong>Preparation:</strong> Cash mengikuti pengambilan, non-Cash mengikuti rincian pengajuan sesuai filter; pengajuan honor selain ditolak Finance.</li>
+            <li><strong>Reporting:</strong> Realisasi LPJ dan pengajuan honor {{ ($approvedReporting ?? true) ? 'Approved Finance' : 'selain ditolak Finance sesuai filter aktif' }}; honor bukan realisasi nota.</li>
+            <li><strong>Sisa:</strong> Maksimum nol dari Planning dikurangi Preparation bersih (Preparation - Cash In + Defisit, minimum nol); bukan saldo kas.</li>
             <li><strong>Pengecualian:</strong> Project yang telah dihapus (deleted) tidak dihitung.</li>
         </ul>
     </div>

@@ -278,8 +278,8 @@ class ScorecardDetailHelper
 
         return [
             'key' => 'budget_pelaksanaan',
-            'title' => 'Rincian Serapan Budget (Pencairan vs Perencanaan)',
-            'subtitle' => 'Perbandingan realisasi pencairan dana persiapan dan realisasi LPJ terhadap perencanaan anggaran yang disetujui',
+            'title' => 'Rincian Serapan Pencairan (Preparation / Planning)',
+            'subtitle' => 'Serapan Pencairan = Preparation / Planning × 100%. Di atas 100% berarti nominal Preparation melebihi Planning. Reporting ditampilkan sebagai pembanding.',
             'badge' => "{$pct}% Serapan Pencairan",
             'badge_color' => $pct < 10 ? 'danger' : ($pct < 30 ? 'warning' : 'success'),
             'summary' => [
@@ -470,14 +470,14 @@ class ScorecardDetailHelper
         return [
             'key' => 'budget_pelaporan',
             'title' => 'Rincian Realisasi Pelaporan LPJ Keuangan',
-            'subtitle' => 'Tingkat penyampaian dan persetujuan LPJ keuangan terhadap total perencanaan dan dana dicairkan',
+            'subtitle' => 'Perbandingan nominal Reporting terhadap Planning dan Preparation, bukan persentase jumlah LPJ selesai. Di atas 100% berarti nominal Reporting melebihi pembandingnya.',
             'badge' => "{$pctRencana}% Realisasi LPJ ({$pctCair}% dari Dana Cair)",
             'badge_color' => $pctRencana < 10 ? 'danger' : ($pctRencana < 30 ? 'warning' : 'success'),
             'summary' => [
                 ['label' => 'Total Perencanaan', 'value' => FormatAngkaJadiMataUang::rupiah($totalPerencanaan), 'color' => 'primary'],
                 ['label' => 'Dana Dicairkan (Persiapan)', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'info'],
                 ['label' => 'Realisasi LPJ Selesai', 'value' => FormatAngkaJadiMataUang::rupiah($totalPelaporan), 'color' => 'success'],
-                ['label' => 'Kepatuhan LPJ (vs Cair)', 'value' => "{$pctCair}%", 'color' => $pctCair < 50 ? 'warning' : 'success'],
+                ['label' => 'Rasio Reporting / Preparation', 'value' => "{$pctCair}%", 'color' => $pctCair < 50 ? 'warning' : 'success'],
             ],
             'monthly' => $monthlyList,
             'cta_url' => \App\Filament\Pages\Event\ApprovalLpj::getUrl(),
