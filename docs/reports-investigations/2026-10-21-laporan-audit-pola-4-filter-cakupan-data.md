@@ -49,6 +49,8 @@ Sebaliknya, saat bypass tidak berlaku, [QueryUtils](../../app/Utils/Database/Que
 
 ### P4-02 — Opsi dan data jadwal kelas memakai batas akun berbeda (prioritas tinggi)
 
+**Status lanjutan, 21 Oktober 2026:** pengguna mengonfirmasi item ini sudah selesai. Ditutup dari backlog tanpa perubahan kode atau pengujian runtime baru; uraian berikut merupakan temuan audit awal, bukan pekerjaan yang perlu dilanjutkan otomatis.
+
 [PenjadwalanGlobalApiController](../../app/Http/Controllers/Api/PenjadwalanGlobalApiController.php), `getKelas()`, hanya memfilter organisasi jika parameter `id_organization` dikirim; tanpa parameter mengembalikan seluruh kelas. `getUnits()` juga tidak menerapkan scope akun. Karena itu opsi lintas unit pada PIC masih dimungkinkan oleh API, terlepas dari apakah frontend menyembunyikannya.
 
 [PenjadwalanKelasApiController](../../app/Http/Controllers/Api/PenjadwalanKelasApiController.php), `getPenjadwalanKelas()`, menggunakan `if unit_name ... elseif pembatasan akun`. Menambahkan `unit_name` membuat cabang pembatasan organisasi tidak dijalankan. Parameter unit seharusnya menjadi irisan dengan akses akun. Endpoint berada dalam auth:sanctum, tetapi autentikasi tidak otomatis memberi otorisasi lintas unit.

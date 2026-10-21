@@ -38,9 +38,9 @@ Rujukan rinci: [audit Pola 2](2026-10-20-laporan-audit-pola-2-label-definisi-ang
 
 ### P4-02 — Scope opsi unit/kelas dan jadwal kelas
 
-**Status:** Perlu klarifikasi sebelum tindakan. Pengguna sebelumnya bertanya apa keluhan nomor 2 dan menyebut nomor 2 sudah *clear*, tetapi belum tegas apakah maksudnya keluhan sudah dipahami atau temuan ini ditutup. Jangan mengimplementasikan sampai statusnya dikonfirmasi.
+**Status:** Selesai berdasarkan konfirmasi eksplisit pengguna pada 21 Oktober 2026. Tidak perlu investigasi atau implementasi lanjutan kecuali pengguna membuka kembali item ini.
 
-Audit mencatat bahwa `getKelas()`/`getUnits()` dapat menyediakan pilihan lintas unit, dan parameter `unit_name` pada jadwal kelas dapat melewati pembatasan organisasi akun. Baca kode terbaru serta konfirmasi apakah item ini tetap perlu ditangani.
+Catatan audit tentang `getKelas()`/`getUnits()` dan parameter `unit_name` dipertahankan sebagai riwayat. Penutupan ini berdasarkan konfirmasi pengguna, bukan klaim perbaikan kode atau verifikasi runtime baru. Tidak ada kode kalender yang diubah saat penutupan.
 
 ### P4-04 — Semantik rentang tanggal kalender
 
@@ -69,6 +69,8 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 ## 6. Selesai — Jangan Diulang
 
+- **P4-02:** opsi unit/kelas dan jadwal kelas dikonfirmasi selesai oleh pengguna pada 21 Oktober 2026; tidak dibuka ulang otomatis dan tidak ada perubahan kode pada penutupan ini.
+
 - **Pola 2:** filter opsional Proposal Disetujui dan keterangan snapshot Design/data terkini Planning selesai pada commit `4a166867`; lihat [laporan perbaikan Planning](2026-10-20-perbaikan-filter-proposal-tab-planning.md).
 - **Pola 3:** istilah yang disetujui dan konsistensi Executive Director selesai pada commit `06f686de`; warna penambahan pagu dan ikon keterisian selesai pada commit `178004c5`. Jangan membuka ulang keputusan warna/ikon.
 - **Pola 4:** filter jenjang boleh menampilkan event lintas unit berdasarkan peserta, sedangkan PIC hanya melihat event yang menjadi PIC-nya; implementasi API dicatat pada commit `b4e76a80` dan [laporan API kalender PIC](2026-10-21-perbaikan-pola-4-api-kalender-pic.md). Perubahan kalender berikutnya tetap perlu konfirmasi pengguna.
@@ -78,7 +80,7 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 ## 7. Urutan Sesi Berikutnya
 
 1. Tinjau dashboard Finance versi sekarang dan permintaan sumber; minta umpan balik terarah sebelum redesain.
-2. Konfirmasi apakah P4-02 masih terbuka; bahas P4-04 sebelum perubahan kalender apa pun.
+2. P4-02 sudah ditutup atas konfirmasi pengguna; bahas P4-04 sebelum perubahan kalender apa pun.
 3. Jangan mengulang label/penjelasan Pola 2 serta P4-06 yang sudah ditindaklanjuti dalam laporan 21 Oktober; periksa hasil verifikasi finalnya.
 4. Investigasi Rekap Honor Per Unit setelah contoh reproduksi tersedia.
 5. Pertahankan P4-03 dan Panduan Persekolahan dalam status ditunda sesuai arahan.
