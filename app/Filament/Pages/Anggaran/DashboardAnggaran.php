@@ -93,8 +93,9 @@ class DashboardAnggaran extends Page
                                     'exclude_bos' => 'Kecualikan dana BOS',
                                     'exclude_investasi' => 'Kecualikan Project Investasi',
                                     'show_all' => 'Tampilkan Semua',
-                                    'only_bos' => 'Hanya dana BOS',
-                                    'only_investasi' => 'Hanya Project Investasi',
+                                    'only_bos' => 'BOS / non-investasi',
+                                    'only_investasi' => 'Investasi / non-BOS',
+                                    'only_bos_investasi' => 'BOS / investasi',
                                 ])
                                 ->default('exclude_all')
                                 ->selectablePlaceholder(false)

@@ -66,7 +66,10 @@ class CetakProgramKerjaController extends Controller
 
         $filterBudgetFilter = $request->input('budget_filter', 'exclude_all');
         $filterInvestasi = $request->input('investasi', 'all');
-        $filterBudgetPhase = $request->input('budget_phase', 'all');
+        $filterBudgetPhase = $request->input('budget_phase', 'planning');
+        if ($filterBudgetPhase === 'all') {
+            $filterBudgetPhase = 'planning'; // Legacy "all" has always calculated current Planning.
+        }
 
         $exclusions = \App\Utils\Budget\BudgetPhaseCalculator::determineExclusions($filterBudgetFilter);
         if ($filterInvestasi === 'non-investasi') {
@@ -259,8 +262,16 @@ class CetakProgramKerjaController extends Controller
         $danaKeluarBersih = max(0.0, $totalPersiapanGross - $totalCashIn + $totalDefisit);
         $sisaBudgetTersedia = max(0.0, $totalPlanningSemuaProject - $danaKeluarBersih);
 
+        $reconciliation = \App\Utils\Budget\BudgetReconciliation::summarize([
+            'program_kerja_ids' => $programKerjas->pluck('id')->all(),
+            'tahun_pelajaran' => $filterTahunAjaran,
+            'strict_planning' => $strictPlanning,
+            ...$exclusions,
+        ]);
+
         // Data yang dikirim ke view PDF, Excel, dan Preview Web
         $viewData = [
+            'budgetReconciliation' => $reconciliation,
             'programKerjas' => $programKerjas,
             'organization' => $organizations,
             'organizations' => $organizations,

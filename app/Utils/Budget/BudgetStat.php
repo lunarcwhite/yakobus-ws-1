@@ -46,7 +46,7 @@ class BudgetStat
 
             if (!empty($filters['tahun_pelajaran'])) {
                 $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                  ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
+                  ->when($filters['tahun_pelajaran'] !== 'all', fn ($yearQuery) => $yearQuery->where('id_tahun_pelajaran', $filters['tahun_pelajaran']));
             }
 
             BudgetPhaseCalculator::applyInvestasiFilter($q, $excludeInvestasi, $onlyInvestasi, null);
@@ -200,7 +200,7 @@ class BudgetStat
         return self::calculateTotal(self::getBudgetStatsOwnerUnit($filters));
     }
 
-    public static function getDeletedBackupLines(array $filters = []): Builder
+    public static function getDeletedBackupLines(array $filters = [], bool $onlyDeleted = true): Builder
     {
         $excludeBos = (bool) ($filters['exclude_bos'] ?? true);
         $excludeInvestasi = (bool) ($filters['exclude_investasi'] ?? true);
@@ -221,14 +221,14 @@ class BudgetStat
             $query->whereHas('tanggalPelaksanaanKegiatan');
         }
 
-        $query->where(function ($q) {
+        $query->when($onlyDeleted, fn ($query) => $query->where(function ($q) {
             $q->whereNull('id_anggaran_program_kerja')
               ->orWhereNotExists(function ($sub) {
                   $sub->select(DB::raw(1))
                       ->from('anggaran_program_kerja')
                       ->whereColumn('anggaran_program_kerja.id', 'update_anggaran_program_kerja.id_anggaran_program_kerja');
               });
-        });
+        }));
 
         BudgetPhaseCalculator::applyBosFilter($query, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
@@ -239,7 +239,7 @@ class BudgetStat
 
             if (!empty($filters['tahun_pelajaran'])) {
                 $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                  ->where('id_tahun_pelajaran', $filters['tahun_pelajaran']);
+                  ->when($filters['tahun_pelajaran'] !== 'all', fn ($yearQuery) => $yearQuery->where('id_tahun_pelajaran', $filters['tahun_pelajaran']));
             }
 
             BudgetPhaseCalculator::applyInvestasiFilter($q, $excludeInvestasi, $onlyInvestasi, null);
@@ -285,28 +285,11 @@ class BudgetStat
 
         // Query basis: AnggaranProgramKerja dengan join ke tabel-tabel yang diperlukan
         // Join tanggal_pelaksanaan_kegiatan TANPA alias agar subquery (yang refer ke 'tanggal_pelaksanaan_kegiatan.id') tetap valid
-        // uapk LEFT JOIN dengan BOS filter — menyamakan logika dengan subquery chart (mis. getDesignBudgetSubquery)
         $linesQuery = self::getBudgetStats($filters)
             ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
-            ->leftJoin('update_anggaran_program_kerja as uapk', function ($join) use ($excludeBos, $onlyBos) {
-                $join->on('anggaran_program_kerja.id', '=', 'uapk.id_anggaran_program_kerja');
-                if ($onlyBos) {
-                    $join->whereIn('uapk.id_sumber_dana', function ($q) {
-                        $q->select('id')->from('sumber_danas')->where('slug', 'bos');
-                    });
-                } elseif ($excludeBos) {
-                    $join->where(function ($w) {
-                        $w->whereNull('uapk.id_sumber_dana')
-                          ->orWhereNotIn('uapk.id_sumber_dana', function ($q) {
-                              $q->select('id')->from('sumber_danas')->where('slug', 'bos');
-                          });
-                    });
-                }
-            })
             ->select(
                 'anggaran_program_kerja.*',
                 'tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan',
-                'uapk.total_budget_line as backup_total',
             )
             ->addSelect([
                 'budget_persiapan' => $persiapanSubquery,
@@ -347,36 +330,16 @@ class BudgetStat
             ];
         }
 
-        // Event IDs yang punya backup (untuk logika desain/planning), dengan BOS filter
-        $eventIdsWithBackup = [];
         $eventIds = $lines->pluck('id_tanggal_pelaksanaan_kegiatan')->filter()->unique()->toArray();
-        if (!empty($eventIds)) {
-            $backupQuery = \App\Models\UpdateAnggaranProgramKerja::whereIn('id_tgl_event', $eventIds);
-            if (!empty($filters['tahun_pelajaran'])) {
-                $backupQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
-            }
-            BudgetPhaseCalculator::applyBosFilter($backupQuery, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-            $eventIdsWithBackup = $backupQuery
-                ->pluck('id_tgl_event')
-                ->unique()
-                ->flip()
-                ->toArray();
-        }
 
         $approvedPlanningEventIds = $strictPlanning
             ? BudgetPhaseCalculator::approvedPlanningEventIds()
                 ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->pluck('id_tanggal_pelaksanaan_kegiatan')->flip()->all()
             : [];
 
-        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $approvedPlanningEventIds, $eventIdsWithBackup, $eventSubqueryTotals, $approvedReporting) {
+        $mappedLines = $lines->flatMap(function ($line) use ($strictPlanning, $approvedPlanningEventIds, $eventSubqueryTotals, $approvedReporting) {
             $eventId = $line->id_tanggal_pelaksanaan_kegiatan;
             $eventSub = $eventSubqueryTotals[$eventId] ?? null;
-            $eventHasBackup = isset($eventIdsWithBackup[$eventId]);
-
-            // Desain: dari SQL backup_total + logika eventHasBackup (jika tanpa backup fisik, baris 'Planning' tidak dihitung sebagai Desain)
-            $design = $eventHasBackup
-                ? (float) ($line->backup_total ?? 0)
-                : (($line->input_phase === 'Planning') ? 0.0 : (float) $line->total_budget_line);
 
             // Approved Planning uses proposal approval, independently of Design snapshots.
             $planning = (!$strictPlanning || isset($approvedPlanningEventIds[$eventId]))
@@ -430,10 +393,11 @@ class BudgetStat
 
             $results[] = [
                 'event_id' => $eventId,
+                'source_id' => $line->id_sumber_dana,
                 'category' => $categoryName,
                 'month_name' => $eventMonthName,
                 'month_num' => $eventMonthNum,
-                'desain' => $design,
+                'desain' => 0.0,
                 'perencanaan' => $planning,
                 'persiapan' => $persiapanSql + $eventMonthApprovedHonor,
                 'pelaksanaan' => $pelaksanaanSql,
@@ -466,21 +430,60 @@ class BudgetStat
             return $results;
         });
 
-        $deletedLines = self::getDeletedBackupLines($filters)
+        $mappedDesignLines = self::getDesignPhaseLines($filters);
+        $honorEkskurLines = self::getHonorEkskurBudgetPhases($filters);
+        $honorBinaPrestasiAndPMLines = self::getBinaPrestasiAndPendalamanMateriBudgetPhases($filters);
+
+        return $mappedLines
+            ->concat($mappedDesignLines)
+            ->concat($honorEkskurLines)
+            ->concat($honorBinaPrestasiAndPMLines);
+    }
+
+    public static function getAllocationPhases(array $filters = []): Collection
+    {
+        $query = self::getBudgetStats($filters);
+        if ($filters['strict_planning'] ?? false) {
+            $query->whereIn('id_tanggal_pelaksanaan_kegiatan', BudgetPhaseCalculator::approvedPlanningEventIds());
+        }
+        $planning = $query->get()->map(fn ($line) => [
+            'event_id' => $line->id_tanggal_pelaksanaan_kegiatan,
+            'source_id' => $line->id_sumber_dana,
+            'desain' => 0.0,
+            'perencanaan' => (float) $line->total_budget_line,
+        ]);
+        return $planning->concat(self::getDesignPhaseLines($filters));
+    }
+
+    private static function getDesignPhaseLines(array $filters): Collection
+    {
+        // Design is read from its own source rows, independently of current Planning
+        // categories/sources, including snapshot lines deleted during Planning.
+        $snapshotLines = self::getDeletedBackupLines($filters, false)
             ->with([
                 'tanggalPelaksanaanKegiatan',
                 'itemAnggaran.kategoriItemAnggaran',
             ])
             ->get();
 
-        $mappedDeletedLines = $deletedLines->flatMap(function ($line) {
+        $activeDesignLines = self::getBudgetStats($filters)
+            ->where(fn ($q) => $q->whereNull('input_phase')->orWhere('input_phase', '!=', 'Planning'))
+            ->whereNotExists(function ($query) {
+                $query->selectRaw('1')->from('update_anggaran_program_kerja as design_snapshot')
+                    ->whereColumn('design_snapshot.id_tgl_event', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan')
+                    ->whereRaw('(CASE WHEN design_snapshot.id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = ?) THEN 1 ELSE 0 END) = (CASE WHEN anggaran_program_kerja.id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = ?) THEN 1 ELSE 0 END)', ['bos', 'bos']);
+            })
+            ->with(['tanggalPelaksanaanKegiatan', 'itemAnggaran.kategoriItemAnggaran'])->get();
+
+        return $snapshotLines->concat($activeDesignLines)->map(function ($line) {
             $categoryName = $line->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? 'Lainnya';
             $date = $line->tanggalPelaksanaanKegiatan?->tanggal_mulai_kegiatan;
             $eventMonthName = $date ? Carbon::parse($date)->translatedFormat('F') : 'Tidak Diketahui';
             $eventMonthNum = $date ? (int) Carbon::parse($date)->format('m') : 99;
 
-            return [[
-                'event_id' => $line->id_tgl_event,
+            return [
+                'event_id' => $line instanceof \App\Models\UpdateAnggaranProgramKerja ? $line->id_tgl_event : $line->id_tanggal_pelaksanaan_kegiatan,
+                'source_id' => $line->id_sumber_dana,
                 'category' => $categoryName,
                 'month_name' => $eventMonthName,
                 'month_num' => $eventMonthNum,
@@ -489,16 +492,9 @@ class BudgetStat
                 'persiapan' => 0.0,
                 'pelaksanaan' => 0.0,
                 'pelaporan' => 0.0,
-            ]];
+            ];
         });
 
-        $honorEkskurLines = self::getHonorEkskurBudgetPhases($filters);
-        $honorBinaPrestasiAndPMLines = self::getBinaPrestasiAndPendalamanMateriBudgetPhases($filters);
-
-        return $mappedLines
-            ->concat($mappedDeletedLines)
-            ->concat($honorEkskurLines)
-            ->concat($honorBinaPrestasiAndPMLines);
     }
 
     /**

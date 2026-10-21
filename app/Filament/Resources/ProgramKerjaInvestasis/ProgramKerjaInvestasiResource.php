@@ -102,7 +102,7 @@ class ProgramKerjaInvestasiResource extends Resource
                     ->searchable(),
                 TextColumn::make('anggaran_project')
                     ->getStateUsing(fn(ProgramKerjaInvestasi $record) => DisplayBudgetProjectHelper::make($record->programKerja))
-                    ->label('Budget')
+                    ->label('Planning (semua sumber)')
                     ->default(0),
                 TextColumn::make('created_at')
                     ->dateTime()

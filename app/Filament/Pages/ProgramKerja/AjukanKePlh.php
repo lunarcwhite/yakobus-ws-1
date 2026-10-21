@@ -91,21 +91,7 @@ class AjukanKePlh extends Page implements HasTable
             );
 
         return $table
-            ->description(fn() => new HtmlString(
-                FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: BudgetStat::getGrandTotal([
-                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                            ? null
-                            : $user->organizationId(),
-                    ]),
-                    label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                        ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
-                )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
-                    . "</div>"
-            ))
+            ->description(fn ($livewire) => \App\Utils\Budget\BudgetReconciliation::tableSummary($livewire->getFilteredTableQuery()))
             ->query($baseQuery)
             ->headerActions([
                 CekRenstraAction::make($user),
@@ -122,7 +108,7 @@ class AjukanKePlh extends Page implements HasTable
                     ->searchable(),
 
                 TextColumn::make('anggaran_project')
-                    ->label('Budget project')
+                    ->label('Planning (semua sumber)')
                     ->default(0)
                     ->money('IDR')
                     ->state(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))

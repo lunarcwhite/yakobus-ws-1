@@ -455,8 +455,9 @@
                         <option value="exclude_bos" {{ ($filterBudgetFilter ?? '') == 'exclude_bos' ? 'selected' : '' }}>Kecualikan Dana BOS</option>
                         <option value="exclude_investasi" {{ ($filterBudgetFilter ?? '') == 'exclude_investasi' ? 'selected' : '' }}>Kecualikan Project Investasi</option>
                         <option value="show_all" {{ ($filterBudgetFilter ?? '') == 'show_all' ? 'selected' : '' }}>Tampilkan Semua (SPP, BOS & Investasi)</option>
-                        <option value="only_bos" {{ ($filterBudgetFilter ?? '') == 'only_bos' ? 'selected' : '' }}>Hanya Dana BOS</option>
-                        <option value="only_investasi" {{ ($filterBudgetFilter ?? '') == 'only_investasi' ? 'selected' : '' }}>Hanya Project Investasi</option>
+                        <option value="only_bos" {{ ($filterBudgetFilter ?? '') == 'only_bos' ? 'selected' : '' }}>BOS / non-investasi</option>
+                        <option value="only_investasi" {{ ($filterBudgetFilter ?? '') == 'only_investasi' ? 'selected' : '' }}>Investasi / non-BOS</option>
+                        <option value="only_bos_investasi" {{ ($filterBudgetFilter ?? '') == 'only_bos_investasi' ? 'selected' : '' }}>BOS / investasi</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -469,7 +470,6 @@
                 <div class="form-group">
                     <label for="budget_phase">Fase Budget</label>
                     <select name="budget_phase" id="budget_phase">
-                        <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget (Planning)</option>
                         <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Design</option>
                         <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Planning</option>
                         <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Preparation</option>
@@ -623,6 +623,10 @@
             </div>
         </div>
 
+        @include('filament.widgets.anggaran.budget-reconciliation', [
+            'summary' => $budgetReconciliation,
+            'scope' => 'Ringkasan Design/Planning untuk project, tahun, unit, status dan sumber/kategori sesuai filter cetak. Total fase terpilih pada tabel utama mengikuti pilihan fase.',
+        ])
         <p style="font-size: 12px; line-height: 1.6; margin-bottom: 16px;">
             Planning: {{ ($strictPlanning ?? false) ? 'hanya proposal disetujui (Approved Planning aktif)' : 'data terkini sesuai filter aktif' }}.
             Preparation: Cash mengikuti pengambilan; non-Cash mengikuti rincian pengajuan sesuai filter; pengajuan honor selain ditolak Finance.

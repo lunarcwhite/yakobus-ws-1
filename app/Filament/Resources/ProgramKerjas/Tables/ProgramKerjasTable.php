@@ -142,24 +142,7 @@ class ProgramKerjasTable
             ])
             ->striped()
             ->description(function ($livewire) use ($user) {
-                $projectIds = (clone $livewire->getFilteredTableQuery())->pluck('program_kerja.id')->all();
-                $grandTotal = (float) BudgetStat::getBudgetPhasesPerCategory([
-                    'program_kerja_ids' => $projectIds,
-                    'exclude_bos' => true,
-                    'exclude_investasi' => true,
-                ])->sum('desain');
-
-                return new HtmlString(
-                    FormatAngkaJadiMataUang::rupiahHtml(
-                        amount: $grandTotal,
-                        label: $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
-                            ? 'Total Design Seluruh Unit (SPP, non-investasi)'
-                            : 'Total Design ' . ($user->unitName() ?? 'Project') . ' (SPP, non-investasi)',
-                    )
-                        . (! $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']) && $user->organizationId()
-                            ? "<div style='margin-top:6px;'>" . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '') . '</div>'
-                            : '')
-                );
+                return \App\Utils\Budget\BudgetReconciliation::tableSummary($livewire->getFilteredTableQuery());
             })
 
             ->modifyQueryUsing(function (Builder $query) use ($user) {
@@ -239,7 +222,7 @@ class ProgramKerjasTable
                     ->searchable(),
                 TextColumn::make('anggaran_project')
                     ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record))
-                    ->label('Budget')
+                    ->label('Planning (semua sumber)')
                     ->default(0),
                 TextColumn::make('status_approval')
                     ->label('Status approval')

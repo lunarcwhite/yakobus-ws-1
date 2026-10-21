@@ -173,6 +173,7 @@ beforeEach(function () {
     if (!Schema::hasTable('sumber_danas')) {
         Schema::create('sumber_danas', function (Blueprint $table) {
             $table->id();
+            $table->string('sumber_dana');
             $table->string('nama')->nullable();
             $table->string('nama_sumber_dana')->nullable();
             $table->string('slug')->nullable();
@@ -455,8 +456,8 @@ beforeEach(function () {
     Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
 
-    SumberDana::firstOrCreate(['slug' => 'spp'], ['nama' => 'SPP', 'nama_sumber_dana' => 'SPP']);
-    SumberDana::firstOrCreate(['slug' => 'bos'], ['nama' => 'BOS', 'nama_sumber_dana' => 'BOS']);
+    SumberDana::firstOrCreate(['slug' => 'spp'], ['sumber_dana' => 'SPP']);
+    SumberDana::firstOrCreate(['slug' => 'bos'], ['sumber_dana' => 'BOS']);
 });
 
 test('official print templates render Executive Director in actual pdf outputs', function (string $template) {
@@ -719,12 +720,12 @@ test('it ensures data consistency across web preview, PDF, and Excel export when
 
     $sumberSpp = SumberDana::create([
         'nama' => 'SPP',
-        'nama_sumber_dana' => 'SPP Yayasan',
+        'sumber_dana' => 'SPP Yayasan',
         'slug' => 'spp',
     ]);
     $sumberBos = SumberDana::create([
         'nama' => 'BOS',
-        'nama_sumber_dana' => 'BOS',
+        'sumber_dana' => 'BOS',
         'slug' => 'bos',
     ]);
 
@@ -873,6 +874,24 @@ test('it ensures data consistency across web preview, PDF, and Excel export when
         'tahun_ajaran' => 'all',
     ]));
     $resInvestasi->assertStatus(200);
+    // Default investment print must count donations as SPP/non-BOS, including historical years.
+    Model::unguarded(function () use ($pk3, $ev3) {
+        \Illuminate\Support\Facades\DB::table('program_kerja_investasis')->insert(['id_program_kerja' => $pk3->id]);
+        $donation = SumberDana::create(['sumber_dana' => 'Donasi', 'slug' => 'donasi']);
+        AnggaranProgramKerja::create(['id_program_kerja' => $pk3->id, 'id_tanggal_pelaksanaan_kegiatan' => $ev3->id,
+            'id_sumber_dana' => $donation->id, 'harga_satuan' => 555.25,
+            'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
+    });
+    $investmentParams = ['organization' => 'all', 'tahun_ajaran' => 'all'];
+    $resInvestasi = $this->get(route('program-kerja.cetak-investasi', $investmentParams));
+    $resInvestasi->assertOk();
+    $printed = $resInvestasi->viewData('programKerjas')->firstWhere('id', $pk3->id);
+    expect($resInvestasi->viewData('filterBudgetPhase'))->toBe('planning')
+        ->and((float) $printed->custom_val_spp)->toBe(555.25)
+        ->and((float) $printed->custom_val_bos)->toBe(10000000.0)
+        ->and((float) $printed->custom_total_budget)->toBe(10000555.25);
+    $this->get(route('program-kerja.cetak-investasi', $investmentParams + ['cetak' => 'pdf']))->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->get(route('program-kerja.cetak-investasi', $investmentParams + ['cetak' => 'excel']))->assertOk();
 });
 
 

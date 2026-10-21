@@ -305,7 +305,7 @@
         </tbody>
     </table>
 
-    <h2>6. PROJECT BUDGET</h2>
+    <h2>6. PROJECT BUDGET — PLANNING (SEMUA SUMBER)</h2>
     <table>
         <tr>
             <th style="width: 25%">Total Budget</th>
@@ -352,7 +352,7 @@
                 {{-- harga_satuan dicetak langsung karena sudah berupa string "Rp 150.000 / kelas" --}}
                 <td>{{ $item['harga_satuan'] ?? '-' }}</td>
                 {{-- total_budget_line masih berupa angka float, jadi pakai number_format --}}
-                <td class="text-right font-bold">Rp {{ number_format($item['total_budget_line'] ?? 0, 0, ',', '.') }}</td>
+                <td class="text-right font-bold">{{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($item['total_budget_line'] ?? 0) }}</td>
             </tr>
             @endforeach
             @endforeach

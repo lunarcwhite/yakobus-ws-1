@@ -1,4 +1,9 @@
 <x-filament-panels::page>
+    @include('filament.widgets.anggaran.budget-reconciliation', [
+        'summary' => \App\Utils\Budget\BudgetReconciliation::summarize(\App\Utils\Budget\BudgetReconciliation::dashboardFilters($this->filters ?? [])),
+        'scope' => 'Ringkasan mengikuti filter tahun, unit, approval project, dan sumber/kategori Dashboard Budget. Pilih filter yang sama di cetak/Excel untuk membandingkan angka.',
+        'strictPlanning' => (bool) ($this->filters['strict_planning'] ?? false),
+    ])
     <div id="sticky-filter-wrapper" style="position: sticky; top: 4rem; z-index: 40; padding-bottom: 0.75rem; margin-top: -1rem; padding-top: 1rem; border-bottom: 1px solid var(--gray-200, #e5e7eb); margin-bottom: 1rem; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); max-width: 100%;">
 
         <!-- Floating trigger handle (only visible when scrolled & collapsed) -->

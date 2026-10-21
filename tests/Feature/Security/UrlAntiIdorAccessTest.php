@@ -559,6 +559,11 @@ beforeEach(function () {
     }
 
     if (!Schema::hasTable('sumber_danas')) {
+        Schema::create('program_kerja_investasis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->timestamps();
+        });
         Schema::create('sumber_danas', function (Blueprint $table) {
             $table->id();
             $table->string('slug')->nullable();

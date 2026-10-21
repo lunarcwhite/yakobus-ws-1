@@ -28,6 +28,8 @@ class RekapProgramKerjaExport implements FromView, ShouldAutoSize, WithEvents
             $sheet = $event->sheet->getDelegate();
             $sheet->getStyle('D1:F' . $sheet->getHighestRow())
                 ->getNumberFormat()->setFormatCode('#,##0.##');
+            $sheet->getStyle('B1:C' . $sheet->getHighestRow())
+                ->getNumberFormat()->setFormatCode('#,##0.##');
         }];
     }
 }

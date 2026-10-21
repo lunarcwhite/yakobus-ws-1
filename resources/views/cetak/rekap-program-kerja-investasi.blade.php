@@ -319,7 +319,6 @@
                     <div class="form-group">
                         <label for="budget_phase">Fase Budget</label>
                         <select name="budget_phase" id="budget_phase">
-                            <option value="all" {{ $filterBudgetPhase == 'all' ? 'selected' : '' }}>Semua / Active Budget</option>
                             <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Desain (Design)</option>
                             <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Perencanaan (Planning)</option>
                             <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Persiapan (Preparation)</option>
@@ -360,7 +359,7 @@
                             <th style="width: 120px;">Unit / Divisi</th>
                             <th>Project</th>
                             <th>Budget Project</th>
-                            <th>SPP / Uang Kegiatan</th>
+                            <th>SPP (seluruh non-BOS)</th>
                             <th>Dana Bos</th>
                             <th style="width: 100px;">Tanggal Mulai</th>
                             <th style="width: 100px;">Tanggal Selesai</th>

@@ -435,6 +435,12 @@
         $secondaryCtaUrl = $data['secondary_cta_url'] ?? null;
         $secondaryCtaLabel = $data['secondary_cta_label'] ?? 'Buka Rekap Honor';
     @endphp
+    @if(isset($data['budget_reconciliation']))
+        @include('filament.widgets.anggaran.budget-reconciliation', [
+            'summary' => $data['budget_reconciliation'],
+            'scope' => 'Sumber angka: event dan sumber/kategori sesuai filter aktif Dashboard Budget.',
+        ])
+    @endif
 
     <!-- Subtitle & Badge Header -->
     <div class="bsc-header-row">

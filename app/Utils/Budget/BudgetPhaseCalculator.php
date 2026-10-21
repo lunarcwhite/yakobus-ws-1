@@ -40,6 +40,9 @@ class BudgetPhaseCalculator
      */
     public static function getDesignBudget($event, bool $excludeBos = true, bool $onlyBos = false): float
     {
+        if (!$excludeBos && !$onlyBos) {
+            return self::getDesignBudget($event, true, false) + self::getDesignBudget($event, false, true);
+        }
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $backupQuery = \App\Models\UpdateAnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tgl_event', $eventId);
@@ -90,6 +93,11 @@ class BudgetPhaseCalculator
      */
     public static function getDesignBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
     {
+        if (!$excludeBos && !$onlyBos) {
+            $spp = self::getDesignBudgetSubquery(true, false)->toSql();
+            $bos = self::getDesignBudgetSubquery(false, true)->toSql();
+            return DB::query()->selectRaw("({$spp}) + ({$bos})");
+        }
         if ($onlyBos) {
             $bosCondition = "AND id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = 'bos')";
         } else {
@@ -627,11 +635,18 @@ class BudgetPhaseCalculator
             return $query;
         }
 
-        if ($onlyInvestasi) {
-            return $relationPath ? $query->whereHas($relationPath, fn($q) => $q->has('programKerjaInvestasi')) : $query->has('programKerjaInvestasi');
-        }
-        if ($excludeInvestasi) {
-            return $relationPath ? $query->whereHas($relationPath, fn($q) => $q->doesntHave('programKerjaInvestasi')) : $query->doesntHave('programKerjaInvestasi');
+        if ($onlyInvestasi || $excludeInvestasi) {
+            $apply = function ($projects) use ($onlyInvestasi) {
+                $table = $projects->getModel()->getTable();
+                $subquery = function ($investment) use ($table) {
+                    $investment->selectRaw('1')->from('program_kerja_investasis')
+                        ->whereColumn('program_kerja_investasis.id_program_kerja', $table . '.id');
+                };
+                return $onlyInvestasi ? $projects->whereExists($subquery) : $projects->whereNotExists($subquery);
+            };
+            return $relationPath
+                ? $query->whereHas($relationPath, fn ($projects) => $apply($projects->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)))
+                : $apply($query);
         }
         return $query;
     }
@@ -645,8 +660,8 @@ class BudgetPhaseCalculator
         return [
             'exclude_bos' => in_array($filter, ['exclude_all', 'exclude_bos', 'only_investasi']),
             'exclude_investasi' => in_array($filter, ['exclude_all', 'exclude_investasi', 'only_bos']),
-            'only_bos' => $filter === 'only_bos',
-            'only_investasi' => $filter === 'only_investasi',
+            'only_bos' => in_array($filter, ['only_bos', 'only_bos_investasi']),
+            'only_investasi' => in_array($filter, ['only_investasi', 'only_bos_investasi']),
         ];
     }
 

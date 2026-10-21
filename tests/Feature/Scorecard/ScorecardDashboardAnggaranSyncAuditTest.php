@@ -56,7 +56,7 @@ function budgetSyncFixture(string $roleName = 'SUPER_ADMIN'): array
         $category = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Kegiatan Siswa']);
         $lines = [];
         foreach (['spp' => 1000.12345, 'bos' => 2000.54321] as $slug => $amount) {
-            $source = SumberDana::create(['nama' => strtoupper($slug), 'slug' => $slug]);
+            $source = SumberDana::create(['sumber_dana' => strtoupper($slug), 'slug' => $slug]);
             $item = ItemAnggaran::create(['nama_item_anggaran' => 'Item ' . $slug, 'kategori_item_anggaran_id' => $category->id]);
             $lines[$slug] = AnggaranProgramKerja::create(['id_program_kerja' => $pk->id, 'id_tanggal_pelaksanaan_kegiatan' => $event->id, 'id_item_anggaran' => $item->id, 'id_sumber_dana' => $source->id, 'harga_satuan' => $amount, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
         }
@@ -67,6 +67,11 @@ function budgetSyncFixture(string $roleName = 'SUPER_ADMIN'): array
 
 beforeEach(function () {
     Cache::flush();
+    Schema::create('program_kerja_investasis', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja')->nullable();
+        $table->timestamps();
+    });
 
     Schema::create('approval_proposal', function (Blueprint $table) {
         $table->id();
@@ -341,7 +346,7 @@ beforeEach(function () {
     if (!Schema::hasTable('sumber_danas')) {
         Schema::create('sumber_danas', function (Blueprint $table) {
             $table->id();
-            $table->string('sumber_dana')->default('SPP');
+            $table->string('sumber_dana');
             $table->string('nama')->nullable();
             $table->string('nama_sumber_dana')->nullable();
             $table->string('slug')->nullable();
@@ -601,7 +606,7 @@ test('comprehensive audit: scorecard numbers match between widgets, modal drill-
     $item2 = ItemAnggaran::create(['kategori_item_anggaran_id' => $catKegiatan->id, 'nama_item_anggaran' => 'Konsumsi']);
     $itemHonor = ItemAnggaran::create(['kategori_item_anggaran_id' => $catHonor->id, 'nama_item_anggaran' => 'Honor Pembina']);
 
-    $sumberSpp = SumberDana::create(['nama' => 'SPP', 'nama_sumber_dana' => 'SPP', 'slug' => 'spp']);
+    $sumberSpp = SumberDana::create(['sumber_dana' => 'SPP', 'slug' => 'spp']);
 
     // Program Kerja 1 (Unit SD): Planning 1.000.000, Desain 1.200.000 (backup), Persiapan 600.000, Realisasi 500.000, CashIn 50.000, Defisit 20.000
     $pk1 = ProgramKerja::create([
@@ -869,7 +874,7 @@ test('audit: ekskur honor with transport clash across units produces identical t
     $catKegiatan = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Kegiatan Siswa']);
     $itemSd = ItemAnggaran::create(['kategori_item_anggaran_id' => $catKegiatan->id, 'nama_item_anggaran' => 'Kegiatan SD']);
     $itemSmp = ItemAnggaran::create(['kategori_item_anggaran_id' => $catKegiatan->id, 'nama_item_anggaran' => 'Kegiatan SMP']);
-    $sumberSpp = SumberDana::create(['nama' => 'SPP', 'nama_sumber_dana' => 'SPP', 'slug' => 'spp']);
+    $sumberSpp = SumberDana::create(['sumber_dana' => 'SPP', 'slug' => 'spp']);
 
     // Program Kerja SD
     $pkSd = ProgramKerja::create([
@@ -1013,7 +1018,7 @@ test('audit: simulated_org_id consistently filters scorecard, modal, and export 
     $catKegiatan = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Kegiatan Siswa']);
     $item1 = ItemAnggaran::create(['kategori_item_anggaran_id' => $catKegiatan->id, 'nama_item_anggaran' => 'Item 1']);
     $item2 = ItemAnggaran::create(['kategori_item_anggaran_id' => $catKegiatan->id, 'nama_item_anggaran' => 'Item 2']);
-    $sumberSpp = SumberDana::create(['nama' => 'SPP', 'nama_sumber_dana' => 'SPP', 'slug' => 'spp']);
+    $sumberSpp = SumberDana::create(['sumber_dana' => 'SPP', 'slug' => 'spp']);
 
     $pk1 = ProgramKerja::create([
         'nama_program_kerja' => 'Project Unit SD',
@@ -1124,11 +1129,6 @@ test('strict planning requires approved proposals rather than snapshots across c
 });
 
 test('approved planning toggle updates real widgets monitoring and exported amounts while off preserves all planning', function () {
-    Schema::create('program_kerja_investasis', function (Blueprint $table) {
-        $table->id();
-        $table->unsignedBigInteger('id_program_kerja')->nullable();
-        $table->timestamps();
-    });
     $f = budgetSyncFixture();
     $this->actingAs($f['user']);
     $line = $f['lines']['spp'];
@@ -1419,7 +1419,7 @@ test('RKT table description executes its closure using Design and the filtered p
     $page->selectedProjectIds = [$f['pk']->id];
     $table = \App\Filament\Resources\ProgramKerjas\Tables\ProgramKerjasTable::configure(\Filament\Tables\Table::make($page));
     $description = $table->getDescription()->toHtml();
-    expect($description)->toContain('Total Design')->toContain('Rp 1.200,12')->not->toContain('Rp 1.000,12');
+    expect($description)->toContain('Total Design')->toContain('Rp 1.200,12')->toContain('Total Planning');
     $page->selectedProjectIds = [];
     expect($table->getDescription()->toHtml())->toContain('Rp 0')->not->toContain('Rp 1.200,12');
 });
@@ -1483,5 +1483,101 @@ test('real excel and pdf outputs preserve filtered project values and decimal pr
     $pdf = $controller->cetakRekap($request)->getContent();
     expect($pdf)->toStartWith('%PDF-');
     file_put_contents($directory . '/design-spp.pdf', $pdf);
+});
+
+test('four allocation buckets reconcile Design dashboard detail print and real exports including BOS investments', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $line = $f['lines']['spp'];
+    Model::unguarded(function () use ($f, $line) {
+        UpdateAnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tgl_event' => $f['event']->id,
+            'id_anggaran_program_kerja' => $line->id, 'id_item_anggaran' => $line->id_item_anggaran,
+            'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 1200.12345]);
+        // A deleted Planning line must still contribute to original Design.
+        UpdateAnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tgl_event' => $f['event']->id,
+            'id_anggaran_program_kerja' => null, 'id_item_anggaran' => $line->id_item_anggaran,
+            'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 50]);
+        $investment = ProgramKerja::create(['nama_program_kerja' => 'Investasi BOS dan SPP', 'id_organization' => $f['org']->id,
+            'id_tahun_pelajaran' => $f['tp']->id, 'status_approval' => StatusApproval::DIAPPROVE_PLH]);
+        \Illuminate\Support\Facades\DB::table('program_kerja_investasis')->insert([
+            ['id_program_kerja' => $investment->id], ['id_program_kerja' => $investment->id],
+        ]);
+        $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $investment->id, 'nama_kegiatan' => 'Event Investasi',
+            'tanggal_mulai_kegiatan' => '2026-09-10', 'tanggal_selesai_kegiatan' => '2026-09-10', 'frekuensi' => 0]);
+        foreach ([[$line->id_sumber_dana, 300], [$f['lines']['bos']->id_sumber_dana, 400], [null, 55.5]] as [$source, $amount]) {
+            AnggaranProgramKerja::create(['id_program_kerja' => $investment->id, 'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+                'id_item_anggaran' => $line->id_item_anggaran, 'id_sumber_dana' => $source,
+                'harga_satuan' => $amount, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
+        }
+    });
+    $directory = storage_path('framework/testing/budget-sync');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    foreach (['show_all' => 4006.16666, 'exclude_all' => 1250.12345,
+        'only_bos' => 2000.54321, 'only_investasi' => 355.5, 'only_bos_investasi' => 400.0,
+        'exclude_bos' => 1605.62345, 'exclude_investasi' => 3250.66666] as $filter => $expected) {
+        $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => $filter];
+        $summary = \App\Utils\Budget\BudgetReconciliation::summarize(\App\Utils\Budget\BudgetReconciliation::dashboardFilters($filters));
+        $detail = BudgetScorecardDetailHelper::getDetailData('design', $filters);
+        expect($summary['design']['total'])->toEqualWithDelta($expected, 0.000001)
+            ->and($detail['sources_total'])->toEqualWithDelta($expected, 0.000001)
+            ->and($detail['budget_reconciliation']['design']['total'])->toEqualWithDelta($expected, 0.000001);
+        $chart = new BudgetPhaseChartWidget;
+        $chart->pageFilters = $filters;
+        expect(collect((new \ReflectionMethod($chart, 'getOptions'))->invoke($chart)['series'][0]['data'])->sum('y'))
+            ->toEqualWithDelta($expected, 0.000001);
+        $request = Request::create($detail['cta_url']);
+        $controller = app(CetakProgramKerjaController::class);
+        $data = $controller->cetakRekap($request)->getData();
+        expect((float) $data['subTotalSemuaProject'])->toEqualWithDelta($expected, 0.000001)
+            ->and($data['budgetReconciliation']['design']['total'])->toEqualWithDelta($expected, 0.000001)
+            ->and((float) $data['totalSppSemuaProject'] + (float) $data['totalBosSemuaProject'])->toEqualWithDelta($expected, 0.000001);
+        if ($filter === 'show_all') {
+            expect($summary['design']['investasi'])->toBe(['spp' => 355.5, 'bos' => 400.0])
+                ->and($summary['planning']['total'])->toEqualWithDelta(3756.16666, 0.000001);
+            $path = $directory . '/reconciliation-all.xlsx';
+            file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX));
+            $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+            $rows = collect($sheet->toArray(null, true, false));
+            $bosInvestment = $rows->first(fn ($row) => $row[0] === 'Investasi / BOS');
+            $total = $rows->first(fn ($row) => $row[0] === 'Total empat bagian');
+            expect((float) $bosInvestment[1])->toBe(400.0)
+                ->and((float) $total[1])->toEqualWithDelta($expected, 0.000001)
+                ->and((float) $total[2])->toEqualWithDelta(3756.16666, 0.000001);
+            $request->merge(['cetak' => 'pdf']);
+            $pdf = $controller->cetakRekap($request)->getContent();
+            expect($pdf)->toStartWith('%PDF-');
+            file_put_contents($directory . '/reconciliation-all.pdf', $pdf);
+        }
+    }
+});
+
+trait FiltersReconciliationProjects
+{
+    public array $selectedProjectIds = [];
+
+    public function getFilteredTableQuery(): ?\Illuminate\Database\Eloquent\Builder
+    {
+        return ProgramKerja::query()->whereIn('id', $this->selectedProjectIds);
+    }
+}
+
+test('budget RKT and approval table summaries use the filtered project dataset and never cache a different selection', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    foreach ([
+        [new class extends \App\Filament\Resources\ProgramKerjas\Pages\ListProgramKerjas { use FiltersReconciliationProjects; }, \App\Filament\Resources\ProgramKerjas\Tables\ProgramKerjasTable::class],
+        [new class extends \App\Filament\Resources\AnggaranProgramKerjas\Pages\ListAnggaranProgramKerjas { use FiltersReconciliationProjects; }, \App\Filament\Resources\AnggaranProgramKerjas\Tables\AnggaranProgramKerjasTable::class],
+        [new class extends \App\Filament\Resources\ApprovalProgramKerjas\Pages\ListApprovalProgramKerjas { use FiltersReconciliationProjects; }, \App\Filament\Resources\ApprovalProgramKerjas\Tables\ApprovalProgramKerjasTable::class],
+        [new class extends \App\Filament\Pages\ProgramKerja\AjukanKePlh { use FiltersReconciliationProjects; }, \App\Filament\Pages\ProgramKerja\AjukanKePlh::class],
+    ] as [$page, $tableClass]) {
+        $page->selectedProjectIds = [$f['pk']->id];
+        $table = $tableClass === \App\Filament\Pages\ProgramKerja\AjukanKePlh::class
+            ? $tableClass::table(\Filament\Tables\Table::make($page))
+            : $tableClass::configure(\Filament\Tables\Table::make($page));
+        expect($table->getDescription()->toHtml())->toContain('Total Design: Rp 3.000,67')
+            ->toContain('Total Planning: Rp 3.000,67')->toContain('empat sel');
+        $page->selectedProjectIds = [];
+        expect($table->getDescription()->toHtml())->toContain('Total Design: Rp 0')->not->toContain('Rp 3.000,67');
+    }
 });
 

@@ -393,6 +393,7 @@
     @endif
 
     <div class="signature-container">
+        @include('pdf.budget-reconciliation')
         <p class="signature-date">Jakarta, {{ now()->translatedFormat('d F Y') }}</p>
         <table class="signature-table">
             <thead>
@@ -429,9 +430,10 @@
                         'exclude_all' => 'Bukan Dana BOS, Bukan Project Investasi',
                         'exclude_bos' => 'Kecualikan Dana BOS',
                         'exclude_investasi' => 'Kecualikan Project Investasi',
-                        'show_all' => 'Semua Sumber Dana (SPP, BOS & Investasi)',
-                        'only_bos' => 'Hanya Dana BOS',
-                        'only_investasi' => 'Hanya Project Investasi',
+                        'show_all' => 'Semua sumber dan kategori (empat bagian)',
+                        'only_bos' => 'BOS / non-investasi',
+                        'only_investasi' => 'Investasi / non-BOS',
+                        'only_bos_investasi' => 'BOS / investasi',
                     ];
                 @endphp
                 {{ $bfLabels[$filterBudgetFilter ?? 'exclude_all'] ?? 'Bukan Dana BOS, Bukan Project Investasi' }}

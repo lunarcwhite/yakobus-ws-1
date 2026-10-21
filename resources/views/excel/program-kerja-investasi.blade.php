@@ -20,7 +20,7 @@
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Unit / Divisi</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Project</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Budget Project</th>
-            <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">SPP / Uang Kegiatan</th>
+            <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">SPP (seluruh non-BOS)</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Dana Bos</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Mulai</th>
             <th style="font-weight: bold; border: 1px solid #000000; background-color: #f2f2f2;">Selesai</th>
@@ -107,7 +107,7 @@
         </tr>
         <tr></tr>
         <tr>
-            <td colspan="9" style="font-weight: bold; font-size: 10pt;">Keterangan Sumber & Pengecualian Anggaran:</td>
+            <td colspan="9" style="font-weight: bold; font-size: 10pt;">Keterangan Sumber &amp; Pengecualian Anggaran:</td>
         </tr>
         <tr>
             <td colspan="9" style="font-size: 9pt;">- Fase Budget: {{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}</td>
@@ -128,7 +128,7 @@
             </td>
         </tr>
         <tr>
-            <td colspan="9" style="font-size: 9pt;">- SPP / Uang Kegiatan: Menghitung baris anggaran bersumber dana 'spp' serta baris anggaran tanpa sumber dana (null) sebagai default internal.</td>
+            <td colspan="9" style="font-size: 9pt;">- SPP: seluruh sumber non-BOS, termasuk donasi dan baris tanpa sumber dana. Investasi adalah kategori project; totalnya sudah mencakup kolom SPP dan BOS.</td>
         </tr>
         <tr>
             <td colspan="9" style="font-size: 9pt;">- Dana BOS: Menghitung baris anggaran bersumber dana dengan slug 'bos'.</td>

@@ -66,11 +66,29 @@ Semua method menerima parameter `$excludeBos` (default: `true`) dan `$onlyBos` (
 
 ### 2.2 `getDesignBudget($event, $excludeBos, $onlyBos)`
 
-**Aturan:** Cek apakah ada backup (`update_anggaran_program_kerja`) untuk event ini.
-- **Jika ada backup:** SUM `total_budget_line` dari `update_anggaran_program_kerja` (dengan filter BOS)
-- **Jika tidak ada backup:** SUM `total_budget_line` dari `anggaran_program_kerja` (dengan filter BOS)
+**Aturan:** Cek snapshot (`update_anggaran_program_kerja`) per event dan kelompok sumber **BOS/non-BOS**.
+- **Jika ada snapshot untuk kelompok sumber tersebut:** SUM `total_budget_line` snapshot, termasuk pos yang dihapus saat Planning. Kategori dan sumber mengikuti snapshot asli.
+- **Jika kelompok sumber tersebut belum disnapshot:** SUM pos Design aktif (`input_phase` bukan `Planning`, termasuk null) pada kelompok sumber tersebut.
+- **Semua sumber:** Design non-BOS + Design BOS. Snapshot non-BOS tidak boleh menyembunyikan Design BOS yang belum disnapshot, atau sebaliknya. Calculator PHP, subquery SQL, BudgetStat dan BudgetItemCounter memakai aturan yang sama.
 
 **Digunakan oleh:** Widget yang perlu mengetahui "original design budget" sebelum diubah di fase perencanaan.
+
+### 2.2.1 Rekonsiliasi sumber dan kategori project
+
+SPP berarti **seluruh non-BOS**, termasuk donasi/sumber lain dan sumber yang belum diisi. Investasi adalah kategori project, bukan sumber dana. `BudgetReconciliation` membagi Design dan Planning menjadi empat bagian yang tidak beririsan:
+
+| Kategori project | SPP / non-BOS | BOS |
+|---|---:|---:|
+| Non-investasi | A | B |
+| Investasi | C | D |
+
+Total = A + B + C + D. Total sumber BOS = B + D; total investasi = C + D. Keduanya tidak boleh dijumlahkan lagi menjadi grand total karena D akan terhitung dua kali. Link kategori investasi yang duplikat tidak menggandakan nominal: kategorisasi memakai keberadaan relasi, bukan join yang melipatgandakan baris anggaran.
+
+Ringkasan RKT, Budget Project dan antrean approval menampilkan Design serta Planning dari project pada hasil filter/pencarian tabel. Ringkasan dashboard, modal dan rekap mengikuti filter masing-masing. Bandingkan fase, tahun, unit, status approval project dan sumber/kategori yang sama; antrean approval dengan subset project berbeda tidak harus memiliki total yang sama dengan semua project approved pada dashboard.
+
+`only_bos` tetap berarti B dan `only_investasi` tetap berarti C, kini dilabeli eksplisit. Pilihan `only_bos_investasi` menampilkan D; `show_all` memuat A–D. Cetak rekap normal dan investasi menamai fase bawaan sebagai Planning; alias URL lama `budget_phase=all` dinormalisasi ke Planning karena sebelumnya juga menghitung anggaran aktif. Cetak detail Project memakai Planning semua sumber dan diberi label demikian.
+
+Excel menyimpan angka numerik asli; format tampilan maksimal dua desimal. Jika penjumlahan empat sel yang ditampilkan berbeda dari pembulatan total, browser/PDF menampilkan selisih pembulatan. Ini keterangan tampilan, bukan transaksi tambahan atau perubahan nominal tersimpan.
 
 ### 2.3 `getPlanningBudget($event, $excludeBos, $strictPlanning, $onlyBos)`
 

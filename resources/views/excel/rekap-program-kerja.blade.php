@@ -200,3 +200,17 @@
         </tr>
     </tbody>
 </table>
+@if(isset($budgetReconciliation))
+<table>
+    <thead><tr><th>Rekonsiliasi sesuai filter</th><th>Design</th><th>Planning</th></tr></thead>
+    <tbody>
+        @foreach(['non_investasi' => 'Non-investasi', 'investasi' => 'Investasi'] as $category => $categoryLabel)
+            @foreach(['spp' => 'SPP (non-BOS)', 'bos' => 'BOS'] as $source => $sourceLabel)
+                <tr><td>{{ $categoryLabel }} / {{ $sourceLabel }}</td><td style="mso-number-format: '#,##0.##';">{{ $budgetReconciliation['design'][$category][$source] }}</td><td style="mso-number-format: '#,##0.##';">{{ $budgetReconciliation['planning'][$category][$source] }}</td></tr>
+            @endforeach
+        @endforeach
+        <tr><td>Total empat bagian</td><td>{{ $budgetReconciliation['design']['total'] }}</td><td>{{ $budgetReconciliation['planning']['total'] }}</td></tr>
+        <tr><td colspan="9">SPP = seluruh non-BOS, termasuk sumber belum diisi. BOS pada investasi dihitung satu kali. Design berasal dari snapshot per sumber BOS/non-BOS atau pos Design aktif bila sumber itu belum disnapshot; Planning berasal dari anggaran terkini.</td></tr>
+    </tbody>
+</table>
+@endif

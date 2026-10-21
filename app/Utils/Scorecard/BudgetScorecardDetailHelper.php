@@ -276,6 +276,9 @@ class BudgetScorecardDetailHelper
                 - collect($detail['sources'])->sum(fn ($source) => round($source['amount'], 2)), 2);
         }
 
+        if (in_array($key, ['design', 'planning'], true)) {
+            $detail['budget_reconciliation'] = \App\Utils\Budget\BudgetReconciliation::fromLines($phaseLines);
+        }
         return $detail;
     }
 

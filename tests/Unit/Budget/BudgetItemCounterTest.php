@@ -125,10 +125,11 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('sumber_dana')) {
-        Schema::create('sumber_dana', function (Blueprint $table) {
+    if (!Schema::hasTable('sumber_danas')) {
+        Schema::create('sumber_danas', function (Blueprint $table) {
             $table->id();
             $table->string('sumber_dana')->nullable();
+            $table->string('slug')->nullable();
             $table->timestamps();
         });
     }
@@ -348,6 +349,29 @@ test('BudgetItemCounter uses UpdateAnggaranProgramKerja backup when backup exist
     $planningResult = BudgetItemCounter::count($proker->id, false);
     expect($planningResult['total_budget'])->toBe('Rp 6.000.000')
         ->and($planningResult['jumlahItemAnggaran'])->toBe(1);
+});
+
+test('Design details preserve the unsnapshotted source when only the other source has a snapshot', function () {
+    [$project, $event] = Model::unguarded(function () {
+        $project = ProgramKerja::create(['nama_program_kerja' => 'Snapshot SPP saja']);
+        $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $project->id, 'nama_kegiatan' => 'Event Campuran']);
+        $category = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Kegiatan']);
+        $item = ItemAnggaran::create(['kategori_item_anggaran_id' => $category->id, 'nama_item_anggaran' => 'Item']);
+        foreach (['spp' => 1000, 'bos' => 2000] as $slug => $amount) {
+            $source = SumberDana::create(['sumber_dana' => strtoupper($slug), 'slug' => $slug]);
+            AnggaranProgramKerja::create(['id_program_kerja' => $project->id, 'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+                'id_item_anggaran' => $item->id, 'id_sumber_dana' => $source->id,
+                'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1, 'harga_satuan' => $amount]);
+            if ($slug === 'spp') {
+                UpdateAnggaranProgramKerja::create(['id_program_kerja' => $project->id, 'id_tgl_event' => $event->id,
+                    'id_item_anggaran' => $item->id, 'id_sumber_dana' => $source->id,
+                    'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1, 'harga_satuan' => 1200]);
+            }
+        }
+        return [$project, $event];
+    });
+    expect(BudgetItemCounter::count($project->id, true)['total_budget'])->toBe('Rp 3.200')
+        ->and(\App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, false))->toBe(3200.0);
 });
 
 test('ProgramKerja model provides correct total_design_budget and designBudgetGroupedTanggalPelaksanaanKegiatan accessors for unbudgeted Desain events', function () {
