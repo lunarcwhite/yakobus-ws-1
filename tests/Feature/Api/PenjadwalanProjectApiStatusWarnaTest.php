@@ -26,9 +26,12 @@ class PenjadwalanProjectApiStatusWarnaTest extends TestCase
     protected StatusWarnaKegiatan $kuning;
     protected StatusWarnaKegiatan $abu;
 
+    protected bool $previousUnguarded;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->previousUnguarded = Model::isUnguarded();
         Model::unguard();
         Cache::flush();
 
@@ -388,6 +391,126 @@ class PenjadwalanProjectApiStatusWarnaTest extends TestCase
         ]);
 
         $this->user->organizations()->attach($this->org->id);
+    }
+
+    protected function tearDown(): void
+    {
+        Model::unguard($this->previousUnguarded);
+        parent::tearDown();
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('calendarScopeCases')]
+    public function test_calendar_scope_follows_role_and_participant_filter(array $roles, ?string $activeRole, bool $filterKelas, bool $byUnit, array $expectedNames, bool $filterUnit = true): void
+    {
+        foreach ([
+            '2025_11_05_085843_create_employees_table.php',
+            '2025_12_01_140704_add_user_id_to_employee_table.php',
+            '2025_11_06_041803_create_perans_table.php',
+            '2025_11_07_080240_create_aktors_table.php',
+        ] as $migration) {
+            (require database_path('migrations/' . $migration))->up();
+        }
+        $employeeId = \DB::table('employee')->insertGetId(['nama' => 'PIC Kalender', 'user_id' => $this->user->id]);
+        $peranId = \DB::table('peran')->insertGetId(['peran' => 'PIC Project']);
+        foreach ($roles as $role) {
+            \Spatie\Permission\Models\Role::findOrCreate($role, 'web');
+        }
+        $this->user->syncRoles($roles);
+        session(['active_role' => $activeRole]);
+        $foreignOrgId = \DB::table('organization')->insertGetId([
+            'nama_organization' => 'CCD',
+            'kategori' => \App\Enums\KategoriOrganization::NonPendidikan->value,
+        ]);
+        $gradeId = \DB::table('jenjang')->insertGetId(['jenjang' => 'SD I']);
+        $otherGradeId = \DB::table('jenjang')->insertGetId(['jenjang' => 'SMP VII']);
+        $kelasId = \DB::table('kelas')->insertGetId(['nama_kelas' => 'SD I', 'id_jenjang' => $gradeId]);
+        $fixtures = [
+            ['own-assigned', $this->org->id, $gradeId, true],
+            ['own-unassigned', $this->org->id, $gradeId, false],
+            ['foreign-assigned', $foreignOrgId, $gradeId, true],
+            ['foreign-invited', $foreignOrgId, $gradeId, false],
+            ['foreign-other-grade', $foreignOrgId, $otherGradeId, false],
+            ['own-other-grade', $this->org->id, $otherGradeId, true],
+        ];
+        foreach ($fixtures as [$name, $orgId, $participantGrade, $assigned]) {
+            $programId = \DB::table('program_kerja')->insertGetId([
+                'nama_program_kerja' => $name,
+                'id_organization' => $orgId,
+                'id_tahun_pelajaran' => $this->tahunPelajaran->id,
+            ]);
+            $eventId = \DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
+                'id_program_kerja' => $programId,
+                'id_employee' => $assigned ? $employeeId : null,
+                'nama_kegiatan' => $name,
+                'tanggal_mulai_kegiatan' => '2026-09-07',
+                'tanggal_selesai_kegiatan' => '2026-09-07',
+                'frekuensi' => 0,
+                'is_active' => true,
+            ]);
+            \DB::table('tanggal_frekuensi_pelaksanaan_projects')->insert([
+                'id_tanggal_pelaksanaan_kegiatan' => $eventId,
+                'tanggal_mulai' => '2026-09-07',
+                'tanggal_selesai' => '2026-09-07',
+                'is_active' => true,
+            ]);
+            \DB::table('sasaran_peserta_program_kerja')->insert([
+                'id_tgl_event' => $eventId,
+                'id_jenjang' => $participantGrade,
+                'jumlah_peserta' => 10,
+            ]);
+            if ($assigned) {
+                \DB::table('aktor')->insert([
+                    'id_program_kerja' => $programId,
+                    'id_employee' => $employeeId,
+                    'id_peran' => $peranId,
+                ]);
+            }
+            if ($name === 'foreign-invited') {
+                $activityId = \DB::table('pj_activities')->insertGetId(['id_program_kerja' => $programId]);
+                \DB::table('pj_activity_approvals')->insert([
+                    'activity_id' => $activityId,
+                    'unit_id' => $this->org->id,
+                    'status' => 'approved',
+                ]);
+            }
+        }
+        Model::unguard($this->previousUnguarded);
+        $path = $byUnit ? '/api/units/CCD/projects' : '/api/project-activities';
+        $parameters = $filterKelas ? ['kelas' => $kelasId] : [];
+        if ($filterKelas && $filterUnit) {
+            $parameters['id_unit'] = $this->org->id;
+        }
+        $url = $path . '?' . http_build_query($parameters);
+        $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
+        $scheduleVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
+        $queryHash = md5(json_encode(array_map('strval', $parameters)));
+        $legacyCacheKey = $byUnit
+            ? "projects_unit:{$cacheVersion}:{$scheduleVersion}:unit_CCD:user_{$this->user->id}:q_{$queryHash}"
+            : "projects_list:{$cacheVersion}:{$scheduleVersion}:user_{$this->user->id}:q_{$queryHash}";
+        Cache::put($legacyCacheKey, [['nama' => 'legacy-unauthorized-event']], 60);
+        $response = $this->actingAs($this->user)->getJson($url)->assertOk();
+        $this->assertEqualsCanonicalizing($expectedNames, collect($response->json('data'))->pluck('nama')->all());
+        $cachedResponse = $this->getJson($url)->assertOk();
+        $this->assertSame($response->json('data'), $cachedResponse->json('data'));
+    }
+
+    public static function calendarScopeCases(): array
+    {
+        return [
+            'unit default ACL' => [['UNIT'], null, false, false, ['own-assigned', 'own-unassigned', 'own-other-grade', 'foreign-invited']],
+            'unit grade permits cross-unit participants' => [['UNIT'], null, true, false, ['own-assigned', 'own-unassigned', 'foreign-assigned', 'foreign-invited']],
+            'unit named route with grade' => [['UNIT'], null, true, true, ['foreign-assigned', 'foreign-invited']],
+            'PIC default excludes invitation' => [['PIC'], null, false, false, ['own-assigned', 'foreign-assigned', 'own-other-grade']],
+            'PIC grade narrows assignments' => [['PIC'], null, true, false, ['own-assigned']],
+            'PIC grade keeps assigned cross-unit event without owner filter' => [['PIC'], null, true, false, ['own-assigned', 'foreign-assigned'], false],
+            'PIC named route cannot bypass unit intersection' => [['PIC'], null, true, true, []],
+            'PIC named route keeps assigned foreign event' => [['PIC'], null, true, true, ['foreign-assigned'], false],
+            'PIC Event retains personal access' => [['PIC_EVENT'], null, true, false, ['own-assigned']],
+            'PIC Event retains existing collaboration access' => [['PIC_EVENT'], null, true, false, ['own-assigned', 'foreign-assigned', 'foreign-invited'], false],
+            'combined unit and PIC keeps unit access' => [['UNIT', 'PIC'], null, true, false, ['own-assigned', 'own-unassigned', 'foreign-assigned', 'foreign-invited']],
+            'focus PIC keeps personal access' => [['UNIT', 'PIC'], 'PIC', true, false, ['own-assigned']],
+            'focus unit keeps participant access' => [['UNIT', 'PIC'], 'UNIT', true, false, ['own-assigned', 'own-unassigned', 'foreign-assigned', 'foreign-invited']],
+        ];
     }
 
     public function test_public_and_auth_status_warna_endpoint_returns_data(): void

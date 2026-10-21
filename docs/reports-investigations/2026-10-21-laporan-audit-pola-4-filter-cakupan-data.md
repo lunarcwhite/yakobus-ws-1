@@ -99,6 +99,10 @@ Tidak ada keputusan baru di atas yang diterapkan. Perbaikan ACL/filter yang dise
 - Pengguna secara eksplisit menyetujui menyembunyikan menu Kalender Pendidikan untuk role Finance; ini izin terbatas navigasi, bukan perubahan API kalender.
 - Tindak lanjut navigasi dicatat pada [laporan perbaikan menu Pola 4](2026-10-21-perbaikan-pola-4-menu-pic-finance.md). Temuan API/filter lainnya belum ditandai selesai.
 
+### Klarifikasi final dan izin API kalender
+
+Pengguna kemudian menegaskan bahwa filter jenjang boleh menampilkan event lintas unit berdasarkan peserta, sedangkan PIC tetap hanya melihat event penugasannya. Dengan demikian bypass batas pemilik unit saat jenjang aktif bukan otomatis bug; usulan audit awal untuk selalu mengiris dengan ACL unit digantikan keputusan ini. Pengguna mengizinkan implementasi setelah membaca kode terbaru. Tindak lanjut daftar event dicatat pada [laporan API kalender PIC](2026-10-21-perbaikan-pola-4-api-kalender-pic.md). Nomor 3 token/cache konteks tetap ditunda; perubahan rentang tanggal, opsi kelas dan endpoint lain tidak otomatis ikut disetujui.
+
 ## 7. Pemisahan Pola 2–3
 
 - **Pola 2:** label Planning/Preparation/Reporting, Serapan Pencairan versus Serapan LPJ, keyword sumber dana, definisi sisa/rasio masih mengikuti keputusan terdahulu. Filter opsional proposal tab Planning dan penjelasan Design snapshot/Planning terkini sudah diterapkan; tidak diulang. Panduan Persekolahan tetap ditunda.
