@@ -93,7 +93,9 @@ Rujukan untuk seluruh item Pola 4: [audit Pola 4](2026-10-21-laporan-audit-pola-
 
 ## 7. Urutan Sesi Berikutnya
 
-1. **Mulai Pola 6 — loading lambat berulang**, sesuai arahan terbaru pengguna. Baca AGENTS.md, sumber keluhan dan bagian 9, lalu periksa kode terbaru sebelum mengusulkan satu item pertama untuk dibahas. Jelaskan temuan dan usulan sebelum mengubah kode; tanyakan bila kebutuhan atau reproduksi belum jelas.
+**Arahan penutup terbaru, 21 Oktober 2026:** pengguna akan melanjutkan implementasi request yang belum diimplementasikan pada sesi baru. Mulai dengan membaca AGENTS.md dan bagian 7–10, lalu dokumen sumber tab Rekap Isu (termasuk pembaruan status di akhir tab). Daftar bagian 10 menjadi titik masuk; pengguna belum memilih item pertama atau mencabut penundaan tertentu. Periksa kode terbaru dan jelaskan temuan/usulan untuk item yang dipilih sebelum perubahan; jangan menganggap semua item mendapat izin implementasi otomatis.
+
+1. **Pola 6 Q1–Q3 sudah diimplementasikan** pada commit `8df0febe`, setelah optimasi grafik/status loading `8babb30a`. Full suite terakhir 1.167 test/6.429 assertion dan 5 test JavaScript lulus. Jangan mengulang implementasi. P6-01/P6-02 hanya masih menunggu validasi waktu loading pada data pengguna; tindak lanjuti bila pengguna memberi hasil uji baru. Pembaruan status dokumen sumber dan daftar sisa request dicatat pada commit `fe8f846d`.
 2. Simpan sisa Pola 5 pada bagian 8; jangan melanjutkannya otomatis di sesi Pola 6. Aksi kanan sudah selesai; urutan tanggal di-skip pengguna.
 3. Jangan membuka ulang pekerjaan Pola 1–4 yang selesai. P4-02, P4-04, rekap honor per unit, label/penjelasan Pola 2 serta P4-06 tetap mengikuti status penutupan sebelumnya.
 4. JP penjadwalan tetap menunggu aturan baru; warna kalender merah/akhir pekan, P4-03 token/cache dan Panduan Persekolahan tetap ditunda. Setiap perubahan kalender tetap memerlukan konfirmasi pengguna.
