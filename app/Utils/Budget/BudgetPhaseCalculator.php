@@ -253,7 +253,7 @@ class BudgetPhaseCalculator
      * Subquery untuk mendapatkan aggregate budget persiapan (Pencairan Anggaran) secara rincian item.
      * Untuk pencairan jenis Cash, hanya menghitung jumlah yang sudah diambil (PengajuanAnggaranDiambil).
      */
-    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
+    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null)
     {
         $query = \App\Models\RincianItemPencairanAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
@@ -277,6 +277,20 @@ class BudgetPhaseCalculator
             self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
         });
 
+        if ($paymentStage === 'cash_taken') {
+            $query->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash');
+        } elseif ($paymentStage === 'transfer_recorded') {
+            $query->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                ->whereExists(function ($payment) {
+                    $payment->selectRaw('1')->from('transfer_pencairan_anggaran')
+                        ->join('pengajuan_anggaran_transfer', 'pengajuan_anggaran_transfer.id_transfer_pencairan_anggaran', '=', 'transfer_pencairan_anggaran.id')
+                        ->whereColumn('transfer_pencairan_anggaran.id_pencairan_anggaran', 'pengajuan_pencairan_anggarans.id')
+                        ->whereNotNull('pengajuan_anggaran_transfer.tanggal_pembayaran');
+                });
+        } elseif ($paymentStage !== null) {
+            throw new \InvalidArgumentException('Tahap pembayaran tidak dikenal.');
+        }
+
         return $query->selectRaw("COALESCE(SUM(
             CASE 
                 WHEN pengajuan_pencairan_anggarans.jenis_pencairan_anggaran = 'Cash' 
@@ -287,6 +301,20 @@ class BudgetPhaseCalculator
                 ELSE rincian_item_pencairan_anggarans.jumlah_pengajuan 
             END
         ), 0)");
+    }
+
+    /** Payment totals use approved operational items; honor submissions are not payment records. */
+    public static function getRecordedDisbursements(\Illuminate\Database\Eloquent\Builder $events, bool $excludeBos, bool $onlyBos): array
+    {
+        $rows = (clone $events)->reorder()->select('tanggal_pelaksanaan_kegiatan.id')
+            ->selectSub(self::getPersiapanBudgetSubquery($excludeBos, $onlyBos, true, 'cash_taken'), 'cash_taken')
+            ->selectSub(self::getPersiapanBudgetSubquery($excludeBos, $onlyBos, true, 'transfer_recorded'), 'transfer_recorded')
+            ->get();
+
+        return [
+            'cash_taken' => (float) $rows->sum('cash_taken'),
+            'transfer_recorded' => (float) $rows->sum('transfer_recorded'),
+        ];
     }
 
     /**

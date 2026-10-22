@@ -178,7 +178,10 @@
                 @elseif($filterBudgetPhase === 'planning')
                     {{ ($strictPlanning ?? false) ? '* Planning dari proposal disetujui (Approved Planning aktif).' : '* Planning terkini sesuai filter aktif.' }}
                 @elseif($filterBudgetPhase === 'preparation')
-                    * Total Pencairan &amp; Pengajuan Honor (Preparation): pencairan sesuai filter approval; honor selain ditolak Finance.
+                    * Total Cash Diambil &amp; Pengajuan Non-Cash/Honor (Preparation): pencairan sesuai filter approval; honor selain ditolak Finance.
+                    Cash Sudah Diambil (Non-Honor): {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['cash_taken']) }}.
+                    Sudah Ditransfer (Catatan Finance, Non-Honor): {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['transfer_recorded']) }}.
+                    Pembayaran operasional Approved Finance; transfer memakai tanggal pembayaran Finance tanpa syarat unggah bukti. Honor tetap pengajuan.
                 @elseif($filterBudgetPhase === 'execution')
                     * Anggaran dihitung berdasarkan pengeluaran/penggunaan dana (tabel penggunaan_anggaran).
                 @elseif(in_array($filterBudgetPhase, ['realisasi', 'reporting'], true))

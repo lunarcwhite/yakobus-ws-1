@@ -1,7 +1,7 @@
 # Dokumentasi Budget Phase — Dashboard Anggaran
 
 > **Dibuat:** 2026-07-17
-> **Terakhir diperbarui:** 2026-10-21 (Pemisahan cakupan pengajuan honor Preparation dan Reporting)
+> **Terakhir diperbarui:** 2026-10-22 (Pemisahan pengajuan Preparation dan pembayaran operasional tercatat)
 > **Cakupan:** [BudgetPhaseCalculator.php](../../app/Utils/Budget/BudgetPhaseCalculator.php), [BudgetStat.php](../../app/Utils/Budget/BudgetStat.php), [EventBudgetDetailsHelper.php](../../app/Utils/Event/EventBudgetDetailsHelper.php), dan widget di [DashboardAnggaran.php](../../app/Filament/Pages/Anggaran/DashboardAnggaran.php)
 
 ---
@@ -104,6 +104,13 @@ Excel menyimpan angka numerik asli; format tampilan maksimal dua desimal. Jika p
 **Keputusan 21 Oktober 2026 menggantikan kesamaan cakupan honor antar fase:** Preparation memuat semua pengajuan honor selain ditolak Finance, termasuk yang menunggu persetujuan. Reporting mengikuti Approved Reporting; default hanya Approved Finance. Toggle Approved Preparation hanya mengatur pencairan operasional. Aturan ini berlaku pada kartu, sumber rincian, chart, monitoring, serta rekap web/PDF/Excel. Helper operasional LPJ/plafon yang menghitung honor approved tidak diubah.
 
 **Label dan rasio:** Serapan Pencairan = Preparation / Planning × 100%; Serapan LPJ pada monitoring = Reporting / Planning × 100% (Reporting mencakup pengajuan honor). Rasio Reporting / Preparation membandingkan nominal, bukan jumlah LPJ selesai. Hasil di atas 100% berarti pembilang melebihi penyebut. Sisa dashboard = maksimum nol dari Planning dikurangi maksimum nol dari (Preparation − Cash In + Defisit), bukan saldo kas. Sisa alokasi di rincian Planning/per kategori belum memasukkan Cash In/Defisit.
+
+**Pemisahan pengajuan dan pembayaran (22 Oktober 2026):** Kartu memakai judul **Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)**. Total fase tetap mengikuti aturan di atas, sehingga bukan total pembayaran selesai. Dua informasi tambahan menggunakan `BudgetPhaseCalculator::getRecordedDisbursements()` dan tampil konsisten pada kartu, modal, rekap web, PDF dan Excel:
+
+- **Cash Sudah Diambil (Non-Honor):** rincian item operasional Approved Finance dikalikan proporsi jumlah pengambilan terhadap total pencairan.
+- **Sudah Ditransfer (Catatan Finance, Non-Honor):** rincian item Transfer PIC/Langsung Approved Finance dengan catatan `pengajuan_anggaran_transfer.tanggal_pembayaran` terisi melalui `transfer_pencairan_anggaran`. Sesuai keputusan pengguna, unggah bukti transfer tidak diwajibkan untuk metrik ini. Ini catatan administratif Finance, bukan verifikasi mutasi bank.
+
+Kedua angka membawa cakupan event/unit/tahun/approval project/sumber dana yang sama. Toggle Approved Preparation hanya mengubah total fase; angka pembayaran tetap mensyaratkan Approved Finance. Pengajuan honor tidak dihitung sebagai pembayaran dan tidak dijumlahkan kembali dengan total Preparation.
 
 ### 2.4 `getExecutionBudget($event, $excludeBos, $onlyBos)`
 

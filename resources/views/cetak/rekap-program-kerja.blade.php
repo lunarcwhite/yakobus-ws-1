@@ -581,11 +581,18 @@
             $displayTotalSpp = $hasExtraHonor ? ($totalSpp + $unitHonors) : $totalSpp;
         @endphp
         <div class="budget-summary-container">
+            @if($isPreparation)
+                <div class="budget-summary-card">
+                    <div>Cash Sudah Diambil (Non-Honor): {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['cash_taken']) }}</div>
+                    <div>Sudah Ditransfer (Catatan Finance, Non-Honor): {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['transfer_recorded']) }}</div>
+                    <div>Pembayaran operasional Approved Finance; honor tetap pengajuan. Transfer memakai tanggal pembayaran Finance, tanpa syarat unggah bukti.</div>
+                </div>
+            @endif
             <div class="budget-summary-card card-total">
                 <div class="budget-card-header">
                     <span class="budget-card-title">
                         @if($isPreparation)
-                            Total Pencairan &amp; Pengajuan Honor (Preparation)
+                            Total Cash Diambil &amp; Pengajuan Non-Cash/Honor (Preparation)
                         @elseif($isReporting)
                             Total Realisasi Budget (Reporting)
                         @else
@@ -815,7 +822,7 @@
                         <td colspan="3" class="text-right">
                             <strong>
                                 @if($isPreparation)
-                                    TOTAL PENCAIRAN &amp; PENGAJUAN HONOR (PREPARATION)
+                                    TOTAL CASH DIAMBIL &amp; PENGAJUAN NON-CASH/HONOR (PREPARATION)
                                 @else
                                     TOTAL HONOR &amp; REALISASI LPJ (REPORTING)
                                 @endif

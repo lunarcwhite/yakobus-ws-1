@@ -350,6 +350,19 @@ beforeEach(function () {
         });
     }
 
+    if (! Schema::hasTable('transfer_pencairan_anggaran')) {
+        Schema::create('transfer_pencairan_anggaran', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pencairan_anggaran');
+        });
+    }
+    if (! Schema::hasTable('pengajuan_anggaran_transfer')) {
+        Schema::create('pengajuan_anggaran_transfer', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_transfer_pencairan_anggaran');
+            $table->date('tanggal_pembayaran')->nullable();
+        });
+    }
     if (!Schema::hasTable('pengajuan_anggaran_diambil')) {
         Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
             $table->id();
@@ -676,7 +689,7 @@ it('returns correct structure for preparation key', function () {
 
     expect($data)->toBeArray()
         ->and($data['key'])->toBe('preparation')
-        ->and($data['title'])->toContain('Pencairan & Pengajuan Honor (Preparation)')
+        ->and($data['title'])->toContain('Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)')
         ->and($data['summary'])->toBeArray()
         ->and($data['units'])->toBeArray()->not->toBeEmpty()
         ->and($data['units'][0])->toHaveKeys(['unit', 'perencanaan', 'persiapan', 'sisa', 'serap_pct', 'porsi_pct'])

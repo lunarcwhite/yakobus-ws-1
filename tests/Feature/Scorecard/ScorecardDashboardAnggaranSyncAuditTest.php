@@ -408,6 +408,19 @@ beforeEach(function () {
         });
     }
 
+    if (! Schema::hasTable('transfer_pencairan_anggaran')) {
+        Schema::create('transfer_pencairan_anggaran', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pencairan_anggaran');
+        });
+    }
+    if (! Schema::hasTable('pengajuan_anggaran_transfer')) {
+        Schema::create('pengajuan_anggaran_transfer', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_transfer_pencairan_anggaran');
+            $table->date('tanggal_pembayaran')->nullable();
+        });
+    }
     if (! Schema::hasTable('pengajuan_anggaran_diambil')) {
         Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
             $table->id();
@@ -1309,6 +1322,57 @@ test('honor uses the full submission amount consistently with independent approv
     }
 })->with([[true, true], [true, false], [false, true], [false, false]]);
 
+test('preparation separates partial cash and Finance recorded transfers from submissions across outputs', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $db = \Illuminate\Support\Facades\DB::class;
+    foreach ([['Cash', 1000, 250, true], ['Transfer PIC', 300, 0, true], ['Transfer Langsung', 400, 0, false]] as [$kind, $amount, $taken, $paid]) {
+        $id = $db::table('pengajuan_pencairan_anggarans')->insertGetId([
+            'id_tanggal_pelaksanaan_kegiatan' => $f['event']->id,
+            'jenis_pencairan_anggaran' => $kind, 'total_pencairan' => $amount,
+            'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value,
+        ]);
+        $db::table('rincian_item_pencairan_anggarans')->insert([
+            'id_pencairan_anggaran' => $id, 'id_anggaran' => $f['lines']['spp']->id, 'jumlah_pengajuan' => $amount,
+        ]);
+        if ($kind === 'Cash') {
+            $db::table('pengajuan_anggaran_diambil')->insert(['id_pengajuan_pencairan_anggaran' => $id, 'jumlah_anggaran_yang_diambil' => $taken]);
+        } else {
+            $transfer = $db::table('transfer_pencairan_anggaran')->insertGetId(['id_pencairan_anggaran' => $id]);
+            $db::table('pengajuan_anggaran_transfer')->insert(['id_transfer_pencairan_anggaran' => $transfer, 'tanggal_pembayaran' => $paid ? '2026-09-10' : null]);
+        }
+    }
+    $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all'];
+    $detail = BudgetScorecardDetailHelper::getDetailData('preparation', $filters);
+    expect($detail['payments'])->toBe(['cash_taken' => 250.0, 'transfer_recorded' => 300.0]);
+    $widget = new BudgetStatsOverview;
+    $widget->pageFilters = $filters;
+    $stats = (new \ReflectionMethod($widget, 'getStats'))->invoke($widget);
+    expect($stats[2]->getDescription())->toContain('Rp 250')->toContain('Rp 300');
+    $controller = app(CetakProgramKerjaController::class);
+    $request = Request::create($detail['cta_url']);
+    $view = $controller->cetakRekap($request);
+    $data = $view->getData();
+    expect($data['recordedDisbursements'])->toBe($detail['payments'])
+        ->and($view->render())->toContain('Cash Sudah Diambil')->toContain('Rp 250')->toContain('Rp 300');
+    $xlsx = \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX);
+    expect($xlsx)->toStartWith('PK');
+    $directory = storage_path('framework/testing/budget-sync');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    file_put_contents($directory.'/preparation-payments.xlsx', $xlsx);
+    $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($directory.'/preparation-payments.xlsx')->getActiveSheet();
+    $exportText = collect($sheet->toArray())->flatten()->filter()->implode(' ');
+    expect($exportText)->toContain('Cash Sudah Diambil (Non-Honor): Rp 250')->toContain('Catatan Finance, Non-Honor): Rp 300');
+    $request->merge(['cetak' => 'pdf']);
+    $pdf = $controller->cetakRekap($request)->getContent();
+    expect($pdf)->toStartWith('%PDF-');
+    file_put_contents($directory.'/preparation-payments.pdf', $pdf);
+    $bos = BudgetScorecardDetailHelper::getDetailData('preparation', [...$filters, 'budget_filter' => 'only_bos']);
+    expect($bos['payments'])->toBe(['cash_taken' => 0.0, 'transfer_recorded' => 0.0]);
+    $otherUnit = BudgetScorecardDetailHelper::getDetailData('preparation', [...$filters, 'organization_id' => $f['otherOrg']->id]);
+    expect($otherUnit['payments'])->toBe(['cash_taken' => 0.0, 'transfer_recorded' => 0.0]);
+});
+
 test('pattern two labels follow approval filters without claiming honor is receipt realization', function (bool $approved) {
     $f = budgetSyncFixture();
     $this->actingAs($f['user']);
@@ -1316,7 +1380,7 @@ test('pattern two labels follow approval filters without claiming honor is recei
     $widget = new BudgetStatsOverview;
     $widget->pageFilters = $filters;
     $stats = (new \ReflectionMethod($widget, 'getStats'))->invoke($widget);
-    expect($stats[2]->getLabel())->toBe('Total Pencairan & Pengajuan Honor (Preparation)')
+    expect($stats[2]->getLabel())->toBe('Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)')
         ->and($stats[1]->getDescription())->toContain($approved ? 'Approved Planning aktif' : 'terkini sesuai filter aktif');
     foreach (['planning', 'preparation', 'reporting', 'sisa'] as $phase) {
         $detail = BudgetScorecardDetailHelper::getDetailData($phase, $filters);

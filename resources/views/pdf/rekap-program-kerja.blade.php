@@ -307,7 +307,7 @@
                 <td colspan="3" class="text-right">
                     <strong>
                         @if($isPreparation)
-                            TOTAL PENCAIRAN &amp; PENGAJUAN HONOR (PREPARATION)
+                            TOTAL CASH DIAMBIL &amp; PENGAJUAN NON-CASH/HONOR (PREPARATION)
                         @else
                             TOTAL HONOR &amp; REALISASI LPJ (REPORTING)
                         @endif
@@ -456,6 +456,10 @@
             <li><strong>Sumber Bukan BOS:</strong> Menghitung sumber non-BOS, termasuk baris tanpa sumber dana, sesuai filter yang dipilih. Sumber di luar filter bernilai nol.</li>
             <li><strong>Dana BOS:</strong> Menghitung baris anggaran bersumber dana dengan slug 'bos'.</li>
             <li><strong>Preparation:</strong> Cash mengikuti pengambilan, non-Cash mengikuti rincian pengajuan sesuai filter; pengajuan honor selain ditolak Finance.</li>
+            @if($isPreparation)
+                <li><strong>Cash Sudah Diambil (Non-Honor):</strong> {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['cash_taken']) }}.</li>
+                <li><strong>Sudah Ditransfer (Catatan Finance, Non-Honor):</strong> {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['transfer_recorded']) }}. Pembayaran operasional Approved Finance; transfer memakai tanggal pembayaran Finance tanpa syarat unggah bukti. Honor tetap pengajuan.</li>
+            @endif
             <li><strong>Reporting:</strong> Realisasi LPJ dan pengajuan honor {{ ($approvedReporting ?? true) ? 'Approved Finance' : 'selain ditolak Finance sesuai filter aktif' }}; honor bukan realisasi nota.</li>
             <li><strong>Sisa:</strong> Maksimum nol dari Planning dikurangi Preparation bersih (Preparation - Cash In + Defisit, minimum nol); bukan saldo kas.</li>
             <li><strong>Pengecualian:</strong> Project yang telah dihapus (deleted) tidak dihitung.</li>

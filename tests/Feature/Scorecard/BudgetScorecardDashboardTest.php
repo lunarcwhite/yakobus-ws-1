@@ -374,6 +374,19 @@ beforeEach(function () {
         });
     }
 
+    if (! Schema::hasTable('transfer_pencairan_anggaran')) {
+        Schema::create('transfer_pencairan_anggaran', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pencairan_anggaran');
+        });
+    }
+    if (! Schema::hasTable('pengajuan_anggaran_transfer')) {
+        Schema::create('pengajuan_anggaran_transfer', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_transfer_pencairan_anggaran');
+            $table->date('tanggal_pembayaran')->nullable();
+        });
+    }
     if (!Schema::hasTable('pengajuan_anggaran_diambil')) {
         Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
             $table->id();

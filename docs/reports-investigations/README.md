@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-22 | [Kejelasan scorecard Preparation dan pembayaran](2026-10-22-investigasi-judul-scorecard-preparation.md) | Basis campuran Cash diambil, pengajuan non-Cash/honor dan catatan transfer Finance | Terverifikasi: 1.168 test/6.442 assertion; isi Excel dan render PDF diperiksa |
 | 2026-10-21 | [Optimasi query Dashboard Budget dan drill-down](2026-10-21-perbaikan-query-dashboard-budget-dan-drilldown.md) | P6-Q1–Q3: metadata/tahun per request, fase/grup tabel dan render/agregasi modal | Teruji: 1.167 test/6.429 assertion dan 5 test JavaScript; pengukuran data pengguna tersisa |
 | 2026-10-21 | [Profil query Dashboard Budget dan drill-down](2026-10-21-investigasi-query-dashboard-budget-dan-drilldown.md) | Query schema/tahun berulang, fase per baris, render kartu saat modal, agregasi per event/unit dan probe antrean | Analisis: 4 skenario/24 assertion; belum implementasi P6-Q1–Q3 |
 | 2026-10-21 | [Optimasi render dan loading Dashboard Budget Pola 6](2026-10-21-perbaikan-pola-6-loading-dashboard-budget.md) | Cache selama lifecycle grafik, hasil bersama judul/series, spinner/timer dan pesan gagal | Prioritas teruji: 1.160 test/6.376 assertion, 5 test JavaScript; profiling akun pengguna tersisa |

@@ -271,6 +271,12 @@ class CetakProgramKerjaController extends Controller
 
         // Data yang dikirim ke view PDF, Excel, dan Preview Web
         $viewData = [
+            'recordedDisbursements' => $filterBudgetPhase === 'preparation' ? \App\Utils\Budget\BudgetPhaseCalculator::getRecordedDisbursements(
+                \App\Models\TanggalPelaksanaanKegiatan::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->whereIn('id', $programKerjas->flatMap(fn ($pk) => $pk->tanggalPelaksanaanKegiatan->pluck('id'))->unique()->all()),
+                $excludeBos,
+                $onlyBos
+            ) : null,
             'budgetReconciliation' => $reconciliation,
             'programKerjas' => $programKerjas,
             'organization' => $organizations,

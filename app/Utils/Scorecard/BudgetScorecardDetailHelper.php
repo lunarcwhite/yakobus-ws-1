@@ -217,7 +217,12 @@ class BudgetScorecardDetailHelper
         };
         $honorDescription = $approvedReporting ? 'Pengajuan Honor (Approved Finance)' : 'Pengajuan Honor (selain ditolak Finance)';
         if ($key === 'preparation') {
+            $payments = BudgetPhaseCalculator::getRecordedDisbursements($eventQuery, $exclusions['exclude_bos'], $exclusions['only_bos'] ?? false);
+            $detail['payments'] = $payments;
+            $detail['summary'][] = ['label' => 'Cash Sudah Diambil (Non-Honor)', 'value' => FormatAngkaJadiMataUang::rupiah($payments['cash_taken']), 'color' => 'info'];
+            $detail['summary'][] = ['label' => 'Sudah Ditransfer (Catatan Finance, Non-Honor)', 'value' => FormatAngkaJadiMataUang::rupiah($payments['transfer_recorded']), 'color' => 'success'];
             $detail['subtitle'] = 'Cash mengikuti proporsi pengambilan dana; non-Cash mengikuti rincian pengajuan '.($approvedPreparation ? 'Approved Finance' : 'sesuai filter aktif').'. Honor memakai total pengajuan selain ditolak Finance, termasuk yang belum disetujui; bukan realisasi nota. Serapan Pencairan = Preparation / Planning × 100%; di atas 100% berarti Preparation melebihi Planning.';
+            $detail['subtitle'] .= ' Angka total bukan total pembayaran selesai. Cash diambil dan sudah ditransfer hanya operasional Approved Finance sesuai filter unit, tahun dan sumber dana. Transfer memakai catatan tanggal pembayaran Finance, tanpa syarat unggah bukti. Pengajuan honor tidak termasuk kedua angka pembayaran.';
             $detail['summary'][2]['label'] = 'Pengajuan Honor (selain ditolak Finance)';
             $detail['secondary_cta_label'] = 'Buka Rekap Honor (selain ditolak Finance)';
         } elseif ($key === 'reporting') {
@@ -736,12 +741,12 @@ class BudgetScorecardDetailHelper
 
         return [
             'key' => 'preparation',
-            'title' => 'Rincian Total Pencairan & Pengajuan Honor (Preparation)',
+            'title' => 'Rincian Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)',
             'subtitle' => 'Pencairan dan total pengajuan honor sesuai cakupan fase dan filter aktif.',
             'badge' => FormatAngkaJadiMataUang::rupiah($totalPersiapan),
             'badge_color' => 'warning',
             'summary' => [
-                ['label' => 'Total Pencairan & Pengajuan Honor', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
+                ['label' => 'Total Cash Diambil & Pengajuan Non-Cash/Honor', 'value' => FormatAngkaJadiMataUang::rupiah($totalPersiapan), 'color' => 'warning'],
                 ['label' => 'Pencairan Non-Honor', 'value' => FormatAngkaJadiMataUang::rupiah($totalOperasional), 'color' => 'info'],
                 [
                     'label' => 'Pengajuan Honor',

@@ -710,7 +710,7 @@
 
 
 
-    <!-- Content: 3. Total Pencairan &amp; Pengajuan Honor (Preparation) -->
+    <!-- Content: 3. Total Cash Diambil &amp; Pengajuan Non-Cash/Honor (Preparation) -->
     @elseif($key === 'preparation')
         @if(!empty($data['units']))
             <div>

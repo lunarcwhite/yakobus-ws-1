@@ -128,6 +128,9 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         BudgetPhaseCalculator::applyFilters($eventQuery, $exclusions['exclude_bos'], $exclusions['exclude_investasi'], $onlyBudgeted, $exclusions['only_bos'] ?? false, $exclusions['only_investasi'] ?? false);
 
         $eventIds = $eventQuery->pluck('tanggal_pelaksanaan_kegiatan.id')->toArray();
+        $payments = BudgetPhaseCalculator::getRecordedDisbursements($eventQuery, $exclusions['exclude_bos'], $exclusions['only_bos'] ?? false);
+        $cashTaken = FormatAngkaJadiMataUang::rupiah($payments['cash_taken']);
+        $transferRecorded = FormatAngkaJadiMataUang::rupiah($payments['transfer_recorded']);
         $cashInStats = BudgetPhaseCalculator::getTotalCashInForEvents($eventIds);
         $defisitStats = BudgetPhaseCalculator::getTotalDefisitForEvents($eventIds);
 
@@ -160,12 +163,12 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                     'title' => 'Klik untuk melihat rincian alokasi budget planning dan sisa plafon',
                 ]),
 
-            Stat::make('Total Pencairan & Pengajuan Honor (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
-                ->description('Pencairan dan pengajuan honor sesuai filter aktif')
+            Stat::make('Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
+                ->description("Cash diambil: {$cashTaken} | Sudah ditransfer: {$transferRecorded} (catatan Finance; non-honor)")
                 ->color('warning')
                 ->extraAttributes([
-                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'preparation', heading: 'Rincian Total Pencairan & Pengajuan Honor (Preparation)' })",
-                    'title' => 'Klik untuk melihat rincian pencairan operasional & honorarium',
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'preparation', heading: 'Rincian Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)' })",
+                    'title' => 'Total = Cash diambil + pengajuan non-Cash sesuai filter approval + pengajuan honor selain ditolak Finance. Pembayaran hanya operasional Approved Finance; honor belum membuktikan pembayaran.',
                 ]),
 
             Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
