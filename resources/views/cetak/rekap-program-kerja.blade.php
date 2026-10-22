@@ -47,17 +47,35 @@
 
         /* Filter Section */
         .filter-section {
-            background: #f8fafc;
+            --filter-bg: #f8fafc;
+            --filter-text: #333;
+            --filter-muted: #475569;
+            --filter-border: #e2e8f0;
+            --filter-input-bg: #fff;
+            --filter-hover-border: #94a3b8;
+            --filter-focus: #667eea;
+            background: var(--filter-bg);
             border-radius: 12px;
             padding: 24px;
             margin-bottom: 30px;
-            border: 2px solid #e2e8f0;
+            border: 2px solid var(--filter-border);
+        }
+
+        .dark .filter-section {
+            --filter-bg: #1e293b;
+            --filter-text: #f1f5f9;
+            --filter-muted: #cbd5e1;
+            --filter-border: #475569;
+            --filter-input-bg: #0f172a;
+            --filter-hover-border: #94a3b8;
+            --filter-focus: #a5b4fc;
+            color-scheme: dark;
         }
 
         .filter-title {
             font-size: 18px;
             font-weight: 600;
-            color: #333;
+            color: var(--filter-text);
             margin-bottom: 20px;
             display: flex;
             align-items: center;
@@ -74,7 +92,7 @@
         .form-group label {
             display: block;
             margin-bottom: 8px;
-            color: #333;
+            color: var(--filter-text);
             font-weight: 600;
             font-size: 14px;
         }
@@ -82,23 +100,30 @@
         .form-group select {
             width: 100%;
             padding: 12px 16px;
-            border: 2px solid #e2e8f0;
+            border: 2px solid var(--filter-border);
             border-radius: 8px;
             font-size: 14px;
-            color: #333;
-            background-color: #fff;
+            color: var(--filter-text);
+            background-color: var(--filter-input-bg);
             transition: all 0.3s ease;
             cursor: pointer;
         }
 
         .form-group select:hover {
-            border-color: #cbd5e1;
+            border-color: var(--filter-hover-border);
         }
 
         .form-group select:focus {
             outline: none;
-            border-color: #667eea;
+            border-color: var(--filter-focus);
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .filter-section small {
+            display: block;
+            margin-top: 8px;
+            color: var(--filter-muted);
+            line-height: 1.5;
         }
 
         .btn-container {
@@ -481,23 +506,39 @@
                     <label for="only_budgeted">Hanya yang Beranggaran?</label>
                     <select name="only_budgeted" id="only_budgeted">
                         <option value="0" {{ ($filterOnlyBudgeted ?? '0') == '0' ? 'selected' : '' }}>Semua Project</option>
-                        <option value="1" {{ ($filterOnlyBudgeted ?? '') == '1' ? 'selected' : '' }}>Hanya Project Beranggaran (&gt; Rp 0)</option>
+                        <option value="1" {{ ($filterOnlyBudgeted ?? '') == '1' ? 'selected' : '' }}>Hanya Project dengan Event Berbudget</option>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label for="strict_planning">Approved Planning</label>
+                    <select name="strict_planning" id="strict_planning">
+                        <option value="0" @selected(!$strictPlanning)>Seluruh Planning sesuai filter</option>
+                        <option value="1" @selected($strictPlanning)>Hanya proposal disetujui</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="approved_preparation">Approved Preparation</label>
+                    <select name="approved_preparation" id="approved_preparation">
+                        <option value="0" @selected(!$approvedPreparation)>Tanpa syarat Approved Finance untuk operasional</option>
+                        <option value="1" @selected($approvedPreparation)>Operasional Approved Finance</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="approved_reporting">Approved Reporting</label>
+                    <select name="approved_reporting" id="approved_reporting">
+                        <option value="0" @selected(!$approvedReporting)>Tanpa syarat Approved Finance</option>
+                        <option value="1" @selected($approvedReporting)>Hanya Approved Finance</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="selisih_budget">Selisih Design vs Planning</label>
+                    <select name="selisih_budget" id="selisih_budget">
+                        <option value="0" @selected(!$selisihBudget)>Semua event sesuai filter</option>
+                        <option value="1" @selected($selisihBudget)>Hanya event dengan selisih Design / Planning</option>
+                    </select>
+                    <small>Memakai filter sumber dana dan Approved Planning. Honor rutin non-event dikecualikan; honor ekskur mengikuti project terpilih.</small>
+                </div>
             </div>
-
-            @if(request()->filled('strict_planning'))
-                <input type="hidden" name="strict_planning" value="{{ request('strict_planning') }}">
-            @endif
-            @if(request()->filled('approved_preparation'))
-                <input type="hidden" name="approved_preparation" value="{{ request('approved_preparation') }}">
-            @endif
-            @if(request()->filled('approved_reporting'))
-                <input type="hidden" name="approved_reporting" value="{{ request('approved_reporting') }}">
-            @endif
-            @if(request()->filled('only_approved_plh'))
-                <input type="hidden" name="only_approved_plh" value="{{ request('only_approved_plh') }}">
-            @endif
 
         <div class="btn-container">
             <button type="button" class="btn btn-secondary" onclick="resetForm()">

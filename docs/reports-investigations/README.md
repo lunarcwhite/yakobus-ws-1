@@ -47,7 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
-| 2026-10-22 | [Paritas filter dashboard dan cetak rekap](2026-10-22-investigasi-paritas-filter-dashboard-anggaran-cetak-rekap.md) | Selisih Design vs Planning belum didukung cetak; tiga approval fase hanya hidden input; default berbudget berbeda | Audit kode selesai; runtime belum diverifikasi |
+| 2026-10-22 | [Paritas filter dashboard dan cetak rekap](2026-10-22-investigasi-paritas-filter-dashboard-anggaran-cetak-rekap.md) | Empat kontrol filter, selisih per event pada rekap/PDF/Excel dan default berbudget aktif | Selesai: targeted 78 test/807 assertion; full suite 1.185 test/6.653 assertion lulus; PDF/Excel diperiksa; browser aplikasi membutuhkan login |
 | 2026-10-22 | [Aksi tunggal tabel](2026-10-22-perbaikan-aksi-tunggal-tabel.md) | Satu aksi langsung; beberapa aksi memakai dropdown Aksi, tetap di kanan | Selesai: targeted 27 test/220 assertion; full suite 1.183 test/6.583 assertion lulus |
 | 2026-10-22 | [Kolom Aksi kosong](2026-10-22-investigasi-kolom-aksi-kosong.md) | Hilangkan seluruh kolom jika semua aksi halaman aktif tersembunyi; pertahankan alignment tabel campuran | Selesai: targeted 25 test/204 assertion; full suite 1.181 test/6.567 assertion lulus |
 | 2026-10-22 | [Cakupan aturan AGENTS.md](2026-10-22-audit-cakupan-aturan-agents.md) | Enam aturan terbaru: Preparation, Planning, sumber budget, cache, loading dan kalender | Selesai: aturan ditambahkan ke AGENTS.md dan narasi Preparation diselaraskan |

@@ -14,6 +14,11 @@
             <th colspan="9" style="text-align: center; font-style: italic;">FASE BUDGET: {{ strtoupper(($filterBudgetPhase) === 'realisasi' ? 'reporting' : ($filterBudgetPhase)) }}</th>
         </tr>
         @endif
+        @if(isset($selisihBudget) && $selisihBudget)
+        <tr>
+            <td colspan="9">Hanya event dengan Selisih Design vs Planning. Honor rutin non-event dikecualikan; honor ekskur mengikuti project terpilih.</td>
+        </tr>
+        @endif
         <tr>
             <td colspan="9"></td>
         </tr>

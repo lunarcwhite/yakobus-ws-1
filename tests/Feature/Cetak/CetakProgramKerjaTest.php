@@ -695,6 +695,7 @@ test('it restricts kepala unit to only view their own organization programs', fu
     $response = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', [
         'organization' => $org2->id,
         'tahun_ajaran' => $tp->id,
+        'only_budgeted' => '0', // Isolasi akses juga berlaku pada project tanpa event/budget.
     ]));
 
     $response->assertForbidden();
@@ -702,6 +703,7 @@ test('it restricts kepala unit to only view their own organization programs', fu
     $response = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', [
         'organization' => $org1->id,
         'tahun_ajaran' => $tp->id,
+        'only_budgeted' => '0',
     ]));
     $response->assertOk();
     $programsInView = $response->viewData('programKerjas');

@@ -2,12 +2,21 @@
 
 - Tanggal: 2026-10-22 (Asia/Jakarta).
 - Pemicu: permintaan pengguna membandingkan `/admin/dashboard-anggaran` dengan `/program-kerja/cetak-rekap`.
-- Status: terverifikasi melalui kode; belum diverifikasi pada browser/runtime.
+- Status: implementasi selesai; targeted dan full suite lulus. Browser aplikasi membutuhkan login.
 - Modul: Dashboard Budget, Monitoring Budget, Cetak Rekap Program Kerja, PDF dan Excel.
 
 ## Ringkasan eksekutif
 
-Filter `selisih_budget` (Selisih Design vs Planning) tersedia pada form dashboard dan diterapkan pada query Monitoring Budget, tetapi tidak dibaca controller cetak rekap dan tidak tersedia pada form cetak. Tiga filter approval tersedia pada backend cetak namun hanya dipertahankan sebagai hidden input, sehingga belum dapat diubah langsung melalui form cetak.
+Pada audit awal, filter `selisih_budget` (Selisih Design vs Planning) belum dibaca controller cetak rekap. Tiga filter approval hanya dipertahankan sebagai hidden input. Atas instruksi implementasi pengguna, keempat filter sekarang tersedia sebagai select pada form cetak; default `only_budgeted` disamakan menjadi aktif.
+
+## Implementasi setelah audit
+
+- Query event cetak menggunakan perbandingan subquery Design/Planning yang sama dengan Monitoring Budget, dengan sumber dana dan Approved Planning aktif. Project tanpa event cocok dikeluarkan; event lain dalam project yang sama tidak ikut dihitung.
+- ID event hasil filter dipakai untuk cash-in/defisit, pembayaran operasional dan rekonsiliasi sumber. Preview, PDF dan Excel memakai dataset yang sama.
+- Honor rutin non-event dikecualikan ketika filter selisih aktif karena tidak memiliki pasangan Design/Planning event; honor ekskur mempertahankan kontrak level project terpilih. Penjelasan cakupan ditambahkan pada form, PDF dan Excel.
+- Hidden input approval fase diganti select; hidden `only_approved_plh` dihapus agar Status Approval eksplisit menjadi satu kontrol status project pada form. Parameter toggle lama tetap dibaca controller saat URL masuk tidak menyediakan status eksplisit.
+- Styling form memakai Vanilla CSS, variabel warna, selector `.dark` dan grid responsif.
+- Dokumentasi [fase budget](../alur-phase/budget_phase.md#61-filter-cetak-rekap-program-kerja) diselaraskan. Matriks dan analisis berikut merekam kondisi audit awal sebelum implementasi.
 
 ## Identifikasi entitas dan cakupan
 
@@ -45,10 +54,22 @@ Pada sesi 2026-10-22 dilakukan pembacaan form dashboard, query Monitoring Budget
 - [BudgetScorecardDetailHelper](../../app/Utils/Scorecard/BudgetScorecardDetailHelper.php) meneruskan unit, tahun, tipe budget, status, approval fase dan `only_budgeted` ke tautan cetak; tidak meneruskan `selisih_budget`.
 - Dengan implementasi saat audit, menambahkan `selisih_budget` pada URL cetak saja tidak akan menyaring hasil controller.
 
-## Rekomendasi tindakan
+## Tindakan perbaikan
 
-Jika penyamaan filter diminta, tambahkan kontrol terlihat untuk tiga approval fase dan dukungan `selisih_budget` dari form hingga query event, rekap project, ringkasan, PDF serta Excel. Tentukan keseragaman default `only_budgeted`. Pertahankan semantik status dan otorisasi unit yang berlaku. Tidak ada perubahan perilaku aplikasi dalam audit ini.
+Kontrol terlihat, filter selisih, default berbudget dan keluaran hilir telah diimplementasikan sebagaimana uraian di atas. Filter selisih pada kartu/grafik dashboard tidak diperluas: cakupan dashboard tetap Monitoring Budget. Tidak ada perubahan schema, transaksi atau status approval.
 
 ## Verifikasi dan keterbatasan
 
-Analisis statis terhadap file sumber di atas. Semua tautan relatif laporan diperiksa keberadaannya dan `git diff --check` dijalankan. Tidak ada test aplikasi, browser, PDF atau Excel yang dieksekusi; hasil runtime dan isi dokumen keluaran belum diverifikasi. Perubahan hanya berupa dokumentasi audit dan indeks, sehingga suite aplikasi tidak diwajibkan oleh Bagian 1 AGENTS.md.
+Baseline gabungan cetak dan scorecard: 66 test/586 assertion lulus sebelum perubahan. Sandbox semula tidak dapat membuka `vendor/autoload.php`; pengujian berhasil setelah dijalankan dengan akses dependensi di luar sandbox. Dua test regresi baru memeriksa form/default, nilai pilihan, event saudara, sumber BOS/non-BOS, pengaruh Approved Planning, cash-in, rekonsiliasi, serta file XLSX/PDF dari endpoint sebenarnya. Test akses lama diperjelas dengan `only_budgeted=0` saat fixture tidak memiliki anggaran, mempertahankan assertion akses unit asli; percobaan lintas unit juga menyertakan `selisih_budget=1`.
+
+Verifikasi schema untuk query pembanding: migration event 2025-11-07, FK `anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan` 2026-01-23, rename snapshot menjadi `id_tgl_event` 2026-04-26, perubahan FK cascade 2026-05-28, kolom `input_phase` 2026-04-15 dan perubahan nominal decimal(18,5) 2026-09-28. Subquery menggunakan helper yang sama dengan Monitoring Budget. Test runtime memakai SQLite; kondisi database MySQL yang berjalan tidak diklaim telah diinspeksi.
+
+Hasil pengujian:
+
+- `php artisan test tests/Feature/Cetak/CetakProgramKerjaTest.php tests/Feature/Scorecard/ScorecardDashboardAnggaranSyncAuditTest.php tests/Feature/Scorecard/BudgetScorecardDashboardTest.php tests/Feature/Security/UrlAntiIdorAccessTest.php --compact`: 78 test/807 assertion lulus. Dua test akses pada awal targeted masih mengasumsikan default tanpa filter berbudget; parameter eksplisit `only_budgeted=0` mempertahankan pengujian project tanpa anggaran dan assertion otorisasi yang sama.
+- `php artisan test --compact`: **1.185 test/6.653 assertion lulus, 0 failure/error**, durasi 1.082,62 detik. Full suite mencakup assertion tambahan untuk pemilihan event saat Approved Planning aktif dan pengembalian honor rutin saat filter selisih dimatikan.
+- Log tersimpan pada `storage/framework/testing/filter-parity-baseline.log`, `filter-parity-targeted.log`, dan `filter-parity-full-suite.log` (artefak lokal, tidak di-commit).
+- PDF endpoint nyata: `storage/framework/testing/budget-sync/recap-difference.pdf`, dua halaman dirender dengan Poppler dan diperiksa secara visual; teks diverifikasi memakai pypdf. Project cocok, keterangan filter dan nominal Rp 1.000,12 tersedia; project yang tidak cocok tidak tercetak. XLSX endpoint nyata `recap-difference.xlsx` dibaca kembali dengan PhpSpreadsheet, membuktikan nominal numerik 1000.12345 dan penghilangan project lain.
+- `php -l` untuk controller dan file test scorecard serta `git diff --check` lulus; tautan relatif laporan valid.
+
+Halaman browser aplikasi mengarah ke login; pemeriksaan interaktif pada data aplikasi dan tema/layar sempit belum terverifikasi. Navigasi browser ke fixture HTML lokal diblokir kebijakan protokol browser dan tidak dilanjutkan melalui workaround; struktur form diverifikasi melalui DOM pada test HTTP. Tidak ada klaim verifikasi browser terautentikasi atau database MySQL yang berjalan.

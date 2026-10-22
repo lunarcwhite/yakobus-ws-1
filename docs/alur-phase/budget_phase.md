@@ -395,6 +395,14 @@ DashboardAnggaran.filtersForm()
 
 ---
 
+### 6.1 Filter Cetak Rekap Program Kerja
+
+Halaman `/program-kerja/cetak-rekap` menyediakan pilihan terlihat untuk `strict_planning` (default nonaktif), `approved_preparation` dan `approved_reporting` (default aktif). Dropdown Status Approval tetap menjadi padanan Approved Executive Director; status eksplisit mengendalikan query project. `only_budgeted` kini default aktif seperti dashboard, dan dapat dinonaktifkan untuk menyertakan project tanpa anggaran.
+
+Filter `selisih_budget` (default nonaktif) memilih event dengan nominal Design berbeda dari Planning menggunakan subquery yang sama dengan Monitoring Budget. Perbandingan mengikuti sumber dana terpilih dan Approved Planning; project tanpa event yang cocok dikeluarkan. Nilai rekap setiap project, arus kas, pembayaran operasional dan rekonsiliasi sumber hanya memakai event terpilih. Honor ekskur tetap dihitung pada level project terpilih sesuai kontrak sumbernya; honor rutin non-event tidak termasuk cakupan filter selisih. Perilaku ini dijelaskan pada form dan keluaran PDF/Excel.
+
+Semua kontrol berada dalam form GET yang sama. Tombol PDF dan Excel menyusun parameter dari form tersebut; preview, PDF dan Excel menerima dataset controller yang sama. Pengaturan approval tetap mengikuti aturan bisnis setiap fase: Approved Preparation hanya mengatur operasional; honor Preparation mencakup pengajuan selain ditolak Finance. Filter selisih pada dashboard berlaku untuk Monitoring Budget, bukan otomatis seluruh kartu/grafik dashboard.
+
 ## 7. Rekomendasi Perbaikan
 
 ### Prioritas 1 — Bug Data Correctness ✅

@@ -1068,12 +1068,12 @@ it('confines organization filter injection to users assigned organizations on re
     ]);
 
     // User A tries to inject ?organization=SMP_ID into cetak-rekap
-    $response = $this->actingAs($userA)->get("/program-kerja/cetak-rekap?organization={$orgB->id}");
+    $response = $this->actingAs($userA)->get("/program-kerja/cetak-rekap?organization={$orgB->id}&selisih_budget=1");
     $response->assertForbidden();
     $response->assertDontSee('Proker SMP Tersembunyi');
 
     // A valid selection must continue to render the user's authorized unit.
-    $response = $this->actingAs($userA)->get("/program-kerja/cetak-rekap?organization={$orgA->id}");
+    $response = $this->actingAs($userA)->get("/program-kerja/cetak-rekap?organization={$orgA->id}&only_budgeted=0");
     $response->assertOk();
     $response->assertSee('Proker SD Terlihat');
     $response->assertDontSee('Proker SMP Tersembunyi');

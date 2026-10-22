@@ -219,6 +219,9 @@
             @if(isset($filterBudgetPhase) && $filterBudgetPhase !== 'all')
                 <p style="font-size: 8pt; font-weight: normal; color: #555; margin-top: 1px;">FASE BUDGET: {{ strtoupper(($filterBudgetPhase) === 'realisasi' ? 'reporting' : ($filterBudgetPhase)) }}</p>
             @endif
+            @if(isset($selisihBudget) && $selisihBudget)
+                <p style="font-size: 8pt; font-weight: normal; color: #555;">Hanya event dengan Selisih Design vs Planning. Honor rutin non-event dikecualikan; honor ekskur mengikuti project terpilih.</p>
+            @endif
         </div>
     </div>
 

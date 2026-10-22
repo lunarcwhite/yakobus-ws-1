@@ -1521,6 +1521,108 @@ test('a unit user cannot reuse finance cross-unit export context after switching
     }
 });
 
+test('recap exposes editable approval filters and defaults to budgeted events', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $empty = ProgramKerja::create(['nama_program_kerja' => 'Project Tanpa Budget', 'id_organization' => $f['org']->id,
+        'id_tahun_pelajaran' => $f['tp']->id, 'status_approval' => StatusApproval::DIAPPROVE_PLH]);
+    $params = ['tahun_ajaran' => $f['tp']->id, 'organization' => $f['org']->id];
+    $response = $this->get(route('program-kerja.cetak-rekap', $params))->assertOk();
+    expect($response->viewData('filterOnlyBudgeted'))->toBe('1')
+        ->and($response->viewData('programKerjas')->pluck('id')->all())->toBe([$f['pk']->id]);
+    $dom = new \DOMDocument;
+    @$dom->loadHTML($response->getContent());
+    $xpath = new \DOMXPath($dom);
+    foreach (['strict_planning' => '0', 'approved_preparation' => '1', 'approved_reporting' => '1', 'selisih_budget' => '0'] as $field => $value) {
+        expect($xpath->query("//form[@id='filterForm']//select[@name='{$field}']"))->toHaveCount(1)
+            ->and($xpath->query("//select[@name='{$field}']/option[@selected]")->item(0)?->getAttribute('value'))->toBe($value)
+            ->and($xpath->query("//input[@type='hidden'][@name='{$field}']"))->toHaveCount(0);
+    }
+    $changed = $this->get(route('program-kerja.cetak-rekap', [...$params,
+        'strict_planning' => 1, 'approved_preparation' => 0, 'approved_reporting' => 0, 'only_budgeted' => 0]));
+    $changed->assertOk()->assertViewHas('strictPlanning', true)->assertViewHas('approvedPreparation', false)
+        ->assertViewHas('approvedReporting', false);
+    expect($changed->viewData('programKerjas')->pluck('id')->all())->toContain($empty->id);
+    $this->get(route('program-kerja.cetak-rekap', $params))->assertOk()->assertViewHas('strictPlanning', false)
+        ->assertViewHas('approvedPreparation', true)->assertViewHas('approvedReporting', true);
+});
+
+test('recap difference filter scopes sibling events cash totals reconciliation and actual exports', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $line = $f['lines']['spp'];
+    Model::unguarded(function () use ($f, $line) {
+        UpdateAnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tgl_event' => $f['event']->id,
+            'id_anggaran_program_kerja' => $line->id, 'id_item_anggaran' => $line->id_item_anggaran,
+            'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 1200.12345]);
+        $equalProject = ProgramKerja::create(['nama_program_kerja' => 'Project Nominal Sama', 'id_organization' => $f['org']->id,
+            'id_tahun_pelajaran' => $f['tp']->id, 'status_approval' => StatusApproval::DIAPPROVE_PLH]);
+        $events = collect();
+        foreach ([$f['pk'], $equalProject] as $project) {
+            $event = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $project->id, 'nama_kegiatan' => 'Event Nominal Sama', 'frekuensi' => 0]);
+            AnggaranProgramKerja::create(['id_program_kerja' => $project->id, 'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+                'id_item_anggaran' => $line->id_item_anggaran, 'id_sumber_dana' => $line->id_sumber_dana,
+                'harga_satuan' => 777, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
+            $frequency = TanggalFrekuensiPelaksanaanProject::create(['id_tanggal_pelaksanaan_kegiatan' => $event->id]);
+            CashIn::create(['id_tanggal_frekuensi_pelaksanaan_project' => $frequency->id, 'jumlah_yang_dikembalikan' => 90, 'jenis_pengembalian' => JenisPengembalian::CASH->value]);
+            $events->push($event);
+        }
+        CashIn::create(['id_tanggal_frekuensi_pelaksanaan_project' => $f['freq']->id, 'jumlah_yang_dikembalikan' => 10, 'jenis_pengembalian' => JenisPengembalian::CASH->value]);
+        PengajuanHonor::create(['source' => 'Bina Prestasi Akademik', 'id_organization' => $f['org']->id,
+            'bulan' => '10', 'tahun' => 2026, 'fee' => 500, 'total_amount' => 500,
+            'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE->value]);
+    });
+    $params = ['tahun_ajaran' => $f['tp']->id, 'organization' => $f['org']->id, 'budget_filter' => 'exclude_all',
+        'selisih_budget' => 1, 'budget_phase' => 'planning'];
+    $response = $this->get(route('program-kerja.cetak-rekap', $params))->assertOk();
+    $data = $response->viewData('programKerjas');
+    expect($data->pluck('id')->all())->toBe([$f['pk']->id])
+        ->and($data->first()->tanggalPelaksanaanKegiatan->pluck('id')->all())->toBe([$f['event']->id])
+        ->and($response->viewData('subTotalSemuaProject'))->toEqualWithDelta(1000.12345, 0.000001)
+        ->and($response->viewData('totalCashIn'))->toBe(10.0)
+        ->and($response->viewData('unitHonors'))->toBe(0.0)
+        ->and($response->viewData('budgetReconciliation')['design']['total'])->toEqualWithDelta(1200.12345, 0.000001)
+        ->and($response->viewData('budgetReconciliation')['planning']['total'])->toEqualWithDelta(1000.12345, 0.000001);
+    foreach (['design' => 1200.12345, 'planning' => 1000.12345, 'preparation' => 0.0, 'reporting' => 0.0] as $phase => $expected) {
+        $preview = $this->get(route('program-kerja.cetak-rekap', [...$params, 'budget_phase' => $phase]))->assertOk();
+        expect($preview->viewData('subTotalSemuaProject'))->toEqualWithDelta($expected, 0.000001)
+            ->and($preview->viewData('unitHonors'))->toBe(0.0);
+    }
+    // The BOS values are equal even though non-BOS differs.
+    $this->get(route('program-kerja.cetak-rekap', [...$params, 'budget_filter' => 'only_bos']))
+        ->assertOk()->assertViewHas('programKerjas', fn ($projects) => $projects->isEmpty());
+    $this->get(route('program-kerja.cetak-rekap', [...$params, 'strict_planning' => 1]))
+        ->assertOk()->assertViewHas('subTotalSemuaProject', 0.0)
+        ->assertViewHas('programKerjas', fn ($projects) => $projects->count() === 2
+            && $projects->sum(fn ($project) => $project->tanggalPelaksanaanKegiatan->count()) === 3);
+    $off = $this->get(route('program-kerja.cetak-rekap', [...$params, 'selisih_budget' => 0]))->assertOk();
+    expect($off->viewData('programKerjas'))->toHaveCount(2)
+        ->and($off->viewData('totalCashIn'))->toBe(190.0)
+        ->and($off->viewData('subTotalSemuaProject'))->toEqualWithDelta(2554.12345, 0.000001);
+    $this->get(route('program-kerja.cetak-rekap', [...$params, 'selisih_budget' => 0, 'budget_phase' => 'reporting']))
+        ->assertOk()->assertViewHas('unitHonors', 500.0);
+
+    $directory = storage_path('framework/testing/budget-sync');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    $excel = $this->get(route('program-kerja.cetak-rekap', [...$params, 'cetak' => 'excel']))->assertOk();
+    $excelPath = $directory.'/recap-difference.xlsx';
+    copy($excel->baseResponse->getFile()->getPathname(), $excelPath);
+    $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($excelPath)->getActiveSheet();
+    $rows = collect($sheet->toArray(null, true, false));
+    $projectRows = $rows->filter(fn ($row) => $row[2] === $f['pk']->nama_program_kerja);
+    expect($projectRows)->toHaveCount(1)
+        ->and((float) $projectRows->first()[3])->toEqualWithDelta(1000.12345, 0.000001)
+        ->and($rows->flatten()->implode(' '))->toContain('Selisih Design vs Planning')->not->toContain('Project Nominal Sama')->not->toContain('777');
+    $pdf = $this->get(route('program-kerja.cetak-rekap', [...$params, 'cetak' => 'pdf']))->assertOk()
+        ->assertHeader('content-type', 'application/pdf')->getContent();
+    expect($pdf)->toStartWith('%PDF-');
+    file_put_contents($directory.'/recap-difference.pdf', $pdf);
+    $view = app(CetakProgramKerjaController::class)->cetakRekap(Request::create(route('program-kerja.cetak-rekap', $params)));
+    $html = view('pdf.rekap-program-kerja', $view->getData())->render();
+    expect($html)->toContain('Project Rekonsiliasi')->toContain('Selisih Design vs Planning')->toContain('1.000,12')->not->toContain('Project Nominal Sama')->not->toContain('777');
+    file_put_contents($directory.'/recap-difference-preview.html', $response->getContent());
+});
+
 test('real excel and pdf outputs preserve filtered project values and decimal precision', function () {
     $f = budgetSyncFixture('KEUANGAN');
     $this->actingAs($f['user']);
