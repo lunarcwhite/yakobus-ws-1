@@ -172,6 +172,31 @@ Aturan ini berlaku untuk aksi **per baris record** pada tabel browser: Filament 
 
 ---
 
+### B. Standar Pengelompokan Tombol Header Tabel
+
+Aturan ini berlaku untuk tombol **header tabel browser** pada Filament Resource, Page, Relation Manager, Table Widget dan tabel Blade kustom. Header bagian form/schema/infolist serta header halaman yang terpisah dari tabel tidak otomatis termasuk dalam aturan ini.
+
+1. **Kelompokkan Berdasarkan Fungsi**:
+   - **WAJIB** menginventarisasi aksi header sebelum mengubah pengelompokan dan menentukan anggota kelompok secara eksplisit pada masing-masing tabel. **DILARANG** mengelompokkan otomatis berdasarkan tebakan nama action atau memasukkan seluruh tombol ke satu menu tanpa mempertimbangkan fungsi.
+   - Dua atau lebih aksi pendukung yang sejenis **WAJIB** dikelompokkan dalam dropdown berlabel jelas, misalnya **Pemeliharaan** (perbaikan/sinkronisasi/reset), **Ekspor / Cetak**, **Tarik Data**, **Pengisian Massal**, atau **Bukti Kehadiran**.
+   - Tombol utama seperti Tambah/Input dan Validasi tetap terlihat langsung sesuai fungsi tabel. Aksi tunggal tidak perlu dibungkus dropdown; kombinasi Tambah, Validasi dan Cetak yang berbeda fungsi tidak wajib dijadikan satu kelompok.
+   - Contoh: tiga aksi perbaikan/sinkronisasi pada Program Kerja masuk **Pemeliharaan**, sedangkan **Export PDF** tetap terlihat langsung. Jika terdapat beberapa format keluaran seperti Excel dan PDF, keduanya dapat masuk **Ekspor / Cetak**.
+2. **Gunakan Komponen Terpusat**:
+   - Untuk header tabel Filament, **WAJIB** menggunakan [HeaderActionGroup](app/Filament/Tables/HeaderActionGroup.php) melalui `HeaderActionGroup::make($label, $actions)` di dalam `headerActions()`. Factory ini memusatkan tampilan tombol, item dropdown, posisi `bottom-end` dan teleport bawaan Filament.
+   - Jangan mengubah seluruh header melalui override global yang mengabaikan konteks setiap tabel, menduplikasi konfigurasi dropdown per halaman, atau mengubah file `vendor/`.
+   - Untuk tabel Blade kustom, gunakan komponen header bersama dengan Vanilla CSS sesuai Bagian 5 jika membutuhkan pengelompokan. Komponen aksi per baris pada Bagian 5.A tetap khusus record; jangan memakainya untuk menggantikan semantik header.
+3. **Pertahankan Perilaku, Akses & Ketersediaan**:
+   - Pengelompokan hanya mengubah presentasi. Pertahankan instance dan nama action, handler, schema/form modal, konfirmasi, callback, URL beserta seluruh parameter filter, tab baru, `visible()`, `hidden()`, `disabled()`, tooltip, serta otorisasi server sesuai Bagian 8.C.4.
+   - Jangan menampilkan dropdown kosong ketika seluruh aksi di dalamnya tersembunyi. Pertahankan evaluasi kondisi masing-masing aksi; visibilitas menu bukan pengganti otorisasi server.
+   - Menu wajib terbaca dan dapat dioperasikan pada tema terang/gelap dan layar sempit, tidak terpotong kontainer, serta tetap mendukung fokus keyboard. Teleport Filament tidak otomatis menyelesaikan containing block modal; verifikasi tabel di dalam modal jika terdampak.
+4. **Verifikasi & Regresi Wajib**:
+   - Gunakan [HeaderActionsPresentationTest](tests/Feature/Tables/HeaderActionsPresentationTest.php) sebagai rujukan. Uji render, menu tersembunyi, kondisi disabled, konfirmasi, registrasi aksi, handler asli, serta URL/parameter dan tab baru yang relevan. Eksekusi closure reaktif yang terdampak sesuai Bagian 1.B.3.
+   - Cari aksi melalui `getAction($name)` atau `getFlatActions()` ketika menguji perilaku. **DILARANG** mengasumsikan setiap elemen `getHeaderActions()` adalah action tunggal atau memanggil `getName()` pada elemen yang mungkin berupa `ActionGroup`. Pertahankan assertion bisnis dan akses ketika menyesuaikan pencarian aksi pada test.
+   - Jalankan baseline, targeted test dan full suite sesuai Bagian 1. Periksa browser pada tema terang/gelap, layar sempit dan konteks modal yang terdampak; nyatakan keterbatasan jika hanya fixture yang dapat diperiksa.
+   - Telusuri kanal hilir sesuai Bagian 14, termasuk pengujian output cetak/ekspor yang terdampak. Pengelompokan tidak boleh mengubah filter, query, parameter atau isi dokumen. Rincian inventaris dan implementasi: [laporan pengelompokan header tabel](docs/reports-investigations/2026-10-22-pengelompokan-header-tabel.md).
+
+---
+
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi
 
 Untuk menjaga konsistensi tampilan tanggal pelaksanaan event di seluruh panel Filament, tabel resource, modal drill-down scorecard/dashboard, widget, formulir pemilihan event (Cash In/Defisit), dan cetakan dokumen, aplikasi menerapkan aturan sentralisasi format jadwal via [`App\Enums\StatusFrekuensi`](app/Enums/StatusFrekuensi.php) dan [`App\Utils\Event\DisplayJadwalPelaksanaan`](app/Utils/Event/DisplayJadwalPelaksanaan.php).
