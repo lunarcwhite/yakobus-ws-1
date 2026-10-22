@@ -68,6 +68,31 @@ it('renders one menu per record and invokes the original action with the selecte
         ->assertSet('selectedRecord', 'Project Alpha');
 });
 
+it('renders the only visible action directly while keeping the original handler', function () {
+    $test = Livewire::test(TableActionsComponent::class, ['role' => 'PIC']);
+    $dom = new DOMDocument;
+    @$dom->loadHTML($test->html());
+    $xpath = new DOMXPath($dom);
+    expect($xpath->query('//tbody/tr/td[last()]//button[normalize-space(.)="Aksi"]')->length)->toBe(0)
+        ->and($xpath->query('//tbody/tr/td[last()]//button[normalize-space(.)="Lihat"]')->length)->toBe(2);
+    $test->callTableAction('inspect', 'beta')->assertSet('selectedRecord', 'Project Beta')
+        ->set('role', 'ED');
+    $dom = new DOMDocument;
+    @$dom->loadHTML($test->html());
+    expect((new DOMXPath($dom))->query('//tbody/tr/td[last()]//button[normalize-space(.)="Aksi"]')->length)->toBe(2);
+});
+
+it('keeps destination and disabled confirmation semantics on direct action clones', function () {
+    $component = new TableActionsComponent;
+    $table = Table::make($component)->recordActions([
+        Action::make('view')->label('Detail')->url(fn (array $record): string => '/example/'.$record['id'])->openUrlInNewTab(),
+    ]);
+    $html = $table->getRecordActions()[0]->getClone()->record(['id' => 42])->toHtml();
+    expect($html)->toContain('href="/example/42"', 'target="_blank"', 'Detail')
+        ->not->toContain('fi-dropdown-trigger');
+    expect($table->getAction('view')->getView())->toBe(Action::GROUPED_VIEW);
+});
+
 it('hides the menu when every child is hidden and preserves header and bulk actions', function () {
     $component = new TableActionsComponent;
     $table = Table::make($component)

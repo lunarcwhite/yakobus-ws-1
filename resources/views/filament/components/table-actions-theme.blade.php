@@ -99,5 +99,14 @@
         .table-row-actions-menu button:hover {
             background: var(--table-action-alt-bg);
         }
+
+        .table-row-actions-single a,
+        .table-row-actions-single button {
+            width: auto;
+            border: 1px solid var(--table-action-border);
+            border-radius: 0.5rem;
+            background: var(--table-action-bg);
+            color: var(--table-action-text);
+        }
     }
 </style>

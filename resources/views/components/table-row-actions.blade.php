@@ -1,10 +1,31 @@
 <div
     class="table-row-actions"
+    x-cloak
+    x-show="actionCount > 0"
     x-id="['table-row-menu']"
     x-data="{
         expanded: false,
+        actionCount: 0,
+        observer: null,
+        init() {
+            this.updateActions();
+            this.observer = new MutationObserver(() => this.updateActions());
+            this.observer.observe(this.$refs.menu, { childList: true, subtree: true });
+        },
+        destroy() {
+            this.observer.disconnect();
+        },
+        updateActions() {
+            this.closeMenu();
+            this.actionCount = this.$refs.menu.querySelectorAll('a[href], button').length;
+            if (this.actionCount > 1) {
+                this.$refs.menu.setAttribute('popover', 'auto');
+            } else {
+                this.$refs.menu.removeAttribute('popover');
+            }
+        },
         closeMenu() {
-            this.$refs.menu.hidePopover();
+            if (this.$refs.menu.hasAttribute('popover')) this.$refs.menu.hidePopover();
             this.expanded = false;
         },
         toggleMenu() {
@@ -33,6 +54,7 @@
     <x-filament::button
         color="gray" size="sm" icon="heroicon-m-chevron-down" icon-position="after"
         x-ref="trigger"
+        x-show="actionCount > 1"
         x-bind:popovertarget="$id('table-row-menu')"
         x-bind:aria-expanded="expanded"
         x-on:click.prevent.stop="toggleMenu()"
@@ -46,10 +68,11 @@
         x-bind:id="$id('table-row-menu')"
         x-ref="menu"
         class="table-row-actions-menu"
+        x-bind:class="{ 'table-row-actions-single': actionCount === 1 }"
         x-on:toggle="expanded = $event.newState === 'open'"
         x-on:click.capture="closeMenu()"
         x-on:click.stop
-        x-on:keydown.escape.prevent.stop="closeMenu(); $refs.trigger.focus({ preventScroll: true })"
+        x-on:keydown.escape="if (actionCount > 1) { $event.preventDefault(); $event.stopPropagation(); closeMenu(); $refs.trigger.focus({ preventScroll: true }); }"
     >
         {{ $slot }}
     </div>
