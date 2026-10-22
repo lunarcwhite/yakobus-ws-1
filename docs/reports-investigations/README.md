@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-22 | [Keterbacaan tabel KEUANGAN](2026-10-22-perbaikan-keterbacaan-tabel-keuangan.md) | 30 tabel Filament, 4 laporan honor, pilihan indikator matriks dan header rincian anggaran | Tahap awal teruji: 1.220 test / 6.750 assertion; fixture browser terverifikasi, seluruh menu berdata memerlukan login |
 | 2026-10-22 | [Ringkasan Approved Planning](2026-10-22-investigasi-ringkasan-approved-planning.md) | Total proposal disetujui pada komponen rekonsiliasi bersama, PDF dan Excel; kelengkapan fixture approval | Selesai: full suite 1.185 test/6.674 assertion lulus; PDF/Excel diperiksa |
 | 2026-10-22 | [Paritas filter dashboard dan cetak rekap](2026-10-22-investigasi-paritas-filter-dashboard-anggaran-cetak-rekap.md) | Empat kontrol filter, selisih per event pada rekap/PDF/Excel dan default berbudget aktif | Selesai: targeted 78 test/807 assertion; full suite 1.185 test/6.653 assertion lulus; PDF/Excel diperiksa; browser aplikasi membutuhkan login |
 | 2026-10-22 | [Aksi tunggal tabel](2026-10-22-perbaikan-aksi-tunggal-tabel.md) | Satu aksi langsung; beberapa aksi memakai dropdown Aksi, tetap di kanan | Selesai: targeted 27 test/220 assertion; full suite 1.183 test/6.583 assertion lulus |

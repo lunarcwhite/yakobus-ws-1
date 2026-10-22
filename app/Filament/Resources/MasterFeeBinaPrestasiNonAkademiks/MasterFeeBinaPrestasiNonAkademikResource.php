@@ -59,6 +59,10 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
                 TextColumn::make('fee_pertemuan')->money('IDR')->sortable(),
                 IconColumn::make('is_active')->boolean(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kegiatan'],
+            ))
             ->recordActions([\Filament\Actions\EditAction::make()])
             ->toolbarActions([
                 BulkActionGroup::make([

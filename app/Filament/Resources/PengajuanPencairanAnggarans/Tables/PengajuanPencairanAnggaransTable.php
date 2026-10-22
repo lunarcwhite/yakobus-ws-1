@@ -255,6 +255,11 @@ class PengajuanPencairanAnggaransTable
                     })
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'keterangan_kebutuhan_anggaran'],
+                optionalColumns: ['rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),

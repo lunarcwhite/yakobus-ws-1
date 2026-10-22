@@ -409,6 +409,11 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     })
                     ->openUrlInNewTab(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_employee', 'kegiatan', 'catatan'],
+                optionalColumns: ['submitted_at', 'approved_ku_at', 'approved_at'],
+            ))
             ->filters([
                 BulanSelectFilter::make(),
                 SelectFilter::make('unit')

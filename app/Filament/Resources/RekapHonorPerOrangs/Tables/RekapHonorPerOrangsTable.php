@@ -148,6 +148,11 @@ class RekapHonorPerOrangsTable
                         'style' => 'min-width:350px',
                     ])
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama', 'unit_list'],
+                optionalColumns: [],
+            ))
             ->filters([
                 SelectFilter::make('nama')
                     ->label('Nama')

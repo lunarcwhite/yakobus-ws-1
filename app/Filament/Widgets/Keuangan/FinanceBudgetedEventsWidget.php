@@ -68,6 +68,11 @@ class FinanceBudgetedEventsWidget extends TableWidget
                     ->color(fn ($record) => $record->programKerja?->status_approval?->getColor())
                     ->placeholder('Belum ada status'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['programKerja.nama_program_kerja', 'nama_kegiatan', 'jadwal'],
+                optionalColumns: ['programKerja.nama_program_kerja'],
+            ))
             ->defaultSort('tanggal_mulai_kegiatan')
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10);

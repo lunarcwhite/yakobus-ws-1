@@ -191,6 +191,11 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                             ->money('IDR', locale: 'id')
                     ),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['unit'],
+                optionalColumns: [],
+            ))
             ->filters([
                 SelectFilter::make('tahun_pelajaran_id')
                     ->label('Tahun Ajaran')

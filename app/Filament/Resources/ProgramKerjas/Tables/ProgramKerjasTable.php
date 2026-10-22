@@ -249,6 +249,10 @@ class ProgramKerjasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_program_kerja', 'aktor.employee.nama'],
+            ))
             ->headerActions([
                 ExecutiveDirectorNotesAction::make('header'),
                 HeaderActionGroup::make('Pemeliharaan', [

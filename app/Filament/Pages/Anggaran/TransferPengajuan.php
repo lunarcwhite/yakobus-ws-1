@@ -148,6 +148,11 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->alignEnd()
                     ->label('Jumlah yang diperlukan'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'tanggalPelaksanaanKegiatan.employee.nama', 'keterangan_kebutuhan_anggaran'],
+                optionalColumns: ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran', 'keterangan_kebutuhan_anggaran'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),

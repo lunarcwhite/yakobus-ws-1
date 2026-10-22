@@ -226,6 +226,11 @@ class PengambilanDana extends Page implements HasTable
                         default => 'gray',
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan'],
+                optionalColumns: ['rincianItemPencairanAnggaran'],
+            ))
             ->filters([
                 SelectFilter::make('id_group_cek')
                     ->relationship('groupCek', 'no_cek')

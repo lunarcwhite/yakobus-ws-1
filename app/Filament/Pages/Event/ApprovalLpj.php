@@ -342,6 +342,11 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         return 'gray';
                     })
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan', 'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalFrekuensi.employee.nama'],
+                optionalColumns: ['tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalFrekuensi.employee.nama'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make()
                     ->forRelationship('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', 'id_organization'),

@@ -126,11 +126,21 @@ test('finance widgets show budgeted events and submitted LPJ but exclude non-bud
         'updated_at' => now(),
     ]);
 
-    Livewire::test(FinanceBudgetedEventsWidget::class)
-        ->assertSee('Project Finance')
+    $monitoring = Livewire::test(FinanceBudgetedEventsWidget::class)
         ->assertSee('Event Finance 1')
         ->assertDontSee('Event Finance 2')
         ->assertSee('Rp 100.000');
+    // Supporting columns remain available; selecting one must not change the data scope.
+    $columns = $monitoring->get('tableColumns');
+    foreach ($columns as &$column) {
+        if ($column['name'] === 'programKerja.nama_program_kerja') {
+            expect($column['isToggled'])->toBeFalse();
+            $column['isToggled'] = true;
+        }
+    }
+    unset($column);
+    $monitoring->call('applyTableColumnManager', $columns)
+        ->assertSee('Project Finance')->assertSee('Event Finance 1')->assertDontSee('Event Finance 2');
 
     Livewire::test(FinanceLpjApprovalWidget::class)
         ->assertSee('LPJ Berbudget Menunggu Finance')

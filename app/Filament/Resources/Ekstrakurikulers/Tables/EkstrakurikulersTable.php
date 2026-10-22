@@ -106,6 +106,10 @@ class EkstrakurikulersTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_ekskul', 'tempat_pelaksanaan', 'programKerja.nama_program_kerja'],
+            ))
             ->filters([
                 TernaryFilter::make('is_active')
                     ->label('Status Aktif')

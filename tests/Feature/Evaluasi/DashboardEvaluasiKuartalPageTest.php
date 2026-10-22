@@ -385,6 +385,36 @@ it('mounts DashboardEvaluasiKuartal page and renders all 5 KPI pillars and compa
         ->assertSee('Unit SD');
 });
 
+it('offers all matrix groups while starting Finance on LPJ and retaining complete data', function () {
+    Role::findOrCreate('KEUANGAN');
+    $user = User::create(['name' => 'Finance visual', 'email' => 'finance-matrix@test.com']);
+    $user->assignRole('KEUANGAN');
+    Auth::login($user);
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id, 'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01', 'tanggal_selesai' => '2026-09-30', 'status_active' => true,
+    ]);
+    $org = Organization::create(['nama_organization' => 'Unit Matriks', 'is_active' => true, 'is_tampilkan' => true]);
+    Model::withoutEvents(function () use ($org, $tp) {
+        $project = \App\Models\ProgramKerja::create(['nama_program_kerja' => 'Project Matriks', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+        \App\Models\TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Event Matriks', 'id_program_kerja' => $project->id, 'tanggal_mulai_kegiatan' => '2026-08-10', 'tanggal_selesai_kegiatan' => '2026-08-11']);
+    });
+
+    $test = Livewire::test(DashboardEvaluasiKuartal::class)
+        ->assertSuccessful()->assertSee('Semua indikator')->assertSee('Unit Matriks')
+        ->assertActionExists('export_excel');
+    $dom = new \DOMDocument;
+    @$dom->loadHTML($test->html());
+    $xpath = new \DOMXPath($dom);
+    $section = $xpath->query('//div[contains(@class,"evaluasi-section-table")]')->item(0);
+    expect($section->getAttribute('x-data'))->toContain("matrixGroup: 'lpj'");
+    foreach (['proposal', 'budget', 'output', 'linimasa', 'lpj'] as $group) {
+        expect($xpath->query('//table[@class="evaluasi-table"]/thead//th[@data-matrix-group="'.$group.'"]')->length)->toBe(4)
+            ->and($xpath->query('//table[@class="evaluasi-table"]/tbody/tr/td[@data-matrix-group="'.$group.'"]')->length)->toBe(3);
+    }
+});
+
 it('presents budget increases as warnings in the card, matrix and modal', function () {
     Role::findOrCreate('SUPER_ADMIN');
     $user = User::create(['name' => 'Admin visual', 'email' => 'visual-evaluasi@test.com']);

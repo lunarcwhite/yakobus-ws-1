@@ -16,6 +16,8 @@ Dashboard Finance adalah halaman baca-saja untuk role `KEUANGAN`. Halaman ini me
 - **Monitoring Event Berbudget** menampilkan project, unit, jadwal, anggaran perencanaan, dan status project. Event tanpa alokasi anggaran positif dikecualikan.
 - Tenggat kepatuhan LPJ tetap mengacu pada aturan H+30 yang sudah ditampilkan di Dashboard Evaluasi Kuartal. Dashboard Finance menyediakan tautan ke halaman itu, tanpa membuat ulang logika evaluasi.
 - Tautan Proposal, Monitoring Event, dan Approval LPJ menuju halaman proses yang sudah ada; dashboard tidak menambahkan aksi mutasi.
+- Nama event dan project membungkus ke baris berikutnya agar tetap terbaca utuh. Kolom Project tersedia melalui pemilih kolom pada kedua tabel monitoring; pilihan kolom tidak mengubah record atau nilai anggaran yang dihitung.
+- Pada matriks Evaluasi Kuartal, role aktif KEUANGAN mulai dari kelompok Kepatuhan LPJ. Pemilih indikator menyediakan kelompok lainnya serta Semua indikator. Pilihan tersebut hanya mengatur kolom layar; ekspor Excel tetap memuat seluruh indikator sesuai filter unit, tahun pelajaran, dan kuartal.
 
 ## Akses
 

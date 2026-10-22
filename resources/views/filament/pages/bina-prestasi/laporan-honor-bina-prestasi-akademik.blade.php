@@ -99,9 +99,9 @@
                                     @endphp
                                     <tr>
                                         <td><span class="bp-unit">{{ $unitName }}</span></td>
-                                        <td style="font-weight:600;white-space:nowrap;">{{ $row['bina_prestasi'] ?? '-' }}</td>
-                                        <td style="white-space:nowrap;color:#6b7280;">{{ $row['nama_kelas'] ?? '-' }}</td>
-                                        <td style="white-space:nowrap;">{{ $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '-') }}</td>
+                                        <td class="table-readable-text" style="font-weight:600;">{{ $row['bina_prestasi'] ?? '-' }}</td>
+                                        <td class="table-readable-text" style="color:#6b7280;">{{ $row['nama_kelas'] ?? '-' }}</td>
+                                        <td class="table-readable-text">{{ $row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '-') }}</td>
                                         <td class="bp-center"><span class="bp-count-badge">{{ $row['total_pertemuan'] ?? 0 }}x</span></td>
                                         <td class="bp-right">@if ($fee !== null)<span class="bp-fee">Rp {{ number_format($fee, 0, ',', '.') }}</span>@else<span class="bp-fee-empty">belum diset</span>@endif</td>
                                         <td class="table-action-cell"><x-table-row-actions><button type="button" class="bp-detail-btn" onclick="bpOpenModal(this)" data-title="{{ $row['bina_prestasi'] ?? 'Bina Prestasi' }}" data-subtitle="{{ ($row['nama_kelas'] ?? '-') . ' · ' . ($row['guru_aktor_pendukung'] ?? data_get($row, 'pelatih.nama_pelatih', '-')) }}" data-details='@json($row['detail_pertemuan'] ?? [])'>Lihat Detail</button>@if (!empty($row['link_absensi']))<a class="bp-link" href="{{ $row['link_absensi'] }}" target="_blank">Lihat Absensi</a>@endif</x-table-row-actions></td>

@@ -103,9 +103,9 @@
                                     @endphp
                                     <tr>
                                         <td><span class="pm-unit">{{ $unitName }}</span></td>
-                                        <td style="font-weight:600;">{{ $row['nama_pm'] ?? $row['nama_kegiatan'] ?? '-' }}</td>
-                                        <td>{{ $row['nama_kelas'] ?? '-' }}</td>
-                                        <td style="font-weight:500;">{{ $guruName }}</td>
+                                        <td class="table-readable-text" style="font-weight:600;">{{ $row['nama_pm'] ?? $row['nama_kegiatan'] ?? '-' }}</td>
+                                        <td class="table-readable-text">{{ $row['nama_kelas'] ?? '-' }}</td>
+                                        <td class="table-readable-text" style="font-weight:500;">{{ $guruName }}</td>
                                         <td class="pm-center"><span class="pm-count-badge">{{ count($detailPertemuan) }}</span></td>
                                         <td class="pm-right">
                                             @if ($fee !== null)

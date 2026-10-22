@@ -77,6 +77,10 @@ class TanggalFrekuensiPelaksanaanProjectsTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [],
+            ))
             ->filters([
                 QuartalSelectFilter::make(),
 

@@ -19,6 +19,7 @@ it('groups report detail and attendance controls in the last sticky cell', funct
     $xpath = new DOMXPath($dom);
     $table = '//table[@class="'.$tableClass.'"]';
     expect($xpath->query($table.'/thead/tr/th[last()][contains(@class,"table-action-heading")]')->length)->toBe(1)
+        ->and($xpath->query($table.'/tbody/tr/td[contains(@class,"table-readable-text")]')->length)->toBe(3)
         ->and($xpath->query($table.'/tbody/tr/td[last()][contains(@class,"table-action-cell")]')->length)->toBe(1)
         ->and($xpath->query($table.'/tbody/tr/td[last()]//button[normalize-space(.)="Aksi"]')->length)->toBe(1)
         ->and($xpath->query($table.'/tbody/tr/td[last()]//a[@href="https://example.com/absensi"]')->length)->toBe(1);

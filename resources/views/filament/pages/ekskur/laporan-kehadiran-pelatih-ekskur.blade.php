@@ -192,9 +192,9 @@
                                 <tr>
                                     <td style="padding-left:20px;color:#9ca3af;font-size:11px;">{{ $row['no'] ?? $loop->iteration }}</td>
                                     <td><span class="lkp-badge-unit">{{ $row['unit'] ?? '-' }}</span></td>
-                                    <td style="font-weight:600;white-space:nowrap;">{{ $row['ekstrakurikuler'] ?? '-' }}</td>
-                                    <td style="white-space:nowrap;font-size:11.5px;color:#6b7280;">{{ $row['nama_kelas'] ?? '-' }}</td>
-                                    <td style="white-space:nowrap;">{{ $row['guru_aktor_pendukung'] ?? '-' }}</td>
+                                    <td class="table-readable-text" style="font-weight:600;">{{ $row['ekstrakurikuler'] ?? '-' }}</td>
+                                    <td class="table-readable-text" style="font-size:11.5px;color:#6b7280;">{{ $row['nama_kelas'] ?? '-' }}</td>
+                                    <td class="table-readable-text" style="">{{ $row['guru_aktor_pendukung'] ?? '-' }}</td>
 
                                     @foreach (range(1, 7) as $p)
                                         @php

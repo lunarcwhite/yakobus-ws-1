@@ -288,7 +288,7 @@
         </div>
 
         <!-- 4. MATRIKS KOMPARASI PER UNIT -->
-        <div class="evaluasi-section-table">
+        <div class="evaluasi-section-table" x-data="{ matrixGroup: @js(auth()->user()?->hasRole('KEUANGAN') ? 'lpj' : 'all') }">
             <div class="table-header-bar">
                 <div class="table-header-title">
                     <span class="table-icon">🏢</span>
@@ -299,6 +299,18 @@
                 </div>
             </div>
 
+            <div class="matrix-column-picker">
+                <label for="evaluasi-matrix-group">Indikator yang ditampilkan</label>
+                <select id="evaluasi-matrix-group" x-model="matrixGroup">
+                    <option value="lpj">Kepatuhan LPJ (H+30)</option>
+                    <option value="proposal">Waktu Pengajuan Proposal</option>
+                    <option value="budget">Perubahan Anggaran</option>
+                    <option value="output">Capaian Berbasis Output</option>
+                    <option value="linimasa">Disiplin Linimasa Task</option>
+                    <option value="all">Semua indikator</option>
+                </select>
+                <span>Pilihan ini mengatur kolom layar. Ekspor Excel tetap memuat seluruh indikator sesuai filter data.</span>
+            </div>
             <div class="table-responsive">
                 <table class="evaluasi-table">
                     <thead>
@@ -306,33 +318,33 @@
                             <th rowspan="2" class="th-no">No</th>
                             <th rowspan="2" class="th-unit">Unit / Divisi</th>
                             <th rowspan="2" class="th-center">Total Event</th>
-                            <th colspan="3" class="th-group group-prop">1. Waktu Pengajuan Proposal</th>
-                            <th colspan="3" class="th-group group-budget">2. Perubahan Anggaran</th>
-                            <th colspan="3" class="th-group group-output" title="Indikator dihitung khusus dari event yang telah submit pelaksanaan">3. Capaian Berbasis Output *</th>
-                            <th colspan="3" class="th-group group-lini">4. Disiplin Linimasa Task</th>
-                            <th colspan="3" class="th-group group-lpj">5. Kepatuhan LPJ (H+30)</th>
+                            <th data-matrix-group="proposal" x-show="matrixGroup === 'all' || matrixGroup === 'proposal'" colspan="3" class="th-group group-prop">1. Waktu Pengajuan Proposal</th>
+                            <th data-matrix-group="budget" x-show="matrixGroup === 'all' || matrixGroup === 'budget'" colspan="3" class="th-group group-budget">2. Perubahan Anggaran</th>
+                            <th data-matrix-group="output" x-show="matrixGroup === 'all' || matrixGroup === 'output'" colspan="3" class="th-group group-output" title="Indikator dihitung khusus dari event yang telah submit pelaksanaan">3. Capaian Berbasis Output *</th>
+                            <th data-matrix-group="linimasa" x-show="matrixGroup === 'all' || matrixGroup === 'linimasa'" colspan="3" class="th-group group-lini">4. Disiplin Linimasa Task</th>
+                            <th data-matrix-group="lpj" x-show="matrixGroup === 'all' || matrixGroup === 'lpj'" colspan="3" class="th-group group-lpj">5. Kepatuhan LPJ (H+30)</th>
                         </tr>
                         <tr>
                             <!-- Proposal -->
-                            <th class="th-sub">> 2 Mgg</th>
-                            <th class="th-sub">≤ 2 Mgg</th>
-                            <th class="th-sub th-danger">Pasca Event</th>
+                            <th data-matrix-group="proposal" x-show="matrixGroup === 'all' || matrixGroup === 'proposal'" class="th-sub">> 2 Mgg</th>
+                            <th data-matrix-group="proposal" x-show="matrixGroup === 'all' || matrixGroup === 'proposal'" class="th-sub">≤ 2 Mgg</th>
+                            <th data-matrix-group="proposal" x-show="matrixGroup === 'all' || matrixGroup === 'proposal'" class="th-sub th-danger">Pasca Event</th>
                             <!-- Budget -->
-                            <th class="th-sub">Tetap</th>
-                            <th class="th-sub">Tambah</th>
-                            <th class="th-sub">Kurang</th>
+                            <th data-matrix-group="budget" x-show="matrixGroup === 'all' || matrixGroup === 'budget'" class="th-sub">Tetap</th>
+                            <th data-matrix-group="budget" x-show="matrixGroup === 'all' || matrixGroup === 'budget'" class="th-sub">Tambah</th>
+                            <th data-matrix-group="budget" x-show="matrixGroup === 'all' || matrixGroup === 'budget'" class="th-sub">Kurang</th>
                             <!-- Output -->
-                            <th class="th-sub">% Hadir</th>
-                            <th class="th-sub th-danger">Tanpa Dok</th>
-                            <th class="th-sub th-danger">Dihapus</th>
+                            <th data-matrix-group="output" x-show="matrixGroup === 'all' || matrixGroup === 'output'" class="th-sub">% Hadir</th>
+                            <th data-matrix-group="output" x-show="matrixGroup === 'all' || matrixGroup === 'output'" class="th-sub th-danger">Tanpa Dok</th>
+                            <th data-matrix-group="output" x-show="matrixGroup === 'all' || matrixGroup === 'output'" class="th-sub th-danger">Dihapus</th>
                             <!-- Linimasa -->
-                            <th class="th-sub">On-Time</th>
-                            <th class="th-sub">Telat</th>
-                            <th class="th-sub th-danger">Overdue</th>
+                            <th data-matrix-group="linimasa" x-show="matrixGroup === 'all' || matrixGroup === 'linimasa'" class="th-sub">On-Time</th>
+                            <th data-matrix-group="linimasa" x-show="matrixGroup === 'all' || matrixGroup === 'linimasa'" class="th-sub">Telat</th>
+                            <th data-matrix-group="linimasa" x-show="matrixGroup === 'all' || matrixGroup === 'linimasa'" class="th-sub th-danger">Overdue</th>
                             <!-- LPJ -->
-                            <th class="th-sub">On-Time</th>
-                            <th class="th-sub">Telat</th>
-                            <th class="th-sub th-danger">Overdue</th>
+                            <th data-matrix-group="lpj" x-show="matrixGroup === 'all' || matrixGroup === 'lpj'" class="th-sub">On-Time</th>
+                            <th data-matrix-group="lpj" x-show="matrixGroup === 'all' || matrixGroup === 'lpj'" class="th-sub">Telat</th>
+                            <th data-matrix-group="lpj" x-show="matrixGroup === 'all' || matrixGroup === 'lpj'" class="th-sub th-danger">Overdue</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -347,14 +359,14 @@
                                 </td>
 
                                 <!-- 1. Proposal -->
-                                <td class="td-center text-success">
+                                <td data-matrix-group="proposal" x-show="matrixGroup === 'all' || matrixGroup === 'proposal'" class="td-center text-success">
                                     {{ $u['prop_more_2w'] }}
                                     <small>({{ round(($u['prop_more_2w'] / max(1, $u['prop_total'])) * 100) }}%)</small>
                                 </td>
-                                <td class="td-center text-warning">
+                                <td data-matrix-group="proposal" x-show="matrixGroup === 'all' || matrixGroup === 'proposal'" class="td-center text-warning">
                                     {{ $u['prop_less_2w'] }}
                                 </td>
-                                <td class="td-center {{ $u['prop_after'] > 0 ? 'cell-danger' : 'text-muted' }}">
+                                <td data-matrix-group="proposal" x-show="matrixGroup === 'all' || matrixGroup === 'proposal'" class="td-center {{ $u['prop_after'] > 0 ? 'cell-danger' : 'text-muted' }}">
                                     <strong>{{ $u['prop_after'] }}</strong>
                                     @if($u['prop_after'] > 0)
                                         <small>({{ round(($u['prop_after'] / max(1, $u['prop_total'])) * 100) }}%)</small>
@@ -362,53 +374,53 @@
                                 </td>
 
                                 <!-- 2. Budget -->
-                                <td class="td-center">
+                                <td data-matrix-group="budget" x-show="matrixGroup === 'all' || matrixGroup === 'budget'" class="td-center">
                                     {{ $u['budget_tetap'] }}
                                 </td>
-                                <td class="td-center {{ $u['budget_tambah'] > 0 ? 'text-warning budget-increase-warning' : 'text-muted' }}">
+                                <td data-matrix-group="budget" x-show="matrixGroup === 'all' || matrixGroup === 'budget'" class="td-center {{ $u['budget_tambah'] > 0 ? 'text-warning budget-increase-warning' : 'text-muted' }}">
                                     {{ $u['budget_tambah'] }}
                                 </td>
-                                <td class="td-center {{ $u['budget_kurang'] > 0 ? 'text-warning' : 'text-muted' }}">
+                                <td data-matrix-group="budget" x-show="matrixGroup === 'all' || matrixGroup === 'budget'" class="td-center {{ $u['budget_kurang'] > 0 ? 'text-warning' : 'text-muted' }}">
                                     {{ $u['budget_kurang'] }}
                                 </td>
 
                                 <!-- 3. Output & Partisipasi -->
-                                <td class="td-center text-success">
+                                <td data-matrix-group="output" x-show="matrixGroup === 'all' || matrixGroup === 'output'" class="td-center text-success">
                                     <strong>{{ $u['output_kehadiran_pct'] }}%</strong>
                                 </td>
-                                <td class="td-center {{ $u['output_unattached'] > 0 ? 'cell-danger' : 'text-muted' }}">
+                                <td data-matrix-group="output" x-show="matrixGroup === 'all' || matrixGroup === 'output'" class="td-center {{ $u['output_unattached'] > 0 ? 'cell-danger' : 'text-muted' }}">
                                     <strong>{{ $u['output_unattached'] }}</strong>
                                 </td>
-                                <td class="td-center {{ $u['output_deleted'] > 0 ? 'cell-danger' : 'text-muted' }}">
+                                <td data-matrix-group="output" x-show="matrixGroup === 'all' || matrixGroup === 'output'" class="td-center {{ $u['output_deleted'] > 0 ? 'cell-danger' : 'text-muted' }}">
                                     <strong>{{ $u['output_deleted'] }}</strong>
                                 </td>
 
                                 <!-- 4. Linimasa -->
-                                <td class="td-center text-success">
+                                <td data-matrix-group="linimasa" x-show="matrixGroup === 'all' || matrixGroup === 'linimasa'" class="td-center text-success">
                                     {{ $u['tasks_on_time'] }}
                                     <small>({{ round(($u['tasks_on_time'] / max(1, $u['tasks_done'])) * 100) }}%)</small>
                                 </td>
-                                <td class="td-center text-warning">
+                                <td data-matrix-group="linimasa" x-show="matrixGroup === 'all' || matrixGroup === 'linimasa'" class="td-center text-warning">
                                     {{ $u['tasks_late'] }}
                                 </td>
-                                <td class="td-center {{ $u['tasks_overdue'] > 0 ? 'cell-danger' : 'text-muted' }}">
+                                <td data-matrix-group="linimasa" x-show="matrixGroup === 'all' || matrixGroup === 'linimasa'" class="td-center {{ $u['tasks_overdue'] > 0 ? 'cell-danger' : 'text-muted' }}">
                                     <strong>{{ $u['tasks_overdue'] }}</strong>
                                 </td>
 
                                 <!-- 5. LPJ -->
-                                <td class="td-center text-success">
+                                <td data-matrix-group="lpj" x-show="matrixGroup === 'all' || matrixGroup === 'lpj'" class="td-center text-success">
                                     <strong>{{ $u['lpj_on_time'] }}</strong>
                                 </td>
-                                <td class="td-center text-warning">
+                                <td data-matrix-group="lpj" x-show="matrixGroup === 'all' || matrixGroup === 'lpj'" class="td-center text-warning">
                                     {{ $u['lpj_late_submitted'] }}
                                 </td>
-                                <td class="td-center {{ $u['lpj_overdue'] > 0 ? 'cell-danger' : 'text-muted' }}">
+                                <td data-matrix-group="lpj" x-show="matrixGroup === 'all' || matrixGroup === 'lpj'" class="td-center {{ $u['lpj_overdue'] > 0 ? 'cell-danger' : 'text-muted' }}">
                                     <strong>{{ $u['lpj_overdue'] }}</strong>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="17" class="td-empty">Tidak ada data pelaksanaan untuk kuartal ini.</td>
+                                <td colspan="18" x-bind:colspan="matrixGroup === 'all' ? 18 : 6" class="td-empty">Tidak ada data pelaksanaan untuk kuartal ini.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -424,6 +436,36 @@
 
     <!-- VANILLA CSS (Scoped & Theme Responsive) -->
     <style>
+        .matrix-column-picker {
+            --matrix-picker-bg: #ffffff;
+            --matrix-picker-text: #334155;
+            --matrix-picker-border: #cbd5e1;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            padding: 1rem;
+            color: var(--matrix-picker-text);
+        }
+        .dark .matrix-column-picker {
+            --matrix-picker-bg: #0f172a;
+            --matrix-picker-text: #e2e8f0;
+            --matrix-picker-border: #475569;
+        }
+        .matrix-column-picker select {
+            max-width: 100%;
+            padding: 0.5rem 2rem 0.5rem 0.75rem;
+            border: 1px solid var(--matrix-picker-border);
+            border-radius: 0.5rem;
+            background-color: var(--matrix-picker-bg);
+            color: var(--matrix-picker-text);
+        }
+        .matrix-column-picker span { font-size: 0.825rem; }
+        @media print {
+            .matrix-column-picker { display: none; }
+            .evaluasi-table [data-matrix-group] { display: table-cell !important; }
+        }
+
         .evaluasi-dashboard-wrapper {
             --eval-budget-increase-text: #b45309;
             display: flex;

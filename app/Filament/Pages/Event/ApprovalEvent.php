@@ -229,6 +229,11 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->label('Status approval')
                     ->alignCenter()
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.employee.nama'],
+                optionalColumns: ['programKerja.nama_program_kerja'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make()
                     ->query(function (Builder $query, array $data): Builder {

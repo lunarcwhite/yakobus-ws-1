@@ -70,6 +70,11 @@ class FinanceLpjApprovalWidget extends TableWidget
                         return FormatAngkaJadiMataUang::rupiah(LpjBudgetHelper::calculateTotalAnggaran($frequency));
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan', 'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja'],
+                optionalColumns: ['tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja'],
+            ))
             ->defaultSort('created_at', 'desc')
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10);
