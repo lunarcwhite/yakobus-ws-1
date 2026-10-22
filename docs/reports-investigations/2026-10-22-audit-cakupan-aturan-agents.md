@@ -4,14 +4,14 @@
 
 - Tanggal: 22 Oktober 2026, Asia/Jakarta.
 - Pemicu: pengguna menanyakan pekerjaan yang sudah dibuat tetapi belum masuk AGENTS.md.
-- Status: identifikasi selesai; perubahan aturan AGENTS.md belum dilakukan.
+- Status: selesai; keenam aturan ditambahkan ke AGENTS.md atas instruksi pengguna.
 - Lingkup: perbandingan AGENTS.md dengan implementasi/laporan terbaru 21–22 Oktober 2026, bukan audit seluruh riwayat repository.
 
 ## Ringkasan eksekutif
 
 Pengelompokan header tabel sudah tercakup pada Bagian 5.B. Aksi per baris/sticky/popover juga sudah tercakup pada 5.A. Aturan berikut telah diterapkan tetapi belum dijelaskan eksplisit di AGENTS.md. Sebagian sudah memiliki payung umum seperti konsistensi hilir dan memoization; rincian bisnis atau batas teknisnya masih berada dalam dokumentasi modul/laporan.
 
-## Identifikasi entitas dan kesenjangan
+## Identifikasi entitas dan kesenjangan awal
 
 | Topik | Yang belum tercakup eksplisit | Bukti |
 |---|---|---|
@@ -33,3 +33,9 @@ AGENTS.md sudah memiliki aturan lintas modul, tetapi belum seluruh keputusan ter
 ## Verifikasi
 
 Perubahan hanya laporan dan indeks. Review isi, pengecekan tautan lokal yang ditambahkan, dan git diff --check dilakukan. Suite aplikasi tidak diulang dan hasil runtime pada laporan terdahulu tidak diklaim sebagai pengujian baru. AGENTS.md tidak diubah pada audit ini.
+
+## Penyelesaian
+
+Atas instruksi pengguna, keenam aturan sudah dimasukkan ke [AGENTS.md](../../AGENTS.md): Bagian 6.F untuk irisan kalender API; Bagian 7.2 diperbarui untuk Preparation/pembayaran/rasio; Bagian 7.4–7.6 untuk Approved Planning, Design/Planning/sumber dan loading; Bagian 10.7 untuk query/cache dalam request. Tabel temuan di atas merekam kondisi sebelum pembaruan, bukan kesenjangan yang masih terbuka.
+
+Pembaruan hanya dokumentasi dan tidak mengubah perilaku aplikasi. Tidak menambah contoh kode runtime. Isi dibandingkan dengan budget_phase.md, ReadQueryContext dan laporan implementasi terkait; tautan baru serta git diff --check diperiksa. Suite aplikasi tidak diulang untuk perubahan dokumentasi ini.

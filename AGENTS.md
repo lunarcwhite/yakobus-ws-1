@@ -304,6 +304,15 @@ $query->where(function (Builder $q) use ($multiTanggalCases) {
 
 ---
 
+### F. Filter Rentang Kalender API (Irisan per Occurrence)
+
+- Daftar API kalender **WAJIB** memilih occurrence yang beririsan dengan rentang request secara inklusif: bila `start_date` tersedia, `tanggal_selesai >= start_date`; bila `end_date` tersedia, `tanggal_mulai <= end_date`. Jika keduanya tersedia, kedua kondisi berlaku. Jangan hanya memfilter tanggal mulai di dalam rentang.
+- Evaluasi tanggal pada masing-masing occurrence, bukan rentang agregat induk. Event 28 Oktober–3 November tetap tampil pada kalender November; payload mempertahankan tanggal asli tanpa dipotong ke batas request.
+- Tanpa batas tanggal, pertahankan perilaku daftar yang berlaku. Tanggal null tidak boleh diganti dengan hari ini atau tanggal buatan; pada filter batas awal saja, tanggal mulai tetap wajib tersedia agar tidak terjadi `Carbon::parse(null)`.
+- Pertahankan ACL unit/PIC, filter peserta, role dan tahun. Terapkan konsisten pada kedua endpoint daftar serta invalidasi/versi cache terkait; uji batas inklusif, lintas bulan, satu batas, tanggal null dan isolasi akses. Rincian: [laporan rentang kalender](docs/reports-investigations/2026-10-21-perbaikan-pola-4-rentang-kalender.md).
+
+---
+
 ## 7. Standar Scorecard Dashboard & Drill-down Modal
 
 Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman utama Dashboard:
@@ -311,13 +320,26 @@ Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman
 1. **Sentralisasi Logika Kalkulasi & Detail**:
    - Nilai metrik kartu dihitung via [`ScorecardCalculator::getScorecardStats()`](app/Utils/Scorecard/ScorecardCalculator.php) dengan caching TTL terkontrol via `CacheStd`.
    - Data rincian modal dihitung secara live via [`ScorecardDetailHelper::getDetailData($key)`](app/Utils/Scorecard/ScorecardDetailHelper.php).
-2. **Aturan Serapan Budget (Pencairan vs Perencanaan)**:
-   - Sesuai `docs/alur-phase/budget_phase.md`, metrik anggaran **Pelaksanaan (Execution)** tidak lagi ditampilkan di Dashboard Anggaran. Fase operasional Pelaksanaan beserta tugas dan gate menuju LPJ tetap berlaku.
-   - Metrik Serapan Budget mengukur persentase **Dana Dicairkan (Fase Persiapan / Disbursed)** terhadap **Total Alokasi (Fase Perencanaan / Planning)**:
-     $$\text{Serapan Budget} = \frac{\text{Total Persiapan (Pencairan Disetujui + Honor Disetujui)}}{\text{Total Perencanaan}} \times 100\%$$
+2. **Preparation, Pembayaran & Serapan Budget**:
+   - Ikuti [aturan fase anggaran](docs/alur-phase/budget_phase.md). Metrik anggaran **Pelaksanaan (Execution)** tidak ditampilkan di Dashboard Anggaran; fase operasional Pelaksanaan beserta tugas dan gate menuju LPJ tetap berlaku.
+   - Preparation memakai basis campuran: Cash mengikuti proporsi pengambilan, non-Cash mengikuti rincian pengajuan sesuai filter Approved Preparation, dan honor mencakup seluruh pengajuan selain `DIREJECT_FINANCE`, termasuk yang masih menunggu persetujuan. Toggle Approved Preparation hanya mengatur pencairan operasional; Reporting/honor mengikuti aturan fase masing-masing. **DILARANG** menyebut total Preparation sebagai seluruh dana sudah dibayar atau seluruh honor disetujui.
+   - Gunakan judul **Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)**. Serapan Pencairan tetap **Preparation / Planning × 100%**; rasio tersebut membandingkan nominal fase, bukan jumlah transaksi/LPJ selesai. Penanganan penyebut nol mengikuti kontrak helper yang berlaku, tanpa fallback baru.
+   - Informasi pembayaran operasional dipisahkan melalui `BudgetPhaseCalculator::getRecordedDisbursements()`: **Cash Sudah Diambil (Non-Honor)** memakai proporsi pengambilan atas rincian Approved Finance; **Sudah Ditransfer (Catatan Finance, Non-Honor)** memakai rincian Transfer PIC/Langsung Approved Finance dengan tanggal pembayaran Finance terisi. Bukti transfer tidak diwajibkan untuk metrik tersebut; catatan Finance bukan verifikasi mutasi bank.
+   - Angka pembayaran mengikuti cakupan event/unit/tahun/approval project/sumber dana yang sama, tetap mensyaratkan Approved Finance terlepas dari toggle Approved Preparation, tidak mencakup honor, dan tidak dijumlahkan kembali ke total Preparation atau mengubah serapan/rekonsiliasi. Pertahankan paritas kartu, modal, rekap web, PDF dan Excel. Rincian: [laporan Preparation dan pembayaran](docs/reports-investigations/2026-10-22-investigasi-judul-scorecard-preparation.md).
 3. **Interaktivitas Modal Drill-Down**:
    - Seluruh kartu stat scorecard menggunakan `x-on:click="$wire.mountAction('viewScorecardDetail', { key: '...', heading: '...' })"` untuk membuka modal analitis tanpa benturan expression Livewire 3.
    - Setiap modal menyertakan KPI summary cards, breakdown tabel per kategori/item, badge status, jadwal pelaksanaan berbasis frekuensi, serta tombol CTA link ke Resource terkait.
+4. **Approved Planning Berbasis Proposal**:
+   - Saat `strict_planning` aktif, nominal Planning hanya berasal dari event dengan proposal berstatus final `StatusApprovalProposal::readyForPersiapan()` melalui `BudgetPhaseCalculator::approvedPlanningEventIds()`. Approval project atau snapshot Design bukan pengganti approval proposal; jangan memperluas daftar status secara sepihak.
+   - Saat toggle nonaktif, seluruh Planning sesuai filter dihitung tanpa syarat proposal. Toggle hanya menyaring nominal Planning, bukan Design/Preparation/Reporting atau menghilangkan event yang masih diperlukan fase lain. Pertahankan filter tahun, unit, approval project dan sumber dana pada kartu, grafik, monitoring, modal dan rekap web/PDF/Excel. Uji perpindahan nonaktif → aktif → nonaktif serta proposal kosong/pending/rejected. Rincian: [laporan Approved Planning](docs/reports-investigations/2026-10-21-perbaikan-approved-planning-proposal.md).
+5. **Pemisahan Design/Planning & Rekonsiliasi Sumber**:
+   - Design memakai snapshot `update_anggaran_program_kerja` per event dan kelompok **BOS/non-BOS**, termasuk pos yang sudah dihapus dari Planning; kategori/sumber mengikuti snapshot asli. Jika kelompok sumber tersebut belum memiliki snapshot, gunakan pos Design aktif (`input_phase` bukan Planning, termasuk null) sesuai kontrak bisnis yang sudah disetujui. Ini aturan sumber yang berlaku, bukan izin menambahkan fallback baru. Planning selalu berasal dari anggaran aktif `anggaran_program_kerja`.
+   - SPP berarti seluruh non-BOS, termasuk sumber yang belum diisi. Total memakai empat sel yang tidak beririsan: **investasi/non-investasi × BOS/non-BOS**. BOS pada project investasi dihitung satu kali; duplikasi relasi kategori tidak boleh menggandakan nominal. Jangan menggabungkan dataset snapshot ke baris aktif sehingga mengubah sumber Design atau menggandakan Planning.
+   - Ringkasan header/footer wajib mengikuti query tabel setelah filter, pencarian, tahun dan akses diterapkan. Jelaskan fase dan cakupan angka; jangan menyamakan total berlabel Design dengan Planning. Pertahankan presisi nominal tersimpan dan angka numerik Excel; pembulatan tampilan maksimal dua desimal dan selisih pembulatan bukan transaksi tambahan. Rincian: [laporan keselarasan budget](docs/reports-investigations/2026-10-21-perbaikan-keselarasan-budget-lintas-halaman.md).
+6. **Kalkulasi Grafik & Status Loading Dashboard**:
+   - Gunakan satu hasil kalkulasi yang sama untuk judul dan series/options dalam lifecycle widget. Hasil wajib diperbarui pada request/refresh atau perubahan konteks filter, role, unit dan tahun yang relevan; jangan menambahkan cache lintas request untuk menyembunyikan biaya query tanpa analisis dan invalidasi yang jelas.
+   - Status loading wajib melacak request aktif serta kesiapan grafik; penyelesaian request lama tidak boleh mengakhiri indikator request yang lebih baru. Tampilkan kegagalan/retry secara jelas, jangan menelan error, dan bersihkan listener saat navigasi. Pertahankan aksesibilitas (`aria-busy`, reduced motion, timer tidak diumumkan berulang) serta tema terang/gelap dan layar sempit.
+   - Loading selesai hanya menyatakan pekerjaan aktif selesai, bukan seluruh widget lazy di luar viewport sudah dimuat. Bedakan pengukuran fixture/jumlah query dari waktu halaman terautentikasi; jangan mengklaim perbaikan waktu produksi dari benchmark fixture. Uji lifecycle Livewire, pembaruan data/filter serta JavaScript untuk request bersamaan, event grafik, kegagalan/retry dan cleanup. Rincian: [laporan loading dashboard](docs/reports-investigations/2026-10-21-perbaikan-pola-6-loading-dashboard-budget.md).
 
 ---
 
@@ -455,6 +477,11 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
    - **WAJIB membaca dan menerapkan** [rincian memoization](docs/alur-phase/pedoman-agent-contoh-teknis.md#memoization-eloquent) sebelum menambah cache/properti sementara pada model.
    - Deklarasikan properti cache secara eksplisit agar tidak masuk ke atribut SQL; jangan menugaskan properti dinamis yang dianggap kolom oleh Eloquent.
    - Terapkan sanitasi helper dan hook/action penyimpanan sesuai rincian. Uji helper diikuti `save()`/`update()` dan pastikan atribut cache tidak masuk ke `getAttributes()` atau payload duplikasi.
+7. **Optimasi Query & Cache Dalam Request**:
+   - Gunakan [ReadQueryContext](app/Utils/Database/ReadQueryContext.php) untuk pemakaian ulang metadata/resolusi baca yang sesuai kontraknya. Isolasi berdasarkan request, koneksi/database dan identitas PDO; pergantian request tidak boleh memakai hasil request sebelumnya. Pemeriksaan role dan override sesi tetap dievaluasi sesuai konteks aktif.
+   - Pertahankan invalidasi nilai setelah query tulis, metadata dan nilai setelah DDL, serta keduanya setelah commit/rollback. Sertakan jalur penghapusan catalog SQLite pada test bila relevan. Cache tidak boleh membuat data/schema lama tetap terbaca setelah mutasi atau perubahan koneksi.
+   - Untuk kalkulasi fase per record gunakan penyimpanan di luar atribut model seperti `WeakMap`, dengan reset ketika konteks widget berubah. Jangan menambahkan atribut SQL buatan atau melanggar aturan memoization Bagian 10.6.
+   - Saat membuka rincian modal, jangan membangun ulang statistik kartu yang tidak diperlukan. Muat dependensi sesuai metrik dan gunakan agregasi bersama/batch bila hasilnya setara; pertahankan ACL, filter, presisi dan data terbaru pada request rincian. Buktikan pengurangan query disertai paritas hasil dan pengujian invalidasi, bukan sekadar memindahkan biaya atau melemahkan assertion. Rincian: [laporan optimasi query](docs/reports-investigations/2026-10-21-perbaikan-query-dashboard-budget-dan-drilldown.md).
 
 ---
 
