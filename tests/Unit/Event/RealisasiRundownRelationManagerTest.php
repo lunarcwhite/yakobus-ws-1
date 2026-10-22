@@ -198,7 +198,7 @@ test('salin_target_ke_realisasi header action populates dates, times, and status
     $manager->ownerRecord = $owner;
 
     $table = $manager->table(Table::make($manager));
-    $action = collect($table->getHeaderActions())->first(fn ($a) => $a->getName() === 'salin_target_ke_realisasi');
+    $action = $table->getAction('salin_target_ke_realisasi');
 
     expect($action)->not->toBeNull();
 
@@ -260,7 +260,7 @@ test('set_tanggal_aktual header action updates all items under selected day', fu
     $manager->ownerRecord = $owner;
 
     $table = $manager->table(Table::make($manager));
-    $action = collect($table->getHeaderActions())->first(fn ($a) => $a->getName() === 'set_tanggal_aktual');
+    $action = $table->getAction('set_tanggal_aktual');
 
     expect($action)->not->toBeNull();
 
@@ -376,7 +376,7 @@ test('form and action reactive closures execute without SQL runtime errors', fun
     $table = $manager->table(Table::make($manager));
 
     // 1. Test salin_target_ke_realisasi form options
-    $actionSalin = collect($table->getHeaderActions())->first(fn ($a) => $a->getName() === 'salin_target_ke_realisasi');
+    $actionSalin = $table->getAction('salin_target_ke_realisasi');
     $schemaSalin = \Filament\Schemas\Schema::make($table->getLivewire());
     $formSalin = $actionSalin->getSchema($schemaSalin);
     $targetScopeComponent = collect($formSalin->getComponents())->first(fn ($c) => $c->getName() === 'target_scope');
@@ -385,7 +385,7 @@ test('form and action reactive closures execute without SQL runtime errors', fun
     expect($optionsScope)->toHaveKey($tgl1->id);
 
     // 2. Test set_tanggal_aktual form options and afterStateUpdated
-    $actionSetTgl = collect($table->getHeaderActions())->first(fn ($a) => $a->getName() === 'set_tanggal_aktual');
+    $actionSetTgl = $table->getAction('set_tanggal_aktual');
     $schemaSetTgl = \Filament\Schemas\Schema::make($table->getLivewire());
     $formSetTgl = $actionSetTgl->getSchema($schemaSetTgl);
     $selectHari = collect($formSetTgl->getComponents())->first(fn ($c) => $c->getName() === 'id_tanggal_rundown_persiapan');

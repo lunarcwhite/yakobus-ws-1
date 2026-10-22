@@ -459,11 +459,10 @@ test('Super Admin actions visibility closures evaluate accurately for SUPER_ADMI
     $manager->pageClass = ViewTanggalPelaksanaanKegiatan::class;
 
     $table = $manager->table(new Table($manager));
-    $headerActions = $table->getHeaderActions();
 
-    $resetAction = collect($headerActions)->first(fn($a) => $a->getName() === 'reset_to_design_budget');
-    $forceSyncAction = collect($headerActions)->first(fn($a) => $a->getName() === 'force_sync_baseline');
-    $setAllNewAction = collect($headerActions)->first(fn($a) => $a->getName() === 'set_all_as_new_planning_budget');
+    $resetAction = $table->getAction('reset_to_design_budget');
+    $forceSyncAction = $table->getAction('force_sync_baseline');
+    $setAllNewAction = $table->getAction('set_all_as_new_planning_budget');
 
     expect($resetAction)->not->toBeNull();
     expect($forceSyncAction)->not->toBeNull();

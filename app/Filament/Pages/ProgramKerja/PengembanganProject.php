@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\ProgramKerja;
 
+use App\Filament\Tables\HeaderActionGroup;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Models\ProgramKerja;
 use App\Models\ProkerIsPembinaanPengembanganHR;
@@ -93,44 +94,46 @@ class PengembanganProject extends Page implements HasActions, HasTable
                         return auth()->user()->hasRole('SUPER_ADMIN') ||
                             $userOrg === 'HR';
                     }),
-                ExportAction::make('export_excel')
-                    ->label('Export Excel')
-                    ->icon('heroicon-o-arrow-down-tray')
-                    ->color('success')
-                    ->exports([
-                        ExcelExport::make()
-                            ->withFilename('Project_Pengembangan_' . date('Y-m-d'))
-                            ->withWriterType(Excel::XLSX)
+                HeaderActionGroup::make('Ekspor / Cetak', [
+                    ExportAction::make('export_excel')
+                        ->label('Export Excel')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->color('success')
+                        ->exports([
+                            ExcelExport::make()
+                                ->withFilename('Project_Pengembangan_' . date('Y-m-d'))
+                                ->withWriterType(Excel::XLSX)
 
-                            ->modifyQueryUsing(function (Builder $query) {
-                                $baseQuery = $query->latest();
+                                ->modifyQueryUsing(function (Builder $query) {
+                                    $baseQuery = $query->latest();
 
-                                return QueryUtils::applyAccessControl($baseQuery, 'programKerja');
-                            })
-                            ->withColumns([
-                                Column::make('id')
-                                    ->heading('No')
-                                    ->formatStateUsing(function () {
-                                        static $rowNumber = 0;
-                                        $rowNumber++;
+                                    return QueryUtils::applyAccessControl($baseQuery, 'programKerja');
+                                })
+                                ->withColumns([
+                                    Column::make('id')
+                                        ->heading('No')
+                                        ->formatStateUsing(function () {
+                                            static $rowNumber = 0;
+                                            $rowNumber++;
 
-                                        return $rowNumber;
-                                    }),
-                                Column::make('programKerja.nama_program_kerja')->heading('Nama Project'),
-                                Column::make('programKerja.organization.nama_organization')->heading('Unit'),
-                                Column::make('pic')
-                                    ->heading('PIC')
-                                    ->getStateUsing(function ($record) {
-                                        return ProgramKerjaPicPicker::get($record->programKerja);
-                                    }),
-                            ]),
-                    ]),
-                Action::make('cetak_pdf')
-                    ->label('Cetak PDF')
-                    ->icon('heroicon-o-printer')
-                    ->color('danger')
-                    ->url(fn() => route('program-kerja.cetak-pengembangan-project'))
-                    ->openUrlInNewTab(),
+                                            return $rowNumber;
+                                        }),
+                                    Column::make('programKerja.nama_program_kerja')->heading('Nama Project'),
+                                    Column::make('programKerja.organization.nama_organization')->heading('Unit'),
+                                    Column::make('pic')
+                                        ->heading('PIC')
+                                        ->getStateUsing(function ($record) {
+                                            return ProgramKerjaPicPicker::get($record->programKerja);
+                                        }),
+                                ]),
+                        ]),
+                    Action::make('cetak_pdf')
+                        ->label('Cetak PDF')
+                        ->icon('heroicon-o-printer')
+                        ->color('danger')
+                        ->url(fn() => route('program-kerja.cetak-pengembangan-project'))
+                        ->openUrlInNewTab(),
+                ]),
             ])
             ->columns([
                 TextColumn::make('No')

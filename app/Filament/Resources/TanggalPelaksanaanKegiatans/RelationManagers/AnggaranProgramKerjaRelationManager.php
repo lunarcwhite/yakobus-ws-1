@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
+use App\Filament\Tables\HeaderActionGroup;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -814,84 +815,86 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                                 ->send();
                         }
                     }),
-                Action::make('reset_to_design_budget')
-                    ->label('Reset ke Budget Desain')
-                    ->icon('heroicon-m-arrow-uturn-left')
-                    ->color('danger')
-                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN') && $this->ownerRecord->updateAnggaranProgramKerja()->exists())
-                    ->requiresConfirmation()
-                    ->modalHeading('Reset Budget Event ke Desain Awal')
-                    ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event saat ini akan dikembalikan ke data baseline Desain awal (dari update_anggaran_program_kerja). Perubahan atau penambahan budget di fase perencanaan akan dibatalkan/direset. Apakah Anda yakin?')
-                    ->modalSubmitActionLabel('Ya, Reset ke Desain')
-                    ->action(function (): void {
-                        $result = SuperAdminBudgetResetHelper::resetToDesign($this->ownerRecord);
-                        if ($result['success']) {
-                            Notification::make()
-                                ->title('Budget Berhasil Direset')
-                                ->body($result['message'])
-                                ->success()
-                                ->send();
-                            $this->dispatch('linimasaUpdated');
-                        } else {
-                            Notification::make()
-                                ->title('Reset Gagal')
-                                ->body($result['message'])
-                                ->danger()
-                                ->send();
-                        }
-                    }),
-                Action::make('force_sync_baseline')
-                    ->label('Sinkronisasi Baseline Event')
-                    ->icon('heroicon-m-arrow-path')
-                    ->color('warning')
-                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
-                    ->requiresConfirmation()
-                    ->modalHeading('Sinkronisasi Ulang Baseline Budget Event')
-                    ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event yang ada saat ini akan disimpan sebagai baseline Desain (update_anggaran_program_kerja). Label "Budget line baru" akan hilang dan penelusuran deviasi desain/perencanaan kembali aktif. Lanjutkan?')
-                    ->modalSubmitActionLabel('Ya, Sinkronisasi Baseline')
-                    ->action(function (): void {
-                        $result = SuperAdminBudgetResetHelper::forceSyncBaseline($this->ownerRecord);
-                        if ($result['success']) {
-                            Notification::make()
-                                ->title('Baseline Berhasil Disinkronkan')
-                                ->body($result['message'])
-                                ->success()
-                                ->send();
-                            $this->dispatch('linimasaUpdated');
-                        } else {
-                            Notification::make()
-                                ->title('Sinkronisasi Gagal')
-                                ->body($result['message'])
-                                ->danger()
-                                ->send();
-                        }
-                    }),
-                Action::make('set_all_as_new_planning_budget')
-                    ->label('Set ke Budget Baru (Desain Rp 0)')
-                    ->icon('heroicon-m-sparkles')
-                    ->color('gray')
-                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
-                    ->requiresConfirmation()
-                    ->modalHeading('Jadikan Seluruh Anggaran Sebagai Budget Line Baru')
-                    ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event ini akan ditandai sebagai fase Planning (Budget line baru) dan baseline Desain direset menjadi Rp 0 (snapshot update_anggaran_program_kerja dihapus). Lanjutkan?')
-                    ->modalSubmitActionLabel('Ya, Jadikan Budget Line Baru')
-                    ->action(function (): void {
-                        $result = SuperAdminBudgetResetHelper::convertToNewPlanningBudget($this->ownerRecord);
-                        if ($result['success']) {
-                            Notification::make()
-                                ->title('Berhasil Diubah ke Budget Line Baru')
-                                ->body($result['message'])
-                                ->success()
-                                ->send();
-                            $this->dispatch('linimasaUpdated');
-                        } else {
-                            Notification::make()
-                                ->title('Gagal Mengubah Budget')
-                                ->body($result['message'])
-                                ->danger()
-                                ->send();
-                        }
-                    }),
+                HeaderActionGroup::make('Pemeliharaan', [
+                    Action::make('reset_to_design_budget')
+                        ->label('Reset ke Budget Desain')
+                        ->icon('heroicon-m-arrow-uturn-left')
+                        ->color('danger')
+                        ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN') && $this->ownerRecord->updateAnggaranProgramKerja()->exists())
+                        ->requiresConfirmation()
+                        ->modalHeading('Reset Budget Event ke Desain Awal')
+                        ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event saat ini akan dikembalikan ke data baseline Desain awal (dari update_anggaran_program_kerja). Perubahan atau penambahan budget di fase perencanaan akan dibatalkan/direset. Apakah Anda yakin?')
+                        ->modalSubmitActionLabel('Ya, Reset ke Desain')
+                        ->action(function (): void {
+                            $result = SuperAdminBudgetResetHelper::resetToDesign($this->ownerRecord);
+                            if ($result['success']) {
+                                Notification::make()
+                                    ->title('Budget Berhasil Direset')
+                                    ->body($result['message'])
+                                    ->success()
+                                    ->send();
+                                $this->dispatch('linimasaUpdated');
+                            } else {
+                                Notification::make()
+                                    ->title('Reset Gagal')
+                                    ->body($result['message'])
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
+                    Action::make('force_sync_baseline')
+                        ->label('Sinkronisasi Baseline Event')
+                        ->icon('heroicon-m-arrow-path')
+                        ->color('warning')
+                        ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Sinkronisasi Ulang Baseline Budget Event')
+                        ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event yang ada saat ini akan disimpan sebagai baseline Desain (update_anggaran_program_kerja). Label "Budget line baru" akan hilang dan penelusuran deviasi desain/perencanaan kembali aktif. Lanjutkan?')
+                        ->modalSubmitActionLabel('Ya, Sinkronisasi Baseline')
+                        ->action(function (): void {
+                            $result = SuperAdminBudgetResetHelper::forceSyncBaseline($this->ownerRecord);
+                            if ($result['success']) {
+                                Notification::make()
+                                    ->title('Baseline Berhasil Disinkronkan')
+                                    ->body($result['message'])
+                                    ->success()
+                                    ->send();
+                                $this->dispatch('linimasaUpdated');
+                            } else {
+                                Notification::make()
+                                    ->title('Sinkronisasi Gagal')
+                                    ->body($result['message'])
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
+                    Action::make('set_all_as_new_planning_budget')
+                        ->label('Set ke Budget Baru (Desain Rp 0)')
+                        ->icon('heroicon-m-sparkles')
+                        ->color('gray')
+                        ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Jadikan Seluruh Anggaran Sebagai Budget Line Baru')
+                        ->modalDescription('Tindakan khusus Super Admin. Seluruh item budget event ini akan ditandai sebagai fase Planning (Budget line baru) dan baseline Desain direset menjadi Rp 0 (snapshot update_anggaran_program_kerja dihapus). Lanjutkan?')
+                        ->modalSubmitActionLabel('Ya, Jadikan Budget Line Baru')
+                        ->action(function (): void {
+                            $result = SuperAdminBudgetResetHelper::convertToNewPlanningBudget($this->ownerRecord);
+                            if ($result['success']) {
+                                Notification::make()
+                                    ->title('Berhasil Diubah ke Budget Line Baru')
+                                    ->body($result['message'])
+                                    ->success()
+                                    ->send();
+                                $this->dispatch('linimasaUpdated');
+                            } else {
+                                Notification::make()
+                                    ->title('Gagal Mengubah Budget')
+                                    ->body($result['message'])
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
+                ]),
             ])
             ->recordActions([
                 Action::make('add_notes')

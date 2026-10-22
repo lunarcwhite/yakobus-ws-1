@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
 
+use App\Filament\Tables\HeaderActionGroup;
 use App\Models\LinimasaEventFrekuensi;
 use App\Models\LinimasaProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
@@ -267,53 +268,55 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             ])
             ->recordUrl(null)
             ->headerActions([
-                Action::make('generate_pelaksanaan_tasks')
-                    ->label('Generate Linimasa Default Fase Pelaksanaan')
-                    ->icon('heroicon-m-clipboard-document-check')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Generate Linimasa Default Fase Pelaksanaan?')
-                    ->modalDescription('Sistem akan mengecek dan membuat tugas default pelaksanaan (Output Kunci, Rundown, Absensi, Tujuan) yang belum ada. Tugas yang sudah ada atau sudah selesai TIDAK akan diubah.')
-                    ->visible(fn() => blank($this->pageClass) || $this->pageClass === ViewPelaksanaan::class || $this->pageClass === ViewLpj::class)
-                    ->action(function () {
-                        $this->generateDefaultPelaksanaanLinimasa();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
-                Action::make('restore_additional_tasks')
-                    ->label('Generate Linimasa Default Fase Persiapan')
-                    ->icon('heroicon-m-arrow-path-rounded-square')
-                    ->color('info')
-                    ->requiresConfirmation()
-                    ->modalHeading('Generate Linimasa Default Fase Persiapan yang Terhapus?')
-                    ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
-                    ->visible(fn() => (blank($this->pageClass) || in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) && $this->getOwnerRecord()->linimasaProgramKerja()->exists())
-                    ->action(function () {
-                        $this->restoreDefaultLinimasa();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
-                Action::make('sync')
-                    ->label('Tarik data linimasa event')
-                    ->icon('heroicon-o-arrow-path')
-                    ->color('info')
-                    ->requiresConfirmation()
-                    ->modalHeading('Tarik data linimasa event?')
-                    ->hidden(fn() => (!blank($this->pageClass) && !in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) || $this->getOwnerRecord()->linimasaProgramKerja()->exists())
-                    ->action(function () {
-                        $this->syncLinimasa();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
-                Action::make('sync_status_from_blueprint')
-                    ->label('Sinkronkan Status dari Perencanaan')
-                    ->icon('heroicon-m-arrow-path')
-                    ->color('warning')
-                    ->requiresConfirmation()
-                    ->modalHeading('Sinkronkan Status Linimasa dari Perencanaan?')
-                    ->modalDescription('Sistem akan menyamakan status selesai (ceklis hijau) dan tanggal aktual dari blueprint perencanaan induk ke frekuensi ini.')
-                    ->visible(fn() => auth()->user()?->hasAnyRole(['SUPER_ADMIN', 'KEPALA_UNIT', 'PIC', 'PIC_EVENT']))
-                    ->action(function () {
-                        $this->syncStatusFromBlueprint();
-                    })
-                    ->after(fn() => $this->dispatch('linimasaUpdated')),
+                HeaderActionGroup::make('Pemeliharaan', [
+                    Action::make('generate_pelaksanaan_tasks')
+                        ->label('Generate Linimasa Default Fase Pelaksanaan')
+                        ->icon('heroicon-m-clipboard-document-check')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Generate Linimasa Default Fase Pelaksanaan?')
+                        ->modalDescription('Sistem akan mengecek dan membuat tugas default pelaksanaan (Output Kunci, Rundown, Absensi, Tujuan) yang belum ada. Tugas yang sudah ada atau sudah selesai TIDAK akan diubah.')
+                        ->visible(fn() => blank($this->pageClass) || $this->pageClass === ViewPelaksanaan::class || $this->pageClass === ViewLpj::class)
+                        ->action(function () {
+                            $this->generateDefaultPelaksanaanLinimasa();
+                        })
+                        ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    Action::make('restore_additional_tasks')
+                        ->label('Generate Linimasa Default Fase Persiapan')
+                        ->icon('heroicon-m-arrow-path-rounded-square')
+                        ->color('info')
+                        ->requiresConfirmation()
+                        ->modalHeading('Generate Linimasa Default Fase Persiapan yang Terhapus?')
+                        ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
+                        ->visible(fn() => (blank($this->pageClass) || in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) && $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                        ->action(function () {
+                            $this->restoreDefaultLinimasa();
+                        })
+                        ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    Action::make('sync')
+                        ->label('Tarik data linimasa event')
+                        ->icon('heroicon-o-arrow-path')
+                        ->color('info')
+                        ->requiresConfirmation()
+                        ->modalHeading('Tarik data linimasa event?')
+                        ->hidden(fn() => (!blank($this->pageClass) && !in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) || $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                        ->action(function () {
+                            $this->syncLinimasa();
+                        })
+                        ->after(fn() => $this->dispatch('linimasaUpdated')),
+                    Action::make('sync_status_from_blueprint')
+                        ->label('Sinkronkan Status dari Perencanaan')
+                        ->icon('heroicon-m-arrow-path')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalHeading('Sinkronkan Status Linimasa dari Perencanaan?')
+                        ->modalDescription('Sistem akan menyamakan status selesai (ceklis hijau) dan tanggal aktual dari blueprint perencanaan induk ke frekuensi ini.')
+                        ->visible(fn() => auth()->user()?->hasAnyRole(['SUPER_ADMIN', 'KEPALA_UNIT', 'PIC', 'PIC_EVENT']))
+                        ->action(function () {
+                            $this->syncStatusFromBlueprint();
+                        })
+                        ->after(fn() => $this->dispatch('linimasaUpdated')),
+                ]),
                 CreateAction::make()
                     ->mutateDataUsing(function (array $data): array {
                         if (!empty($data['url_file'])) {

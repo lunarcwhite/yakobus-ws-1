@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers;
 
+use App\Filament\Tables\HeaderActionGroup;
 use App\Models\AktivitasKunci;
 use App\Models\LinimasaEventFrekuensi;
 use App\Models\LinimasaProgramKerja;
@@ -296,51 +297,53 @@ class LinimasaProgramKerjaRelationManager extends RelationManager
             ])
             ->recordUrl(null)
             ->headerActions([
-                Action::make('restore_additional_tasks')
-                    ->visible(function () {
-                        return $this->ownerRecord->linimasaProgramKerja()->exists() && auth()->user()->hasRole('PIC');
-                    })
-                    ->hidden(function () {
-                        $proposal = $this->ownerRecord->approvalProposal;
-                        return $proposal && !$proposal->status_approved?->isRejected();
-                    })
-                    ->label('Pulihkan Linimasa Default')
-                    ->icon('heroicon-m-arrow-path-rounded-square')
-                    ->color('info')
-                    ->requiresConfirmation()
-                    ->modalHeading('Pulihkan Linimasa yang Terhapus?')
-                    ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Tujuan, Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
-                    ->action(function () {
-                        $this->restoreDefaultLinimasa();
-                    })
-                    ->after(function () {
-                        $this->dispatch('linimasaUpdated');
-                    }),
-                Action::make('sync')
-                    ->label('Tarik data linimasa event')
-                    ->icon('heroicon-o-arrow-path')
-                    ->color('info')
-                    ->modalHeading('Tarik Data Linimasa Event Project?')
-                    ->hidden(function () {
-                        $idEvent = $this->ownerRecord->id;
+                HeaderActionGroup::make('Pemeliharaan', [
+                    Action::make('restore_additional_tasks')
+                        ->visible(function () {
+                            return $this->ownerRecord->linimasaProgramKerja()->exists() && auth()->user()->hasRole('PIC');
+                        })
+                        ->hidden(function () {
+                            $proposal = $this->ownerRecord->approvalProposal;
+                            return $proposal && !$proposal->status_approved?->isRejected();
+                        })
+                        ->label('Pulihkan Linimasa Default')
+                        ->icon('heroicon-m-arrow-path-rounded-square')
+                        ->color('info')
+                        ->requiresConfirmation()
+                        ->modalHeading('Pulihkan Linimasa yang Terhapus?')
+                        ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Tujuan, Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
+                        ->action(function () {
+                            $this->restoreDefaultLinimasa();
+                        })
+                        ->after(function () {
+                            $this->dispatch('linimasaUpdated');
+                        }),
+                    Action::make('sync')
+                        ->label('Tarik data linimasa event')
+                        ->icon('heroicon-o-arrow-path')
+                        ->color('info')
+                        ->modalHeading('Tarik Data Linimasa Event Project?')
+                        ->hidden(function () {
+                            $idEvent = $this->ownerRecord->id;
 
-                        return LinimasaProgramKerja::whereNotNull('id_aktivitas_kunci')
-                            ->where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
-                            ->exists();
-                    })
-                    ->schema([
-                        EmployeeSelectWithUnitFilter::make(
-                            employeeFieldName: 'id_employee',
-                            employeeLabel: 'PIC Linimasa Default',
-                            employeeRequired: true
-                        ),
-                        Toggle::make('make_pic_event')
-                            ->label('Jadikan PIC Event & Isi PIC di Linimasa Event')
-                            ->default(true),
-                    ])
-                    ->action(function (array $data) {
-                        $this->syncLinimasa($data['id_employee'], $data['make_pic_event']);
-                    }),
+                            return LinimasaProgramKerja::whereNotNull('id_aktivitas_kunci')
+                                ->where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
+                                ->exists();
+                        })
+                        ->schema([
+                            EmployeeSelectWithUnitFilter::make(
+                                employeeFieldName: 'id_employee',
+                                employeeLabel: 'PIC Linimasa Default',
+                                employeeRequired: true
+                            ),
+                            Toggle::make('make_pic_event')
+                                ->label('Jadikan PIC Event & Isi PIC di Linimasa Event')
+                                ->default(true),
+                        ])
+                        ->action(function (array $data) {
+                            $this->syncLinimasa($data['id_employee'], $data['make_pic_event']);
+                        }),
+                ]),
                 CreateAction::make()
                     ->label('Tambah linimasa')
                     ->mutateDataUsing(function (array $data): array {
