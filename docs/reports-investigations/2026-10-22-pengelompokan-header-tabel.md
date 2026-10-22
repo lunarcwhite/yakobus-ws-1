@@ -44,3 +44,15 @@ Tombol pendukung sebelumnya dirender sejajar sehingga memenuhi header. Factory H
 - Full suite akhir: php artisan test --parallel --processes=4 --compact — 1.172 lulus, 6.488 assertion, 0 failure/error (292,73 detik).
 - Sintaks PHP, Pint untuk tiga file PHP baru, git diff --check dan tautan lokal laporan lulus.
 - Tidak ada perubahan perilaku query/filter atau parameter dokumen.
+
+## Penyesuaian: tombol linimasa tampil langsung
+
+Pengguna memilih seluruh enam tombol linimasa untuk tampil langsung, tanpa dropdown. Pada Linimasa Perencanaan Event: Pulihkan Linimasa Default dan Tarik data linimasa event. Pada Linimasa per Frekuensi: Generate Linimasa Default Fase Pelaksanaan, Generate Linimasa Default Fase Persiapan, Tarik data linimasa event, serta Sinkronkan Status dari Perencanaan. Tombol tambah tetap langsung tampil sesuai kondisi sebelumnya.
+
+Pembungkus HeaderActionGroup dan import di kedua Relation Manager dihapus. Handler, kondisi fase/peran, konfirmasi, callback, dan schema form tidak berubah. Tidak ada query, route, filter atau keluaran PDF/Excel/API yang diubah; pengujian alur penyalinan/generasi linimasa tetap dijalankan. Inventaris sembilan dropdown pada delapan tabel di atas merekam implementasi awal; setelah pengecualian ini tersisa tujuh dropdown pada enam tabel. AGENTS.md Bagian 5.B kini melarang pengelompokan tombol header pada kedua tabel linimasa ini.
+
+- Baseline: 18 test, 118 assertion lulus.
+- Targeted: 42 test, 274 assertion lulus; meliputi test konfigurasi langsung dua tabel, alur linimasa, optimasi event dan presentasi tabel lain.
+- Sintaks kedua Relation Manager, Pint test presentasi dan git diff --check lulus.
+- Full suite perubahan linimasa: php artisan test --parallel --processes=4 --compact — 1.174 test, 6.522 assertion lulus, 0 failure/error; 198,21 detik.
+- Batas visual: panel lokal sebelumnya memerlukan login; pemeriksaan browser halaman asli belum dilakukan untuk perubahan ini. Test memastikan instance aksi terdaftar langsung pada header dengan view non-grouped.

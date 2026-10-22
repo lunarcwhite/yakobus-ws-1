@@ -93,3 +93,26 @@ it('groups both real development exports and keeps project creation separate', f
         ->and($table->getAction('cetak_pdf')->shouldOpenUrlInNewTab())->toBeTrue()
         ->and($table->getAction('export_excel'))->toBeInstanceOf(\pxlrbt\FilamentExcel\Actions\ExportAction::class);
 });
+
+it('keeps timeline header controls directly available instead of grouping them', function (string $managerClass, array $names) {
+    $manager = new $managerClass;
+    $table = $manager->table(Table::make($manager));
+    $actions = $table->getHeaderActions();
+
+    expect($actions)->toHaveCount(count($names));
+    foreach ($actions as $index => $action) {
+        expect($action)->toBeInstanceOf(Action::class)
+            ->and($action->getName())->toBe($names[$index])
+            ->and($table->getAction($names[$index]))->toBe($action)
+            ->and($action->getView())->not->toBe(Action::GROUPED_VIEW);
+    }
+})->with([
+    'planning timeline' => [
+        \App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager::class,
+        ['restore_additional_tasks', 'sync', 'create'],
+    ],
+    'frequency timeline' => [
+        \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\LinimasaEventFrekuensiRelationManager::class,
+        ['generate_pelaksanaan_tasks', 'restore_additional_tasks', 'sync', 'sync_status_from_blueprint', 'create'],
+    ],
+]);
