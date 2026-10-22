@@ -9,6 +9,11 @@ use Tests\TestCase;
 uses(TestCase::class);
 
 beforeEach(function () {
+    Schema::create('approval_proposal', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->boolean('status_approved')->default(0);
+    });
     Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
         $table->id();
         $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -32,6 +37,11 @@ beforeEach(function () {
         ['id' => 2, 'sumber_dana' => 'BOS', 'slug' => 'bos'],
         ['id' => 3, 'sumber_dana' => 'Donasi', 'slug' => 'donasi'],
     ]);
+    DB::table('approval_proposal')->insert([
+        ['id_tanggal_pelaksanaan_kegiatan' => 1, 'status_approved' => 1],
+        ['id_tanggal_pelaksanaan_kegiatan' => 1, 'status_approved' => 1],
+        ['id_tanggal_pelaksanaan_kegiatan' => 2, 'status_approved' => 0],
+    ]);
 });
 
 it('counts BOS investment once and includes every non-BOS source in SPP', function () {
@@ -47,7 +57,9 @@ it('counts BOS investment once and includes every non-BOS source in SPP', functi
     expect($summary['design'])->toBe([
         'non_investasi' => ['spp' => 100.25, 'bos' => 200.0],
         'investasi' => ['spp' => 310.0, 'bos' => 400.0], 'total' => 1010.25, 'display_rounding' => 0.0,
-    ])->and($summary['planning']['total'])->toBe(1111.25);
+    ])->and($summary['planning']['total'])->toBe(1111.25)
+        ->and($summary['approved_planning']['total'])->toBe(330.25)
+        ->and($summary['approved_planning']['investasi'])->toBe(['spp' => 0.0, 'bos' => 0.0]);
 });
 
 it('rejects missing financial provenance rather than attributing it to a different event', function () {

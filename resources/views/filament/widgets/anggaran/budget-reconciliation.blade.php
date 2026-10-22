@@ -11,7 +11,7 @@
     </style>
     <p>{{ $scope }}</p>
     <div class="br-grid">
-        @foreach(['design' => 'Design', 'planning' => 'Planning'] as $phase => $label)
+        @foreach(['design' => 'Design', 'planning' => 'Planning', 'approved_planning' => 'Approved Planning'] as $phase => $label)
             <div class="br-panel">
                 <strong>Total {{ $label }}: {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($summary[$phase]['total']) }}</strong>
                 <table>
@@ -29,5 +29,5 @@
         @endforeach
     </div>
     <p>SPP = seluruh non-BOS, termasuk sumber yang belum diisi. Total = empat sel; BOS pada project investasi dihitung satu kali.</p>
-    <p>Design: snapshot anggaran awal per sumber BOS/non-BOS; jika sumber itu belum memiliki snapshot, memakai pos Design aktif. Planning: anggaran terkini{{ ($strictPlanning ?? false) ? ', hanya proposal disetujui' : '' }}. Pos tambahan Planning tidak masuk Design.</p>
+    <p>Design: snapshot anggaran awal per sumber BOS/non-BOS; jika sumber itu belum memiliki snapshot, memakai pos Design aktif. Planning: anggaran terkini{{ ($strictPlanning ?? false) ? ', hanya proposal disetujui' : '' }}. Approved Planning: bagian Planning dengan proposal disetujui, mengikuti kriteria toggle dashboard. Pos tambahan Planning tidak masuk Design.</p>
 </div>

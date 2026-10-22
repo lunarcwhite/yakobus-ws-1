@@ -1172,6 +1172,9 @@ test('approved planning toggle updates real widgets monitoring and exported amou
     foreach ([false, true, false] as $strict) {
         $expected = $strict ? 1000.12345 : 8000.12345;
         $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all', 'strict_planning' => $strict];
+        $summary = \App\Utils\Budget\BudgetReconciliation::summarize(\App\Utils\Budget\BudgetReconciliation::dashboardFilters($filters));
+        expect($summary['approved_planning']['total'])->toEqualWithDelta(1000.12345, 0.000001)
+            ->and($summary['planning']['total'])->toEqualWithDelta($expected, 0.000001);
         $stats->pageFilters = $filters;
         $cards = (new \ReflectionMethod($stats, 'getStats'))->invoke($stats);
         expect($cards[1]->getValue())->toBe(FormatAngkaJadiMataUang::rupiah($expected));
@@ -1203,6 +1206,10 @@ test('approved planning toggle updates real widgets monitoring and exported amou
         \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($path));
         file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX));
         $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+        $reconciliationTotal = collect($sheet->toArray(null, true, false))->first(fn ($row) => $row[0] === 'Total empat bagian');
+        expect((float) $reconciliationTotal[3])->toEqualWithDelta(1000.12345, 0.000001)
+            ->and($data['budgetReconciliation']['approved_planning']['total'])->toEqualWithDelta(1000.12345, 0.000001)
+            ->and(view('pdf.budget-reconciliation', $data)->render())->toContain('Approved Planning');
         $row = collect($sheet->toArray(null, true, false))->first(fn ($row) => $row[2] === $f['pk']->nama_program_kerja);
         expect((float) $row[3])->toEqualWithDelta($expected, 0.000001);
         expect(view('pdf.rekap-program-kerja', $data)->render())->toContain(FormatAngkaJadiMataUang::rupiah($expected, false));
@@ -1754,7 +1761,7 @@ test('budget RKT and approval table summaries use the filtered project dataset a
             ? $tableClass::table(\Filament\Tables\Table::make($page))
             : $tableClass::configure(\Filament\Tables\Table::make($page));
         expect($table->getDescription()->toHtml())->toContain('Total Design: Rp 3.000,67')
-            ->toContain('Total Planning: Rp 3.000,67')->toContain('empat sel');
+            ->toContain('Total Planning: Rp 3.000,67')->toContain('Total Approved Planning: Rp 0')->toContain('empat sel');
         $page->selectedProjectIds = [];
         expect($table->getDescription()->toHtml())->toContain('Total Design: Rp 0')->not->toContain('Rp 3.000,67');
     }

@@ -37,7 +37,10 @@ class BudgetReconciliation
             'non_investasi' => ['spp' => 0.0, 'bos' => 0.0],
             'investasi' => ['spp' => 0.0, 'bos' => 0.0],
         ];
-        $result = ['design' => $matrix, 'planning' => $matrix];
+        $approvedEvents = DB::query()->fromSub(BudgetPhaseCalculator::approvedPlanningEventIds(), 'approved_events')
+            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $lines->pluck('event_id')->unique())
+            ->pluck('id_tanggal_pelaksanaan_kegiatan')->flip();
+        $result = ['design' => $matrix, 'planning' => $matrix, 'approved_planning' => $matrix];
         foreach ($lines as $line) {
             $projectId = $events->get($line['event_id']);
             if ($projectId === null || !array_key_exists('source_id', $line)) {
@@ -47,8 +50,11 @@ class BudgetReconciliation
             $source = $bosSources->has($line['source_id']) ? 'bos' : 'spp';
             $result['design'][$category][$source] += $line['desain'];
             $result['planning'][$category][$source] += $line['perencanaan'];
+            if ($approvedEvents->has($line['event_id'])) {
+                $result['approved_planning'][$category][$source] += $line['perencanaan'];
+            }
         }
-        foreach (['design', 'planning'] as $phase) {
+        foreach (['design', 'planning', 'approved_planning'] as $phase) {
             $result[$phase]['total'] = array_sum($result[$phase]['non_investasi']) + array_sum($result[$phase]['investasi']);
             $displayedSum = 0.0;
             foreach (['non_investasi', 'investasi'] as $category) {

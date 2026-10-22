@@ -39,6 +39,12 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 beforeEach(function () {
+    Schema::create('approval_proposal', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->boolean('status_approved')->default(0);
+    });
     Model::unguard();
     Cache::flush();
 

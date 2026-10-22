@@ -24,6 +24,12 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
+    Schema::create('approval_proposal', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->boolean('status_approved')->default(0);
+    });
     // Setup SQLite In-Memory schema for models
     if (!Schema::hasTable('activity_log')) {
         Schema::create('activity_log', function (Blueprint $table) {
