@@ -11,6 +11,34 @@ class Table extends \Filament\Tables\Table
 {
     protected ?ActionGroup $recordActionsMenu = null;
 
+    public function getExtraViewData(): array
+    {
+        return [
+            ...parent::getExtraViewData(),
+            // Limit presentation to the loaded page; keep the action registry intact.
+            'getRecordActions' => fn (): array => $this->getVisiblePageRecordActions(),
+        ];
+    }
+
+    private function getVisiblePageRecordActions(): array
+    {
+        $actions = $this->getRecordActions();
+
+        if ($actions === [] || ! $this->isLoaded()) {
+            return [];
+        }
+
+        foreach ($this->getRecords() as $record) {
+            foreach ($actions as $action) {
+                if ($action->getClone()->record($record)->isVisible()) {
+                    return $actions;
+                }
+            }
+        }
+
+        return [];
+    }
+
     public function pushRecordActions(array|ActionGroup $actions): static
     {
         $this->recordActionsMenu = null;
@@ -30,7 +58,7 @@ class Table extends \Filament\Tables\Table
             $this->useDropdownItems($actions);
         }
 
-        $this->recordActionsMenu ??= ActionGroup::make($actions)
+        $this->recordActionsMenu ??= RecordActionGroup::make($actions)
             ->label('Aksi')
             ->button()
             ->color('gray')

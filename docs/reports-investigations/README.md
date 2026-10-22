@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-22 | [Kolom Aksi kosong](2026-10-22-investigasi-kolom-aksi-kosong.md) | Hilangkan seluruh kolom jika semua aksi halaman aktif tersembunyi; pertahankan alignment tabel campuran | Selesai: targeted 25 test/204 assertion; full suite 1.181 test/6.567 assertion lulus |
 | 2026-10-22 | [Cakupan aturan AGENTS.md](2026-10-22-audit-cakupan-aturan-agents.md) | Enam aturan terbaru: Preparation, Planning, sumber budget, cache, loading dan kalender | Selesai: aturan ditambahkan ke AGENTS.md dan narasi Preparation diselaraskan |
 | 2026-10-22 | [Pengelompokan header tabel](2026-10-22-pengelompokan-header-tabel.md) | Inventaris 35 header; pengecualian enam tombol linimasa tampil langsung, tersisa 7 dropdown/6 tabel | Linimasa: 1.174 test/6.522 assertion lulus; browser panel asli membutuhkan login |
 | 2026-10-22 | [Kejelasan scorecard Preparation dan pembayaran](2026-10-22-investigasi-judul-scorecard-preparation.md) | Basis campuran Cash diambil, pengajuan non-Cash/honor dan catatan transfer Finance | Terverifikasi: 1.168 test/6.442 assertion; isi Excel dan render PDF diperiksa |
