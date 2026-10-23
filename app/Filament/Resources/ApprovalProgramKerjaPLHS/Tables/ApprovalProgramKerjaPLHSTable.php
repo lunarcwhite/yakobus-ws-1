@@ -37,6 +37,10 @@ class ApprovalProgramKerjaPLHSTable
             ->description(new HtmlString(OrganizationApprovalHeaderHelper::deadlineHtml()))
             ->query(self::baseQuery())
             ->columns(self::columns())
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_organization'],
+            ))
             ->defaultPaginationPageOption(25)
             ->recordActions(self::recordActions())
             ->defaultSort('belum_diapprove_count', 'desc')

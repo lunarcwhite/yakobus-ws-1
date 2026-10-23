@@ -58,6 +58,11 @@ class OrganizationsTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_organization', 'nama_organization_full'],
+                optionalColumns: ['nama_organization_full'],
+            ))
             ->filters([
                 TernaryFilter::make('is_active')
                     ->label('Status Aktif')

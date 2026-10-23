@@ -64,3 +64,7 @@ Urutan implementasi yang disarankan: Approval RKT per unit dan master organisasi
 Tidak ada perubahan aplikasi/test, sehingga baseline/targeted/full suite tidak dijalankan dan tidak ada klaim hasil runtime PLH baru. Laporan diperiksa isinya, tautan relatifnya dan `git diff --check`. Audit belum memverifikasi preferensi kolom pengguna, lebar laptop/ponsel, tema/modal/fokus, atau output ekspor dengan sesi PLH nyata.
 
 Jika dilanjutkan ke implementasi, rujukan regresi mencakup TableReadabilityTest, TableActionsPresentationTest, ApprovalProgramKerjaTableEmptyStateTest, OrganizationRefactorTest, MppTeacherAssignmentExportTest, ScorecardDetailHelperTest dan feature scorecard/security terkait. Jalankan baseline sebelum perubahan, evaluasi closure yang terdampak, targeted dan full suite. Pastikan pemilihan kolom layar tidak mengurangi data PDF/Excel dan tetap mempertahankan akses lintas unit PLH sesuai kontraknya.
+
+## Tindak lanjut
+
+Implementasi setelah audit dicatat pada [laporan perbaikan PLH](2026-10-23-perbaikan-keterbacaan-tabel-plh.md). Status di atas adalah kondisi saat audit awal.

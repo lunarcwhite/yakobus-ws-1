@@ -236,6 +236,11 @@ class MppTeacherAssignmentResource extends Resource
                     ->badge()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['organization.nama_organization', 'employee_name', 'employee.branchKelas.nama_branch', 'job_position_name', 'employee_main_branch', 'mpp_structurals'],
+                optionalColumns: ['employee_main_branch', 'mpp_structurals'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make(),
             ])

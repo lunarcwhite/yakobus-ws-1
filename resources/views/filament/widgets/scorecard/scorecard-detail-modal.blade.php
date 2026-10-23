@@ -218,7 +218,6 @@
             letter-spacing: 0.5px;
             color: var(--sc-text-muted);
             border-bottom: 1px solid var(--sc-border);
-            white-space: nowrap;
         }
 
         .sc-table td {
@@ -462,7 +461,7 @@
             <div>
                 <div class="sc-section-title">10 Project Terbaru</div>
                 <div class="sc-table-wrapper">
-                    <table class="sc-table">
+                    <table class="sc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Nama Program Kerja</th>
@@ -481,7 +480,7 @@
                                         title="Buka detail program kerja"
                                     @endif
                                 >
-                                    <td style="font-weight: 600;">
+                                    <td class="table-readable-text" style="font-weight: 600;">
                                         @if(!empty($item['url']))
                                             <a href="{{ $item['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['nama'] }}
@@ -490,7 +489,7 @@
                                             {{ $item['nama'] }}
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="table-readable-text">
                                         @if(!empty($item['unit_url']))
                                             <a href="{{ $item['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['unit'] }}
@@ -499,7 +498,7 @@
                                             {{ $item['unit'] }}
                                         @endif
                                     </td>
-                                    <td>{{ $item['pic'] }}</td>
+                                    <td class="table-readable-text">{{ $item['pic'] }}</td>
                                     <td>
                                         <span class="sc-badge sc-badge-{{ $item['status_color'] }}">
                                             {{ $item['status_label'] }}
@@ -530,7 +529,7 @@
             <div>
                 <div class="sc-section-title">Daftar Antrean Project</div>
                 <div class="sc-table-wrapper">
-                    <table class="sc-table">
+                    <table class="sc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Nama Program Kerja</th>
@@ -550,7 +549,7 @@
                                         title="Buka antrean approval"
                                     @endif
                                 >
-                                    <td style="font-weight: 600;">
+                                    <td class="table-readable-text" style="font-weight: 600;">
                                         @if(!empty($item['url']))
                                             <a href="{{ $item['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['nama'] }}
@@ -559,7 +558,7 @@
                                             {{ $item['nama'] }}
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="table-readable-text">
                                         @if(!empty($item['unit_url']))
                                             <a href="{{ $item['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['unit'] }}
@@ -568,8 +567,8 @@
                                             {{ $item['unit'] }}
                                         @endif
                                     </td>
-                                    <td>{{ $item['pic'] }}</td>
-                                    <td style="font-size: 12px; color: var(--sc-text-muted);">
+                                    <td class="table-readable-text">{{ $item['pic'] }}</td>
+                                    <td class="table-readable-text" style="font-size: 12px; color: var(--sc-text-muted);">
                                         {{ $item['jadwal_kegiatan'] ?? '-' }}
                                     </td>
                                     <td class="sc-mono" style="font-weight: 700; color: var(--sc-primary-text);">
@@ -604,7 +603,7 @@
             <div>
                 <div class="sc-section-title">Breakdown Serapan Pencairan per Kategori Item Anggaran</div>
                 <div class="sc-table-wrapper">
-                    <table class="sc-table">
+                    <table class="sc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Kategori Anggaran</th>
@@ -618,7 +617,7 @@
                         <tbody>
                             @foreach($data['categories'] as $cat)
                                 <tr>
-                                    <td style="font-weight: 600;">{{ $cat['name'] }}</td>
+                                    <td class="table-readable-text" style="font-weight: 600;">{{ $cat['name'] }}</td>
                                     <td class="sc-mono">{{ $cat['perencanaan'] }}</td>
                                     <td class="sc-mono" style="font-weight: 700; color: var(--sc-primary-text);">{{ $cat['persiapan'] }}</td>
                                     <td class="sc-mono" style="color: var(--sc-success-text);">{{ $cat['pelaporan'] }}</td>
@@ -645,7 +644,7 @@
             <div>
                 <div class="sc-section-title">Daftar Event / Aktivitas Bulan Ini</div>
                 <div class="sc-table-wrapper">
-                    <table class="sc-table">
+                    <table class="sc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Nama Aktivitas / Kegiatan</th>
@@ -666,7 +665,7 @@
                                         title="Buka detail kegiatan"
                                     @endif
                                 >
-                                    <td style="font-weight: 600;">
+                                    <td class="table-readable-text" style="font-weight: 600;">
                                         @if(!empty($ev['url']))
                                             <a href="{{ $ev['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $ev['nama'] }}
@@ -678,7 +677,7 @@
                                             <div style="font-size: 11px; font-weight: 400; color: var(--sc-text-muted);">{{ $ev['sub_kegiatan'] }}</div>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="table-readable-text">
                                         @if(!empty($ev['proker_url']))
                                             <a href="{{ $ev['proker_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $ev['proker'] }}
@@ -687,7 +686,7 @@
                                             {{ $ev['proker'] }}
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="table-readable-text">
                                         @if(!empty($ev['unit_url']))
                                             <a href="{{ $ev['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $ev['unit'] }}
@@ -696,7 +695,7 @@
                                             {{ $ev['unit'] }}
                                         @endif
                                     </td>
-                                    <td style="font-size: 12px; color: var(--sc-text-muted);">{{ $ev['pic'] ?? '-' }}</td>
+                                    <td class="table-readable-text" style="font-size: 12px; color: var(--sc-text-muted);">{{ $ev['pic'] ?? '-' }}</td>
                                     <td>
                                         <span class="sc-badge sc-badge-gray" style="font-size: 11px; padding: 2px 8px;">
                                             {{ $ev['frekuensi'] ?? '-' }}
@@ -740,7 +739,7 @@
             <div>
                 <div class="sc-section-title">Realisasi Pelaporan LPJ per Bulan (Tahun Ajaran Aktif)</div>
                 <div class="sc-table-wrapper">
-                    <table class="sc-table">
+                    <table class="sc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Bulan</th>
@@ -793,7 +792,7 @@
             <div>
                 <div class="sc-section-title">Capaian Indikator Outcome per Program Kerja</div>
                 <div class="sc-table-wrapper">
-                    <table class="sc-table">
+                    <table class="sc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Program Kerja</th>
@@ -811,7 +810,7 @@
                                         title="Buka program kerja"
                                     @endif
                                 >
-                                    <td style="font-weight: 600;">
+                                    <td class="table-readable-text" style="font-weight: 600;">
                                         @if(!empty($proker['url']))
                                             <a href="{{ $proker['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $proker['nama'] }}
@@ -820,7 +819,7 @@
                                             {{ $proker['nama'] }}
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="table-readable-text">
                                         @if(!empty($proker['unit_url']))
                                             <a href="{{ $proker['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $proker['unit'] }}
@@ -866,7 +865,7 @@
             <div>
                 <div class="sc-section-title">Antrean Pengajuan Pencairan Anggaran</div>
                 <div class="sc-table-wrapper">
-                    <table class="sc-table">
+                    <table class="sc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Nama Kegiatan</th>
@@ -887,7 +886,7 @@
                                         title="Buka pengajuan pencairan"
                                     @endif
                                 >
-                                    <td style="font-weight: 600;">
+                                    <td class="table-readable-text" style="font-weight: 600;">
                                         @if(!empty($item['url']))
                                             <a href="{{ $item['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['nama'] }}
@@ -896,7 +895,7 @@
                                             {{ $item['nama'] }}
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="table-readable-text">
                                         @if(!empty($item['proker_url']))
                                             <a href="{{ $item['proker_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['proker'] }}
@@ -905,7 +904,7 @@
                                             {{ $item['proker'] }}
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="table-readable-text">
                                         @if(!empty($item['unit_url']))
                                             <a href="{{ $item['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['unit'] }}
@@ -948,7 +947,7 @@
             <div style="margin-top: 10px;">
                 <div class="sc-section-title">Antrean Pengajuan Honorarium Kegiatan</div>
                 <div class="sc-table-wrapper">
-                    <table class="sc-table">
+                    <table class="sc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Nama Pengajar / Pelatih</th>
@@ -967,7 +966,7 @@
                                         title="Buka pengajuan honor"
                                     @endif
                                 >
-                                    <td style="font-weight: 600;">
+                                    <td class="table-readable-text" style="font-weight: 600;">
                                         @if(!empty($item['url']))
                                             <a href="{{ $item['url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['nama'] }}
@@ -976,8 +975,8 @@
                                             {{ $item['nama'] }}
                                         @endif
                                     </td>
-                                    <td>{{ $item['proker'] }}</td>
-                                    <td>
+                                    <td class="table-readable-text">{{ $item['proker'] }}</td>
+                                    <td class="table-readable-text">
                                         @if(!empty($item['unit_url']))
                                             <a href="{{ $item['unit_url'] }}" target="_blank" class="sc-table-link" x-on:click.stop>
                                                 {{ $item['unit'] }}

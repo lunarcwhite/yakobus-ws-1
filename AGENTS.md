@@ -238,6 +238,8 @@ Lanjutan role PIC_EVENT: [laporan keterbacaan tabel PIC_EVENT](docs/reports-inve
 
 Lanjutan role KEPALA_UNIT: [laporan keterbacaan tabel KEPALA_UNIT](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-kepala-unit.md), mencakup 13 konfigurasi Filament dan tujuh tabel Blade tambahan pada persetujuan, penjadwalan dan detail konflik/JP. Kelas pada minggu efektif dan Project pada Top Demand menjadi kolom pilihan; status, tenggat, nominal serta supply/demand JP tetap utama. Class opt-in `table-readable-measure` memberi lebar minimum 6rem pada tiga kolom ukuran Kelas yang terbukti terlalu terdesak di ponsel; jangan menerapkannya otomatis ke seluruh kolom angka. Pengujian konfigurasi bersama juga mencakup KEPALA_UNIT.
 
+Lanjutan role PLH: [laporan keterbacaan tabel PLH](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-plh.md), mencakup tujuh konfigurasi Filament dan delapan tabel Blade detail scorecard. Nama lengkap organisasi, cabang utama dan struktural MPP menjadi kolom pilihan; nominal/status utama dan seluruh sebelas kolom ekspor MPP dipertahankan. Akses bersyarat Project Pengembangan tetap mengikuti logika asal. Pengujian konfigurasi bersama juga mencakup PLH; browser memakai fixture, bukan login nyata setiap menu. PIC_LINIMASA dilewati sebagai tahap role sesuai keputusan pengguna.
+
 ---
 
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi

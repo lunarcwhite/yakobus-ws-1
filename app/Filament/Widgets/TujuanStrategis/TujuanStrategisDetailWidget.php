@@ -147,6 +147,10 @@ class TujuanStrategisDetailWidget extends BaseWidget
                             ->visible(fn(TujuanStrategis $record) => $isPrivileged && $record->program_kerja_count > 0)
                     ),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tujuan_strategis'],
+            ))
             ->defaultSort('program_kerja_count', 'desc')
             ->paginated([10, 25, 50]);
     }
