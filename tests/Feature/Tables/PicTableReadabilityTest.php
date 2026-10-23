@@ -10,7 +10,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\Facades\DB;
 use Tests\Fixtures\ReadableTableComponent;
 
-it('configures each real PIC page and detail table with explicit readable columns', function (string $class, string $ownerType, array $textColumns, array $optionalColumns) {
+it('configures each real PIC and PIC_EVENT page and detail table with explicit readable columns', function (string $class, string $ownerType, array $textColumns, array $optionalColumns, string $role) {
     // Reference-list queries use original migrations. Owners are in-memory model graphs;
     // this constructor test does not persist business records or exercise their SQL constraints.
     foreach ([
@@ -25,6 +25,7 @@ it('configures each real PIC page and detail table with explicit readable column
         '2025_11_07_075524_create_program_kerjas_table.php',
         '2026_03_13_141323_add_soft_deletes_on_program_kerja_table.php',
         '2025_11_07_075533_create_tanggal_pelaksanaan_kegiatans_table.php',
+        '2026_04_08_152001_add_field_lokasi_and_id_employee_on_tanggal_pelaksanaan_kegiatan_table.php',
         '2025_11_07_080240_create_aktors_table.php',
     ] as $migration) {
         (require database_path('migrations/'.$migration))->up();
@@ -41,9 +42,9 @@ it('configures each real PIC page and detail table with explicit readable column
     $user->id = 41;
     $user->setRelation('employee', $employee);
     $user->setRelation('organization', (new Organization)->setRawAttributes(['id' => 1, 'nama_organization' => 'Unit PIC']));
-    $user->shouldReceive('hasRole')->andReturnUsing(fn ($roles) => in_array('PIC', (array) $roles, true));
-    $user->shouldReceive('hasAnyRole')->andReturnUsing(fn ($roles) => in_array('PIC', (array) $roles, true));
-    $user->shouldReceive('hasActiveRole')->andReturnUsing(fn ($roles) => in_array('PIC', (array) $roles, true));
+    $user->shouldReceive('hasRole')->andReturnUsing(fn ($roles) => in_array($role, (array) $roles, true));
+    $user->shouldReceive('hasAnyRole')->andReturnUsing(fn ($roles) => in_array($role, (array) $roles, true));
+    $user->shouldReceive('hasActiveRole')->andReturnUsing(fn ($roles) => in_array($role, (array) $roles, true));
     $user->shouldReceive('organizationId')->andReturn(1);
     $user->shouldReceive('organizationIds')->andReturn([1]);
     $user->shouldReceive('defaultOrganization')->andReturn((new Organization)->setRawAttributes(['id' => 1, 'nama_organization' => 'Unit PIC']));
@@ -124,7 +125,7 @@ it('configures each real PIC page and detail table with explicit readable column
     [\App\Filament\Widgets\Monitoring\KeterlibatanPanitiaTableWidget::class, 'page', ['tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan', 'peranPanitia.peran_panitia', 'tugas', 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.employee.nama'], ['tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
     [\App\Filament\Widgets\Monitoring\MonitoringEventTableWidget::class, 'page', ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'pic'], ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
     [\App\Filament\Widgets\Monitoring\ProgresIndikatorEventTableWidget::class, 'page', ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan'], ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
-]);
+])->with(['PIC', 'PIC_EVENT']);
 
 
 it('renders full PIC material and task text with the original attachment action conditions', function () {

@@ -112,6 +112,10 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
                     ->money('IDR', locale: 'id')
                     ->label('Sisa budget'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kegiatan'],
+            ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),

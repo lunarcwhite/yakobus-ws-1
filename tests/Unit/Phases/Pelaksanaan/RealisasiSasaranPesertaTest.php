@@ -305,6 +305,7 @@ it('renders sasaran peserta table in kehadiran-rekap view when rincianPeserta is
     ])->render();
 
     expect($view)->toContain('Rekap Target & Realisasi Peserta')
+        ->and($view)->toContain('table-readable-headings', 'table-readable-text')
         ->and($view)->toContain('Jenjang SMP')
         ->and($view)->toContain('350 Peserta')
         ->and($view)->toContain('340 Peserta')

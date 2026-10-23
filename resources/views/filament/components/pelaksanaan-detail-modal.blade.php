@@ -372,7 +372,7 @@
         </div>
 
         <div class="pdm-table-wrapper">
-            <table class="pdm-table">
+            <table class="pdm-table table-readable-headings">
                 <thead>
                     <tr>
                         <th style="width: 48px; text-align: center;">No</th>
@@ -390,10 +390,10 @@
                         @endphp
                         <tr x-show="!searchPeserta || {{ json_encode($searchText) }}.includes(searchPeserta.toLowerCase())">
                             <td style="text-align: center; color: var(--pdm-text-muted);">{{ $index + 1 }}</td>
-                            <td style="font-weight: 600;">{{ $item->nama_peserta ?? '-' }}</td>
-                            <td>{{ $item->kategoriAktor?->kategori ?? '-' }}</td>
-                            <td>{{ $item->jenjang ?? '-' }}</td>
-                            <td>{{ $item->unit ?? '-' }}</td>
+                            <td class="table-readable-text" style="font-weight: 600;">{{ $item->nama_peserta ?? '-' }}</td>
+                            <td class="table-readable-text">{{ $item->kategoriAktor?->kategori ?? '-' }}</td>
+                            <td class="table-readable-text">{{ $item->jenjang ?? '-' }}</td>
+                            <td class="table-readable-text">{{ $item->unit ?? '-' }}</td>
                             <td style="text-align: center;">
                                 @if($item->kehadiran)
                                     <span class="pdm-badge pdm-badge-success">✓ Hadir</span>
@@ -443,7 +443,7 @@
         </div>
 
         <div class="pdm-table-wrapper">
-            <table class="pdm-table">
+            <table class="pdm-table table-readable-headings">
                 <thead>
                     <tr>
                         <th style="width: 48px; text-align: center;">No</th>
@@ -463,10 +463,10 @@
                         @endphp
                         <tr x-show="!searchPanitia || {{ json_encode($searchText) }}.includes(searchPanitia.toLowerCase())">
                             <td style="text-align: center; color: var(--pdm-text-muted);">{{ $index + 1 }}</td>
-                            <td style="font-weight: 600;">{{ $nama }}{{ $nik }}</td>
-                            <td><span class="pdm-badge pdm-badge-neutral">{{ $item->nama_peran ?? '-' }}</span></td>
-                            <td>{{ $item->tugas_panitia ?? '-' }}</td>
-                            <td>{{ $item->sumber ?? '-' }}</td>
+                            <td class="table-readable-text" style="font-weight: 600;">{{ $nama }}{{ $nik }}</td>
+                            <td class="table-readable-text"><span class="pdm-badge pdm-badge-neutral">{{ $item->nama_peran ?? '-' }}</span></td>
+                            <td class="table-readable-text">{{ $item->tugas_panitia ?? '-' }}</td>
+                            <td class="table-readable-text">{{ $item->sumber ?? '-' }}</td>
                             <td style="text-align: center;">
                                 @if($item->kehadiran)
                                     <span class="pdm-badge pdm-badge-success">✓ Hadir</span>
@@ -516,7 +516,7 @@
         </div>
 
         <div class="pdm-table-wrapper">
-            <table class="pdm-table">
+            <table class="pdm-table table-readable-headings">
                 <thead>
                     <tr>
                         <th style="width: 48px; text-align: center;">No</th>
@@ -534,10 +534,10 @@
                         @endphp
                         <tr x-show="!searchSdm || {{ json_encode($searchText) }}.includes(searchSdm.toLowerCase())">
                             <td style="text-align: center; color: var(--pdm-text-muted);">{{ $index + 1 }}</td>
-                            <td style="font-weight: 600;">{{ $item->nama ?? '-' }}</td>
-                            <td><span class="pdm-badge pdm-badge-neutral">{{ $item->nama_peran ?? '-' }}</span></td>
-                            <td>{{ $item->tugas_sdm ?? '-' }}</td>
-                            <td>{{ $item->sumber ?? '-' }}</td>
+                            <td class="table-readable-text" style="font-weight: 600;">{{ $item->nama ?? '-' }}</td>
+                            <td class="table-readable-text"><span class="pdm-badge pdm-badge-neutral">{{ $item->nama_peran ?? '-' }}</span></td>
+                            <td class="table-readable-text">{{ $item->tugas_sdm ?? '-' }}</td>
+                            <td class="table-readable-text">{{ $item->sumber ?? '-' }}</td>
                             <td style="text-align: center;">
                                 @if($item->kehadiran)
                                     <span class="pdm-badge pdm-badge-success">✓ Hadir</span>
@@ -587,7 +587,7 @@
         </div>
 
         <div class="pdm-table-wrapper">
-            <table class="pdm-table">
+            <table class="pdm-table table-readable-headings">
                 <thead>
                     <tr>
                         <th style="width: 48px; text-align: center;">No</th>
@@ -612,19 +612,19 @@
                         @endphp
                         <tr x-show="!searchRundown || {{ json_encode($searchText) }}.includes(searchRundown.toLowerCase())">
                             <td style="text-align: center; color: var(--pdm-text-muted);">{{ $index + 1 }}</td>
-                            <td>
+                            <td class="table-readable-schedule">
                                 <div style="font-weight: 600;">{{ $tglRencana }}</div>
                                 <div style="font-size: 11px; color: var(--pdm-text-muted);">{{ $jamRencana }}</div>
                             </td>
-                            <td style="font-weight: 600;">{{ $item->aktivitas ?? '-' }}</td>
-                            <td>
+                            <td class="table-readable-text" style="font-weight: 600;">{{ $item->aktivitas ?? '-' }}</td>
+                            <td class="table-readable-text">
                                 <div>{{ $item->PIC ?? '-' }}</div>
                                 @if(!empty($item->lokasi))
                                     <div style="font-size: 11px; color: var(--pdm-text-muted);">📍 {{ $item->lokasi }}</div>
                                 @endif
                             </td>
-                            <td>{{ $item->daftarMateriPersiapan?->materi ?? '-' }}</td>
-                            <td>
+                            <td class="table-readable-text">{{ $item->daftarMateriPersiapan?->materi ?? '-' }}</td>
+                            <td class="table-readable-schedule">
                                 @if($tglAktual || $jamAktual)
                                     <div style="font-weight: 500;">{{ $tglAktual ?? '-' }}</div>
                                     <div style="font-size: 11px; color: var(--pdm-text-muted);">{{ $jamAktual ?: '-' }}</div>

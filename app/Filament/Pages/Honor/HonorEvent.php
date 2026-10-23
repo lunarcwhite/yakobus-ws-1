@@ -126,6 +126,10 @@ class HonorEvent extends Page implements HasActions, HasTable
                         return max(0, $totalHonor - $terpakaiHonor - $terpakaiPencairan);
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kegiatan', 'employee.nama'],
+            ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),

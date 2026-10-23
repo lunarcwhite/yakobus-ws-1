@@ -148,9 +148,12 @@ class PengajuanAnggaranDiambilRelationManager extends RelationManager
                     ->alignEnd(),
                 TextColumn::make('no_kwitansi')
                     ->searchable(),
-                TextColumn::make('keterangan')
-                    ->limit(50),
+                TextColumn::make('keterangan'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_yang_mengambil', 'no_kwitansi', 'keterangan'],
+            ))
             ->filters([
                 //
             ])

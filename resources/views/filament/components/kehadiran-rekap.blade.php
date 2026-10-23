@@ -316,7 +316,7 @@
     @if($rekap->isNotEmpty())
         {{-- Mode A: Peserta Dirincikan (Detail Nama) --}}
         <div class="rekap-table-wrapper">
-            <table class="rekap-table">
+            <table class="rekap-table table-readable-headings">
                 <thead>
                     <tr>
                         <th>Kategori</th>
@@ -328,8 +328,8 @@
                 <tbody>
                     @foreach($rekap as $item)
                     <tr>
-                        <td style="font-weight: 500; color: inherit;">{{ $item->kategoriAktor?->kategori ?? '-' }}</td>
-                        <td>{{ $item->jenjang ?? '-' }}</td>
+                        <td class="table-readable-text" style="font-weight: 500; color: inherit;">{{ $item->kategoriAktor?->kategori ?? '-' }}</td>
+                        <td class="table-readable-text">{{ $item->jenjang ?? '-' }}</td>
                         <td style="text-align: center; font-weight: 600;">{{ $item->target }}</td>
                         <td style="text-align: center;">
                             <span class="rekap-badge {{ $item->aktual == $item->target ? 'badge-success' : 'badge-primary' }}">
@@ -344,7 +344,7 @@
     @elseif($hasSasaranPeserta)
         {{-- Mode B: Peserta Tidak Dirincikan (Sistem Sasaran Global) --}}
         <div class="rekap-table-wrapper">
-            <table class="rekap-table">
+            <table class="rekap-table table-readable-headings">
                 <thead>
                     <tr>
                         <th>Jenjang Sasaran</th>
@@ -362,7 +362,7 @@
                             : null;
                     @endphp
                     <tr>
-                        <td style="font-weight: 500; color: inherit;">
+                        <td class="table-readable-text" style="font-weight: 500; color: inherit;">
                             Jenjang {{ $sp->jenjang?->jenjang ?? '-' }}
                         </td>
                         <td style="text-align: center; font-weight: 600;">

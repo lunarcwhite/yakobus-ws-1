@@ -182,7 +182,7 @@
         <p class="rekap-empty">Belum ada data rundown untuk menghitung rekap.</p>
     @else
         <div class="rekap-table-wrapper">
-            <table class="rekap-table">
+            <table class="rekap-table table-readable-headings">
                 <thead>
                     <tr>
                         <th>Hari / Tanggal</th>

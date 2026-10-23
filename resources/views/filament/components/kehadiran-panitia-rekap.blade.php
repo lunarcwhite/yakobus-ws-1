@@ -183,7 +183,7 @@
         <p class="rekap-empty">Belum ada data panitia untuk menghitung rekap.</p>
     @else
         <div class="rekap-table-wrapper">
-            <table class="rekap-table">
+            <table class="rekap-table table-readable-headings">
                 <thead>
                     <tr>
                         <th>Peran Kepanitiaan</th>
@@ -194,7 +194,7 @@
                 <tbody>
                     @foreach($rekap as $item)
                         <tr>
-                            <td style="font-weight: 500; color: inherit;">{{ $item->nama_peran ?? '-' }}</td>
+                            <td class="table-readable-text" style="font-weight: 500; color: inherit;">{{ $item->nama_peran ?? '-' }}</td>
                             <td style="text-align: center; font-weight: 600;">{{ $item->target }}</td>
                             <td style="text-align: center;">
                                 <span class="rekap-badge {{ $item->aktual == $item->target ? 'badge-success' : 'badge-primary' }}">

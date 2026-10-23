@@ -1,7 +1,8 @@
 <style>
     /* Preserve full text and existing theme colors; apply only to opted-in columns. */
     @media screen {
-        .bp-table th, .pm-table th, .lkp-table th, .bsc-table th {
+        .bp-table th, .pm-table th, .lkp-table th, .bsc-table th,
+        .table-readable-headings th {
             white-space: normal;
             overflow-wrap: anywhere;
         }
@@ -11,6 +12,21 @@
             max-width: 22rem;
             white-space: normal;
             overflow-wrap: anywhere;
+        }
+
+        .pdm-container .table-readable-text .pdm-badge-neutral {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .pdm-container .pdm-table th:first-child,
+        .pdm-container .pdm-table td:first-child {
+            min-width: 3rem;
+            white-space: nowrap;
+        }
+
+        .pdm-container .pdm-table .table-readable-schedule {
+            min-width: 6rem;
         }
     }
 </style>

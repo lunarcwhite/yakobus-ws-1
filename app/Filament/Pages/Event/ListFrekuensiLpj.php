@@ -122,6 +122,10 @@ class ListFrekuensiLpj extends Page implements HasTable
                     ->description(fn(Model $record) => $record->approvalLpj?->status_approved?->isRejected() && !empty($record->approvalLpj?->catatan) ? "Catatan: {$record->approvalLpj->catatan}" : null)
                     ->tooltip(fn(Model $record) => $record->approvalLpj?->status_approved?->isRejected() && !empty($record->approvalLpj?->catatan) ? "Catatan Penolakan: {$record->approvalLpj->catatan}" : null),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'],
+            ))
             ->recordActions([
                 ViewAction::make()
                     ->label(fn(Model $record) => $record->approvalLpj?->status_approved?->isRejected() ? 'Perbaiki LPJ (Ditolak) ⚠️' : ($record->lpj_submitted_at ? 'Lihat LPJ' : 'Buat LPJ'))
