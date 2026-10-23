@@ -81,6 +81,10 @@ class PositionsRelationManager extends RelationManager
                         default => 'gray',
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['job_name', 'job_level_name', 'branch_name'],
+            ))
             ->filters([
                 SelectFilter::make('job_type')
                     ->label('Tipe Penugasan')

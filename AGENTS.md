@@ -240,6 +240,8 @@ Lanjutan role KEPALA_UNIT: [laporan keterbacaan tabel KEPALA_UNIT](docs/reports-
 
 Lanjutan role PLH: [laporan keterbacaan tabel PLH](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-plh.md), mencakup tujuh konfigurasi Filament dan delapan tabel Blade detail scorecard. Nama lengkap organisasi, cabang utama dan struktural MPP menjadi kolom pilihan; nominal/status utama dan seluruh sebelas kolom ekspor MPP dipertahankan. Akses bersyarat Project Pengembangan tetap mengikuti logika asal. Pengujian konfigurasi bersama juga mencakup PLH; browser memakai fixture, bukan login nyata setiap menu. PIC_LINIMASA dilewati sebagai tahap role sesuai keputusan pengguna.
 
+Lanjutan lima role MANAJEMEN, PENGURUS_YAYASAN, PURCHASING, UNIT dan YAYASAN: [laporan keterbacaan tabel lima role](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-lima-role.md), mencakup 56 konfigurasi Filament serta 13 tabel Blade tambahan. Kontak/level pegawai, rincian sesi, wali kelas/jenis kelamin siswa dan metadata pendukung tertentu menjadi kolom pilihan sesuai inventaris per tabel; query, akses dan dokumen tidak berubah. Tema evaluasi membungkus badge unit panjang, menjaga nomor minimal 3rem dan nominal terpilih minimal 8rem tanpa mengubah aturan ukuran tabel Kelas. Pengujian 39 konfigurasi bersama mencakup kelima role. Baca batas verifikasi fixture dan pengecualian menu pada laporan; jangan menganggap seluruh tabel SUPER_ADMIN atau PIC_LINIMASA telah selesai.
+
 ---
 
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi

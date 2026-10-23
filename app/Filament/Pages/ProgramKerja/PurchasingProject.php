@@ -106,6 +106,10 @@ class PurchasingProject extends Page implements HasActions, HasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_program_kerja', 'organization.nama_organization', 'pic'],
+            ))
             ->headerActions([
                 Action::make('cetak_semua')
                     ->label('Cetak Semua')

@@ -82,7 +82,7 @@ class AktivitasTerbaruTableWidget extends TableWidget
                     ->label('Role')
                     ->getStateUsing(fn ($record) => $record->causer?->getRoleNames()->join(', ') ?: '-'),
                 TextColumn::make('log_name')->label('Kategori')->badge()->color('gray')->placeholder('-'),
-                TextColumn::make('description')->label('Deskripsi')->wrap()->searchable()->limit(100),
+                TextColumn::make('description')->label('Deskripsi')->wrap()->searchable(),
                 TextColumn::make('subject_info')
                     ->label('Subjek')
                     ->getStateUsing(function ($record) {
@@ -93,6 +93,11 @@ class AktivitasTerbaruTableWidget extends TableWidget
                         return class_basename($record->subject_type).' #'.$record->subject_id;
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['causer.name', 'causer_roles', 'description', 'subject_info'],
+                optionalColumns: ['causer_roles', 'subject_info'],
+            ))
             ->actions([
                 Action::make('detail')
                     ->label('Detail')

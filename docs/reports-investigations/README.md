@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-23 | [Keterbacaan tabel lima role](2026-10-23-perbaikan-keterbacaan-tabel-lima-role.md) | MANAJEMEN, PENGURUS_YAYASAN, PURCHASING, UNIT, YAYASAN: 56 Filament dan 13 Blade tambahan | Teruji: 1.693 test / 9.857 assertion; browser fixture diperiksa; login nyata per menu belum diperiksa |
 | 2026-10-23 | [Perbaikan keterbacaan tabel PLH](2026-10-23-perbaikan-keterbacaan-tabel-plh.md) | Tujuh konfigurasi Filament dan delapan tabel detail scorecard | Teruji: 1.427 test / 7.994 assertion; browser fixture diperiksa; login nyata belum diperiksa satu per satu |
 | 2026-10-23 | [Audit keterbacaan tabel PLH](2026-10-23-laporan-audit-keterbacaan-tabel-plh.md) | Enam tabel Filament, delapan tabel modal scorecard dan satu halaman bersyarat belum distandardisasi | Audit kode selesai; belum implementasi atau verifikasi browser/runtime PLH |
 | 2026-10-23 | [Keterbacaan tabel PIC](2026-10-23-perbaikan-keterbacaan-tabel-pic.md) | 39 tabel PIC dan detail, teks utuh, kolom Project pilihan, batas lebar teks ponsel | Teruji: 1.260 test / 7.001 assertion; browser fixture diperiksa; menu login nyata belum diperiksa satu per satu |

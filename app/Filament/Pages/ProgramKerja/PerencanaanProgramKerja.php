@@ -104,6 +104,10 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                     ->label('Status perencanaan'),
 
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_program_kerja', 'organization.nama_organization', 'aktor.employee.nama', 'status_perencanaan'],
+            ))
             ->recordActions([
                 Action::make('Lihat Perencanaan Project')
                     ->button()

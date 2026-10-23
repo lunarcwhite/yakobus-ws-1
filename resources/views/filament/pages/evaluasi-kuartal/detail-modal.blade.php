@@ -553,7 +553,7 @@
 
     <!-- 4. AUDIT DETAIL TABLE -->
     <div class="eval-modal-table-wrap">
-        <table class="eval-detail-table">
+        <table class="eval-detail-table table-readable-headings">
             <thead>
                 <tr>
                     <th style="width: 2.75rem; text-align: center;">No</th>
@@ -569,9 +569,9 @@
                     @elseif($pillar === 'budget')
                         <th>Nama Kegiatan & Project</th>
                         <th style="width: 5.5rem;">Unit</th>
-                        <th style="width: 8rem; text-align: right;">Pagu Desain</th>
-                        <th style="width: 8.5rem; text-align: right;">Pagu Perencanaan</th>
-                        <th style="width: 8rem; text-align: right;">Selisih</th>
+                        <th class="table-readable-measure" style="width: 8rem; text-align: right;">Pagu Desain</th>
+                        <th class="table-readable-measure" style="width: 8.5rem; text-align: right;">Pagu Perencanaan</th>
+                        <th class="table-readable-measure" style="width: 8rem; text-align: right;">Selisih</th>
                         <th style="width: 10rem;">Status Perubahan</th>
                         <th class="table-action-heading" style="width: 6rem; text-align: center;">Aksi</th>
                     @elseif($pillar === 'output')
@@ -614,7 +614,7 @@
                         <td class="row-num" style="text-align: center; color: var(--em-text-muted);"></td>
 
                         @if($pillar === 'proposal')
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['url']))
                                     <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
                                         {{ $item['nama_kegiatan'] }} ↗
@@ -641,7 +641,7 @@
                                     @endif
                                 </div>
                             </td>
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['unit_url']))
                                     <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
                                         {{ $item['unit'] }}
@@ -651,7 +651,7 @@
                                 @endif
                             </td>
                             <td>{{ $item['tgl_event'] }}</td>
-                            <td style="text-align: right; font-family: monospace; font-weight: 600;">
+                            <td style="text-align: right; font-family: monospace; font-weight: 600;" class="table-readable-measure">
                                 {{ $item['pagu_info'] ?? '-' }}
                             </td>
                             <td>{{ $item['tgl_submit'] }}</td>
@@ -677,7 +677,7 @@
                             </td>
 
                         @elseif($pillar === 'budget')
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['url']))
                                     <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
                                         {{ $item['nama_kegiatan'] }} ↗
@@ -704,7 +704,7 @@
                                     @endif
                                 </div>
                             </td>
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['unit_url']))
                                     <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
                                         {{ $item['unit'] }}
@@ -713,9 +713,9 @@
                                     <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
                                 @endif
                             </td>
-                            <td style="text-align: right; font-family: monospace;">{{ $item['anggaran_desain'] }}</td>
-                            <td style="text-align: right; font-family: monospace; font-weight: 700;">{{ $item['anggaran_perencanaan'] }}</td>
-                            <td style="text-align: right; font-family: monospace; font-weight: 700;">
+                            <td style="text-align: right; font-family: monospace;" class="table-readable-measure">{{ $item['anggaran_desain'] }}</td>
+                            <td style="text-align: right; font-family: monospace; font-weight: 700;" class="table-readable-measure">{{ $item['anggaran_perencanaan'] }}</td>
+                            <td style="text-align: right; font-family: monospace; font-weight: 700;" class="table-readable-measure">
                                 <span class="{{ str_starts_with($item['selisih_nominal'], '+') && $item['selisih_nominal'] !== '+Rp 0' ? 'text-warning budget-increase-warning' : '' }}">
                                     {{ $item['selisih_nominal'] }} ({{ $item['selisih_pct'] }})
                                 </span>
@@ -737,7 +737,7 @@
                             </td>
 
                         @elseif($pillar === 'output')
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['url']))
                                     <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="{{ $item['action_label'] ?? 'Buka detail' }}">
                                         {{ $item['nama_item'] }} ↗
@@ -755,7 +755,7 @@
                                     @endif
                                 </div>
                             </td>
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['url']))
                                     <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
                                         {{ $item['nama_kegiatan'] }} ↗
@@ -774,7 +774,7 @@
                                     <div class="item-sub">{{ $item['nama_proker'] }}</div>
                                 @endif
                             </td>
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['unit_url']))
                                     <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
                                         {{ $item['unit'] }}
@@ -805,7 +805,7 @@
                             </td>
 
                         @elseif($pillar === 'linimasa')
-                            <td>
+                            <td class="table-readable-text">
                                 <div class="item-title">{{ $item['task_name'] }}</div>
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
                                 <div style="margin-top: 4px;">
@@ -816,7 +816,7 @@
                                     @endif
                                 </div>
                             </td>
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['url']))
                                     <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
                                         {{ $item['nama_kegiatan'] }} ↗
@@ -833,7 +833,7 @@
                                     </div>
                                 @endif
                             </td>
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['unit_url']))
                                     <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
                                         {{ $item['unit'] }}
@@ -861,7 +861,7 @@
                             </td>
 
                         @elseif($pillar === 'lpj')
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['url']))
                                     <a href="{{ $item['url'] }}" target="_blank" class="eval-link item-title" x-on:click.stop title="Buka detail">
                                         {{ $item['nama_kegiatan'] }} ↗
@@ -886,7 +886,7 @@
                                     @endif
                                 </div>
                             </td>
-                            <td>
+                            <td class="table-readable-text">
                                 @if(!empty($item['unit_url']))
                                     <a href="{{ $item['unit_url'] }}" target="_blank" class="badge-status badge-muted eval-link" x-on:click.stop title="Filter Unit {{ $item['unit'] }}">
                                         {{ $item['unit'] }}

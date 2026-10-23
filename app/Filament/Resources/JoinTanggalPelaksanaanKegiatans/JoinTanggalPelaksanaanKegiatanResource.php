@@ -112,6 +112,10 @@ class JoinTanggalPelaksanaanKegiatanResource extends Resource
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['event1.nama_kegiatan', 'event2.nama_kegiatan', 'nama_kegiatan'],
+            ))
             ->filters([
                 //
             ])

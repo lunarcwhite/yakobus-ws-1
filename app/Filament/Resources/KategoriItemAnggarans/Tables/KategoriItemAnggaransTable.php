@@ -36,6 +36,10 @@ class KategoriItemAnggaransTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kategori_item_anggaran', 'satuanKuantitas.satuan_kuantitas', 'satuanFrekuensi.satuan_frekuensi', 'satuanVolume.satuan_volume'],
+            ))
             ->filters([
                 //
             ])

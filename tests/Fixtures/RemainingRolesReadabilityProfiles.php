@@ -1,0 +1,68 @@
+<?php
+
+namespace Tests\Fixtures;
+
+final class RemainingRolesReadabilityProfiles
+{
+    public static function tables(): array
+    {
+        return [
+            [\App\Filament\Pages\ProgramKerja\PurchasingProject::class, 'table', ['nama_program_kerja', 'organization.nama_organization', 'pic'], []],
+            [\App\Filament\Pages\ProgramKerja\ProjectRecycleBin::class, 'table', ['nama_program_kerja', 'organization.nama_organization', 'pic'], []],
+            [\App\Filament\Pages\ProgramKerja\PerencanaanProgramKerja::class, 'table', ['nama_program_kerja', 'organization.nama_organization', 'aktor.employee.nama', 'status_perencanaan'], []],
+            [\App\Filament\Pages\Anggaran\ApprovedPengajuan::class, 'table', ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'tanggalPelaksanaanKegiatan.employee.nama', 'ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank', 'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran', 'keterangan_kebutuhan_anggaran'], ['approved_at']],
+            [\App\Filament\Pages\Anggaran\CetakProposal::class, 'table', ['programKerja.organization.nama_organization', 'programKerja.nama_program_kerja', 'nama_kegiatan', 'employee.nama'], []],
+            [\App\Filament\Pages\Anggaran\SortAnggaranProgramKerja::class, 'table', ['itemAnggaran.nama_item_anggaran'], []],
+            [\App\Filament\Pages\Event\MonitoringTanggalPelaksanaan::class, 'table', ['tanggalPelaksanaanKegiatan.nama_kegiatan'], []],
+            [\App\Filament\Pages\Event\PerencanaanBerulang::class, 'table', [], []],
+            [\App\Filament\Widgets\AktivitasPengguna\AktivitasTerbaruTableWidget::class, 'table', ['causer.name', 'causer_roles', 'description', 'subject_info'], ['causer_roles', 'subject_info']],
+            [\App\Filament\Widgets\AktivitasPengguna\RiwayatLoginTableWidget::class, 'table', ['user.name', 'user.email', 'user_roles', 'user_agent'], ['ip_address', 'user_agent']],
+            [\App\Filament\Widgets\AktivitasPengguna\OnlineUsersTableWidget::class, 'table', ['name', 'email', 'roles_names'], ['latest_session']],
+            [\App\Filament\Widgets\Anggaran\MonitoringBudget::class, 'table', ['programKerja.organization.nama_organization', 'nama_kegiatan'], []],
+            [\App\Filament\Resources\BranchKelas\BranchKelasResource::class, 'table', ['nama_branch', 'employee.nama', 'kelas.nama_kelas'], []],
+            [\App\Filament\Resources\Bidangs\Tables\BidangsTable::class, 'configure', ['kode_bidang', 'unit.nama_organization', 'nama_bidang'], []],
+            [\App\Filament\Resources\BiWeeklyDates\BiWeeklyDatesResource::class, 'table', ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization'], []],
+            [\App\Filament\Resources\BuktiPengeluarans\RelationManagers\DefisitsRelationManager::class, 'table', ['tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.nama_kegiatan'], []],
+            [\App\Filament\Resources\BuktiPenerimaans\RelationManagers\CashInsRelationManager::class, 'table', ['tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.nama_kegiatan'], []],
+            [\App\Filament\Resources\Darcis\Tables\DarcisTable::class, 'configure', ['darci'], []],
+            [\App\Filament\Resources\EkstrakurikulerWs4\EkstrakurikulerWs4Resource::class, 'table', ['organization.nama_organization', 'extracurricular_name', 'employee_name', 'position'], ['employee_id']],
+            [\App\Filament\Resources\Employees\Tables\EmployeesTable::class, 'configure', ['nama', 'email', 'unit', 'job_position', 'job_level'], ['mobile_phone', 'email', 'job_level']],
+            [\App\Filament\Resources\Employees\RelationManagers\PositionsRelationManager::class, 'table', ['job_name', 'job_level_name', 'branch_name'], []],
+            [\App\Filament\Resources\ExcludeProjectFromCalculateJps\ExcludeProjectFromCalculateJpResource::class, 'table', ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization'], []],
+            [\App\Filament\Resources\FaseAktifitas\Tables\FaseAktifitasTable::class, 'configure', ['fase'], []],
+            [\App\Filament\Resources\GroupCeks\RelationManagers\PengajuanPencairanAnggaranRelationManager::class, 'table', ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran', 'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization'], []],
+            [\App\Filament\Resources\InternalEksternals\InternalEksternalResource::class, 'table', ['kategori'], []],
+            [\App\Filament\Resources\ItemAnggarans\Tables\ItemAnggaransTable::class, 'configure', ['nama_item_anggaran', 'satuan_item_anggaran', 'isEditable.name', 'keterangan'], ['keterangan']],
+            [\App\Filament\Resources\Jenjangs\JenjangResource::class, 'table', ['jenjang', 'kelas.nama_kelas'], []],
+            [\App\Filament\Resources\JoinTanggalPelaksanaanKegiatans\JoinTanggalPelaksanaanKegiatanResource::class, 'table', ['event1.nama_kegiatan', 'event2.nama_kegiatan', 'nama_kegiatan'], []],
+            [\App\Filament\Resources\KalenderAkademiks\Tables\KalenderAkademiksTable::class, 'configure', ['nama_sekolah', 'yayasan'], []],
+            [\App\Filament\Resources\KategoriAktors\KategoriAktorResource::class, 'table', ['kategori'], []],
+            [\App\Filament\Resources\KategoriItemAnggarans\Tables\KategoriItemAnggaransTable::class, 'configure', ['nama_kategori_item_anggaran', 'satuanKuantitas.satuan_kuantitas', 'satuanFrekuensi.satuan_frekuensi', 'satuanVolume.satuan_volume'], []],
+            [\App\Filament\Resources\KategoriOutcomes\KategoriOutcomeResource::class, 'table', ['kategori_outcome'], []],
+            [\App\Filament\Resources\KategoriProgramKerjas\KategoriProgramKerjaResource::class, 'table', ['kategori_program_kerja'], []],
+            [\App\Filament\Resources\KlasifikasiKebutuhans\KlasifikasiKebutuhanResource::class, 'table', ['klasifikasi_kebutuhan'], []],
+            [\App\Filament\Resources\PenjadwalanHariLiburs\Tables\PenjadwalanHariLibursTable::class, 'configure', ['name'], []],
+            [\App\Filament\Resources\PenjadwalanHariPondasis\Tables\PenjadwalanHariPondasisTable::class, 'configure', ['name'], []],
+            [\App\Filament\Resources\PenjadwalanKategoris\Tables\PenjadwalanKategorisTable::class, 'configure', ['name', 'contoh_kegiatan'], ['contoh_kegiatan']],
+            [\App\Filament\Resources\PenyediaKebutuhans\PenyediaKebutuhanResource::class, 'table', ['penyedia_kebutuhan'], []],
+            [\App\Filament\Resources\PeranPanitias\PeranPanitiaResource::class, 'table', ['peran_panitia'], []],
+            [\App\Filament\Resources\Perans\Tables\PeransTable::class, 'configure', ['peran'], []],
+            [\App\Filament\Resources\ProkerIsBinaPrestasis\ProkerIsBinaPrestasiResource::class, 'table', ['programKerja.nama_program_kerja', 'programKerja.organization.nama_organization'], []],
+            [\App\Filament\Resources\ProkerIsEkskurs\ProkerIsEkskurResource::class, 'table', ['programKerja.nama_program_kerja', 'programKerja.organization.nama_organization'], []],
+            [\App\Filament\Resources\ProkerIsPendalamanMateris\ProkerIsPendalamanMateriResource::class, 'table', ['programKerja.nama_program_kerja', 'programKerja.organization.nama_organization'], []],
+            [\App\Filament\Resources\QuartalDates\QuartalDateResource::class, 'table', ['nama_quartal'], []],
+            [\App\Filament\Resources\RekapHonorPerOrangs\RelationManagers\PengajuanHonorRelationManager::class, 'table', ['kegiatan', 'unit', 'source'], []],
+            [\App\Filament\Resources\Roles\RoleResource::class, 'table', ['name', 'guard_name', 'team.name'], []],
+            [\App\Filament\Resources\SatuanFrekuensis\Tables\SatuanFrekuensisTable::class, 'configure', ['satuan_frekuensi'], []],
+            [\App\Filament\Resources\SatuanKuantitas\Tables\SatuanKuantitasTable::class, 'configure', ['satuan_kuantitas'], []],
+            [\App\Filament\Resources\SatuanVolumes\Tables\SatuanVolumesTable::class, 'configure', ['satuan_volume'], []],
+            [\App\Filament\Resources\Siswas\Tables\SiswasTable::class, 'configure', ['nama_lengkap', 'nama_rombongan_belajar', 'organization.nama_organization', 'kelas.nama_kelas', 'branchKelas.employee.nama'], ['jenis_kelamin', 'branchKelas.employee.nama']],
+            [\App\Filament\Resources\SumberDanas\SumberDanaResource::class, 'table', ['sumber_dana', 'slug'], []],
+            [\App\Filament\Resources\TahunPelajarans\Tables\TahunPelajaransTable::class, 'configure', ['tahun_pelajaran'], []],
+            [\App\Filament\Resources\TanggalTerakhirApprovePlhs\Tables\TanggalTerakhirApprovePlhsTable::class, 'configure', [], []],
+            [\App\Filament\Resources\TujuanKarakterSpirituals\TujuanKarakterSpiritualResource::class, 'table', ['tujuan'], []],
+            [\App\Filament\Resources\TujuanStrategis\TujuanStrategisResource::class, 'table', ['tujuan_strategis'], []],
+            [\App\Filament\Resources\Users\Tables\UsersTable::class, 'configure', ['name', 'email'], []],
+        ];
+    }
+}

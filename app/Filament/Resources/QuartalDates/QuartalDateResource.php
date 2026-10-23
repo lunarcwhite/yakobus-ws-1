@@ -81,6 +81,10 @@ class QuartalDateResource extends Resource
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_quartal'],
+            ))
             ->filters([
                 //
             ])

@@ -102,6 +102,10 @@ class CetakProposal extends Page implements HasActions, HasTable
                     ->alignEnd()
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['programKerja.organization.nama_organization', 'programKerja.nama_program_kerja', 'nama_kegiatan', 'employee.nama'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('programKerja')

@@ -92,6 +92,10 @@ class PerencanaanBerulang extends Page implements HasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [],
+            ))
             ->recordActions([
                 Action::make('lihat_perencanaan')
                     ->button()

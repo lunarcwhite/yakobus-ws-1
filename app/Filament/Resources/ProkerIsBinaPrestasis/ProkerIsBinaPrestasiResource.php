@@ -90,6 +90,10 @@ class ProkerIsBinaPrestasiResource extends Resource
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['programKerja.nama_program_kerja', 'programKerja.organization.nama_organization'],
+            ))
             ->filters([
                 //
             ])

@@ -16,6 +16,10 @@ class TanggalTerakhirApprovePlhsTable
             ->columns([
                 TextColumn::make('tanggal'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [],
+            ))
             ->filters([
                 //
             ])

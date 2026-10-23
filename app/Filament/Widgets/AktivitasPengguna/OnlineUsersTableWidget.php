@@ -87,6 +87,11 @@ class OnlineUsersTableWidget extends TableWidget
                     ->label('Sesi Aktif')
                     ->getStateUsing(fn ($record) => $record->sessions->count()),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['name', 'email', 'roles_names'],
+                optionalColumns: ['latest_session'],
+            ))
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)
             ->filters([]);

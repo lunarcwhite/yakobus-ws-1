@@ -45,6 +45,10 @@ class BidangsTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['kode_bidang', 'unit.nama_organization', 'nama_bidang'],
+            ))
             ->filters([
                 SelectFilter::make('tahun_pelajaran_id')
                     ->label('Tahun Pelajaran')

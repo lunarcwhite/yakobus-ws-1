@@ -285,7 +285,7 @@
                 <span class="msc-badge primary">{{ count($projects) }} Project</span>
             </div>
             <div class="msc-table-wrapper">
-                <table class="msc-table">
+                <table class="msc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Kode</th>
@@ -300,8 +300,8 @@
                         @foreach($projects as $row)
                             <tr>
                                 <td style="font-family: monospace; font-size: 0.75rem; font-weight: 600;">{{ $row['kode_proker'] ?? '-' }}</td>
-                                <td style="font-weight: 700;">{{ $row['nama_proker'] ?? '-' }}</td>
-                                <td style="color: var(--msc-text-muted);">{{ $row['unit'] ?? '-' }}</td>
+                                <td style="font-weight: 700;" class="table-readable-text">{{ $row['nama_proker'] ?? '-' }}</td>
+                                <td style="color: var(--msc-text-muted);" class="table-readable-text">{{ $row['unit'] ?? '-' }}</td>
                                 <td style="text-align: center;">
                                     <span class="msc-badge {{ $row['status_color'] ?? 'gray' }}">{{ $row['status'] ?? 'Draft' }}</span>
                                 </td>
@@ -323,7 +323,7 @@
                 <span class="msc-badge success">{{ count($events) }} Event</span>
             </div>
             <div class="msc-table-wrapper">
-                <table class="msc-table">
+                <table class="msc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Nama Event</th>
@@ -337,13 +337,13 @@
                     <tbody>
                         @foreach($events as $ev)
                             <tr>
-                                <td style="font-weight: 700;">{{ $ev['nama_kegiatan'] ?? '-' }}</td>
-                                <td>
+                                <td style="font-weight: 700;" class="table-readable-text">{{ $ev['nama_kegiatan'] ?? '-' }}</td>
+                                <td class="table-readable-text">
                                     <div style="font-weight: 600;">{{ $ev['program_kerja'] ?? '-' }}</div>
                                     <div style="font-size: 0.75rem; color: var(--msc-text-muted);">{{ $ev['unit'] ?? '-' }}</div>
                                 </td>
                                 <td>{{ $ev['frekuensi'] ?? '-' }}</td>
-                                <td>{{ $ev['jadwal_display'] ?? '-' }}</td>
+                                <td class="table-readable-text">{{ $ev['jadwal_display'] ?? '-' }}</td>
                                 <td style="text-align: center;">
                                     <span class="msc-badge {{ $ev['fase_color'] ?? 'gray' }}">{{ $ev['fase'] ?? '-' }}</span>
                                 </td>
@@ -369,7 +369,7 @@
                 <span class="msc-badge info">{{ count($outcomes) }} Indikator</span>
             </div>
             <div class="msc-table-wrapper">
-                <table class="msc-table">
+                <table class="msc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Program Kerja & Unit</th>
@@ -382,12 +382,12 @@
                     <tbody>
                         @foreach($outcomes as $oc)
                             <tr>
-                                <td>
+                                <td class="table-readable-text">
                                     <div style="font-weight: 700;">{{ $oc['program_kerja'] ?? '-' }}</div>
                                     <div style="font-size: 0.75rem; color: var(--msc-text-muted);">{{ $oc['unit'] ?? '-' }}</div>
                                 </td>
                                 <td style="font-family: monospace; font-size: 0.75rem;">{{ $oc['kode_outcome'] ?? '-' }}</td>
-                                <td style="font-weight: 600;">{{ $oc['indikator'] ?? '-' }}</td>
+                                <td style="font-weight: 600;" class="table-readable-text">{{ $oc['indikator'] ?? '-' }}</td>
                                 <td>{{ $oc['aktual'] ?? '-' }}</td>
                                 <td style="text-align: center;">
                                     <span class="msc-badge {{ $oc['status_color'] ?? 'gray' }}">{{ $oc['status'] ?? '-' }}</span>
@@ -408,7 +408,7 @@
                 <span class="msc-badge success">{{ count($outputs) }} Output</span>
             </div>
             <div class="msc-table-wrapper">
-                <table class="msc-table">
+                <table class="msc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Nama Kegiatan & Unit</th>
@@ -422,11 +422,11 @@
                     <tbody>
                         @foreach($outputs as $out)
                             <tr>
-                                <td>
+                                <td class="table-readable-text">
                                     <div style="font-weight: 700;">{{ $out['nama_kegiatan'] ?? '-' }}</div>
                                     <div style="font-size: 0.75rem; color: var(--msc-text-muted);">{{ $out['unit'] ?? '-' }} ({{ $out['program_kerja'] ?? '-' }})</div>
                                 </td>
-                                <td style="font-weight: 600;">
+                                <td style="font-weight: 600;" class="table-readable-text">
                                     @if(!empty($out['url']))
                                         <a href="{{ $out['url'] }}" target="_blank" class="msc-link" title="Buka Output Kunci di Pelaksanaan">
                                             {{ $out['output_kunci'] ?? '-' }} ↗
@@ -466,7 +466,7 @@
                 <span class="msc-badge warning">{{ count($partisipasi) }} Event</span>
             </div>
             <div class="msc-table-wrapper">
-                <table class="msc-table">
+                <table class="msc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Nama Kegiatan & Unit</th>
@@ -479,7 +479,7 @@
                     <tbody>
                         @foreach($partisipasi as $pRow)
                             <tr>
-                                <td>
+                                <td class="table-readable-text">
                                     <div style="font-weight: 700;">{{ $pRow['nama_kegiatan'] ?? '-' }}</div>
                                     <div style="font-size: 0.75rem; color: var(--msc-text-muted);">{{ $pRow['unit'] ?? '-' }}</div>
                                 </td>
@@ -504,7 +504,7 @@
                     <span class="msc-badge info">5 Fase Siklus</span>
                 </div>
                 <div class="msc-table-wrapper">
-                    <table class="msc-table">
+                    <table class="msc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Tahapan Fase</th>
@@ -516,10 +516,10 @@
                         <tbody>
                             @foreach($phaseBreakdown as $pPhase)
                                 <tr>
-                                    <td>
+                                    <td class="table-readable-text">
                                         <span class="msc-badge {{ $pPhase['color'] ?? 'gray' }}">{{ $pPhase['fase'] ?? '-' }}</span>
                                     </td>
-                                    <td style="color: var(--msc-text-muted);">{{ $pPhase['deskripsi'] ?? '-' }}</td>
+                                    <td style="color: var(--msc-text-muted);" class="table-readable-text">{{ $pPhase['deskripsi'] ?? '-' }}</td>
                                     <td style="text-align: center; font-weight: 700;">{{ $pPhase['count'] ?? '0 Event' }}</td>
                                     <td style="text-align: right;">
                                         <div style="font-weight: 600;">{{ $pPhase['percentage'] ?? '0%' }}</div>
@@ -542,7 +542,7 @@
                     <span class="msc-badge success">{{ count($eventsByPhase) }} Event</span>
                 </div>
                 <div class="msc-table-wrapper">
-                    <table class="msc-table">
+                    <table class="msc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Nama Event</th>
@@ -555,15 +555,15 @@
                         <tbody>
                             @foreach($eventsByPhase as $ev)
                                 <tr>
-                                    <td style="font-weight: 700;">{{ $ev['nama_kegiatan'] ?? '-' }}</td>
-                                    <td>
+                                    <td style="font-weight: 700;" class="table-readable-text">{{ $ev['nama_kegiatan'] ?? '-' }}</td>
+                                    <td class="table-readable-text">
                                         <div style="font-weight: 600;">{{ $ev['program_kerja'] ?? '-' }}</div>
                                         <div style="font-size: 0.75rem; color: var(--msc-text-muted);">{{ $ev['unit'] ?? '-' }}</div>
                                     </td>
                                     <td style="text-align: center;">
                                         <span class="msc-badge {{ $ev['fase_color'] ?? 'gray' }}">{{ $ev['fase'] ?? '-' }}</span>
                                     </td>
-                                    <td>{{ $ev['jadwal_display'] ?? '-' }}</td>
+                                    <td class="table-readable-text">{{ $ev['jadwal_display'] ?? '-' }}</td>
                                     <td style="text-align: right;">
                                         <div style="font-weight: 700;">{{ $ev['progress_pct'] ?? '0%' }}</div>
                                         <div class="msc-progress-bar">
@@ -607,7 +607,7 @@
                     <span class="msc-badge primary">Top SDM</span>
                 </div>
                 <div class="msc-table-wrapper">
-                    <table class="msc-table">
+                    <table class="msc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Nama Pegawai</th>
@@ -618,8 +618,8 @@
                         <tbody>
                             @foreach($topEmployees as $emp)
                                 <tr>
-                                    <td style="font-weight: 700;">{{ $emp['nama'] ?? '-' }}</td>
-                                    <td style="color: var(--msc-text-muted);">{{ $emp['unit'] ?? '-' }}</td>
+                                    <td style="font-weight: 700;" class="table-readable-text">{{ $emp['nama'] ?? '-' }}</td>
+                                    <td style="color: var(--msc-text-muted);" class="table-readable-text">{{ $emp['unit'] ?? '-' }}</td>
                                     <td style="text-align: right; font-weight: 700; color: var(--msc-primary);">{{ $emp['total_event'] ?? 0 }} Event</td>
                                 </tr>
                             @endforeach
@@ -636,7 +636,7 @@
                     <span class="msc-badge info">{{ count($panitiaList) }} Penugasan</span>
                 </div>
                 <div class="msc-table-wrapper">
-                    <table class="msc-table">
+                    <table class="msc-table table-readable-headings">
                         <thead>
                             <tr>
                                 <th>Nama Pegawai</th>
@@ -650,18 +650,18 @@
                         <tbody>
                             @foreach($panitiaList as $pItem)
                                 <tr>
-                                    <td style="font-weight: 700;">{{ $pItem['nama_pegawai'] ?? '-' }}</td>
-                                    <td style="color: var(--msc-text-muted);">{{ $pItem['unit_pegawai'] ?? '-' }}</td>
+                                    <td style="font-weight: 700;" class="table-readable-text">{{ $pItem['nama_pegawai'] ?? '-' }}</td>
+                                    <td style="color: var(--msc-text-muted);" class="table-readable-text">{{ $pItem['unit_pegawai'] ?? '-' }}</td>
                                     <td>
                                         <span class="msc-badge {{ ($pItem['is_own'] ?? false) ? 'success' : 'gray' }}">
                                             {{ $pItem['involvement_label'] ?? 'Event Rekan' }}
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="table-readable-text">
                                         <span class="msc-badge primary">{{ $pItem['peran'] ?? 'Anggota' }}</span>
                                     </td>
-                                    <td style="font-weight: 600;">{{ $pItem['nama_kegiatan'] ?? '-' }}</td>
-                                    <td style="color: var(--msc-text-muted);">{{ $pItem['proker'] ?? '-' }}</td>
+                                    <td style="font-weight: 600;" class="table-readable-text">{{ $pItem['nama_kegiatan'] ?? '-' }}</td>
+                                    <td style="color: var(--msc-text-muted);" class="table-readable-text">{{ $pItem['proker'] ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

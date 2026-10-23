@@ -46,6 +46,10 @@ class SortAnggaranProgramKerja extends Page implements HasActions, HasTable
                     ->wrap(),
 
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['itemAnggaran.nama_item_anggaran'],
+            ))
             ->recordActions([
                 DeleteAction::make(),
             ]);

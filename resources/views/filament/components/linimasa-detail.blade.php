@@ -183,7 +183,7 @@
     @endif
 
     <div class="linimasa-table-wrapper">
-        <table class="linimasa-table">
+        <table class="linimasa-table table-readable-headings">
             <thead>
                 <tr>
                     <th>Fase</th>
@@ -211,8 +211,8 @@
                                 } }}
                             </span>
                         </td>
-                        <td style="font-weight: 500;">{{ $item->kegiatan }}</td>
-                        <td>{{ $item->output }}</td>
+                        <td style="font-weight: 500;" class="table-readable-text">{{ $item->kegiatan }}</td>
+                        <td class="table-readable-text">{{ $item->output }}</td>
                         <td>
                             @if($item->rencana_mulai && $item->rencana_selesai)
                                 {{ \Carbon\Carbon::parse($item->rencana_mulai)->translatedFormat('d M Y') }} - {{ \Carbon\Carbon::parse($item->rencana_selesai)->translatedFormat('d M Y') }}
@@ -220,7 +220,7 @@
                                 -
                             @endif
                         </td>
-                        <td>{{ $item->employee?->nama ?? '-' }}</td>
+                        <td class="table-readable-text">{{ $item->employee?->nama ?? '-' }}</td>
                         <td>
                             @if($item->aktual_selesai)
                                 {{ \Carbon\Carbon::parse($item->aktual_selesai)->translatedFormat('d M Y') }}

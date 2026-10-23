@@ -74,6 +74,10 @@ class BranchKelasResource extends Resource
                     ->placeholder('-')
                     ->searchable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_branch', 'employee.nama', 'kelas.nama_kelas'],
+            ))
             ->filters([
                 //
             ])

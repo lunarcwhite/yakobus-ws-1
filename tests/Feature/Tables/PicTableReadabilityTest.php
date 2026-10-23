@@ -24,6 +24,8 @@ it('configures each real PIC and PIC_EVENT page and detail table with explicit r
         '2026_05_12_111218_create_group_ceks_table.php',
         '2025_11_07_075524_create_program_kerjas_table.php',
         '2026_03_13_141323_add_soft_deletes_on_program_kerja_table.php',
+        '2026_04_09_150748_create_program_kerja_investasis_table.php',
+        '2026_04_09_152102_add_foreign_on_program_kerja_investasi_table.php',
         '2025_11_07_075533_create_tanggal_pelaksanaan_kegiatans_table.php',
         '2026_04_08_152001_add_field_lokasi_and_id_employee_on_tanggal_pelaksanaan_kegiatan_table.php',
         '2025_11_07_080240_create_aktors_table.php',
@@ -125,7 +127,7 @@ it('configures each real PIC and PIC_EVENT page and detail table with explicit r
     [\App\Filament\Widgets\Monitoring\KeterlibatanPanitiaTableWidget::class, 'page', ['tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan', 'peranPanitia.peran_panitia', 'tugas', 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.employee.nama'], ['tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
     [\App\Filament\Widgets\Monitoring\MonitoringEventTableWidget::class, 'page', ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'pic'], ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
     [\App\Filament\Widgets\Monitoring\ProgresIndikatorEventTableWidget::class, 'page', ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan'], ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
-])->with(['PIC', 'PIC_EVENT', 'KEPALA_UNIT', 'PLH']);
+])->with(['PIC', 'PIC_EVENT', 'KEPALA_UNIT', 'PLH', 'MANAJEMEN', 'PENGURUS_YAYASAN', 'PURCHASING', 'UNIT', 'YAYASAN']);
 
 
 it('renders full PIC material and task text with the original attachment action conditions', function () {

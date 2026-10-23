@@ -303,6 +303,10 @@ class MonitoringBudget extends TableWidget
                         ->alignCenter(),
                 ]),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['programKerja.organization.nama_organization', 'nama_kegiatan'],
+            ))
             ->filters([])
             ->striped();
     }

@@ -75,6 +75,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->label('Unit/division')
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran', 'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization'],
+            ))
             ->headerActions([
                 AssociateAction::make()
                     ->label('Tambah Pengajuan Cash')

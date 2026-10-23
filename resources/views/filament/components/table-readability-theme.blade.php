@@ -23,6 +23,22 @@
             overflow-wrap: anywhere;
         }
 
+        .eval-detail-table .table-readable-text .badge-status {
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .eval-detail-table .table-readable-measure {
+            min-width: 8rem;
+        }
+
+        .eval-detail-table.table-readable-headings th:first-child,
+        .eval-detail-table.table-readable-headings td.row-num {
+            min-width: 3rem;
+            white-space: nowrap;
+        }
+
         .pdm-container .pdm-table th:first-child,
         .pdm-container .pdm-table td:first-child {
             min-width: 3rem;
