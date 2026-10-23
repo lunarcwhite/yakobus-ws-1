@@ -343,6 +343,17 @@ class MonitoringEventTableWidget extends TableWidget
                     ->getStateUsing(fn(TanggalFrekuensiPelaksanaanProject $record) => \App\Utils\Event\EventStatusCalculator::calculatePlanningStatus($record->linimasaProgramKerja()))
                     ->color(fn(string $state): string => \App\Utils\Event\EventStatusCalculator::getStatusColor($state)),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                    'tanggalPelaksanaanKegiatan.nama_kegiatan',
+                    'pic',
+                ],
+                optionalColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                ],
+            ))
             ->filters([])
             ->recordActions([
                 Action::make('lihat')

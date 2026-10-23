@@ -169,6 +169,13 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     })
                     ->summarize(Sum::make()->label('Total')->money('IDR', locale: 'id')),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'itemAnggaran.nama_item_anggaran',
+                    'sumberDana.sumber_dana',
+                ],
+            ))
             ->defaultGroup('id_tanggal_pelaksanaan_kegiatan')
             ->groups([
                 Group::make('id_tanggal_pelaksanaan_kegiatan')

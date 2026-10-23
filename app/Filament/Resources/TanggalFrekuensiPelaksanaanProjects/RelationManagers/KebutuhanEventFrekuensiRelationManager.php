@@ -191,6 +191,12 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
                         $this->updateLinimasa();
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'item_kebutuhan',
+                ],
+            ))
             ->groups([
                 Group::make('nama_penyedia')
                     ->label('Penyedia')

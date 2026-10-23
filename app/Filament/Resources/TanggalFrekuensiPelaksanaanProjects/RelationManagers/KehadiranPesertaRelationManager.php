@@ -91,6 +91,14 @@ class KehadiranPesertaRelationManager extends RelationManager
                         $this->updateLinimasa();
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'kategoriAktor.kategori',
+                    'jenjang',
+                    'nama_peserta',
+                ],
+            ))
             ->groups([
                 Group::make('kategoriAktor.kategori')
                     ->label('Kategori')

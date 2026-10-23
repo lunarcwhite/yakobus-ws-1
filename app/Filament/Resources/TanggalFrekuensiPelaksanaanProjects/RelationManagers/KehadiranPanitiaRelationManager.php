@@ -67,6 +67,12 @@ class KehadiranPanitiaRelationManager extends RelationManager
                         $this->updateLinimasa();
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'employee.nama',
+                ],
+            ))
             ->groups([
                 Group::make('nama_peran')
                     ->label('Peran')

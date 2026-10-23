@@ -100,6 +100,14 @@ class ProjectTerlibat extends Page implements HasActions, HasTable
                     ->wrap(),
 
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'programKerja.nama_program_kerja',
+                    'employee.nama',
+                    'peran.peran',
+                ],
+            ))
             ->recordActions([
                 Action::make('Lihat Project')
                     ->button()

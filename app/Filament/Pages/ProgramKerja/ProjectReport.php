@@ -189,6 +189,14 @@ class ProjectReport extends Page implements HasActions, HasTable
                         default => 'info',
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'nama_program_kerja',
+                    'pic',
+                    'event_status',
+                ],
+            ))
             ->recordActions([
                 ReassignPicProjectAction::make(),
                 \Filament\Actions\Action::make('Lihat Project Report')

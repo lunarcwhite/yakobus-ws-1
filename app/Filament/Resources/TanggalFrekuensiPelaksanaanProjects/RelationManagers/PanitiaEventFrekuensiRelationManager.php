@@ -175,9 +175,16 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
                     ->bulleted(),
                 TextColumn::make('tugas')
                     ->multiLineFormat()
-                    ->label('Tugas')
-                    ->limit(50),
+                    ->label('Tugas'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'peranPanitia.peran_panitia',
+                    'aktorPanitiaPersiapan.employee.nama',
+                    'tugas',
+                ],
+            ))
             ->filters([
                 //
             ])

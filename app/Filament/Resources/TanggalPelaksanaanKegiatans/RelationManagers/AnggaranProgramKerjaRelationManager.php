@@ -643,6 +643,13 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                             })
                     )
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'itemAnggaran.nama_item_anggaran',
+                    'sumberDana.sumber_dana',
+                ],
+            ))
             ->filters([
                 //
             ])

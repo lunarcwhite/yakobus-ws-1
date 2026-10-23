@@ -232,6 +232,8 @@ Aturan ini berlaku untuk tombol **header tabel browser** pada Filament Resource,
 
 Rujukan penerapan awal dan keputusan kolom KEUANGAN: [laporan keterbacaan tabel](docs/reports-investigations/2026-10-22-perbaikan-keterbacaan-tabel-keuangan.md). Laporan tersebut mencakup 30 tabel Filament, empat laporan honor dan matriks evaluasi; **bukan bukti bahwa seluruh tabel/Relation Manager di repositori sudah dimigrasikan**.
 
+Lanjutan role PIC: [laporan keterbacaan tabel PIC](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-pic.md), mencakup 39 tabel Page/widget/Relation Manager tambahan, teks tugas/materi utuh dan batas lebar minimum teks pada ponsel. Baca inventaris serta batas verifikasinya sebelum meneruskan ke role lain; jangan menduplikasi konfigurasi tabel bersama yang sudah ditangani.
+
 ---
 
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi

@@ -7,6 +7,7 @@
         }
 
         .table-readable-text {
+            min-width: 10rem;
             max-width: 22rem;
             white-space: normal;
             overflow-wrap: anywhere;

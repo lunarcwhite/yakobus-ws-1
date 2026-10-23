@@ -182,9 +182,16 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
                 TextColumn::make('tugas')
                     ->multiLineFormat()
                     ->label('Tugas')
-                    ->limit(50)
                     ->placeholder('-'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'peran',
+                    'aktorSdmPersiapan.nama',
+                    'tugas',
+                ],
+            ))
             ->filters([
                 //
             ])

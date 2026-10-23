@@ -63,6 +63,12 @@ class TanggalPelaksanaanKegiatanRelationManager extends RelationManager
                     ->bulleted()
                     ->wrap(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'nama_kegiatan',
+                ],
+            ))
             ->recordActions([
                 \Filament\Actions\Action::make('Lihat Event')
                     ->button()

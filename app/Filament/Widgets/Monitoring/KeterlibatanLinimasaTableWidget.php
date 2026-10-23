@@ -206,7 +206,6 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                 TextColumn::make('kegiatan')
                     ->label('Kegiatan linimasa')
                     ->wrap()
-                    ->limit(50)
                     ->tooltip(function (TextColumn $column): ?string {
                         $state = $column->getState();
                         if (strlen($state) <= 50) {
@@ -254,6 +253,17 @@ class KeterlibatanLinimasaTableWidget extends TableWidget
                         default => 'gray',
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                    'tanggalFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan',
+                    'kegiatan',
+                ],
+                optionalColumns: [
+                    'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                ],
+            ))
             ->filters([])
             ->recordActions([
                 Action::make('preview_pdf')

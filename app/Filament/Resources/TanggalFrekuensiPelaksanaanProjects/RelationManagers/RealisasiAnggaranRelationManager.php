@@ -276,10 +276,8 @@ class RealisasiAnggaranRelationManager extends RelationManager
                                     <div style='display: grid; grid-template-columns: auto 1fr; gap: 8px; text-align: left; font-size: 0.875rem; line-height: 1.5; padding: 4px 0;'>
                                         <div style='font-weight: 600; min-width: 150px;'>BUDGET</div>
                                         <div style='text-align: right;'>{$formatAnggaran}</div>
-                                        
                                         <div style='font-weight: 600; min-width: 150px; border-top: 1px solid #e5e7eb; padding-top: 4px;'>REALISASI</div>
                                         <div style='text-align: right; border-top: 1px solid #e5e7eb; padding-top: 4px;'>{$formatRealisasi}</div>
-                                        
                                         <div style='font-weight: 600; min-width: 150px; border-top: 1px solid #e5e7eb; padding-top: 4px;'>SURPLUS / DEFISIT</div>
                                         <div style='text-align: right; font-weight: 700; color: {$diffColor}; border-top: 1px solid #e5e7eb; padding-top: 4px;'>{$formatDiff}</div>
                                     </div>
@@ -287,6 +285,12 @@ class RealisasiAnggaranRelationManager extends RelationManager
                             })
                     ),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'keterangan',
+                ],
+            ))
             ->defaultPaginationPageOption(50)
             ->filters([
                 SelectFilter::make('id_nota_realisasi_anggaran')

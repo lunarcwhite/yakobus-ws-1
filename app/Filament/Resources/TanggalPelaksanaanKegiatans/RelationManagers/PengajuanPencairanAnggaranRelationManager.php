@@ -559,6 +559,13 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         return $hasTransferred ? $record->total_pencairan : 0;
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'keterangan_kebutuhan_anggaran',
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran',
+                ],
+            ))
             ->defaultSort('tanggal_dibutuhkan', 'asc')
             ->recordActions([
                 ViewAction::make(),

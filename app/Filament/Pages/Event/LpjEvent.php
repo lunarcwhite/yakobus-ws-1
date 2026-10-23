@@ -166,6 +166,14 @@ class LpjEvent extends Page implements HasActions, HasTable
                         return null;
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'nama_kegiatan',
+                    'employee.nama',
+                    'jadwal_pelaksanaan',
+                ],
+            ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),

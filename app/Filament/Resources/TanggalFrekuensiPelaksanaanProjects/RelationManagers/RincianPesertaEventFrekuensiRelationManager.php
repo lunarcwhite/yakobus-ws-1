@@ -136,6 +136,15 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                     ->sortable()
                     ->placeholder('-'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'kategoriAktor.kategori',
+                    'jenjang',
+                    'unit',
+                    'nama_peserta',
+                ],
+            ))
             ->groups([
                 Group::make('kategoriAktor.kategori')
                     ->label('Kategori Aktor')

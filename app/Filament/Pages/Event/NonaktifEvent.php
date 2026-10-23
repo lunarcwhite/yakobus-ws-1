@@ -102,6 +102,15 @@ class NonaktifEvent extends Page implements HasActions, HasTable
                         return null;
                     })
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'nama_kegiatan',
+                    'programKerja.nama_program_kerja',
+                    'employee.nama',
+                    'jadwal_pelaksanaan',
+                ],
+            ))
             ->recordActions([
                 Action::make('ajukan_nonaktif')
                     ->label('Ajukan Nonaktif')

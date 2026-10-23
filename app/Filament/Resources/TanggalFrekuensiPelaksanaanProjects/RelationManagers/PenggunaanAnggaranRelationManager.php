@@ -272,10 +272,8 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                                     <div style='display: grid; grid-template-columns: auto 1fr; gap: 8px; text-align: left; font-size: 0.875rem; line-height: 1.5; padding: 4px 0;'>
                                         <div style='font-weight: 600; min-width: 180px;'>Jumlah Pengajuan : </div>
                                         <div style='text-align: right;'>{$formatPengajuan}</div>
-                                        
                                         <div style='font-weight: 600; min-width: 180px; border-top: 1px solid #e5e7eb; padding-top: 4px;'>Total Penggunaan Anggaran : </div>
                                         <div style='text-align: right; border-top: 1px solid #e5e7eb; padding-top: 4px;'>{$formatPenggunaan}</div>
-                                        
                                         <div style='font-weight: 600; min-width: 180px; border-top: 1px solid #e5e7eb; padding-top: 4px;'>Sisa Anggaran : </div>
                                         <div style='text-align: right; font-weight: 700; color: {$sisaColor}; border-top: 1px solid #e5e7eb; padding-top: 4px;'>{$formatSisa}</div>
                                     </div>
@@ -283,6 +281,9 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                             })
                     ),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+            ))
             ->filters([
                 SelectFilter::make('id_nota_penggunaan_anggaran')
                     ->label('Filter Berdasarkan Nota')

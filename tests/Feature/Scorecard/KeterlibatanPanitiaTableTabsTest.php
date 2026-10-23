@@ -309,7 +309,9 @@ it('calculates tab counts correctly and switches tabs in KeterlibatanPanitiaTabl
         'tanggal_mulai'                   => '2026-10-01',
         'tanggal_selesai'                 => '2026-10-02',
     ]);
+    $longTask = 'Mengatur koordinasi peserta, mendampingi pelaksanaan kegiatan lintas unit dan memastikan seluruh dokumen pelaporan tersedia lengkap';
     $panitiaOwn = PanitiaEventFrekuensi::create([
+        'tugas' => $longTask,
         'id_tgl_frekuensi' => $freqOwn->id,
         'id_peran_panitia' => $peran->id,
     ]);
@@ -350,7 +352,20 @@ it('calculates tab counts correctly and switches tabs in KeterlibatanPanitiaTabl
 
     // Default tab = all (tampil 2)
     $component->assertSee('Event Budi Sendiri')
-        ->assertSee('Event Siti Rekan');
+        ->assertSee('Event Siti Rekan')
+        ->assertSee($longTask);
+
+    $projectColumn = 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja';
+    $columns = $component->get('tableColumns');
+    expect(collect($columns)->firstWhere('name', $projectColumn)['isToggled'])->toBeFalse();
+    foreach ($columns as &$column) {
+        if ($column['name'] === $projectColumn) {
+            $column['isToggled'] = true;
+        }
+    }
+    unset($column);
+    $component->call('applyTableColumnManager', $columns)
+        ->assertSee('Proker Bersama')->assertSee('Event Budi Sendiri')->assertSee('Event Siti Rekan');
 
     // Switch ke tab 'own'
     $component->set('activeTab', 'own')
@@ -399,10 +414,11 @@ it('calculates tab counts correctly and switches tabs in KeterlibatanLinimasaTab
         'tanggal_mulai'                   => '2026-10-01',
         'tanggal_selesai'                 => '2026-10-02',
     ]);
+    $longTask = 'Task Linimasa Milik Sendiri dengan rincian koordinasi peserta dan kelengkapan dokumen kegiatan yang wajib terbaca secara utuh';
     LinimasaEventFrekuensi::create([
         'id_tgl_frekuensi' => $freqOwn->id,
         'id_employee'      => $empUser->id,
-        'kegiatan'         => 'Task Linimasa Milik Sendiri',
+        'kegiatan'         => $longTask,
         'input_phase'      => 'Preparation',
     ]);
 
@@ -437,6 +453,7 @@ it('calculates tab counts correctly and switches tabs in KeterlibatanLinimasaTab
     // Switch ke tab 'own'
     $component->set('activeTab', 'own')
         ->assertSee('Event Linimasa Sendiri')
+        ->assertSee($longTask)
         ->assertDontSee('Event Linimasa Rekan');
 
     // Switch ke tab 'other'

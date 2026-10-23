@@ -150,6 +150,12 @@ class NotaRealisasiAnggaranRelationManager extends RelationManager
                             ->modalCancelActionLabel('Tutup')
                     ),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'nama_nota',
+                ],
+            ))
             ->filters([])
             ->headerActions([
                 CreateAction::make()->visible(fn() => !$this->isReadOnly()),

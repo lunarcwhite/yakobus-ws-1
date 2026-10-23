@@ -212,6 +212,16 @@ class PelaksanaanEventRelationManager extends RelationManager
                     })
                     ->wrap(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'jadwal_pelaksanaan',
+                    'ketercapaian_output',
+                    'ketercapaian_tujuan',
+                    'kesesuaian_rundown',
+                    'penyampaian_materi',
+                ],
+            ))
             ->defaultGroup('id_tanggal_pelaksanaan_kegiatan')
             ->groups([
                 Group::make('id_tanggal_pelaksanaan_kegiatan')

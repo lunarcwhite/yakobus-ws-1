@@ -126,11 +126,9 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('tujuan_event')
                     ->multiLineFormat()
-                    ->label('Tujuan Event')
-                    ->limit(50),
+                    ->label('Tujuan Event'),
                 TextColumn::make('target')
                     ->label('Target')
-                    ->limit(50)
                     ->placeholder('-'),
                 TextColumn::make('attachment')
                     ->label('Attachment')
@@ -142,9 +140,16 @@ class TujuanEventFrekuensiRelationManager extends RelationManager
                     }),
                 TextColumn::make('aktual')
                     ->label('Aktual')
-                    ->limit(50)
                     ->placeholder('-'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'tujuan_event',
+                    'target',
+                    'aktual',
+                ],
+            ))
             ->filters([
                 //
             ])

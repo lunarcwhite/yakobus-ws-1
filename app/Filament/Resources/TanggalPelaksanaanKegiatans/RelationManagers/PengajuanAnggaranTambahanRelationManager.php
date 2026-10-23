@@ -346,6 +346,13 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                     ->label('Total Nominal')
                     ->alignRight(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'keterangan_kebutuhan',
+                    'rincianItems.itemAnggaran.nama_item_anggaran',
+                ],
+            ))
             ->defaultSort('created_at', 'desc')
             ->recordActions([
                 ViewAction::make(),
