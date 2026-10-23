@@ -107,6 +107,10 @@ class ApprovalPerencanaan extends Page implements HasTable
                     ->label('Status')
                     ->badge(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama'],
+            ))
             ->recordUrl(fn(TanggalFrekuensiPelaksanaanProject $record) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $record]))
             ->recordActions([
                 Action::make('approve')

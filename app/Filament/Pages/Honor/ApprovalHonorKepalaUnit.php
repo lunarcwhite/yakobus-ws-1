@@ -147,6 +147,10 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->url(fn($record) => $record->bukti ? Storage::url($record->bukti) : null)
                     ->openUrlInNewTab(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'kegiatan', 'nama_employee'],
+            ))
             ->filters([
                 BulanSelectFilter::make()
                     ->options(fn () => BulanFormatter::getFilterOptions(

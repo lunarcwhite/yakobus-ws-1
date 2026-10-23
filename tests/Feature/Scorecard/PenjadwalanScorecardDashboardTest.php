@@ -494,4 +494,6 @@ it('isolates multi-tenant data in PenjadwalanScorecardDetailHelper for unit rest
     expect($data['class_breakdown'])->toHaveCount(1);
     expect($data['class_breakdown'][0]['nama_kelas'])->toBe('Kelas 1 SD');
     expect($data['class_breakdown'][0]['unit'])->toBe('Unit SD');
+    $html = view('filament.widgets.penjadwalan.penjadwalan-scorecard-detail-modal', ['data' => $data])->render();
+    expect($html)->toContain('Kelas 1 SD', 'table-readable-text')->not->toContain('Kelas 7 SMP');
 });

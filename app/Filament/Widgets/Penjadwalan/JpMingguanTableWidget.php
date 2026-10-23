@@ -227,6 +227,10 @@ class JpMingguanTableWidget extends TableWidget
                         return 'Jumlah JP tersedia tepat sesuai dengan kebutuhan KBM minggu ini.';
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kelas'],
+            ))
             ->filters([
                 Tables\Filters\SelectFilter::make('pilihan_minggu')
                     ->label('Pilih Minggu')

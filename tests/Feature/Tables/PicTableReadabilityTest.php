@@ -125,7 +125,7 @@ it('configures each real PIC and PIC_EVENT page and detail table with explicit r
     [\App\Filament\Widgets\Monitoring\KeterlibatanPanitiaTableWidget::class, 'page', ['tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan', 'peranPanitia.peran_panitia', 'tugas', 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.employee.nama'], ['tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
     [\App\Filament\Widgets\Monitoring\MonitoringEventTableWidget::class, 'page', ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'pic'], ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
     [\App\Filament\Widgets\Monitoring\ProgresIndikatorEventTableWidget::class, 'page', ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.nama_kegiatan'], ['tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
-])->with(['PIC', 'PIC_EVENT']);
+])->with(['PIC', 'PIC_EVENT', 'KEPALA_UNIT']);
 
 
 it('renders full PIC material and task text with the original attachment action conditions', function () {

@@ -178,6 +178,11 @@ class TopDemandProjectWidget extends TableWidget
                     ->expandableLimitedList()
                     ->state(fn($record) => $allClassesJpMap[$record->id] ?? []),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kegiatan', 'programKerja.nama_program_kerja', 'programKerja.organization.nama_organization', 'kelas_target', 'demand_jp_per_kelas'],
+                optionalColumns: ['programKerja.nama_program_kerja'],
+            ))
             ->filters([])
             ->paginated([5, 10, 25, 50])
             ->defaultPaginationPageOption(5);

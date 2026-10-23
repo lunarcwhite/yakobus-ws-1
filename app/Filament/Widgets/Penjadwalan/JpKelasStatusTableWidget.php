@@ -124,6 +124,10 @@ class JpKelasStatusTableWidget extends TableWidget
                 //         ? 'Ada bentrokan antara Jam Belajar Utama (KBM) dengan Kegiatan Penunjang: P2 (Ujian, Retret, Outbound), P3 (Event Sekolah), atau P4 (Sosialisasi) yang menyita jam belajar efektif siswa.'
                 //         : 'Jadwal aman. Tidak ada bentrokan antara program penunjang dengan jam pelajaran utama (KBM).'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kelas'],
+            ))
             ->filters([])
             ->paginated([5, 10, 25])
             ->defaultPaginationPageOption(5);

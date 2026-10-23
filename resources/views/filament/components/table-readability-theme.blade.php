@@ -14,6 +14,10 @@
             overflow-wrap: anywhere;
         }
 
+        .table-readable-measure {
+            min-width: 6rem;
+        }
+
         .pdm-container .table-readable-text .pdm-badge-neutral {
             white-space: normal;
             overflow-wrap: anywhere;

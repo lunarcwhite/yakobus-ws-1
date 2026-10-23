@@ -278,6 +278,10 @@ class MonitoringEvent extends Page implements HasTable
                     ->color(fn($record) => $record->is_active->getColor())
                     ->badge()
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kegiatan', 'programKerja.organization.nama_organization', 'employee.nama'],
+            ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),

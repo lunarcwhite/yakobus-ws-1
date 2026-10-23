@@ -118,6 +118,10 @@ class PenjadwalanAktivitasTable
                     ->toggleable(isToggledHiddenByDefault: true),
 
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama', 'organisasi.nama_organization'],
+            ))
             ->filters([
                 //
             ])

@@ -135,6 +135,11 @@ class ManageEffectiveWeeks extends Page implements HasForms, HasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['penjadwalanEfektif.kelas.nama_kelas'],
+                optionalColumns: ['penjadwalanEfektif.kelas.nama_kelas'],
+            ))
             ->filters([
                 SelectFilter::make('id_kelas')
                     ->label('Filter Kelas')

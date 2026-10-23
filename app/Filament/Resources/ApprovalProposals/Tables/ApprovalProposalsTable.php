@@ -102,6 +102,10 @@ class ApprovalProposalsTable
                     fn($rec) => $rec->status_approved?->isApprovedOrAdvancedKU()
                 ),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.employee.nama'],
+            ))
             ->filters([
                 \App\Filament\Filters\QuartalSelectFilter::make()
                     ->forRelationship('tanggalPelaksanaanKegiatan', 'tanggal_mulai_kegiatan')

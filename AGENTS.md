@@ -236,6 +236,8 @@ Lanjutan role PIC: [laporan keterbacaan tabel PIC](docs/reports-investigations/2
 
 Lanjutan role PIC_EVENT: [laporan keterbacaan tabel PIC_EVENT](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-pic-event.md), mencakup sembilan tabel Filament dan sembilan tabel Blade tambahan pada alur persiapan, pengajuan budget, honor, daftar frekuensi dan detail pengambilan dana. Dua tanggal induk pada Persiapan Event/Penggunaan Budget arsip menjadi kolom pilihan; jadwal frekuensi dan nominal tetap utama. Pengujian 39 konfigurasi bersama diperluas untuk PIC_EVENT; daftar tersebut bukan daftar menu langsung role ini.
 
+Lanjutan role KEPALA_UNIT: [laporan keterbacaan tabel KEPALA_UNIT](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-kepala-unit.md), mencakup 13 konfigurasi Filament dan tujuh tabel Blade tambahan pada persetujuan, penjadwalan dan detail konflik/JP. Kelas pada minggu efektif dan Project pada Top Demand menjadi kolom pilihan; status, tenggat, nominal serta supply/demand JP tetap utama. Class opt-in `table-readable-measure` memberi lebar minimum 6rem pada tiga kolom ukuran Kelas yang terbukti terlalu terdesak di ponsel; jangan menerapkannya otomatis ke seluruh kolom angka. Pengujian konfigurasi bersama juga mencakup KEPALA_UNIT.
+
 ---
 
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi
