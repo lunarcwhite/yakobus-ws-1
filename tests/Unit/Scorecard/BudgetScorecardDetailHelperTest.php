@@ -832,6 +832,98 @@ it('supports all approved LPJ statuses for realisasi reporting calculation', fun
     expect($realisasi2)->toBe(250000.0);
 });
 
+it('calculates realisasi budget accurately for items not present in initial planning and respects source filters', function () {
+    $spp = SumberDana::firstOrCreate(['slug' => 'spp'], ['nama_sumber_dana' => 'SPP / Uang Kegiatan', 'slug' => 'spp']);
+    $bos = SumberDana::firstOrCreate(['slug' => 'bos'], ['nama_sumber_dana' => 'Dana BOS/Lainnya', 'slug' => 'bos']);
+
+    $org = Organization::first();
+    $tp = TahunPelajaran::first();
+
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Event Unbudgeted Realisasi Test',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $tp->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Kegiatan SPP Unbudgeted Item',
+        'tanggal_mulai_kegiatan' => '2026-08-17',
+    ]);
+
+    $freq = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-08-17',
+    ]);
+
+    // Planned items: only item 1, funded by SPP
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => 1,
+        'id_sumber_dana' => $spp->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 20000000,
+        'total_budget_line' => 20000000,
+    ]);
+
+    // Realisasi 1: Item 1 (planned)
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $freq->id,
+        'id_item_anggaran' => 1,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 20000000,
+        'total' => 20000000,
+    ]);
+
+    // Realisasi 2: Item 2 (unbudgeted, added manually in LPJ from cash advance, e.g. Air Mineral)
+    RealisasiAnggaran::create([
+        'id_tgl_frekuensi' => $freq->id,
+        'id_item_anggaran' => 2,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 114000,
+        'total' => 114000,
+    ]);
+
+    // Approved LPJ
+    ApprovalLpj::create([
+        'id_tgl_frekuensi' => $freq->id,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+
+    // 1. Show all sources: should include 20.000.000 + 114.000 = 20.114.000
+    $totalShowAll = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, false, false, true);
+    expect($totalShowAll)->toBe(20114000.0);
+
+    // 2. Exclude BOS (SPP only): event is SPP, so unbudgeted item is also SPP -> 20.114.000
+    $totalSpp = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, true, false, true);
+    expect($totalSpp)->toBe(20114000.0);
+
+    // 3. Only BOS: event has 0 BOS lines, so BOS realisasi is 0
+    $totalBos = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudget($event, false, true, true);
+    expect($totalBos)->toBe(0.0);
+
+    // 4. SQL Subquery test
+    $evQuery = TanggalPelaksanaanKegiatan::where('id', $event->id)
+        ->addSelect([
+            'real_all' => \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetSubquery(false, false, true),
+            'real_spp' => \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetSubquery(true, false, true),
+            'real_bos' => \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetSubquery(false, true, true),
+        ])
+        ->first();
+
+    expect((float) $evQuery->real_all)->toBe(20114000.0)
+        ->and((float) $evQuery->real_spp)->toBe(20114000.0)
+        ->and((float) $evQuery->real_bos)->toBe(0.0);
+});
+
 it('includes Bina Prestasi and Pendalaman Materi in BudgetStat budget phases and per unit aggregation', function () {
     $org = Organization::first();
     $tp = TahunPelajaran::first();

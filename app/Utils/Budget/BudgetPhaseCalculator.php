@@ -435,12 +435,67 @@ class BudgetPhaseCalculator
                 }
             });
 
-        $query->whereIn('id_item_anggaran', function ($q) use ($eventId, $excludeBos, $onlyBos) {
-            $q->select('id_item_anggaran')
-                ->from('anggaran_program_kerja')
-                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
-            self::applyBosFilter($q, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-        });
+        if (! $excludeBos && ! $onlyBos) {
+            // Tampilkan seluruh realisasi (BOS + SPP) tanpa membatasi hanya item yang ada di anggaran
+        } elseif ($onlyBos) {
+            $bosSub = function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            };
+
+            $query->where(function ($w) use ($eventId, $bosSub) {
+                $w->whereIn('id_anggaran_program_kerja', function ($q) use ($bosSub) {
+                    $q->select('id')->from('anggaran_program_kerja')->whereIn('id_sumber_dana', $bosSub);
+                })
+                ->orWhereIn('id_item_anggaran', function ($q) use ($eventId, $bosSub) {
+                    $q->select('id_item_anggaran')->from('anggaran_program_kerja')
+                        ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                        ->whereIn('id_sumber_dana', $bosSub);
+                })
+                ->orWhere(function ($qPure) use ($eventId, $bosSub) {
+                    $qPure->whereExists(function ($q) use ($eventId, $bosSub) {
+                        $q->selectRaw('1')->from('anggaran_program_kerja')
+                            ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                            ->whereIn('id_sumber_dana', $bosSub);
+                    })->whereNotExists(function ($q) use ($eventId, $bosSub) {
+                        $q->selectRaw('1')->from('anggaran_program_kerja')
+                            ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                            ->where(function ($spp) use ($bosSub) {
+                                $spp->whereNull('id_sumber_dana')->orWhereNotIn('id_sumber_dana', $bosSub);
+                            });
+                    });
+                });
+            });
+        } elseif ($excludeBos) {
+            $bosSub = function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            };
+
+            $query->where(function ($w) use ($eventId, $bosSub) {
+                $w->where(function ($notApk) use ($bosSub) {
+                    $notApk->whereNull('id_anggaran_program_kerja')
+                        ->orWhereNotIn('id_anggaran_program_kerja', function ($q) use ($bosSub) {
+                            $q->select('id')->from('anggaran_program_kerja')->whereIn('id_sumber_dana', $bosSub);
+                        });
+                });
+                $w->whereNotIn('id_item_anggaran', function ($q) use ($eventId, $bosSub) {
+                    $q->select('id_item_anggaran')->from('anggaran_program_kerja')
+                        ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                        ->whereIn('id_sumber_dana', $bosSub);
+                });
+                $w->whereNotExists(function ($qPure) use ($eventId, $bosSub) {
+                    $qPure->selectRaw('1')->from('anggaran_program_kerja')
+                        ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                        ->whereIn('id_sumber_dana', $bosSub)
+                        ->whereNotExists(function ($q) use ($eventId, $bosSub) {
+                            $q->selectRaw('1')->from('anggaran_program_kerja')
+                                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                                ->where(function ($spp) use ($bosSub) {
+                                    $spp->whereNull('id_sumber_dana')->orWhereNotIn('id_sumber_dana', $bosSub);
+                                });
+                        });
+                });
+            });
+        }
 
         return (float) $query->sum('total');
     }
@@ -470,12 +525,67 @@ class BudgetPhaseCalculator
                 }
             });
 
-        $query->whereIn('id_item_anggaran', function ($q) use ($excludeBos, $onlyBos) {
-            $q->select('id_item_anggaran')
-                ->from('anggaran_program_kerja')
-                ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
-            self::applyBosFilter($q, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-        });
+        if (! $excludeBos && ! $onlyBos) {
+            // Tampilkan seluruh realisasi (BOS + SPP) tanpa membatasi hanya item yang ada di anggaran
+        } elseif ($onlyBos) {
+            $bosSub = function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            };
+
+            $query->where(function ($w) use ($bosSub) {
+                $w->whereIn('id_anggaran_program_kerja', function ($q) use ($bosSub) {
+                    $q->select('id')->from('anggaran_program_kerja')->whereIn('id_sumber_dana', $bosSub);
+                })
+                ->orWhereIn('id_item_anggaran', function ($q) use ($bosSub) {
+                    $q->select('id_item_anggaran')->from('anggaran_program_kerja')
+                        ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                        ->whereIn('id_sumber_dana', $bosSub);
+                })
+                ->orWhere(function ($qPure) use ($bosSub) {
+                    $qPure->whereExists(function ($q) use ($bosSub) {
+                        $q->selectRaw('1')->from('anggaran_program_kerja')
+                            ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                            ->whereIn('id_sumber_dana', $bosSub);
+                    })->whereNotExists(function ($q) use ($bosSub) {
+                        $q->selectRaw('1')->from('anggaran_program_kerja')
+                            ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                            ->where(function ($spp) use ($bosSub) {
+                                $spp->whereNull('id_sumber_dana')->orWhereNotIn('id_sumber_dana', $bosSub);
+                            });
+                    });
+                });
+            });
+        } elseif ($excludeBos) {
+            $bosSub = function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            };
+
+            $query->where(function ($w) use ($bosSub) {
+                $w->where(function ($notApk) use ($bosSub) {
+                    $notApk->whereNull('id_anggaran_program_kerja')
+                        ->orWhereNotIn('id_anggaran_program_kerja', function ($q) use ($bosSub) {
+                            $q->select('id')->from('anggaran_program_kerja')->whereIn('id_sumber_dana', $bosSub);
+                        });
+                });
+                $w->whereNotIn('id_item_anggaran', function ($q) use ($bosSub) {
+                    $q->select('id_item_anggaran')->from('anggaran_program_kerja')
+                        ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                        ->whereIn('id_sumber_dana', $bosSub);
+                });
+                $w->whereNotExists(function ($qPure) use ($bosSub) {
+                    $qPure->selectRaw('1')->from('anggaran_program_kerja')
+                        ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                        ->whereIn('id_sumber_dana', $bosSub)
+                        ->whereNotExists(function ($q) use ($bosSub) {
+                            $q->selectRaw('1')->from('anggaran_program_kerja')
+                                ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                                ->where(function ($spp) use ($bosSub) {
+                                    $spp->whereNull('id_sumber_dana')->orWhereNotIn('id_sumber_dana', $bosSub);
+                                });
+                        });
+                });
+            });
+        }
 
         return $query->selectRaw('COALESCE(SUM(total), 0)');
     }
