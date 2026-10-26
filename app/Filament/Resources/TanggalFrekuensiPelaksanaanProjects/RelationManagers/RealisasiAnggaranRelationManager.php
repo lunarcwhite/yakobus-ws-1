@@ -12,7 +12,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\Summarizers\Sum;
@@ -160,6 +159,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->preload(),
                 TextInput::make('harga_satuan')
                     ->moneyInput()
+                    ->rules(['nullable', 'numeric'])
                     ->default(0),
             ]);
     }
@@ -205,11 +205,8 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ]),
                 ColumnGroup::make('KUANTITAS')
                     ->columns([
-                        TextInputColumn::make('q1_kuantitas')
-                            ->label('Q1')
-                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
-                            ->afterStateUpdated(fn() => $this->updateLinimasa())
-                            ->rules(['numeric']),
+                        TextColumn::make('q1_kuantitas')
+                            ->label('Q1'),
                         SelectColumn::make('id_satuan_kuantitas')
                             ->label('SATUAN')
                             ->options(fn() => \App\Models\SatuanKuantitas::pluck('satuan_kuantitas', 'id')->toArray())
@@ -218,11 +215,8 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ]),
                 ColumnGroup::make('FREKUENSI')
                     ->columns([
-                        TextInputColumn::make('q2_frekuensi')
-                            ->label('Q2')
-                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
-                            ->afterStateUpdated(fn() => $this->updateLinimasa())
-                            ->rules(['numeric']),
+                        TextColumn::make('q2_frekuensi')
+                            ->label('Q2'),
                         SelectColumn::make('id_satuan_frekuensi')
                             ->label('SATUAN')
                             ->options(fn() => \App\Models\SatuanFrekuensi::pluck('satuan_frekuensi', 'id')->toArray())
@@ -231,22 +225,17 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ]),
                 ColumnGroup::make('VOLUME')
                     ->columns([
-                        TextInputColumn::make('q3_volume')
-                            ->label('Q3')
-                            ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
-                            ->afterStateUpdated(fn() => $this->updateLinimasa())
-                            ->rules(['numeric']),
+                        TextColumn::make('q3_volume')
+                            ->label('Q3'),
                         SelectColumn::make('id_satuan_volume')
                             ->label('SATUAN')
                             ->options(fn() => \App\Models\SatuanVolume::pluck('satuan_volume', 'id')->toArray())
                             ->afterStateUpdated(fn() => $this->updateLinimasa())
                             ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null)),
                     ]),
-                TextInputColumn::make('harga_satuan')
+                TextColumn::make('harga_satuan')
                     ->label('H_SATUAN')
-                    ->disabled(fn($record) => $this->isReadOnly() || ($record && $record->id_pencairan_anggaran !== null))
-                    ->afterStateUpdated(fn() => $this->updateLinimasa())
-                    ->moneyInput(),
+                    ->money('IDR', locale: 'id', decimalPlaces: 5),
                 TextColumn::make('total')
                     ->label('JUMLAH')
                     ->money('IDR', locale: 'id')
@@ -630,7 +619,16 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ->modalCancelActionLabel('Tutup')
                     ->visible(fn($record) => $record->notaRealisasiAnggaran?->attachment !== null),
                 EditAction::make()
+                    ->label('Ubah Realisasi')
+                    ->modalSubmitActionLabel('Simpan')
                     ->visible(fn() => !$this->isReadOnly())
+                    ->before(function (Model $record): void {
+                        abort_unless(auth()->check(), 403);
+                        $this->getOwnerRecord()->refresh();
+                        abort_if($this->isReadOnly(), 403);
+                        $record->refresh();
+                        abort_unless($this->getRelationship()->whereKey($record->getKey())->exists(), 403);
+                    })
                     // ->disabled(fn($record) => $record->id_pencairan_anggaran !== null)
                     ->tooltip(fn($record) => $record->id_pencairan_anggaran !== null ? 'Item ini di-sync otomatis dari Pengajuan Transfer Approved' : null)
                     ->after(fn() => $this->updateLinimasa()),

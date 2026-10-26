@@ -25,6 +25,8 @@ Proses utama fase ini mencakup:
 
 Tujuh file titik mulai:
 
+**Edit angka anggaran melalui modal:** empat kolom Q1/Q2/Q3/harga satuan pada Realisasi Budget ditampilkan sebagai kolom baca dan diubah melalui **Aksi → Ubah Realisasi**. Pada Penggunaan Anggaran, kuantitas/frekuensi/volume/harga satuan diubah melalui **Aksi → Ubah Penggunaan**. Kedua jalur memakai modal Edit yang sudah tersedia; perhitungan total tetap dilakukan oleh model. Hak edit dan keanggotaan record pada relasi owner diperiksa ulang sebelum simpan. Pada Realisasi Budget, guard fase LPJ tetap berlaku. Sesuai keputusan pengguna, izin modal Edit lama dipertahankan: nominal yang terhubung ke pencairan tetap dapat diubah lewat modal oleh pengguna yang berhak, walaupun dahulu kolom inline-nya dikunci. SelectColumn, checkbox dan kolom tanggal di luar cakupan tetap mengikuti alurnya semula. Pembaruan linimasa Submit LPJ tetap dijalankan setelah menyimpan realisasi.
+
 | File | Peran dalam alur |
 |---|---|
 | `app/Filament/Pages/Event/LpjEvent.php` | Navigasi utama PIC ("LPJ Event"). Menampilkan daftar event milik PIC. |

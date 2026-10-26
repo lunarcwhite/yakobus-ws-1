@@ -27,6 +27,12 @@ Nominal wajib numerik dan tidak negatif; pilihan transport wajib berupa boolean.
 
 ---
 
+### Edit nominal pembayaran dan catatan rekap
+
+Pada **Rekap Honor Per Orang**, nominal `dibayarkan` dan `catatan` ditampilkan sebagai kolom baca. Gunakan **Aksi → Ubah Pembayaran dan Catatan** untuk memperbarui keduanya lewat modal. Modal memuat ulang record terbaru; handler memeriksa kembali role aktif KEUANGAN/SUPER_ADMIN dan scope akses QueryUtils sebelum menyimpan. Edit Rekap lengkap tetap tersedia melalui action sebelumnya.
+
+Kolom `tanggal_dibayarkan` tetap memakai `dateInput()` secara inline sesuai cakupan keputusan pengguna. Saat nominal pembayaran berubah, tanggal yang belum terisi diisi otomatis; mengosongkan nominal menghapus tanggal. Tanggal yang sudah ada dipertahankan, dan perubahan catatan saja tidak mengisi tanggal. Nilai nol tetap merupakan nominal sah dan dibedakan dari nominal kosong.
+
 ## 2. Diagram Alur End-to-End
 
 ```mermaid

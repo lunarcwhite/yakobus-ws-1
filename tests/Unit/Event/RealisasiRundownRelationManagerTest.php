@@ -21,6 +21,52 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+test('rundown time edits save through the modal and reject foreign records and guests', function () {
+    $previousUnguarded = Model::isUnguarded();
+    Model::reguard();
+    \Carbon\Carbon::setTestNow('2026-10-26 10:00:00');
+    try {
+    (require database_path('migrations/2025_11_06_063800_create_permission_tables.php'))->up();
+    $role = \Spatie\Permission\Models\Role::create(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $user = User::create(['name' => 'Rundown Admin', 'email' => 'rundown-modal@test.com', 'password' => 'secret']);
+    $user->assignRole($role);
+    $this->actingAs($user);
+    $owner = Model::withoutEvents(fn() => TanggalFrekuensiPelaksanaanProject::create(['tanggal_mulai' => '2026-09-24', 'tanggal_selesai' => '2026-09-25']));
+    $date = RundownTanggalFrekuensiPersiapan::create(['id_tgl_frekuensi' => $owner->id, 'tanggal' => '2026-09-24']);
+    $row = RundownEventFrekuensiPersiapan::create(['id_tanggal_rundown_persiapan' => $date->id, 'aktivitas' => 'First']);
+    $manager = new RealisasiRundownRelationManager();
+    $manager->ownerRecord = $owner;
+    $table = $manager->table(Table::make($manager));
+    expect($table->getColumn('aktual_mulai'))->toBeInstanceOf(TextColumn::class)
+        ->and($table->getColumn('aktual_selesai'))->toBeInstanceOf(TextColumn::class)
+        ->and($table->getColumn('materi_tersampaikan'))->toBeInstanceOf(\Filament\Tables\Columns\CheckboxColumn::class);
+    $action = $table->getAction('edit')->record($row)->data(['aktual_mulai' => '08:15:00', 'aktual_selesai' => '09:45:00']);
+    $action->callBefore();
+    $action->call();
+    $action->callAfter();
+    expect($row->fresh()->aktual_mulai)->toBe('08:15:00')
+        ->and($row->fresh()->aktual_selesai)->toBe('09:45:00')
+        ->and($row->fresh()->aktual_tanggal)->toBe('2026-09-24')
+        ->and((bool) $row->fresh()->materi_tersampaikan)->toBeFalse();
+    $action->data(['aktual_mulai' => '08:20:00', 'aktual_selesai' => '09:45:00', 'aktual_tanggal' => null]);
+    $action->callBefore();
+    $action->call();
+    $action->callAfter();
+    expect($row->fresh()->aktual_tanggal)->toBeNull();
+    $other = Model::withoutEvents(fn() => TanggalFrekuensiPelaksanaanProject::create([]));
+    $otherDate = RundownTanggalFrekuensiPersiapan::create(['id_tgl_frekuensi' => $other->id, 'tanggal' => '2026-09-25']);
+    $foreign = RundownEventFrekuensiPersiapan::create(['id_tanggal_rundown_persiapan' => $otherDate->id]);
+    $action->record($foreign);
+    expect(fn() => $action->callBefore())->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    auth()->guard()->forgetUser();
+    $action->record($row);
+    expect(fn() => $action->callBefore())->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    } finally {
+        Model::unguard($previousUnguarded);
+        \Carbon\Carbon::setTestNow();
+    }
+});
+
 beforeEach(function () {
     Model::unguard();
 
@@ -343,16 +389,9 @@ test('autoFillAktualTanggalIfEmpty automatically stamps tanggal_rundown when edi
     $manager->ownerRecord = $owner;
 
     $table = $manager->table(Table::make($manager));
-    $colMulai = $table->getColumns()['aktual_mulai'];
-
-    // Simulate updating state via TextInputColumn
-    $colMulai->record($item1);
-    // Call the afterStateUpdated hook
-    $hook = (new \ReflectionClass($colMulai))->getProperty('afterStateUpdated');
-    $hook->setAccessible(true);
-    $closure = $hook->getValue($colMulai);
-
-    $closure($item1, '08:15:00', $colMulai);
+    expect($table->getColumns()['aktual_mulai'])->toBeInstanceOf(TextColumn::class)
+        ->and($table->getColumns()['aktual_selesai'])->toBeInstanceOf(TextColumn::class);
+    $table->getAction('edit')->record($item1)->callAfter();
 
     $item1->refresh();
     expect($item1->aktual_tanggal)->toBe('2026-09-24');

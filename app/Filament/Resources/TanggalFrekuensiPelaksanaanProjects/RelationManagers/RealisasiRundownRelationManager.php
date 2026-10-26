@@ -25,7 +25,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\CheckboxColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Grouping\Group;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -189,24 +188,14 @@ class RealisasiRundownRelationManager extends RelationManager
                     ->badge()
                     ->color(fn ($record) => (!empty($record->aktual_tanggal) && $record->aktual_tanggal !== $record->tanggal_rundown) ? 'warning' : 'gray')
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextInputColumn::make('aktual_mulai')
+                TextColumn::make('aktual_mulai')
                     ->alignCenter()
                     ->label('Aktual Mulai')
-                    ->type('time')
-                    ->disabled(fn() => $this->isReadOnly())
-                    ->afterStateUpdated(function ($record) {
-                        $this->autoFillAktualTanggalIfEmpty($record);
-                        $this->updateLinimasa();
-                    }),
-                TextInputColumn::make('aktual_selesai')
+                    ->time('H:i'),
+                TextColumn::make('aktual_selesai')
                     ->alignCenter()
                     ->label('Aktual Selesai')
-                    ->type('time')
-                    ->disabled(fn() => $this->isReadOnly())
-                    ->afterStateUpdated(function ($record) {
-                        $this->autoFillAktualTanggalIfEmpty($record);
-                        $this->updateLinimasa();
-                    }),
+                    ->time('H:i'),
                 CheckboxColumn::make('materi_tersampaikan')
                     ->label('Materi Tersampaikan')
                     ->alignCenter()
@@ -439,7 +428,20 @@ class RealisasiRundownRelationManager extends RelationManager
                     ->icon('heroicon-o-pencil-square')
                     ->color('warning')
                     ->disabled(fn() => $this->isReadOnly())
-                    ->after(fn() => $this->updateLinimasa()),
+                    ->modalSubmitActionLabel('Simpan')
+                    ->before(function (Model $record): void {
+                        abort_unless(auth()->check(), 403);
+                        $this->getOwnerRecord()->refresh();
+                        abort_if($this->isReadOnly(), 403);
+                        $record->refresh();
+                        abort_unless($this->getRelationship()->whereKey($record->getKey())->exists(), 403);
+                    })
+                    ->after(function (Model $record, array $data): void {
+                        if (!array_key_exists('aktual_tanggal', $data)) {
+                            $this->autoFillAktualTanggalIfEmpty($record);
+                        }
+                        $this->updateLinimasa();
+                    }),
             ]);
     }
 
