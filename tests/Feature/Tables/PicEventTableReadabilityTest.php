@@ -78,7 +78,7 @@ it('preserves the real PIC_EVENT workflow tables while applying explicit readabi
     [\App\Filament\Pages\Event\TabelPersiapanEvent::class, ['nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], ['tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan']],
     [\App\Filament\Pages\Event\TabelPenggunaanAnggaran::class, ['nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], ['tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan']],
     [\App\Filament\Pages\Anggaran\PengajuanAnggaran::class, ['nama_kegiatan'], []],
-    [\App\Filament\Pages\Honor\HonorEvent::class, ['nama_kegiatan', 'employee.nama'], []],
+    [\App\Filament\Pages\Honor\HonorEvent::class, ['nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], ['employee.nama', 'tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan']],
     [\App\Filament\Pages\Event\ListFrekuensiPersiapan::class, ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], []],
     [\App\Filament\Pages\Event\ListFrekuensiPelaksanaan::class, ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], []],
     [\App\Filament\Pages\Event\ListFrekuensiLpj::class, ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], []],
