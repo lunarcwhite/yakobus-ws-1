@@ -187,7 +187,7 @@ class RealisasiRundownRelationManager extends RelationManager
                     ->placeholder(fn ($record) => $record->tanggal_rundown ? \Carbon\Carbon::parse($record->tanggal_rundown)->format('d M Y') . ' (Sesuai)' : '-')
                     ->badge()
                     ->color(fn ($record) => (!empty($record->aktual_tanggal) && $record->aktual_tanggal !== $record->tanggal_rundown) ? 'warning' : 'gray')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(isToggledHiddenByDefault: false),
                 TextColumn::make('aktual_mulai')
                     ->alignCenter()
                     ->label('Aktual Mulai')

@@ -160,7 +160,7 @@ test('RealisasiRundownRelationManager columns do not expose inline TextInputColu
     // It should be a TextColumn (toggleable), NOT a TextInputColumn
     expect($columns['aktual_tanggal'])->toBeInstanceOf(TextColumn::class);
     expect($columns['aktual_tanggal']->isToggleable())->toBeTrue();
-    expect($columns['aktual_tanggal']->isToggledHiddenByDefault())->toBeTrue();
+    expect($columns['aktual_tanggal']->isToggledHiddenByDefault())->toBeFalse();
 });
 
 test('aktivitas column displays shift warning description when aktual_tanggal differs from tanggal_rundown', function () {
