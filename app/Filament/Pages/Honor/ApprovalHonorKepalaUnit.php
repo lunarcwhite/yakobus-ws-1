@@ -150,7 +150,15 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
             ])
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
-                textColumns: ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'kegiatan', 'nama_employee'],
+                textColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization',
+                    'tanggalPelaksanaanKegiatan.nama_kegiatan',
+                    'kegiatan',
+                    'nama_employee',
+                ],
+                optionalColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization',
+                ],
             ))
             ->filters([
                 BulanSelectFilter::make()

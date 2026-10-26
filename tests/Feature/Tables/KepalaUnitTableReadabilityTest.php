@@ -79,7 +79,7 @@ it('configures the original KEPALA_UNIT approval and scheduling tables', functio
     [\App\Filament\Pages\ProgramKerja\ApprovalProjectReport::class, 'table', ['programKerja.organization.nama_organization', 'programKerja.nama_program_kerja', 'pic'], []],
     [\App\Filament\Pages\Event\ApprovalPerencanaan::class, 'table', ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama'], []],
     [\App\Filament\Pages\Event\MonitoringEvent::class, 'table', ['nama_kegiatan', 'programKerja.organization.nama_organization', 'employee.nama'], []],
-    [\App\Filament\Pages\Honor\ApprovalHonorKepalaUnit::class, 'table', ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'kegiatan', 'nama_employee'], []],
+    [\App\Filament\Pages\Honor\ApprovalHonorKepalaUnit::class, 'table', ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'kegiatan', 'nama_employee'], ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization']],
     [\App\Filament\Pages\Penjadwalan\ManageEffectiveWeeks::class, 'table', ['penjadwalanEfektif.kelas.nama_kelas'], ['penjadwalanEfektif.kelas.nama_kelas']],
     [\App\Filament\Resources\ApprovalProgramKerjas\Tables\ApprovalProgramKerjasTable::class, 'configure', ['nama_program_kerja'], []],
     [\App\Filament\Resources\ApprovalProposals\Tables\ApprovalProposalsTable::class, 'configure', ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.employee.nama'], []],
@@ -161,7 +161,9 @@ it('merges tanggal, jam_mulai, and jam_selesai into a single column in ApprovalH
 
     expect(array_key_exists('tanggal', $columns))->toBeTrue()
         ->and(array_key_exists('jam_mulai', $columns))->toBeFalse()
-        ->and(array_key_exists('jam_selesai', $columns))->toBeFalse();
+        ->and(array_key_exists('jam_selesai', $columns))->toBeFalse()
+        ->and($columns['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization']->isToggleable())->toBeTrue()
+        ->and($columns['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization']->isToggledHiddenByDefault())->toBeTrue();
 
     $col = $columns['tanggal'];
     expect($col->getLabel())->toBe('Tanggal & Jam');
