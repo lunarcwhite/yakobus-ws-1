@@ -36,6 +36,7 @@ use Filament\Forms\Components\Select;
 use App\Enums\StatusActiveEvent;
 use App\Imports\StatusWarnaKegiatanImport;
 use App\Services\CreateUserForEmployee;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use EightyNine\ExcelImport\ExcelImportAction;
 
 
@@ -258,29 +259,27 @@ class MonitoringEvent extends Page implements HasTable
                     ->label('PIC')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('frekuensi')
-                    ->label('Frekuensi')
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('tanggal_mulai_kegiatan')
-                    ->date('d F Y')
-                    ->alignCenter()
-                    ->label('Tanggal mulai')
-                    ->sortable(),
-                TextColumn::make('tanggal_selesai_kegiatan')
-                    ->date('d F Y')
-                    ->alignCenter()
-                    ->label('Tanggal selesai')
-                    ->sortable(),
+                TextColumn::make('jadwal_pelaksanaan')
+                    ->label('Tanggal Frekuensi Pelaksanaan')
+                    ->state(fn($record) => DisplayJadwalPelaksanaan::fetch($record))
+                    ->color(fn($record) => DisplayJadwalPelaksanaan::getColor($record))
+                    ->tooltip(fn($record) => DisplayJadwalPelaksanaan::getTooltip($record))
+                    ->bulleted()
+                    ->listWithLineBreaks(),
                 TextColumn::make('is_active')
                     ->label('Status')
                     ->state(fn($record) => $record->is_active->getLabel())
                     ->color(fn($record) => $record->is_active->getColor())
                     ->badge()
             ])
-            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
-                textColumns: ['nama_kegiatan', 'programKerja.organization.nama_organization', 'employee.nama'],
+                textColumns: [
+                    'nama_kegiatan',
+                    'statusWarnaKegiatan.status',
+                    'programKerja.organization.nama_organization',
+                    'employee.nama',
+                ],
             ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')

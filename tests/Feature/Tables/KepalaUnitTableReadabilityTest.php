@@ -78,7 +78,7 @@ it('configures the original KEPALA_UNIT approval and scheduling tables', functio
     [\App\Filament\Pages\ProgramKerja\AjukanKePlh::class, 'table', ['nama_program_kerja'], []],
     [\App\Filament\Pages\ProgramKerja\ApprovalProjectReport::class, 'table', ['programKerja.organization.nama_organization', 'programKerja.nama_program_kerja', 'pic'], []],
     [\App\Filament\Pages\Event\ApprovalPerencanaan::class, 'table', ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama'], []],
-    [\App\Filament\Pages\Event\MonitoringEvent::class, 'table', ['nama_kegiatan', 'programKerja.organization.nama_organization', 'employee.nama'], []],
+    [\App\Filament\Pages\Event\MonitoringEvent::class, 'table', ['nama_kegiatan', 'statusWarnaKegiatan.status', 'programKerja.organization.nama_organization', 'employee.nama'], []],
     [\App\Filament\Pages\Honor\ApprovalHonorKepalaUnit::class, 'table', ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'kegiatan', 'nama_employee'], ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization']],
     [\App\Filament\Pages\Penjadwalan\ManageEffectiveWeeks::class, 'table', ['penjadwalanEfektif.kelas.nama_kelas'], ['penjadwalanEfektif.kelas.nama_kelas']],
     [\App\Filament\Resources\ApprovalProgramKerjas\Tables\ApprovalProgramKerjasTable::class, 'configure', ['nama_program_kerja'], []],
