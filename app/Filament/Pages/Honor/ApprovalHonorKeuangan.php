@@ -268,10 +268,22 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->sortable(),
                 TextColumn::make('kegiatan')
                     ->label('Kegiatan / Ekskul')
-                    ->searchable()
+                    ->searchable(['kegiatan', 'source'])
                     ->sortable()
                     ->description(function ($record) {
                         $parts = [];
+
+                        $tipe = match ($record->source) {
+                            'Ekskur' => 'Ekskul',
+                            'Bina Prestasi Akademik' => 'Binpres Akademik',
+                            'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik',
+                            'Pendalaman Materi' => 'Pendalaman Materi',
+                            'Non-Ekskur' => 'Non-Ekskur / Event',
+                            default => $record->source,
+                        };
+                        if ($tipe) {
+                            $parts[] = $tipe;
+                        }
 
                         $siblings = $this->getSessionSiblingNames($record);
                         if ($siblings->count() > 1) {
@@ -300,30 +312,6 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         }
                         return null;
                     }),
-                TextColumn::make('source')
-                    ->label('Tipe')
-                    ->badge()
-                    ->formatStateUsing(function ($state) {
-                        return match ($state) {
-                            'Ekskur' => 'Ekskul',
-                            'Bina Prestasi Akademik' => 'Binpres Akademik',
-                            'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik',
-                            'Pendalaman Materi' => 'Pendalaman Materi',
-                            'Non-Ekskur' => 'Non-Ekskur / Event',
-                            default => $state,
-                        };
-                    })
-                    ->color(function ($state) {
-                        return match ($state) {
-                            'Ekskur' => 'warning',
-                            'Bina Prestasi Akademik' => 'success',
-                            'Bina Prestasi Non-Akademik' => 'info',
-                            'Pendalaman Materi' => 'info',
-                            'Non-Ekskur' => 'primary',
-                            default => 'primary',
-                        };
-                    })
-                    ->sortable(),
                 TextColumn::make('tanggal')
                     ->label('Tanggal')
                     ->alignCenter()
