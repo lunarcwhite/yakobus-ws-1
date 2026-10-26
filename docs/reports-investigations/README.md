@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-26 | [Audit lanjutan grouping terpusat](2026-10-26-laporan-audit-grouping-terpusat-lanjutan.md) | Header, nested record, bulk, role/disabled dan menu Blade; 9 skenario regresi tambahan | Tidak ada bug fatal tambahan pada skenario teruji; 39 targeted dan 1.706 full suite lulus; browser belum diverifikasi |
 | 2026-10-26 | [Record aksi tabel tertahan](2026-10-26-investigasi-record-aksi-tabel-tertahan.md) | Grouping terlambat menyebabkan tombol baris lain membawa recordKey sebelumnya | Diperbaiki; 560 targeted dan 1.697 full suite lulus; browser diblokir alat |
 | 2026-10-26 | [Modal update honor Keuangan](2026-10-26-perubahan-modal-update-honor-keuangan.md) | Edit nominal melalui modal; checkbox transport dipertahankan; validasi ulang saat simpan | 1.697 full suite / 9.928 assertion lulus; browser/MySQL belum diverifikasi |
 | 2026-10-23 | [Keterbacaan tabel lima role](2026-10-23-perbaikan-keterbacaan-tabel-lima-role.md) | MANAJEMEN, PENGURUS_YAYASAN, PURCHASING, UNIT, YAYASAN: 56 Filament dan 13 Blade tambahan | Teruji: 1.693 test / 9.857 assertion; browser fixture diperiksa; login nyata per menu belum diperiksa |
