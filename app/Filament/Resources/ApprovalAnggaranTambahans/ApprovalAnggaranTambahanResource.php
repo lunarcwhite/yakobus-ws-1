@@ -263,7 +263,7 @@ class ApprovalAnggaranTambahanResource extends Resource
                         return new HtmlString("{$transfer->no_rekening} <br/> {$transfer->atas_nama}");
                     })
                     ->default('Cash')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(),
                 TextColumn::make('creator.name')
                     ->label('Diajukan Oleh')
                     ->sortable()
@@ -271,9 +271,20 @@ class ApprovalAnggaranTambahanResource extends Resource
                 TextColumn::make('submitted_at')
                     ->label('Waktu Submit')
                     ->dateTime('d M Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'tanggalPelaksanaanKegiatan.nama_kegiatan',
+                ],
+                optionalColumns: [
+                    'status_approval',
+                    'pengajuanPencairanAnggaran.status_approval',
+                    'jenis_pencairan_anggaran',
+                    'submitted_at',
+                ],
+            ))
             ->defaultSort('submitted_at', 'desc')
             ->recordActions([
                 ViewAction::make(),

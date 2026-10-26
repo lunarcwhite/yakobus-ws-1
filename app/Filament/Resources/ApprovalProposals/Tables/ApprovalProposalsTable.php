@@ -16,6 +16,7 @@ use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Utilities\Get;
 use App\Utils\Database\QueryUtils;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use App\Utils\Event\SuperAdminEventProposalRollbackHelper;
 use Illuminate\Support\HtmlString;
 
@@ -89,11 +90,13 @@ class ApprovalProposalsTable
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.employee.nama')
                     ->label('PIC'),
-                TextColumn::make('tanggalPelaksanaanKegiatan.tanggal_mulai_kegiatan')
-                    ->date('d F Y')
-                    ->alignCenter()
-                    ->label('Tanggal pelaksanaan')
-                    ->sortable(),
+                TextColumn::make('jadwal_pelaksanaan')
+                    ->label('Tanggal Frekuensi Pelaksanaan')
+                    ->state(fn($record) => DisplayJadwalPelaksanaan::fetch($record->tanggalPelaksanaanKegiatan))
+                    ->color(fn($record) => DisplayJadwalPelaksanaan::getColor($record->tanggalPelaksanaanKegiatan))
+                    ->tooltip(fn($record) => DisplayJadwalPelaksanaan::getTooltip($record->tanggalPelaksanaanKegiatan))
+                    ->bulleted()
+                    ->listWithLineBreaks(),
                 \App\Utils\Event\EventBudgetDetailsHelper::getBudgetTableColumn(),
                 \App\Utils\Event\ApprovalDeadlineHelper::getSlaColumn(
                     'stamp_diajukan_ke_kepala_unit',
@@ -102,7 +105,7 @@ class ApprovalProposalsTable
                     fn($rec) => $rec->status_approved?->isApprovedOrAdvancedKU()
                 ),
             ])
-            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.employee.nama'],
             ))
@@ -215,7 +218,7 @@ class ApprovalProposalsTable
 
                         // Buat data approval
                         $record->update($status);
-                        
+
                         // Simpan catatan reject
                         $record->revisiEvent()->create([
                             'keterangan_revisi' => $data['catatan'],

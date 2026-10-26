@@ -925,3 +925,22 @@ test('ApprovalAnggaranTambahanResource navigation badge and closure evaluations 
         ->and($description)->toContain('fleksibilitas plafon');
 });
 
+test('ApprovalAnggaranTambahanResource table readability applies wrap and toggleable columns as configured', function () {
+    $table = \App\Filament\Resources\ApprovalAnggaranTambahans\ApprovalAnggaranTambahanResource::table(
+        \Filament\Tables\Table::make(new \App\Filament\Resources\ApprovalAnggaranTambahans\Pages\ListApprovalAnggaranTambahans())
+    );
+    $columns = $table->getColumns();
+
+    $eventCol = $columns['tanggalPelaksanaanKegiatan.nama_kegiatan'];
+    expect($eventCol)->not->toBeNull()
+        ->and($eventCol->getExtraAttributes()['class'] ?? '')->toContain('table-readable-text');
+
+    foreach (['status_approval', 'pengajuanPencairanAnggaran.status_approval', 'jenis_pencairan_anggaran', 'submitted_at'] as $colName) {
+        expect($columns[$colName]->isToggleable())->toBeTrue("{$colName} should be toggleable")
+            ->and($columns[$colName]->isToggledHiddenByDefault())->toBeTrue("{$colName} should be hidden by default");
+    }
+
+    expect($columns['transferInfo.nama_bank']->isToggleable())->toBeTrue()
+        ->and($columns['transferInfo.nama_bank']->isToggledHiddenByDefault())->toBeFalse();
+});
+
