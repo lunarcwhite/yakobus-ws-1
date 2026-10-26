@@ -73,29 +73,19 @@ class RekapHonorPerOrangsTable
                 TextColumn::make('nama')
                     ->label('Nama')
                     ->searchable()
-                    ->sortable(),
-
-                TextColumn::make('unit_list')
-                    ->label('Unit')
-                    ->getStateUsing(fn($record) => $record->unit_list)
-                    ->placeholder('-')
-                    ->sortable(query: function ($query, $direction) {
-                        return $query->orderBy(
-                            Organization::select('nama_organization')
-                                ->whereColumn('organization.id', 'rekap_honor_per_orangs.id_organization'),
-                            $direction
-                        );
+                    ->sortable()
+                    ->description(function ($record) {
+                        $parts = [];
+                        $unit = $record->unit_list;
+                        if (filled($unit) && $unit !== '-') {
+                            $parts[] = $unit;
+                        }
+                        $inOut = $record->in_out;
+                        if (filled($inOut) && $inOut !== '-') {
+                            $parts[] = $inOut;
+                        }
+                        return !empty($parts) ? implode(' • ', $parts) : null;
                     }),
-
-                TextColumn::make('in_out')
-                    ->label('IN / OUT')
-                    ->badge()
-                    ->color(fn($state) => match ($state) {
-                        'IN' => 'success',
-                        'OUT' => 'info',
-                        default => 'warning',
-                    })
-                    ->alignCenter(),
 
                 TextColumn::make('total_pengajuan')
                     ->wrapHeader()
@@ -111,7 +101,7 @@ class RekapHonorPerOrangsTable
 
                 TextColumn::make('dibayarkan')
                     ->label('Dibayarkan')
-                    ->money('IDR', locale: 'id', decimalPlaces: 5)
+                    ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(),
 
@@ -141,9 +131,9 @@ class RekapHonorPerOrangsTable
                     ->label('Catatan')
                     ->wrap()
             ])
-            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
-                textColumns: ['nama', 'unit_list', 'catatan'],
+                textColumns: ['nama', 'catatan'],
                 optionalColumns: [],
             ))
             ->filters([
@@ -255,7 +245,7 @@ class RekapHonorPerOrangsTable
                     ->label('Ubah Pembayaran dan Catatan')
                     ->icon('heroicon-o-banknotes')
                     ->visible(fn() => self::canManage())
-                    ->modalHeading(fn(RekapHonorPerOrang $record) => 'Pembayaran Honor - '.$record->nama)
+                    ->modalHeading(fn(RekapHonorPerOrang $record) => 'Pembayaran Honor - ' . $record->nama)
                     ->modalSubmitActionLabel('Simpan')
                     ->schema(fn() => [
                         TextEntry::make('total_honor')->label('Total Honor')
