@@ -61,7 +61,13 @@ class OrganizationsTable
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['nama_organization', 'nama_organization_full'],
-                optionalColumns: ['nama_organization_full'],
+                optionalColumns: [
+                    'nama_organization_full',
+                    'anggaran_awal',
+                    'anggaran_per_siswa',
+                    'anggaran_event_peserta_didik',
+                    'tanggal_kunci_design_phase',
+                ],
             ))
             ->filters([
                 TernaryFilter::make('is_active')

@@ -109,6 +109,13 @@ class EkstrakurikulersTable
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['nama_ekskul', 'tempat_pelaksanaan', 'programKerja.nama_program_kerja'],
+                optionalColumns: [
+                    'tempat_pelaksanaan',
+                    'minimal_kuota',
+                    'is_pilihan_1',
+                    'is_pilihan_2',
+                    'programKerja.anggaran',
+                ],
             ))
             ->filters([
                 TernaryFilter::make('is_active')

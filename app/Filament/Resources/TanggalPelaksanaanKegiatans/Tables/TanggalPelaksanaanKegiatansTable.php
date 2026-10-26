@@ -281,6 +281,11 @@ class TanggalPelaksanaanKegiatansTable
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['nama_kegiatan', 'jadwal_pelaksanaan'],
+                optionalColumns: [
+                    'tanggal_mulai_kegiatan',
+                    'tanggal_selesai_kegiatan',
+                    'frekuensi',
+                ],
             ))
             ->recordActions([
                 DeleteAction::make()

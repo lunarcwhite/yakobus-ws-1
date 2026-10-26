@@ -258,7 +258,12 @@ class PengajuanPencairanAnggaransTable
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'keterangan_kebutuhan_anggaran'],
-                optionalColumns: ['rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran'],
+                optionalColumns: [
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran',
+                    'keterangan_kebutuhan_anggaran',
+                    'ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank',
+                    'tanggal_dibutuhkan',
+                ],
             ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
