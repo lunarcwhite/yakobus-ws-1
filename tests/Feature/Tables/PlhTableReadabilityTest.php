@@ -82,7 +82,7 @@ it('configures all original PLH tables with explicit readable profiles', functio
     }
 })->with([
     [\App\Filament\Resources\ApprovalProgramKerjaPLHS\Tables\ApprovalProgramKerjaPLHSTable::class, 'configure', ['nama_organization'], []],
-    [\App\Filament\Resources\Organizations\Tables\OrganizationsTable::class, 'configure', ['nama_organization', 'nama_organization_full'], ['nama_organization_full', 'anggaran_awal', 'anggaran_per_siswa', 'anggaran_event_peserta_didik', 'tanggal_kunci_design_phase']],
+    [\App\Filament\Resources\Organizations\Tables\OrganizationsTable::class, 'configure', ['nama_organization', 'nama_organization_full'], ['nama_organization_full', 'jumlah_siswa', 'anggaran_per_siswa', 'anggaran_event_peserta_didik', 'tanggal_kunci_design_phase']],
     [\App\Filament\Resources\Organizations\RelationManagers\ActivitiesRelationManager::class, 'table', ['description', 'causer.name'], []],
     [\App\Filament\Resources\KepalaUnits\Tables\KepalaUnitsTable::class, 'configure', ['organization.nama_organization', 'employee.nama'], []],
     [\App\Filament\Resources\MppTeacherAssignment\MppTeacherAssignmentResource::class, 'table', ['organization.nama_organization', 'employee_name', 'employee.branchKelas.nama_branch', 'job_position_name', 'employee_main_branch', 'mpp_structurals'], ['employee_main_branch', 'mpp_structurals']],

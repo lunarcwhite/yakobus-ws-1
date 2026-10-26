@@ -80,6 +80,7 @@ class PengajuanPencairanAnggaransTable
                 TextColumn::make('tanggal_dibutuhkan')
                     ->alignCenter()
                     ->date('d M Y')
+                    ->toggleable()
                     ->sortable(),
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->label('Jenis pencairan budget')
@@ -98,9 +99,11 @@ class PengajuanPencairanAnggaransTable
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
                     ->label('Keterangan kebutuhan budget')
+                    ->toggleable()
                     ->searchable(),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
                     ->label('Informasi Transfer')
+                    ->toggleable()
                     ->description(function ($record) {
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
                         if (!$transfer)
@@ -260,9 +263,6 @@ class PengajuanPencairanAnggaransTable
                 textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'keterangan_kebutuhan_anggaran'],
                 optionalColumns: [
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran',
-                    'keterangan_kebutuhan_anggaran',
-                    'ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank',
-                    'tanggal_dibutuhkan',
                 ],
             ))
             ->filters([

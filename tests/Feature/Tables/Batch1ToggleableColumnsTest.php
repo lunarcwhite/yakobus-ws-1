@@ -51,8 +51,8 @@ it('configures Batch 1 tables with toggleable columns hidden by default for comp
     'ProgramKerjasTable' => [
         ProgramKerjasTable::class,
         'configure',
-        ['aktor.employee.nama', 'kelengkapan_data', 'tahunPelajaran.tahun_pelajaran', 'created_at'],
-        ['nama_program_kerja', 'anggaran_project', 'status_approval'],
+        ['kelengkapan_data', 'tahunPelajaran.tahun_pelajaran', 'created_at'],
+        ['nama_program_kerja', 'aktor.employee.nama', 'anggaran_project', 'status_approval'],
     ],
     'EkstrakurikulersTable' => [
         EkstrakurikulersTable::class,
@@ -63,8 +63,8 @@ it('configures Batch 1 tables with toggleable columns hidden by default for comp
     'OrganizationsTable' => [
         OrganizationsTable::class,
         'configure',
-        ['nama_organization_full', 'anggaran_awal', 'anggaran_per_siswa', 'anggaran_event_peserta_didik', 'tanggal_kunci_design_phase'],
-        ['nama_organization', 'kategori', 'anggaran_organization', 'jumlah_siswa'],
+        ['nama_organization_full', 'jumlah_siswa', 'anggaran_per_siswa', 'anggaran_event_peserta_didik', 'tanggal_kunci_design_phase'],
+        ['nama_organization', 'kategori', 'anggaran_awal', 'anggaran_organization'],
     ],
     'TanggalPelaksanaanKegiatansTable' => [
         TanggalPelaksanaanKegiatansTable::class,
@@ -77,13 +77,13 @@ it('configures Batch 1 tables with toggleable columns hidden by default for comp
         'configure',
         [
             'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran',
-            'keterangan_kebutuhan_anggaran',
-            'ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank',
-            'tanggal_dibutuhkan',
         ],
         [
             'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization',
             'tanggalPelaksanaanKegiatan.nama_kegiatan',
+            'tanggal_dibutuhkan',
+            'keterangan_kebutuhan_anggaran',
+            'ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank',
             'jenis_pencairan_anggaran',
             'total_pencairan',
             'submitted_at',

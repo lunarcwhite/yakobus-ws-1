@@ -215,6 +215,7 @@ class ProgramKerjasTable
                     ->limitList(3)
                     ->expandableLimitedList()
                     ->label($pic)
+                    ->toggleable()
                     ->hidden(function () use ($user) {
                         if ($user->hasRole(['PIC', 'PLH'])) {
                             return true;
@@ -252,7 +253,7 @@ class ProgramKerjasTable
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['nama_program_kerja', 'aktor.employee.nama'],
-                optionalColumns: ['aktor.employee.nama', 'kelengkapan_data', 'status_input_project'],
+                optionalColumns: ['kelengkapan_data', 'status_input_project'],
             ))
             ->headerActions([
                 ExecutiveDirectorNotesAction::make('header'),
