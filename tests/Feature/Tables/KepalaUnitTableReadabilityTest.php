@@ -145,3 +145,32 @@ it('renders the remaining conditional scheduling tables with full labels and ori
         });
     }
 });
+
+it('merges tanggal, jam_mulai, and jam_selesai into a single column in ApprovalHonorKepalaUnit', function () {
+    $user = Mockery::mock(User::class)->makePartial();
+    $user->id = 7;
+    $user->shouldReceive('hasRole')->andReturnUsing(fn ($roles) => in_array('KEPALA_UNIT', (array) $roles, true));
+    $user->shouldReceive('organizationId')->andReturn(1);
+    $user->shouldReceive('organizationIds')->andReturn([1]);
+    $user->setRelation('organization', (new Organization)->setRawAttributes(['id' => 1, 'nama_organization' => 'Unit Test']));
+    $this->actingAs($user);
+
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKepalaUnit;
+    $table = $page->table(Table::make(new ReadableTableComponent));
+    $columns = $table->getColumns();
+
+    expect(array_key_exists('tanggal', $columns))->toBeTrue()
+        ->and(array_key_exists('jam_mulai', $columns))->toBeFalse()
+        ->and(array_key_exists('jam_selesai', $columns))->toBeFalse();
+
+    $col = $columns['tanggal'];
+    expect($col->getLabel())->toBe('Tanggal & Jam');
+
+    $record = (new \App\Models\HonorNonEkskur)->setRawAttributes([
+        'tanggal' => '2026-10-24',
+        'jam_mulai' => '08:00:00',
+        'jam_selesai' => '10:00:00',
+    ]);
+    $col->record($record);
+    expect($col->getDescriptionBelow())->toBe('08:00 - 10:00');
+});
