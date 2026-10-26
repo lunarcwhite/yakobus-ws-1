@@ -88,7 +88,7 @@ it('configures each real PIC and PIC_EVENT page and detail table with explicit r
         expect($table->getColumn($name)->isToggledHiddenByDefault())->toBeTrue();
     }
 })->with([
-    [\App\Filament\Pages\Event\LpjEvent::class, 'page', ['nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], []],
+    [\App\Filament\Pages\Event\LpjEvent::class, 'page', ['nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], ['tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan']],
     [\App\Filament\Pages\Event\NonaktifEvent::class, 'page', ['nama_kegiatan', 'programKerja.nama_program_kerja', 'employee.nama', 'jadwal_pelaksanaan'], []],
     [\App\Filament\Pages\Event\TabelPelaksanaanEvent::class, 'page', ['nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'], []],
     [\App\Filament\Pages\ProgramKerja\ProjectReport::class, 'page', ['nama_program_kerja', 'pic', 'event_status'], []],
@@ -121,7 +121,7 @@ it('configures each real PIC and PIC_EVENT page and detail table with explicit r
     [\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\HonorNonEkskurRelationManager::class, 'event', ['kegiatan', 'nama_employee'], []],
     [\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\LinimasaProgramKerjaRelationManager::class, 'event', ['kegiatan', 'output', 'employee.nama'], []],
     [\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::class, 'event', ['keterangan_kebutuhan', 'rincianItems.itemAnggaran.nama_item_anggaran'], []],
-    [\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanPencairanAnggaranRelationManager::class, 'event', ['keterangan_kebutuhan_anggaran', 'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran'], []],
+    [\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanPencairanAnggaranRelationManager::class, 'event', ['keterangan_kebutuhan_anggaran', 'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran'], ['jenis_pencairan_anggaran', 'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran']],
     [\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\TanggalFrekuensiPelaksanaanProjectRelationManager::class, 'event', [], []],
     [\App\Filament\Widgets\Monitoring\KeterlibatanLinimasaTableWidget::class, 'page', ['tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan', 'kegiatan'], ['tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],
     [\App\Filament\Widgets\Monitoring\KeterlibatanPanitiaTableWidget::class, 'page', ['tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan', 'peranPanitia.peran_panitia', 'tugas', 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.employee.nama'], ['tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja']],

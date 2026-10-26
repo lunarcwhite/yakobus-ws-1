@@ -565,6 +565,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     'keterangan_kebutuhan_anggaran',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran',
                 ],
+                optionalColumns: [
+                    'jenis_pencairan_anggaran',
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.nama_item_anggaran',
+                ],
             ))
             ->defaultSort('tanggal_dibutuhkan', 'asc')
             ->recordActions([

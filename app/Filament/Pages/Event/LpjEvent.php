@@ -173,6 +173,10 @@ class LpjEvent extends Page implements HasActions, HasTable
                     'employee.nama',
                     'jadwal_pelaksanaan',
                 ],
+                optionalColumns: [
+                    'tanggal_mulai_kegiatan',
+                    'tanggal_selesai_kegiatan',
+                ],
             ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
