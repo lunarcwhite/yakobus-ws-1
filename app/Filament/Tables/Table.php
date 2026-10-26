@@ -43,7 +43,13 @@ class Table extends \Filament\Tables\Table
     {
         $this->recordActionsMenu = null;
 
-        return parent::pushRecordActions($actions);
+        parent::pushRecordActions($actions);
+
+        // Group before Filament resolves a mounted action, so its record is bound
+        // to the group rather than retained directly on a reusable child action.
+        $this->getRecordActions();
+
+        return $this;
     }
 
     public function getRecordActions(): array

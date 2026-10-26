@@ -27,7 +27,6 @@ use Filament\Actions\BulkActionGroup;
 use Illuminate\Support\Facades\Storage;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Tables\Columns\CheckboxColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Forms\Components\TextInput;
 use UnitEnum;
 use Illuminate\Support\Facades\Http;
@@ -338,15 +337,10 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->description(fn(PengajuanHonor $record) => $record->waktu_pertemuan)
                     ->tooltip(fn(PengajuanHonor $record) => $record->waktu_pertemuan ? "Waktu: {$record->waktu_pertemuan}" : null)
                     ->sortable(),
-                TextInputColumn::make('fee')
+                TextColumn::make('fee')
                     ->label('Honor')
-                    ->moneyInput()
+                    ->money('IDR', locale: 'id')
                     ->alignRight()
-                    ->disabled(
-                        fn(?PengajuanHonor $record = null) =>
-                        ! (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
-                            || ($record && (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) > 0)
-                    )
                     ->sortable(),
                 CheckboxColumn::make('transport')
                     ->disabled(
@@ -480,34 +474,77 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         ]);
                     }),
                 Action::make('edit_nominal')
-                    ->label('Ubah Nominal')
+                    ->label('Ubah Honor')
                     ->icon('heroicon-o-pencil-square')
                     ->color('warning')
                     ->visible(
                         fn(?PengajuanHonor $record = null) => (auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
                             && (! $record || (float)($record->rekapHonorPerOrang?->dibayarkan ?? ($record->rekap_honor_per_orang_id ? RekapHonorPerOrang::find($record->rekap_honor_per_orang_id)?->dibayarkan : 0)) <= 0)
                     )
-                    ->modalHeading(fn(?PengajuanHonor $record = null) => $record ? "Ubah Nominal Honor - {$record->nama_employee}" : 'Ubah Nominal Honor')
+                    ->modalHeading(fn(?PengajuanHonor $record = null) => $record ? "Ubah Honor - {$record->nama_employee}" : 'Ubah Honor')
+                    ->modalSubmitActionLabel('Simpan')
                     ->modalDescription(fn(?PengajuanHonor $record = null) => $record ? "Kegiatan: {$record->kegiatan} | Unit: {$record->unit}" : null)
-                    ->form([
+                    ->form(fn() => [
+                        TextEntry::make('periode_honor')
+                            ->label('Periode')
+                            ->state(fn(?PengajuanHonor $record) => $record ? Bulan::fromInt((int) $record->bulan) . ' ' . $record->tahun : null),
+                        TextEntry::make('total_saat_ini')
+                            ->label('Total saat ini')
+                            ->state(fn(?PengajuanHonor $record) => $record?->total_amount)
+                            ->money('IDR', locale: 'id'),
                         TextInput::make('fee')
                             ->label('Nominal Honor')
                             ->moneyInput()
                             ->required()
                             ->numeric(false)
                             ->minValue(0),
+                        Toggle::make('transport')
+                            ->label('Dengan transport')
+                            ->default(fn(?PengajuanHonor $record) => $record?->transport)
+                            ->helperText('Total dihitung ulang saat disimpan menggunakan tarif transport yang berlaku.')
+                            ->required(),
                     ])
-                    ->fillForm(fn(?PengajuanHonor $record = null) => [
-                        'fee' => $record?->fee ?? 0,
-                    ])
+                    ->fillForm(function (PengajuanHonor $record): array {
+                        $record->refresh();
+
+                        return [
+                            'fee' => $record->fee,
+                            'transport' => (bool) $record->transport,
+                        ];
+                    })
                     ->action(function (PengajuanHonor $record, array $data) {
-                        $cleanFee = (float) str_replace(',', '', (string) ($data['fee'] ?? 0));
-                        $record->update([
-                            'fee' => $cleanFee,
-                        ]);
+                        abort_unless(auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']), 403);
+
+                        $input = $data;
+                        if (isset($input['fee']) && is_scalar($input['fee'])) {
+                            $input['fee'] = str_replace(',', '', (string) $input['fee']);
+                        }
+                        $validated = validator($input, [
+                            'fee' => ['required', 'numeric', 'min:0'],
+                            'transport' => ['required', 'boolean'],
+                        ])->validate();
+
+                        DB::transaction(function () use ($record, $validated) {
+                            // Re-read server state: payment may have changed while the modal was open.
+                            // KEUANGAN and SUPER_ADMIN have cross-unit authority for this operation.
+                            $current = PengajuanHonor::query()->lockForUpdate()->findOrFail($record->getKey());
+                            abort_unless(in_array($current->status_approval, [
+                                StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                                StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                StatusApprovalProposal::DIREJECT_FINANCE,
+                            ], true), 403, 'Status pengajuan tidak tersedia untuk perubahan honor oleh Keuangan.');
+                            if ($current->rekap_honor_per_orang_id !== null) {
+                                $rekap = RekapHonorPerOrang::query()->lockForUpdate()->findOrFail($current->rekap_honor_per_orang_id);
+                                abort_if((float) $rekap->dibayarkan > 0, 403, 'Honor sudah dibayarkan dan tidak dapat diubah.');
+                            }
+                            $current->update([
+                                'fee' => round((float) $validated['fee'], 5),
+                                'transport' => (bool) $validated['transport'],
+                            ]);
+                        });
 
                         Notification::make()
-                            ->title('Nominal Honor Berhasil Diperbarui')
+                            ->title('Honor Berhasil Diperbarui')
                             ->success()
                             ->send();
                     }),

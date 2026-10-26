@@ -82,6 +82,37 @@ it('renders the only visible action directly while keeping the original handler'
     expect((new DOMXPath($dom))->query('//tbody/tr/td[last()]//button[normalize-space(.)="Aksi"]')->length)->toBe(2);
 });
 
+it('keeps rendered row action targets after a raw Livewire action request', function (string $role) {
+    $test = Livewire::test(TableActionsComponent::class, ['role' => $role]);
+    // Use the request emitted by the browser, without helpers that resolve the menu first.
+    $test->call('mountAction', 'inspect', [], ['table' => true, 'recordKey' => 'alpha'])
+        ->assertSet('selectedRecord', 'Project Alpha');
+    $dom = new DOMDocument;
+    @$dom->loadHTML($test->html());
+    $xpath = new DOMXPath($dom);
+    $beta = $xpath->query('//tbody/tr[contains(.,"Project Beta")]//button[normalize-space(.)="Lihat"]')->item(0);
+    expect($beta)->not->toBeNull();
+    $handler = $beta->getAttribute('wire:click') . $beta->getAttribute('x-on:click');
+    expect($handler)->toContain('beta')->not->toContain('alpha');
+    $test->call('mountAction', 'inspect', [], ['table' => true, 'recordKey' => 'beta'])
+        ->assertSet('selectedRecord', 'Project Beta');
+    @$dom->loadHTML($test->html());
+    $alpha = (new DOMXPath($dom))->query('//tbody/tr[contains(.,"Project Alpha")]//button[normalize-space(.)="Lihat"]')->item(0);
+    expect($alpha->getAttribute('wire:click') . $alpha->getAttribute('x-on:click'))
+        ->toContain('alpha')->not->toContain('beta');
+})->with(['ED', 'PIC']);
+
+it('keeps row targets after opening and cancelling a nested confirmation action', function () {
+    $test = Livewire::test(TableActionsComponent::class)
+        ->call('mountAction', 'approve', [], ['table' => true, 'recordKey' => 'alpha'])
+        ->call('unmountAction');
+    $dom = new DOMDocument;
+    @$dom->loadHTML($test->html());
+    $beta = (new DOMXPath($dom))->query('//tbody/tr[contains(.,"Project Beta")]//button[normalize-space(.)="Lihat"]')->item(0);
+    expect($beta->getAttribute('wire:click') . $beta->getAttribute('x-on:click'))
+        ->toContain('beta')->not->toContain('alpha');
+});
+
 it('keeps destination and disabled confirmation semantics on direct action clones', function () {
     $component = new TableActionsComponent;
     $table = Table::make($component)->recordActions([
