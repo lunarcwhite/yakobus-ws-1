@@ -46,6 +46,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 ## 4. Daftar Laporan Investigasi
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
+| 2026-10-27 | [Selisih Planning antardashboard](2026-10-27-investigasi-selisih-planning-dashboard-preparation.md) | Rp8.985.000 dari 9 baris pada 4 event Non Active; bypass ACL lama melewati pengecualian status | Penyebab terverifikasi; aturan bisnis belum diubah |
 | 2026-10-27 | [Implementasi Dashboard Preparation](2026-10-27-laporan-implementasi-dashboard-preparation.md) | Planning vs seluruh pengajuan, penerimaan terpisah, alokasi honor proporsional, sumber angka dan PDF/Excel | Selesai; regresi 131 test / 956 assertion dan full suite 1.754 test / 10.416 assertion lulus |
 | 2026-10-27 | [Kajian pemisahan dashboard budget](2026-10-27-investigasi-pemisahan-dashboard-budget.md) | Tiga pasangan fase, keterlacakan komponen dan paritas PDF/Excel | Usulan desain; belum implementasi/runtime |
 | 2026-10-27 | [Penarikan Juli ke Agustus Forum Kurikulum](2026-10-27-investigasi-penarikan-juli-agustus-forum-kurikulum.md) | Event 382 / frekuensi 19329 mengambil blueprint induk, bukan versi Juli; audit 24 tugas awal dan mutasi lanjutan | Salah sumber terverifikasi pada database lokal; belum perbaikan aplikasi/data |
