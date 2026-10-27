@@ -67,7 +67,8 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
+        $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+            ->whereIn('id_tanggal_pelaksanaan_kegiatan', self::activePlanningEventIds());
         if ($strictPlanning) {
             $activeQuery->whereIn('id_tanggal_pelaksanaan_kegiatan', self::approvedPlanningEventIds());
         }
@@ -120,20 +121,19 @@ class BudgetPhaseCalculator
      */
     public static function getPlanningBudgetSubquery(bool $excludeBos = true, bool $strictPlanning = false, bool $onlyBos = false)
     {
-        if ($onlyBos) {
-            $bosCondition = "AND id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = 'bos')";
-        } else {
-            $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : '';
-        }
-        if ($strictPlanning) {
-            return DB::table('anggaran_program_kerja')
-                ->selectRaw('COALESCE(SUM(total_budget_line), 0)')
-                ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
-                ->whereIn('id_tanggal_pelaksanaan_kegiatan', self::approvedPlanningEventIds())
-                ->when($excludeBos || $onlyBos, fn ($query) => self::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos));
-        }
+        return DB::table('anggaran_program_kerja')
+            ->selectRaw('COALESCE(SUM(total_budget_line), 0)')
+            ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+            ->whereIn('id_tanggal_pelaksanaan_kegiatan', self::activePlanningEventIds())
+            ->when($strictPlanning, fn ($query) => $query->whereIn('id_tanggal_pelaksanaan_kegiatan', self::approvedPlanningEventIds()))
+            ->when($excludeBos || $onlyBos, fn ($query) => self::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos));
+    }
 
-        return DB::query()->selectRaw("COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)");
+    /** Activity status is a Planning rule, independent of cross-unit ACL privileges. */
+    public static function activePlanningEventIds(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('tanggal_pelaksanaan_kegiatan')->select('id')
+            ->where('is_active', '!=', \App\Enums\StatusActiveEvent::NON_ACTIVE->value);
     }
 
     /**

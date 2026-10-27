@@ -176,7 +176,8 @@ class DashboardAnggaran extends Page
             AnggaranPerBulanChart::class,
             AnggaranPerKategoriChart::class,
             SumberDanaDonutChart::class,
-            MonitoringBudget::class
+            MonitoringBudget::class,
+            \App\Filament\Widgets\Anggaran\InactiveBudgetEvents::class
         ];
     }
 }

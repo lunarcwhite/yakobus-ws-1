@@ -48,7 +48,12 @@ class DashboardPreparation extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return auth()->user()?->hasAnyRole(PreparationBudgetReport::ROLES) ?? false;
+        return config('budget.preparation_dashboard_enabled', false) && (auth()->user()?->hasAnyRole(PreparationBudgetReport::ROLES) ?? false);
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::canAccess();
     }
 
     public function filtersForm(Schema $schema): Schema

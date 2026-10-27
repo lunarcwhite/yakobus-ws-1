@@ -39,7 +39,7 @@ class BudgetStat
 
         BudgetPhaseCalculator::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
-        QueryUtils::applyAccessControl($query, 'programKerja', false);
+        QueryUtils::applyAccessControl($query, 'programKerja', false, (bool) ($filters['include_non_active_events'] ?? false));
 
         $query->whereHas('programKerja', function ($q) use ($filters, $excludeInvestasi, $onlyInvestasi) {
             $q->whereNull('deleted_at');
@@ -290,6 +290,7 @@ class BudgetStat
             ->select(
                 'anggaran_program_kerja.*',
                 'tanggal_pelaksanaan_kegiatan.tanggal_mulai_kegiatan',
+                'tanggal_pelaksanaan_kegiatan.is_active as budget_event_status',
             )
             ->addSelect([
                 'budget_persiapan' => $persiapanSubquery,
@@ -341,8 +342,13 @@ class BudgetStat
             $eventId = $line->id_tanggal_pelaksanaan_kegiatan;
             $eventSub = $eventSubqueryTotals[$eventId] ?? null;
 
+            $eventStatus = $line->budget_event_status;
+            if (!in_array($eventStatus, [0, 1, 2, '0', '1', '2'], true)) {
+                throw new \DomainException('Status aktivitas event sumber Planning tidak valid.');
+            }
             // Approved Planning uses proposal approval, independently of Design snapshots.
-            $planning = (!$strictPlanning || isset($approvedPlanningEventIds[$eventId]))
+            $planning = (int) $eventStatus !== \App\Enums\StatusActiveEvent::NON_ACTIVE->value
+                && (!$strictPlanning || isset($approvedPlanningEventIds[$eventId]))
                 ? (float) $line->total_budget_line : 0.0;
 
             // Distribusi proporsional nilai subquery per-event ke setiap budget line
@@ -442,16 +448,28 @@ class BudgetStat
 
     public static function getAllocationPhases(array $filters = []): Collection
     {
-        $query = self::getBudgetStats($filters);
+        // Retain scoped inactive rows as explicit history, never as current Planning.
+        $query = self::getBudgetStats(array_replace($filters, ['include_non_active_events' => true]));
         if ($filters['strict_planning'] ?? false) {
             $query->whereIn('id_tanggal_pelaksanaan_kegiatan', BudgetPhaseCalculator::approvedPlanningEventIds());
         }
-        $planning = $query->get()->map(fn ($line) => [
-            'event_id' => $line->id_tanggal_pelaksanaan_kegiatan,
-            'source_id' => $line->id_sumber_dana,
-            'desain' => 0.0,
-            'perencanaan' => (float) $line->total_budget_line,
-        ]);
+        $planning = $query->with(['tanggalPelaksanaanKegiatan' => fn ($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)])
+            ->get()->map(function ($line) {
+                $event = $line->tanggalPelaksanaanKegiatan;
+                if ($event === null || $event->is_active === null || $line->total_budget_line === null || !is_numeric($line->total_budget_line)) {
+                    throw new \DomainException('Status event dan nominal Planning sumber wajib lengkap.');
+                }
+                $inactive = $event->is_active === \App\Enums\StatusActiveEvent::NON_ACTIVE;
+                return [
+                    'event_id' => $line->id_tanggal_pelaksanaan_kegiatan,
+                    'source_id' => $line->id_sumber_dana,
+                    'desain' => 0.0,
+                    'perencanaan' => $inactive ? 0.0 : (float) $line->total_budget_line,
+                    'inactive_planning' => $inactive ? (float) $line->total_budget_line : 0.0,
+                    'inactive_event_name' => $inactive ? $event->nama_kegiatan : null,
+                    'budget_line_id' => $line->id,
+                ];
+            });
         return $planning->concat(self::getDesignPhaseLines($filters));
     }
 

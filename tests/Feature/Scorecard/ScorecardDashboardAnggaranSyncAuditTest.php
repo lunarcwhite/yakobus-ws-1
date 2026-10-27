@@ -1927,3 +1927,101 @@ test('budget modal response contains its real partial without rebuilding cards a
     expect(implode('', $component->effects['partials'] ?? []))->toContain('Design Query Audit')
         ->and(BudgetModalPerformanceProbe::$statBuilds)->toBe($builds);
 })->with([['SUPER_ADMIN'], ['KEPALA_UNIT']]);
+
+
+test('inactive event planning is separated consistently from dashboard and official outputs', function () {
+    $f = budgetSyncFixture('KEUANGAN');
+    $this->actingAs($f['user']);
+    \Illuminate\Support\Facades\DB::table('tanggal_pelaksanaan_kegiatan')->where('id', $f['event']->id)->update(['is_active' => 0]);
+    $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'show_all', 'only_approved_plh' => true];
+    $domain = ['tahun_pelajaran' => $f['tp']->id, 'exclude_bos' => false, 'exclude_investasi' => false, 'status_approval' => StatusApproval::DIAPPROVE_PLH->value];
+    $widget = new BudgetStatsOverview;
+    $widget->pageFilters = $filters;
+    $stats = (new \ReflectionMethod($widget, 'getStats'))->invoke($widget);
+    expect($stats[1]->getValue())->toBe('Rp 0')->and($stats[1]->getDescription())->toContain('Event nonaktif tidak dihitung')
+        ->and($stats[0]->getValue())->toBe(FormatAngkaJadiMataUang::rupiah(3000.66666));
+    $summary = \App\Utils\Budget\BudgetReconciliation::summarize($domain);
+    expect($summary['planning']['total'])->toBe(0.0)
+        ->and($summary['planning_excluded']['total'])->toEqualWithDelta(3000.66666, 0.000001)
+        ->and($summary['planning_excluded']['event_count'])->toBe(1)
+        ->and($summary['planning_excluded']['events'][0]['budget_line_ids'])->toHaveCount(2);
+    expect(BudgetPhaseCalculator::getPlanningBudget($f['event'], false))->toBe(0.0)
+        ->and((float) \App\Utils\Budget\BudgetStat::getBudgetPhasesPerCategory($domain)->sum('perencanaan'))->toBe(0.0);
+    $event = TanggalPelaksanaanKegiatan::withoutGlobalScopes()->whereKey($f['event']->id)
+        ->addSelect(['computed_planning' => BudgetPhaseCalculator::getPlanningBudgetSubquery(false)])->firstOrFail();
+    expect((float) $event->computed_planning)->toBe(0.0);
+    $html = view('filament.widgets.anggaran.budget-reconciliation', ['summary' => $summary, 'scope' => 'Approved Executive Director'])->render();
+    expect($html)->toContain('event Non Active')->toContain('tabel Event Nonaktif')->not->toContain('Event Rekonsiliasi')->toContain('Rp 3.000,67');
+    $params = ['tahun_ajaran' => $f['tp']->id, 'budget_filter' => 'show_all', 'status_approval' => StatusApproval::DIAPPROVE_PLH->value, 'budget_phase' => 'planning'];
+    $preview = $this->get(route('program-kerja.cetak-rekap', $params))->assertOk();
+    expect($preview->viewData('subTotalSemuaProject'))->toBe(0.0)
+        ->and($preview->viewData('budgetReconciliation')['planning_excluded']['total'])->toEqualWithDelta(3000.66666, 0.000001);
+    $data = $preview->baseResponse->getOriginalContent()->getData();
+    $excel = \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapProgramKerjaExport($data), \Maatwebsite\Excel\Excel::XLSX);
+    $dir = storage_path('framework/testing/dashboard-preparation');
+    if (!is_dir($dir)) { mkdir($dir, 0777, true); }
+    file_put_contents($dir.'/inactive-planning.xlsx', $excel);
+    $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($dir.'/inactive-planning.xlsx')->getActiveSheet();
+    expect(json_encode($sheet->toArray()))->toContain('Planning berjalan tidak menghitung event Non Active')->toContain('Event Rekonsiliasi');
+    $pdf = $this->get(route('program-kerja.cetak-rekap', $params + ['cetak' => 'pdf']))->assertOk()->getContent();
+    expect($pdf)->toStartWith('%PDF-');
+    file_put_contents($dir.'/inactive-planning.pdf', $pdf);
+});
+
+
+test('inactive planning history follows source proposal and unit filters without granting cross-unit access', function () {
+    $f = budgetSyncFixture('SUPER_ADMIN');
+    $this->actingAs($f['user']);
+    \Illuminate\Support\Facades\DB::table('tanggal_pelaksanaan_kegiatan')->where('id', $f['event']->id)->update(['is_active' => 0]);
+    $base = ['tahun_pelajaran' => $f['tp']->id, 'exclude_investasi' => false];
+    foreach ([[false, false, 3000.66666], [true, false, 1000.12345], [false, true, 2000.54321]] as [$excludeBos, $onlyBos, $expected]) {
+        $summary = \App\Utils\Budget\BudgetReconciliation::summarize($base + ['exclude_bos' => $excludeBos, 'only_bos' => $onlyBos]);
+        expect($summary['planning']['total'])->toBe(0.0)
+            ->and($summary['planning_excluded']['total'])->toEqualWithDelta($expected, 0.000001);
+    }
+    $strict = $base + ['exclude_bos' => false, 'strict_planning' => true];
+    expect(\App\Utils\Budget\BudgetReconciliation::summarize($strict)['planning_excluded']['total'])->toBe(0.0);
+    \Illuminate\Support\Facades\DB::table('approval_proposal')->insert(['id_program_kerja' => $f['pk']->id, 'id_tanggal_pelaksanaan_kegiatan' => $f['event']->id, 'status_approved' => 1]);
+    expect(\App\Utils\Budget\BudgetReconciliation::summarize($strict)['planning_excluded']['total'])->toEqualWithDelta(3000.66666, 0.000001);
+    session(['simulated_role' => 'KEPALA_UNIT', 'simulated_org_id' => $f['otherOrg']->id]);
+    expect(\App\Utils\Budget\BudgetReconciliation::summarize($base + ['exclude_bos' => false])['planning_excluded']['event_count'])->toBe(0);
+    session(['simulated_org_id' => $f['org']->id]);
+    expect(\App\Utils\Budget\BudgetReconciliation::summarize($base + ['exclude_bos' => false])['planning_excluded']['event_count'])->toBe(1);
+});
+
+
+test('the actual project Planning column excludes inactive events with loaded and unloaded budget relations', function () {
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    \Illuminate\Support\Facades\DB::table('tanggal_pelaksanaan_kegiatan')->where('id', $f['event']->id)->update(['is_active' => 0]);
+    $page = new class extends \App\Filament\Resources\ProgramKerjas\Pages\ListProgramKerjas {
+        use FiltersReconciliationProjects;
+    };
+    $page->selectedProjectIds = [$f['pk']->id];
+    $page->bootedInteractsWithTable();
+    $table = $page->getTable();
+    $f['pk']->load('anggaranProgramKerja');
+    expect($table->getColumn('anggaran_project')->record($f['pk'])->getState()->toHtml())->toContain('Rp 0')->not->toContain('Rp 3.000,67');
+    $f['pk']->unsetRelation('anggaranProgramKerja');
+    expect(\App\Utils\Budget\DisplayBudgetProjectHelper::make($f['pk'])->toHtml())->toContain('Rp 0');
+    expect((float) \Illuminate\Support\Facades\DB::table('anggaran_program_kerja')->where('id_program_kerja', $f['pk']->id)->sum('total_budget_line'))->toEqualWithDelta(3000.66666, 0.000001);
+});
+
+
+test('inactive history widget renders actual scoped records and opens the original source modal', function () {
+    $f = budgetSyncFixture('SUPER_ADMIN');
+    $this->actingAs($f['user']);
+    \Illuminate\Support\Facades\DB::table('tanggal_pelaksanaan_kegiatan')->where('id', $f['event']->id)->update(['is_active' => 0]);
+    $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'show_all', 'only_approved_plh' => true];
+    $component = \Livewire\Livewire::withoutLazyLoading()->test(\App\Filament\Widgets\Anggaran\InactiveBudgetEvents::class, ['pageFilters' => $filters])
+        ->assertSuccessful()->assertSee('Event Rekonsiliasi')->assertSee('Project Rekonsiliasi')->assertSee('Rp 3.000,67')->assertSee('Rincian Anggaran');
+    $component->mountTableAction('inactive_sources', 'event:'.$f['event']->id);
+    $action = $component->instance()->getMountedAction();
+    expect($action->getRecord()['event_id'])->toBe($f['event']->id);
+    $modal = $action->getModalContent()->render();
+    expect($modal)->toContain('tidak masuk Planning berjalan')->toContain('Item spp')->toContain('Item bos')->toContain('Rp 3.000,67');
+    session(['simulated_role' => 'KEPALA_UNIT', 'simulated_org_id' => $f['otherOrg']->id]);
+    $other = new \App\Filament\Widgets\Anggaran\InactiveBudgetEvents;
+    $other->pageFilters = $filters;
+    expect($other->history()['rows'])->toBe([]);
+});

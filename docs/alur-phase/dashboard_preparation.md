@@ -53,6 +53,10 @@ Approved Planning hanya membatasi nominal Planning, tidak menghilangkan pengajua
 
 ## Implementasi dan UI
 
+### Penutupan sementara
+
+Konfigurasi `budget.preparation_dashboard_enabled` bernilai `false`. Seluruh role, termasuk SUPER_ADMIN, tidak mendapatkan menu maupun akses halaman, kalkulator laporan, PDF dan Excel Preparation. Penolakan halaman admin mengikuti handler aplikasi (notifikasi dan pengalihan ke `/admin`); endpoint dokumen menolak dengan 403. Pengujian fungsi Preparation mengaktifkan konfigurasi hanya dalam proses test.
+
 - [Halaman](../../app/Filament/Pages/Anggaran/DashboardPreparation.php): HasFiltersForm, tabel Filament melalui factory framework, dataset array terotorisasi dan pagination 10/25/50.
 - [Kalkulator bersama](../../app/Services/Budget/PreparationBudgetReport.php): sumber tunggal data kartu/tabel, rincian dan dokumen; tidak mengubah transaksi atau melakukan caching lintas request.
 - [Controller dokumen](../../app/Http/Controllers/Cetak/CetakPreparationController.php): endpoint auth `/budget/preparation/export`, pemeriksaan ulang role/unit/parameter, format PDF atau Excel.

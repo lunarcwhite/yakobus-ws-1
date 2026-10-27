@@ -21,9 +21,13 @@ class DisplayBudgetProjectHelper
             return false;
         }
 
+        $activeEventIds = \Illuminate\Support\Facades\DB::table('tanggal_pelaksanaan_kegiatan')
+            ->where('id_program_kerja', $record->id)
+            ->where('is_active', '!=', \App\Enums\StatusActiveEvent::NON_ACTIVE->value)
+            ->pluck('id');
         $totalBudget = $record->relationLoaded('anggaranProgramKerja')
-            ? $record->anggaranProgramKerja->sum('total_budget_line')
-            : $record->anggaranProgramKerja()->sum('total_budget_line');
+            ? $record->anggaranProgramKerja->whereIn('id_tanggal_pelaksanaan_kegiatan', $activeEventIds)->sum('total_budget_line')
+            : $record->anggaranProgramKerja()->whereIn('id_tanggal_pelaksanaan_kegiatan', $activeEventIds)->sum('total_budget_line');
 
         $content = "<p>" . FormatAngkaJadiMataUang::rupiah($totalBudget) . "</p>"
             . AnggaranLinkHelper::make($record);

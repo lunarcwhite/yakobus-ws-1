@@ -1,5 +1,13 @@
 # Dokumentasi Budget Phase — Dashboard Anggaran
 
+## Planning berjalan dan riwayat event nonaktif (27 Oktober 2026)
+
+Planning berjalan mengecualikan event berstatus Non Active untuk seluruh role, termasuk role lintas unit. Aturan berlaku pada kalkulator fase, agregasi dashboard, kolom Planning project serta rekap PDF/Excel. Nilai anggaran tersimpan dan snapshot Design tetap dipertahankan. Approved Planning tetap mengikuti persetujuan proposal; approval project adalah filter yang berbeda.
+
+Ringkasan menampilkan catatan terpisah di bawah tiga kartu agar kartu Design, Planning dan Approved Planning tetap ringkas. Catatan menyebut jumlah event nonaktif, nominal di luar Planning dan total sebelum pengecualian. Perbandingan antarhalaman harus menggunakan tahun, unit, approval project/proposal serta sumber dana/investasi yang sama.
+
+Widget terakhir Dashboard Anggaran adalah **Event Nonaktif — Riwayat Anggaran**, setelah Monitoring Budget. Dataset mengikuti cakupan rekonsiliasi dashboard dan hanya memuat event dengan nominal Planning nonaktif tersimpan. Kolom utama: event/ID, project/unit, nominal dan aksi Rincian Anggaran; status menjadi kolom pilihan. Pagination tidak mengubah total. Modal menampilkan ID baris anggaran, item/keterangan, sumber dana dan nominal untuk penelusuran. Aksi memeriksa ulang cakupan akses server. PDF dan Excel rekap mencantumkan riwayat nonaktif secara terpisah dari Planning berjalan.
+
 > **Dibuat:** 2026-07-17
 > **Terakhir diperbarui:** 2026-10-22 (Pemisahan pengajuan Preparation dan pembayaran operasional tercatat)
 > **Cakupan:** [BudgetPhaseCalculator.php](../../app/Utils/Budget/BudgetPhaseCalculator.php), [BudgetStat.php](../../app/Utils/Budget/BudgetStat.php), [EventBudgetDetailsHelper.php](../../app/Utils/Event/EventBudgetDetailsHelper.php), dan widget di [DashboardAnggaran.php](../../app/Filament/Pages/Anggaran/DashboardAnggaran.php)

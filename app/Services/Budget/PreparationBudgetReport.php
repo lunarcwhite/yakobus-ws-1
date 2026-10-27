@@ -25,7 +25,7 @@ final class PreparationBudgetReport
 
     public static function authorize(): void
     {
-        abort_unless(auth()->user()?->hasAnyRole(self::ROLES), 403);
+        abort_unless(config('budget.preparation_dashboard_enabled', false) && auth()->user()?->hasAnyRole(self::ROLES), 403);
     }
 
     public function filters(array $input): array

@@ -209,6 +209,18 @@
     </tbody>
 </table>
 @if(isset($budgetReconciliation))
+@if(isset($budgetReconciliation['planning_excluded']))
+<table>
+    <tr><th>Planning berjalan tidak menghitung event Non Active</th><th>Nominal riwayat (tidak termasuk Planning)</th></tr>
+    <tr><td>Anggaran {{ $budgetReconciliation['planning_excluded']['event_count'] }} event nonaktif</td><td>{{ $budgetReconciliation['planning_excluded']['total'] }}</td></tr>
+    <tr><td>Total sebelum pengecualian event nonaktif</td><td>{{ $budgetReconciliation['planning']['total'] + $budgetReconciliation['planning_excluded']['total'] }}</td></tr>
+    @foreach($budgetReconciliation['planning_excluded']['events'] as $event)
+    <tr><td>Event #{{ $event['event_id'] }} - {{ $event['name'] }}; baris anggaran {{ implode(', ', $event['budget_line_ids']) }}</td><td>{{ $event['amount'] }}</td></tr>
+    @endforeach
+    <tr><td colspan="2">Samakan approval project, tahun, unit, sumber dana/investasi, pencarian dan Approved Planning ketika membandingkan angka antarhalaman. Riwayat nonaktif tidak masuk Planning berjalan.</td></tr>
+</table>
+@endif
+
 <table>
     <thead><tr><th>Rekonsiliasi sesuai filter</th><th>Design</th><th>Planning</th><th>Approved Planning</th></tr></thead>
     <tbody>

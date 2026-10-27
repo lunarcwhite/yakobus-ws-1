@@ -1,4 +1,5 @@
 @if(isset($budgetReconciliation))
+    @include('filament.widgets.anggaran.planning-inactive-note', ['summary' => $budgetReconciliation, 'printMode' => true])
     <div style="margin: 12px 0; color: #1e293b; font-size: 8pt; page-break-inside: avoid;">
         <strong>Rekonsiliasi Design / Planning sesuai filter cetak</strong>
         <table style="width: 100%; border-collapse: collapse; margin-top: 5px;">

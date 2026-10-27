@@ -27,7 +27,7 @@ class BudgetReconciliation
     public static function fromLines(\Illuminate\Support\Collection $phaseLines): array
     {
         $lines = $phaseLines
-            ->filter(fn ($line) => $line['desain'] != 0 || $line['perencanaan'] != 0);
+            ->filter(fn ($line) => $line['desain'] != 0 || $line['perencanaan'] != 0 || ($line['inactive_planning'] ?? 0) != 0);
         $events = DB::table('tanggal_pelaksanaan_kegiatan')->whereIn('id', $lines->pluck('event_id')->unique())
             ->pluck('id_program_kerja', 'id');
         $investments = DB::table('program_kerja_investasis')->whereIn('id_program_kerja', $events->values()->unique())
@@ -41,10 +41,17 @@ class BudgetReconciliation
             ->whereIn('id_tanggal_pelaksanaan_kegiatan', $lines->pluck('event_id')->unique())
             ->pluck('id_tanggal_pelaksanaan_kegiatan')->flip();
         $result = ['design' => $matrix, 'planning' => $matrix, 'approved_planning' => $matrix];
+        $excludedEvents = [];
         foreach ($lines as $line) {
             $projectId = $events->get($line['event_id']);
             if ($projectId === null || !array_key_exists('source_id', $line)) {
                 throw new \DomainException('Identitas event dan sumber anggaran wajib tersedia untuk rekonsiliasi.');
+            }
+            if (($line['inactive_planning'] ?? 0) != 0) {
+                $id = $line['event_id'];
+                $excludedEvents[$id] ??= ['event_id' => $id, 'name' => $line['inactive_event_name'], 'amount' => 0.0, 'budget_line_ids' => []];
+                $excludedEvents[$id]['amount'] += $line['inactive_planning'];
+                $excludedEvents[$id]['budget_line_ids'][] = $line['budget_line_id'];
             }
             $category = $investments->has($projectId) ? 'investasi' : 'non_investasi';
             $source = $bosSources->has($line['source_id']) ? 'bos' : 'spp';
@@ -64,6 +71,7 @@ class BudgetReconciliation
             }
             $result[$phase]['display_rounding'] = round(round($result[$phase]['total'], 2) - $displayedSum, 2);
         }
+        $result['planning_excluded'] = ['total' => (float) collect($excludedEvents)->sum('amount'), 'event_count' => count($excludedEvents), 'events' => array_values($excludedEvents)];
         return $result;
     }
 

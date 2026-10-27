@@ -8,6 +8,7 @@ use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 beforeEach(function () {
+    config(['budget.preparation_dashboard_enabled' => true]);
     (require base_path('tests/Fixtures/PreparationBudgetSchema.php'))();
     $this->actingAs(User::findOrFail(1));
     $this->filters = ['tahun_pelajaran' => 1, 'organization_id' => null, 'only_approved_plh' => true, 'strict_planning' => false, 'search' => ''];
