@@ -52,7 +52,7 @@ Dokumentasi alur bisnis aktif (*production state*) yang mengatur state machine, 
 | **Fase 4: Pelaksanaan** | [`alur-phase/4.pelaksanaan/`](alur-phase/4.pelaksanaan/) | Pelaksanaan kegiatan, monitoring linimasa, dan submit gate pelaksanaan. |
 | **Fase 5: Pelaporan (LPJ)** | [`alur-phase/5.pelaporan/`](alur-phase/5.pelaporan/) | LPJ, [Alur Defisit](alur-phase/5.pelaporan/alur_defisit.md), [Alur Cash In](alur-phase/5.pelaporan/alur_cash_in.md), [Laporan Honor](alur-phase/5.pelaporan/alur_laporan_honor.md), dan [Project Report](alur-phase/5.pelaporan/alur_project_report.md). |
 | **Proses Lintas Fase** | [`alur-phase/`](alur-phase/) | Transisi skor ([`event_transition.md`](alur-phase/event_transition.md)), Logging Pengguna ([`alur_logging_aktivitas_pengguna.md`](alur-phase/alur_logging_aktivitas_pengguna.md)), Filter Terpusat ([`alur_filter_terpusat.md`](alur-phase/alur_filter_terpusat.md)), Sinkronisasi Pegawai & Posisi ([`alur_sinkronisasi_pegawai_dan_posisi.md`](alur-phase/alur_sinkronisasi_pegawai_dan_posisi.md)), Webhook Sync ([`alur_webhook_sync_data.md`](alur-phase/alur_webhook_sync_data.md)), dan Tahun Pelajaran Aktif ([`tahun_pelajaran_aktif_flow.md`](alur-phase/tahun_pelajaran_aktif_flow.md)). |
-| **Dashboard Finance** | [`alur-phase/dashboard_finance.md`](alur-phase/dashboard_finance.md) | KPI pencairan Cash/Transfer, LPJ berbudget, monitoring event, dan batas akses role Finance. |
+| **Dashboard Finance** | [`alur-phase/dashboard_finance.md`](alur-phase/dashboard_finance.md) | Proposal dan LPJ event beranggaran pada dashboard utama Keuangan, termasuk nilai Cash dan Transfer. |
 
 #### Dokumen Lintas Fase & Pendukung
 - 🎭 **[alur_role_switcher.md](alur-phase/alur_role_switcher.md)**: Role switcher, simulasi Super Admin, dan impersonasi.

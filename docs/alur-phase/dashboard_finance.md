@@ -1,24 +1,17 @@
-# Dashboard Finance
+# Dashboard Keuangan
 
-Dashboard Finance adalah halaman baca-saja untuk role `KEUANGAN`. Halaman ini merangkum pencairan, LPJ yang menunggu Finance, dan monitoring event berbudget tahun pelajaran aktif. Approval dan perubahan transaksi tetap dilakukan melalui halaman proses yang sudah ada.
+Pada dashboard utama, role aktif `KEUANGAN` melihat dua tabel baca-saja: proposal event beranggaran dan LPJ kegiatan beranggaran. Kartu sambutan dan scorecard dashboard utama tetap ditampilkan; widget lain digantikan dua tabel Keuangan. Halaman Dashboard Finance terpisah telah dihapus. Approval dan perubahan transaksi tetap dilakukan pada halaman proses masing-masing.
 
-## Metrik Pencairan
+## Data dan nilai
 
-- **Pengajuan Dicairkan Penuh (%)** = jumlah pengajuan pencairan yang seluruh nominalnya sudah diterima / jumlah pengajuan pencairan yang disetujui Finance dan bernilai positif.
-- **Realisasi Pencairan (%)** = nominal yang tercatat sudah diterima / total nominal pengajuan yang disetujui Finance dan bernilai positif.
-- Cash dihitung dari total `jumlah_anggaran_yang_diambil` pada kwitansi `pengajuan_anggaran_diambil`. Cash parsial masuk ke metrik nominal; hanya Cash yang total pengambilannya mencapai nominal pengajuan yang masuk hitungan penuh.
-- Transfer (`Transfer Langsung` maupun `Transfer PIC`) dianggap dibayar ketika `tanggal_pembayaran` pada `pengajuan_anggaran_transfer` telah dicatat. Transfer yang tanggal pembayarannya kosong tetap menjadi penyebut, belum menjadi realisasi.
-- Kedua metrik mengikuti scope tahun pelajaran aktif dan hanya mencakup pengajuan berstatus `DIAPPROVE_FINANCE`. Jika penyebut belum tersedia, tampilan menunjukkan `—`.
+- Kedua tabel menampilkan seluruh status record proposal atau approval LPJ pada tahun pelajaran aktif. Event tanpa baris anggaran positif pada anggaran aktif maupun snapshot dikecualikan. LPJ yang belum diajukan juga ditampilkan dengan status Belum diajukan. Untuk event bertanggal tunggal, satu frekuensi mewakili LPJ event; event berkala menampilkan setiap frekuensi.
+- Proposal menampilkan unit, event, status dan anggaran perencanaan. Project tersedia melalui pemilih kolom. Tautan menuju halaman approval proposal.
+- LPJ menampilkan unit, event, status, tanggal pengajuan, cash, transfer dan total untuk LPJ. Project tersedia melalui pemilih kolom dan tautan event menuju rincian LPJ.
+- Nilai cash adalah jumlah yang telah diambil; transfer mencakup pengajuan Transfer Langsung dan Transfer PIC yang disetujui Keuangan. Total adalah penjumlahan keduanya, mengikuti `LpjBudgetHelper::calculateTotalAnggaran()`. Transfer disetujui tidak selalu berarti tanggal pembayaran sudah tercatat.
+- Perhitungan menggunakan cakupan event untuk event bertanggal tunggal dan cakupan frekuensi untuk event berulang, sesuai helper LPJ. Pilihan kolom hanya memengaruhi tampilan.
 
-## Panel Monitoring
+## Akses dan keluaran
 
-- **LPJ Berbudget Menunggu Finance** hanya menampilkan LPJ berstatus persetujuan Kepala Unit, yang sudah diajukan ke tahap Finance, dan event induknya memiliki alokasi anggaran positif. Nilai untuk LPJ menggunakan `LpjBudgetHelper::calculateTotalAnggaran()` agar aturan Cash yang telah diambil dan Transfer yang disetujui tetap konsisten dengan proses LPJ.
-- **Monitoring Event Berbudget** menampilkan project, unit, jadwal, anggaran perencanaan, dan status project. Event tanpa alokasi anggaran positif dikecualikan.
-- Tenggat kepatuhan LPJ tetap mengacu pada aturan H+30 yang sudah ditampilkan di Dashboard Evaluasi Kuartal. Dashboard Finance menyediakan tautan ke halaman itu, tanpa membuat ulang logika evaluasi.
-- Tautan Proposal, Monitoring Event, dan Approval LPJ menuju halaman proses yang sudah ada; dashboard tidak menambahkan aksi mutasi.
-- Nama event dan project membungkus ke baris berikutnya agar tetap terbaca utuh. Kolom Project tersedia melalui pemilih kolom pada kedua tabel monitoring; pilihan kolom tidak mengubah record atau nilai anggaran yang dihitung.
-- Pada matriks Evaluasi Kuartal, role aktif KEUANGAN mulai dari kelompok Kepatuhan LPJ. Pemilih indikator menyediakan kelompok lainnya serta Semua indikator. Pilihan tersebut hanya mengatur kolom layar; ekspor Excel tetap memuat seluruh indikator sesuai filter unit, tahun pelajaran, dan kuartal.
+Pemilihan dashboard mengikuti role aktif, termasuk simulasi role. Query memakai scope tahun pelajaran aktif dan `QueryUtils::applyAccessControl()` untuk menghormati konteks simulasi unit. Tabel dashboard tidak menyediakan ekspor atau cetak; halaman proses dan dokumen resmi mempertahankan filter dan perhitungannya sendiri.
 
-## Akses
-
-Navigasi dan akses langsung halaman dibatasi untuk role aktif `KEUANGAN`. Scoping project/event menggunakan `QueryUtils::applyAccessControl()` agar konteks simulasi unit tetap dihormati.
+Pada matriks Evaluasi Kuartal, role aktif KEUANGAN mulai dari kelompok Kepatuhan LPJ. Pilihan indikator hanya mengatur kolom layar; ekspor Excel tetap memuat seluruh indikator sesuai filter unit, tahun pelajaran, dan kuartal.

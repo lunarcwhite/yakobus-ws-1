@@ -4,8 +4,11 @@ namespace Tests\Feature\Finance;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
-use App\Filament\Pages\Keuangan\DashboardKeuangan;
+use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\Keuangan\FinanceBudgetedEventsWidget;
+use App\Filament\Widgets\Keuangan\FinanceDashboardIntroWidget;
+use App\Filament\Widgets\Scorecard\ScorecardStatsWidget;
+use Filament\Widgets\AccountWidget;
 use App\Filament\Widgets\Keuangan\FinanceLpjApprovalWidget;
 use App\Models\User;
 use App\Utils\Finance\DashboardFinanceMetrics;
@@ -27,20 +30,21 @@ afterEach(function () {
     financeDashboardResetTables();
 });
 
-test('dashboard finance is restricted to the Finance role', function () {
-    expect(DashboardKeuangan::canAccess())->toBeFalse();
-
+test('dashboard selects finance widgets only for the active finance role', function () {
     $financeUser = financeDashboardUser('KEUANGAN');
     Auth::setUser($financeUser);
+    $method = new \ReflectionMethod(Dashboard::class, 'getHeaderWidgets');
+    expect($method->invoke(new Dashboard()))->toBe([AccountWidget::class, ScorecardStatsWidget::class, FinanceDashboardIntroWidget::class, FinanceBudgetedEventsWidget::class, FinanceLpjApprovalWidget::class]);
 
-    expect(DashboardKeuangan::shouldRegisterNavigation())->toBeTrue()
-        ->and(DashboardKeuangan::canAccess())->toBeTrue();
+    $financeUser->assignRole('KEPALA_UNIT');
+    session(['active_role' => 'KEPALA_UNIT']);
+    expect($method->invoke(new Dashboard()))->not->toContain(FinanceLpjApprovalWidget::class);
+    session()->forget('active_role');
 
     $otherUser = financeDashboardUser('KEPALA_UNIT');
     Auth::setUser($otherUser);
-
-    expect(DashboardKeuangan::shouldRegisterNavigation())->toBeFalse()
-        ->and(DashboardKeuangan::canAccess())->toBeFalse();
+    expect($method->invoke(new Dashboard()))->not->toContain(FinanceLpjApprovalWidget::class)
+        ->and(FinanceLpjApprovalWidget::canView())->toBeFalse();
 });
 
 test('disbursement metrics count full requests and include paid transfers by recorded payment date', function () {
@@ -105,9 +109,10 @@ test('finance widgets show budgeted events and submitted LPJ but exclude non-bud
     $financeUser = financeDashboardUser('KEUANGAN');
     Auth::setUser($financeUser);
 
-    $fixtures = financeDashboardCreateEvents(2);
+    $fixtures = financeDashboardCreateEvents(3);
     $budgeted = $fixtures[0];
     $nonBudgeted = $fixtures[1];
+    $unsubmitted = $fixtures[2];
 
     DB::table('anggaran_program_kerja')->insert([
         'id_program_kerja' => $budgeted['program_id'],
@@ -116,15 +121,45 @@ test('finance widgets show budgeted events and submitted LPJ but exclude non-bud
         'input_phase' => 'Planning',
     ]);
 
+    DB::table('anggaran_program_kerja')->insert([
+        'id_program_kerja' => $unsubmitted['program_id'],
+        'id_tanggal_pelaksanaan_kegiatan' => $unsubmitted['event_id'],
+        'total_budget_line' => 50_000, 'input_phase' => 'Planning',
+    ]);
+    DB::table('tanggal_frekuensi_pelaksanaan_projects')->where('id', $budgeted['frequency_id'])->update(['lpj_submitted_at' => now()]);
+
+    DB::table('approval_proposal')->insert([
+        ['id_program_kerja' => $budgeted['program_id'], 'id_tanggal_pelaksanaan_kegiatan' => $budgeted['event_id'], 'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE->value, 'created_at' => now(), 'updated_at' => now()],
+        ['id_program_kerja' => $nonBudgeted['program_id'], 'id_tanggal_pelaksanaan_kegiatan' => $nonBudgeted['event_id'], 'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE->value, 'created_at' => now(), 'updated_at' => now()],
+    ]);
+
+    $transfer = financeDashboardPayout($budgeted, 50_000, 'Transfer PIC', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
     $payout = financeDashboardPayout($budgeted, 100_000, 'Cash', StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE);
     DB::table('pengajuan_anggaran_diambil')->insert(financeDashboardTakeout($payout['id'], 100_000));
     DB::table('approval_lpj')->insert([
         'id_tgl_frekuensi' => $budgeted['frequency_id'],
-        'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
         'status_lpj' => 1,
         'created_at' => now(),
         'updated_at' => now(),
     ]);
+
+    DB::table('approval_lpj')->insert([
+        'id_tgl_frekuensi' => $nonBudgeted['frequency_id'],
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+        'status_lpj' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    Livewire::test(FinanceDashboardIntroWidget::class)
+        ->assertSee('Proposal & pertanggungjawaban')
+        ->assertSee('Approval proposal')
+        ->assertSee('Approval LPJ');
+
+    Livewire::test(Dashboard::class)
+        ->assertSeeLivewire(AccountWidget::class)
+        ->assertSeeLivewire(ScorecardStatsWidget::class)
+        ->assertSeeLivewire(FinanceBudgetedEventsWidget::class)
+        ->assertSeeLivewire(FinanceLpjApprovalWidget::class);
 
     $monitoring = Livewire::test(FinanceBudgetedEventsWidget::class)
         ->assertSee('Event Finance 1')
@@ -143,10 +178,38 @@ test('finance widgets show budgeted events and submitted LPJ but exclude non-bud
         ->assertSee('Project Finance')->assertSee('Event Finance 1')->assertDontSee('Event Finance 2');
 
     Livewire::test(FinanceLpjApprovalWidget::class)
-        ->assertSee('LPJ Berbudget Menunggu Finance')
+        ->assertSee('LPJ Kegiatan Beranggaran')
         ->assertSee('Event Finance 1')
+        ->assertSee('Event Finance 3')
+        ->assertSee('Belum diajukan')
         ->assertDontSee('Event Finance 2')
-        ->assertSee('Rp 100.000');
+        ->assertSee('Rp 100.000')
+        ->assertSee('Rp 50.000')
+        ->assertSee('Rp 150.000');
+});
+
+test('LPJ dashboard groups single-date schedules and keeps periodic frequencies', function () {
+    Auth::setUser(financeDashboardUser('KEUANGAN'));
+    [$single, $periodic] = financeDashboardCreateEvents(2);
+    foreach ([$single, $periodic] as $event) {
+        DB::table('anggaran_program_kerja')->insert([
+            'id_program_kerja' => $event['program_id'],
+            'id_tanggal_pelaksanaan_kegiatan' => $event['event_id'],
+            'total_budget_line' => 100_000, 'input_phase' => 'Planning',
+        ]);
+    }
+    DB::table('tanggal_pelaksanaan_kegiatan')->where('id', $periodic['event_id'])->update(['frekuensi' => 3]);
+    foreach ([$single, $periodic] as $event) {
+        DB::table('tanggal_frekuensi_pelaksanaan_projects')->insert([
+            'id_tanggal_pelaksanaan_kegiatan' => $event['event_id'],
+            'tanggal_mulai' => '2026-09-01', 'tanggal_selesai' => '2026-09-02',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+    $component = Livewire::test(FinanceLpjApprovalWidget::class);
+    $records = $component->instance()->getTableRecords();
+    expect($records->where('id_tanggal_pelaksanaan_kegiatan', $single['event_id']))->toHaveCount(1)
+        ->and($records->where('id_tanggal_pelaksanaan_kegiatan', $periodic['event_id']))->toHaveCount(2);
 });
 
 function financeDashboardResetTables(): void
@@ -157,6 +220,7 @@ function financeDashboardResetTables(): void
         'pengajuan_anggaran_diambil',
         'pengajuan_pencairan_anggarans',
         'approval_lpj',
+        'approval_proposal',
         'update_anggaran_program_kerja',
         'anggaran_program_kerja',
         'tanggal_frekuensi_pelaksanaan_projects',
@@ -245,6 +309,13 @@ function financeDashboardCreateSchema(): void
         $table->unsignedBigInteger('id_program_kerja');
         $table->unsignedBigInteger('id_tgl_event');
         $table->decimal('total_budget_line', 18, 5)->nullable();
+        $table->timestamps();
+    });
+    Schema::create('approval_proposal', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->integer('status_approved');
         $table->timestamps();
     });
     Schema::create('approval_lpj', function (Blueprint $table) {
