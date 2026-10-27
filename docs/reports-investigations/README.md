@@ -46,6 +46,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 ## 4. Daftar Laporan Investigasi
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
+| 2026-10-27 | [Penarikan Juli ke Agustus Forum Kurikulum](2026-10-27-investigasi-penarikan-juli-agustus-forum-kurikulum.md) | Event 382 / frekuensi 19329 mengambil blueprint induk, bukan versi Juli; audit 24 tugas awal dan mutasi lanjutan | Salah sumber terverifikasi pada database lokal; belum perbaikan aplikasi/data |
 | 2026-10-26 | [Selisih realisasi LPJ dan rekap program kerja](2026-10-26-investigasi-selisih-realisasi-lpj-rekap-program-kerja.md) | Eliminasi item belanja riil LPJ yang tidak tercantum di RAB perencanaan awal (Air Mineral Rp 114.000) pada BudgetPhaseCalculator | Selesai diperbaiki; targeted test lulus; full suite 1.712 test / 10.026 assertion lulus (100% PASS) |
 | 2026-10-26 | [TextInputColumn non-tanggal ke modal](2026-10-26-migrasi-textinputcolumn-non-tanggal-ke-modal.md) | 12 kolom pada rekap honor, rundown dan anggaran; izin modal pencairan lama dipertahankan | 1.711 full suite / 10.020 assertion lulus; browser belum diverifikasi |
 | 2026-10-26 | [Audit lanjutan grouping terpusat](2026-10-26-laporan-audit-grouping-terpusat-lanjutan.md) | Header, nested record, bulk, role/disabled dan menu Blade; 9 skenario regresi tambahan | Tidak ada bug fatal tambahan pada skenario teruji; 39 targeted dan 1.706 full suite lulus; browser belum diverifikasi |
