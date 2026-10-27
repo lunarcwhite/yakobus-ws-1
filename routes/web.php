@@ -31,6 +31,7 @@ Route::get('/docs/api', [\App\Http\Controllers\Web\ApiDocumentationController::c
 Route::get('/docs/api/openapi.yaml', [\App\Http\Controllers\Web\ApiDocumentationController::class, 'spec'])->name('api.docs.spec');
 
 Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('/budget/preparation/export', \App\Http\Controllers\Cetak\CetakPreparationController::class)->name('budget.preparation.export');
     Route::get('/sso/link/initiate', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'initiateLink'])->name('sso.link.initiate');
     Route::post('/initiate-sso-link', [\App\Http\Controllers\Sso\SsoLaunchController::class, 'initiateLink'])->name('ws.initiate_link');
     Route::get('/cetak-anggaran/{record}', [CetakDokumenController::class, 'cetakAnggaran'])->name('cetak.anggaran');

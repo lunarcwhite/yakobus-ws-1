@@ -6,6 +6,8 @@
 
 ---
 
+> **Dashboard Preparation terpisah (2026-10-27):** kontrak baru seluruh pengajuan dan penerimaan dijelaskan di [Dashboard Preparation](dashboard_preparation.md). Definisi dashboard lama pada dokumen ini tetap berlaku selama pemisahan bertahap.
+
 ## 1. Overview: 5 Fase Budget
 
 Sistem anggaran terbagi menjadi **5 fase** dengan sumber data berbeda:
