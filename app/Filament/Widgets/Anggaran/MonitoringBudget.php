@@ -263,14 +263,14 @@ class MonitoringBudget extends TableWidget
                     ->alignEnd()
                     ->sortable()
                     ->tooltip('Klik untuk melihat rincian budget awal')
-                    ->action(EventBudgetDetailsHelper::getDesignBudgetDetailsAction()),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('design', fn () => $this->filters)),
                 TextColumn::make('budget_perencanaan')
                     ->label('Planning Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable()
                     ->tooltip('Klik untuk melihat rincian budget')
-                    ->action(EventBudgetDetailsHelper::getBudgetDetailsAction()),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('planning', fn () => $this->filters)),
                 TextColumn::make('budget_persiapan')
                     ->label('Preparation Budget')
                     ->state(fn ($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor_preparation ?? 0))
@@ -278,7 +278,7 @@ class MonitoringBudget extends TableWidget
                     ->alignEnd()
                     ->sortable(false)
                     ->tooltip('Klik untuk melihat rincian budget persiapan')
-                    ->action(EventBudgetDetailsHelper::getPreparationBudgetDetailsAction()),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('preparation', fn () => $this->filters)),
                 ColumnGroup::make('Reporting Budget', [
                     TextColumn::make('budget_pelaporan')
                         ->label('LPJ')
@@ -287,7 +287,7 @@ class MonitoringBudget extends TableWidget
                         ->alignEnd()
                         ->sortable(false)
                         ->tooltip('Klik untuk melihat rincian budget pelaporan')
-                        ->action(EventBudgetDetailsHelper::getReportingBudgetDetailsAction()),
+                        ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('reporting', fn () => $this->filters)),
                     TextColumn::make('penyerapan')
                         ->label('Serapan LPJ')
                         ->tooltip('Reporting (realisasi LPJ + pengajuan honor sesuai filter) / Planning × 100%. Di atas 100% berarti nominal Reporting melebihi Planning, bukan persentase jumlah LPJ selesai.')

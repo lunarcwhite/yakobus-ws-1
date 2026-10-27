@@ -175,6 +175,13 @@ class BudgetPhaseCalculator
      */
     public static function getHonorBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
+        return self::getHonorBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly)
+            ->selectRaw('COALESCE(SUM(total_amount), 0)');
+    }
+
+    /** Correlated source rows shared by Monitoring totals and their drill-down. */
+    public static function getHonorBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
+    {
         $query = \App\Models\PengajuanHonor::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->where('honorable_type', \App\Models\HonorNonEkskur::class)
@@ -195,7 +202,7 @@ class BudgetPhaseCalculator
             $query->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
         }
 
-        return $query->selectRaw('COALESCE(SUM(total_amount), 0)');
+        return $query;
     }
 
     // ponytail: fase Pelaksanaan (Execution) sudah tidak ditampilkan di Dashboard Anggaran karena alur penggunaan anggaran digantikan Realisasi di LPJ. Method tetap dipertahankan untuk backward compatibility query internal (BudgetStat, dll). Hapus saat model PenggunaanAnggaran benar-benar dipensiunkan.
@@ -255,6 +262,12 @@ class BudgetPhaseCalculator
      */
     public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null)
     {
+        return self::getPersiapanBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly, $paymentStage)
+            ->selectRaw('COALESCE(SUM('.self::persiapanItemAmountSql().'), 0)');
+    }
+
+    public static function getPersiapanBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null)
+    {
         $query = \App\Models\RincianItemPencairanAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->join('pengajuan_pencairan_anggarans', 'rincian_item_pencairan_anggarans.id_pencairan_anggaran', '=', 'pengajuan_pencairan_anggarans.id');
@@ -291,16 +304,19 @@ class BudgetPhaseCalculator
             throw new \InvalidArgumentException('Tahap pembayaran tidak dikenal.');
         }
 
-        return $query->selectRaw("COALESCE(SUM(
-            CASE 
+        return $query;
+    }
+
+    public static function persiapanItemAmountSql(): string
+    {
+        return "CASE
                 WHEN pengajuan_pencairan_anggarans.jenis_pencairan_anggaran = 'Cash' 
                 THEN rincian_item_pencairan_anggarans.jumlah_pengajuan * (
                     COALESCE((SELECT SUM(jumlah_anggaran_yang_diambil) FROM pengajuan_anggaran_diambil WHERE id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id), 0) 
                     / NULLIF(pengajuan_pencairan_anggarans.total_pencairan, 0)
                 )
                 ELSE rincian_item_pencairan_anggarans.jumlah_pengajuan 
-            END
-        ), 0)");
+            END";
     }
 
     /** Payment totals use approved operational items; honor submissions are not payment records. */
@@ -505,6 +521,12 @@ class BudgetPhaseCalculator
      */
     public static function getRealisasiBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
+        return self::getRealisasiBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly)
+            ->selectRaw('COALESCE(SUM(total), 0)');
+    }
+
+    public static function getRealisasiBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
+    {
         $query = \App\Models\RealisasiAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->whereIn('id_tgl_frekuensi', function ($q) use ($approvedOnly) {
@@ -587,7 +609,7 @@ class BudgetPhaseCalculator
             });
         }
 
-        return $query->selectRaw('COALESCE(SUM(total), 0)');
+        return $query;
     }
 
     /**

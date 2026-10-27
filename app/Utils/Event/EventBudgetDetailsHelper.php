@@ -17,6 +17,31 @@ use Illuminate\Support\HtmlString;
 
 class EventBudgetDetailsHelper
 {
+    /** Monitoring has explicit filters; approval pages keep their existing unfiltered record contract. */
+    public static function getMonitoringDetailsAction(string $phase, \Closure $filters): Action
+    {
+        $name = match ($phase) {
+            'design' => 'view_design_budget_details',
+            'planning' => 'view_budget_details',
+            'preparation' => 'view_preparation_budget_details',
+            'reporting' => 'view_reporting_budget_details',
+        };
+
+        return Action::make($name)
+            ->modalHeading('Rincian Budget '.ucfirst($phase))
+            ->modalWidth('7xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Tutup')
+            ->modalContent(function (?Model $record = null) use ($phase, $filters) {
+                if (! $record instanceof TanggalPelaksanaanKegiatan) {
+                    throw new \DomainException('Record event wajib tersedia untuk rincian Monitoring Budget.');
+                }
+                $data = app(\App\Services\Budget\MonitoringBudgetDetails::class)->build((int) $record->getKey(), $phase, $filters());
+
+                return view('filament.widgets.anggaran.monitoring-budget-details', compact('data'));
+            });
+    }
+
     /**
      * Get the Filament action configuration to view detailed event budgets in a modal.
      */

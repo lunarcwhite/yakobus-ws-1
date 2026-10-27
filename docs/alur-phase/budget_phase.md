@@ -1,5 +1,20 @@
 # Dokumentasi Budget Phase — Dashboard Anggaran
 
+## Rincian Monitoring Budget sesuai filter (27 Oktober 2026)
+
+Keempat kolom fase pada Monitoring Budget membuka rincian melalui `EventBudgetDetailsHelper::getMonitoringDetailsAction()`. Filter dibaca saat modal dievaluasi, bukan disalin ketika tabel dibuat. `MonitoringBudgetDetails` memeriksa ulang akses event, unit, tahun, approval project dan filter sumber/tipe; total rincian diperiksa terhadap ekspresi subquery kolom yang sama.
+
+- **Design:** snapshot dipilih per kelompok BOS/non-BOS; kelompok tanpa snapshot memakai pos Design aktif sesuai kontrak yang berlaku. Pos snapshot yang telah dihapus dari Planning tetap tercakup. Rincian per item RAB tingkat event.
+- **Planning:** RAB terkini, event aktif dan syarat proposal ketika Approved Planning aktif. Rincian per item RAB tingkat event, bukan alokasi tanggal buatan.
+- **Preparation:** Cash proporsional pengambilan + nominal rincian non-Cash + pengajuan honor selain ditolak Finance. Approved Preparation hanya membatasi pencairan operasional. Transaksi ber-FK frekuensi dikelompokkan per tanggal; pengajuan tanpa FK frekuensi tetap pada kelompok tingkat event/lintas periode. Honor hanya dihitung sekali pada bulan administratif pengajuan.
+- **Reporting:** realisasi dan pengajuan honor mengikuti Approved Reporting serta sumber dana. Rincian per frekuensi menampilkan status LPJ; honor bulanan tampil terpisah karena tidak memiliki FK frekuensi.
+
+Total utama modal adalah **total fase sesuai filter**, sama dengan angka yang diklik. Cash In/Defisit tampil sebagai rekonsiliasi terpisah dengan cakupan seluruh sumber dana event dan tidak mengubah total fase tersebut. Tautan lampiran nota tetap tersedia.
+
+Modal memiliki keluaran PDF dan Excel melalui route `budget.event.details.export`. Keduanya memakai builder/dataset yang sama dengan modal dan membawa filter lengkap. Endpoint terautentikasi memeriksa ulang akses terhadap event; ID URL bukan bukti otorisasi. PDF memakai tabel/blok dan warna cetak eksplisit; Excel mempertahankan nominal numerik. Rekap project, cetak dokumen resmi dan dashboard Preparation terpisah tetap mengikuti kontraknya sendiri.
+
+Helper lama masih digunakan oleh Approval Event, Approval Proposal, Approval LPJ, dan riwayat Design pada Relation Manager anggaran. Kontrak helper tanpa konteks filter tidak diubah secara global. Temuan dan batas verifikasi dicatat dalam [laporan perbaikan modal Monitoring Budget](../reports-investigations/2026-10-27-perbaikan-modal-monitoring-budget-empat-fase.md).
+
 ## Planning berjalan dan riwayat event nonaktif (27 Oktober 2026)
 
 Planning berjalan mengecualikan event berstatus Non Active untuk seluruh role, termasuk role lintas unit. Aturan berlaku pada kalkulator fase, agregasi dashboard, kolom Planning project serta rekap PDF/Excel. Nilai anggaran tersimpan dan snapshot Design tetap dipertahankan. Approved Planning tetap mengikuti persetujuan proposal; approval project adalah filter yang berbeda.

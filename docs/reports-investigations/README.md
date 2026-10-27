@@ -46,6 +46,8 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 ## 4. Daftar Laporan Investigasi
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
+| 2026-10-27 | [Perbaikan modal empat fase Monitoring Budget](2026-10-27-perbaikan-modal-monitoring-budget-empat-fase.md) | Filter sumber/approval, rincian frekuensi, total fase, PDF/XLSX dan inventaris pemakai helper lain | Full suite 1.789 test / 10.685 assertion lulus; browser nyata dibatasi alat |
+| 2026-10-27 | [Sumber Reporting/LPJ Dashboard Budget](2026-10-27-investigasi-sumber-reporting-lpj-dashboard-budget.md) | Sumber realisasi/honor, cakupan monitoring, paritas cetak/Excel dan perbedaan filter modal | Audit awal 68 test / 692 assertion; data 7 KAIH terverifikasi; dilanjutkan laporan perbaikan empat fase |
 | 2026-10-27 | [Selisih Planning antardashboard](2026-10-27-investigasi-selisih-planning-dashboard-preparation.md) | Rekonsiliasi 3 total: Rp11.395.000 status approval project dan Rp8.985.000 event Non Active | Terverifikasi; pengguna mengonfirmasi selisih approval; tanpa perubahan angka |
 | 2026-10-27 | [Planning aktif dan riwayat event nonaktif](2026-10-27-planning-aktif-dan-riwayat-event-nonaktif.md) | Planning konsisten, perapian dashboard, tabel riwayat dan penutupan Preparation | Selesai |
 | 2026-10-27 | [Implementasi Dashboard Preparation](2026-10-27-laporan-implementasi-dashboard-preparation.md) | Planning vs seluruh pengajuan, penerimaan terpisah, alokasi honor proporsional, sumber angka dan PDF/Excel | Selesai; regresi 131 test / 956 assertion dan full suite 1.754 test / 10.416 assertion lulus |
