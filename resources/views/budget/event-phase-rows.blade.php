@@ -3,6 +3,16 @@
     $isBudget = in_array($data['phase'], ['design', 'planning'], true);
     $columnCount = $isBudget ? 8 : 7;
 @endphp
+@if(!$isBudget)
+    <h3>Komponen total sesuai filter</h3>
+    <div class="budget-phase-table-scroll"><table class="table-readable-headings">
+        <thead><tr><th>Komponen</th><th>Nominal dihitung</th></tr></thead>
+        <tbody>@foreach($data['components'] as $kind => $amount)
+            <tr><td>{{ $kind }}{{ str_starts_with($kind, 'Transfer') ? ' — rincian pengajuan, belum tentu sudah dibayar' : '' }}</td>
+                <td class="budget-phase-money" @if($excel) data-type="n" data-format="#,##0.00" @endif>{{ $excel ? $amount : \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($amount) }}</td></tr>
+        @endforeach</tbody>
+    </table></div>
+@endif
 @forelse ($data['groups'] as $group)
     <h3>{{ $group['label'] }}</h3>
     <div class="budget-phase-table-scroll">

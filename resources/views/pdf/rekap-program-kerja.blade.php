@@ -285,6 +285,9 @@
             @endforelse
             @php
             $displayUnit = $selectedOrganizationLabel ?? '—';
+            $totalBudget = $subTotalSemuaProject;
+            $totalSpp = $totalSppSemuaProject;
+            $totalBos = $totalBosSemuaProject;
             $isPreparation = ($filterBudgetPhase ?? 'all') === 'preparation';
             $isReporting = in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']);
             $hasExtraHonor = ($isPreparation || $isReporting) && ($unitHonors ?? 0) > 0;
@@ -467,6 +470,7 @@
         </ul>
     </div>
 
+@include('budget.rekap-phase-breakdown', ['forPdf' => true])
 </body>
 
 </html>

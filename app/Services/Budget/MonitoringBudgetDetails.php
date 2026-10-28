@@ -93,7 +93,7 @@ final class MonitoringBudgetDetails
             'reporting' => $this->reportingRows($eventId, $source, (bool) $filters['approved_reporting'])
                 ->concat($this->honorRows($eventId, $source, (bool) $filters['approved_reporting'])),
         };
-        $total = (float) $rows->sum('amount');
+        $total = \App\Utils\Budget\BudgetAmount::sum($rows->pluck('amount'));
         // Query the actual Monitoring expression, not a separately reconstructed scalar helper.
         $check = TanggalPelaksanaanKegiatan::withoutGlobalScope(ActiveTahunPelajaranScope::class)->whereKey($eventId)->select('id');
         match ($phase) {
@@ -111,7 +111,7 @@ final class MonitoringBudgetDetails
         }
 
         $groups = $rows->groupBy('group')->map(fn ($items, $label) => [
-            'label' => $label, 'rows' => $items->values(), 'total' => (float) $items->sum('amount'),
+            'label' => $label, 'rows' => $items->values(), 'total' => \App\Utils\Budget\BudgetAmount::sum($items->pluck('amount')),
         ])->values();
 
         // Cash movements have no reliable per-item source split; present their event-wide scope explicitly.
@@ -126,7 +126,9 @@ final class MonitoringBudgetDetails
             }
         }
 
-        return compact('phase', 'filters', 'event', 'groups', 'total', 'reconciliation');
+        $components = $rows->groupBy('kind')->map(fn ($items) => \App\Utils\Budget\BudgetAmount::sum($items->pluck('amount')));
+
+        return compact('phase', 'filters', 'event', 'groups', 'total', 'reconciliation', 'components');
     }
 
     private function designRows(int $eventId, array $source): Collection

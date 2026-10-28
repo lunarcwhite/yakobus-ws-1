@@ -173,27 +173,29 @@ class BudgetPhaseCalculator
     /**
      * Subquery untuk mendapatkan aggregate budget honor secara efisien.
      */
-    public static function getHonorBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
+    public static function getHonorBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, bool $includeUnlinked = false)
     {
-        return self::getHonorBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly)
+        return self::getHonorBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly, $includeUnlinked)
             ->selectRaw('COALESCE(SUM(total_amount), 0)');
     }
 
     /** Correlated source rows shared by Monitoring totals and their drill-down. */
-    public static function getHonorBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
+    public static function getHonorBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, bool $includeUnlinked = false)
     {
         $query = \App\Models\PengajuanHonor::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->where('honorable_type', \App\Models\HonorNonEkskur::class)
-            ->whereIn('honorable_id', function ($q) use ($excludeBos, $onlyBos) {
+            ->whereIn('honorable_id', function ($q) use ($excludeBos, $onlyBos, $includeUnlinked) {
                 $q->select('id')
                     ->from('rincian_honor')
                     ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
 
-                $q->whereIn('id_anggaran_program_kerja', function ($sq) use ($excludeBos, $onlyBos) {
-                    $sq->select('id')->from('anggaran_program_kerja');
-                    self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-                });
+                if ($excludeBos || $onlyBos || ! $includeUnlinked) {
+                    $q->whereIn('id_anggaran_program_kerja', function ($sq) use ($excludeBos, $onlyBos) {
+                        $sq->select('id')->from('anggaran_program_kerja');
+                        self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+                    });
+                }
             });
 
         if ($approvedOnly) {
@@ -260,13 +262,13 @@ class BudgetPhaseCalculator
      * Subquery untuk mendapatkan aggregate budget persiapan (Pencairan Anggaran) secara rincian item.
      * Untuk pencairan jenis Cash, hanya menghitung jumlah yang sudah diambil (PengajuanAnggaranDiambil).
      */
-    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null)
+    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null, bool $includeUnlinked = false)
     {
-        return self::getPersiapanBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly, $paymentStage)
+        return self::getPersiapanBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly, $paymentStage, $includeUnlinked)
             ->selectRaw('COALESCE(SUM('.self::persiapanItemAmountSql().'), 0)');
     }
 
-    public static function getPersiapanBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null)
+    public static function getPersiapanBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null, bool $includeUnlinked = false)
     {
         $query = \App\Models\RincianItemPencairanAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
@@ -285,10 +287,12 @@ class BudgetPhaseCalculator
                 });
         });
 
-        $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
-            $sq->select('id')->from('anggaran_program_kerja');
-            self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-        });
+        if ($excludeBos || $onlyBos || ! $includeUnlinked) {
+            $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
+                $sq->select('id')->from('anggaran_program_kerja');
+                self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+            });
+        }
 
         if ($paymentStage === 'cash_taken') {
             $query->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash');

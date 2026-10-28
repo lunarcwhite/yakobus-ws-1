@@ -72,6 +72,9 @@
         </tr>
         @endforeach
         @php
+        $totalBudget = $subTotalSemuaProject;
+        $totalSpp = $totalSppSemuaProject;
+        $totalBos = $totalBosSemuaProject;
         $isPreparation = ($filterBudgetPhase ?? 'all') === 'preparation';
         $isReporting = in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']);
         $hasExtraHonor = ($isPreparation || $isReporting) && ($unitHonors ?? 0) > 0;
@@ -206,6 +209,18 @@
         </tr>
     </tbody>
 </table>
+@if(isset($phaseBreakdown))
+<table>
+    <tr><th colspan="3">Komponen {{ $filterBudgetPhase === 'preparation' ? 'Preparation' : 'Reporting' }} sesuai filter</th><th>Nominal</th></tr>
+    <tr><td colspan="9">Filter aktif: {{ $tahunAjaran }} / {{ $selectedOrganizationLabel }} / {{ $selectedBudgetSourceLabel }} / status project {{ $filterStatus === 'all' ? 'Semua status' : $statusApproval[$filterStatus] }} / Approved Preparation {{ $approvedPreparation ? 'aktif' : 'nonaktif' }} / Approved Reporting {{ $approvedReporting ? 'aktif' : 'nonaktif' }} / project beranggaran saja {{ $filterOnlyBudgeted === '1' ? 'aktif' : 'nonaktif' }} / selisih saja {{ $selisihBudget ? 'aktif' : 'nonaktif' }}</td></tr>
+    @foreach(['cash'=>'Cash sudah diambil', 'non_cash'=>'Pengajuan non-Cash (bukan total sudah ditransfer)', 'lpj'=>'Realisasi nota LPJ', 'event_honor'=>'Pengajuan honor event', 'ekskur'=>'Honor ekstrakurikuler setelah resolusi transport', 'central_honor'=>'Honor terpusat Bina Prestasi & PM', 'total'=>'Total sebelum rekonsiliasi Cash In/Defisit'] as $key=>$label)
+        @if(array_key_exists($key,$phaseBreakdown))
+        <tr><td colspan="3">{{ $label }}</td><td data-type="n" style="mso-number-format: '#,##0.##';">{{ $phaseBreakdown[$key] }}</td></tr>
+        @endif
+    @endforeach
+    <tr><td colspan="9">Samakan tahun, unit, sumber, status project dan approval frekuensi saat membandingkan menu. Honor bukan nota LPJ; pengajuan non-Cash belum tentu sudah dibayar.</td></tr>
+</table>
+@endif
 @if(isset($budgetReconciliation))
 @if(isset($budgetReconciliation['planning_excluded']))
 <table>

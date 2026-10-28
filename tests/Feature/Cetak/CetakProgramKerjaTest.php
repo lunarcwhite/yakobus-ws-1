@@ -15,6 +15,16 @@ use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
 
+    // Batch rekap evaluates the real correlated queries even on empty datasets.
+    // Physical columns: create_rincian_honor + 2026_06_02_add_id_anggaran_program_kerja_to_rincian_honor.
+    if (! Schema::hasTable('rincian_honor')) {
+        Schema::create('rincian_honor', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
+        });
+    }
+
     if (! Schema::hasTable('approval_proposal')) {
         Schema::create('approval_proposal', function (Blueprint $table) {
             $table->id();
@@ -274,6 +284,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_program_kerja')->nullable();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
+            $table->unsignedBigInteger('id_item_anggaran')->nullable();
             $table->double('harga_satuan')->default(0);
             $table->double('q1_kuantitas')->default(1);
             $table->double('q2_frekuensi')->default(1);
@@ -368,6 +379,7 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->unsignedBigInteger('id_item_anggaran')->nullable();
+            $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
             $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
             $table->double('total')->default(0);
             $table->timestamps();

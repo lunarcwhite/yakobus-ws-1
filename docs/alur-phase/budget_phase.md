@@ -530,3 +530,20 @@ Sistem menyediakan aksi khusus:
 |--------|-------|-------|
 | ✅ Fixed | 9 | Semua 9 issue dan modul penyisipan pasca-approval selesai |
 
+## 10. Rekap lintas menu dan rincian komponen (28 Oktober 2026)
+
+Rekap Program Kerja memakai [RekapBudgetSummary](../../app/Services/Budget/RekapBudgetSummary.php) untuk mengambil agregat fase seluruh event terpilih dalam satu query. ID event berasal dari query project yang sudah menerapkan tahun, unit/ACL, status, sumber dana, investasi, hanya beranggaran dan selisih Design/Planning. Service tetap memeriksa ACL. Agregat disimpan di Collection lokal request, di luar atribut model; perubahan data pada pemanggilan berikutnya selalu dibaca ulang.
+
+| Fase | Komponen total yang dijelaskan di rekap HTML/PDF/Excel |
+| --- | --- |
+| Preparation | Cash mengikuti proporsi pengambilan + rincian pengajuan non-Cash + honor event selain ditolak Finance + honor ekskur hasil resolusi transport + honor terpusat |
+| Reporting | Realisasi nota LPJ menurut approval frekuensi + honor event menurut approval pengajuan honor + honor ekskur hasil resolusi transport + honor terpusat |
+
+Approved Preparation hanya membatasi status operasional. Approved Reporting membatasi realisasi pada status LPJ 1/8/12 serta honor Approved Finance. Pengajuan non-Cash belum tentu dibayar; metrik transfer tercatat tetap memerlukan tanggal pembayaran Finance. Cash In/Defisit berada pada rekonsiliasi terpisah dan tidak mengubah komponen bruto.
+
+`BudgetAmount::sum` memakai penjumlahan terkompensasi untuk mempertahankan pecahan sumber saat akumulasi. Pembulatan tetap dilakukan oleh formatter saat penyajian akhir, bukan pada setiap transaksi. Subtotal rekap HTML/PDF/Excel menggunakan hasil controller yang sama; modal empat fase menggunakan helper penjumlahan yang sama.
+
+Kompatibilitas: helper scalar lama dan perilaku default subquery Monitoring/Approval tidak diganti. Batch cetak mempertahankan kontrak lama seluruh sumber yang dapat mencakup pengajuan/honor tanpa tautan RAB; filter sumber hanya menghitung baris yang dapat dipetakan ke sumber itu. Tidak ada penetapan sumber pengganti. Kasus ini diuji eksplisit; audit database lokal tidak menemukannya pada dataset yang diperiksa.
+
+Rincian modal merangkum komponen menurut jenis transaksi sebelum rincian per frekuensi. Ringkasan, rincian, filter serta ekspor modal berasal dari payload service yang sama. Format tabel dan kontrak total Design/Planning tetap berlaku.
+

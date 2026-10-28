@@ -614,6 +614,9 @@
 
         <!-- Informasi Total Budget (Dibawah Kalimat Preview Data) -->
         @php
+            $totalBudget = $subTotalSemuaProject;
+            $totalSpp = $totalSppSemuaProject;
+            $totalBos = $totalBosSemuaProject;
             $isPreparation = ($filterBudgetPhase ?? 'all') === 'preparation';
             $isReporting = in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']);
             $hasExtraHonor = ($isPreparation || $isReporting) && ($unitHonors ?? 0) > 0;
@@ -634,7 +637,7 @@
                         @if($isPreparation)
                             Total Cash Diambil &amp; Pengajuan Non-Cash/Honor (Preparation)
                         @elseif($isReporting)
-                            Total Realisasi Budget (Reporting)
+                            Total Honor &amp; Realisasi LPJ (Reporting)
                         @else
                             Total Budget Project
                         @endif
@@ -670,6 +673,7 @@
             </div>
         </div>
 
+        @include('budget.rekap-phase-breakdown')
         @include('filament.widgets.anggaran.budget-reconciliation', [
             'summary' => $budgetReconciliation,
             'scope' => 'Ringkasan Design/Planning untuk project, tahun, unit, status dan sumber/kategori sesuai filter cetak. Total fase terpilih pada tabel utama mengikuti pilihan fase.',

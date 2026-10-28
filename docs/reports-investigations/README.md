@@ -46,6 +46,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 ## 4. Daftar Laporan Investigasi
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
+| 2026-10-28 | [Optimasi rekap dan komponen budget](2026-10-28-optimasi-rekap-dan-komponen-budget.md) | Agregasi batch, filter aktif, komponen LPJ/honor/non-Cash, presisi dan paritas HTML/PDF/Excel | Full 1.837 test / 10.822 assertion lulus; targeted 121/891; query 9.820 menjadi 71; browser manual terhalang kontrol URL |
 | 2026-10-28 | [Bukti rekonsiliasi budget lintas menu](2026-10-28-pembuktian-rekonsiliasi-budget-lintas-menu.md) | Database aktual, matriks 12 filter, kolom LPJ/pencairan, PDF/Excel dan kasus 7 KAIH | Audit read-only; kesamaan sesuai cakupan dan batas resolver honor |
 | 2026-10-28 | [Opsi Execution pada cetak rekap](2026-10-28-investigasi-opsi-execution-cetak-rekap.md) | Opsi dihapus, parameter Execution ditolak pada HTML/PDF/Excel; helper internal dan fase operasional tetap | Targeted 72 test / 683 assertion dan full suite 1.804 test / 10.761 assertion lulus; rekap investasi terpisah dilaporkan |
 | 2026-10-27 | [Perbaikan modal empat fase Monitoring Budget](2026-10-27-perbaikan-modal-monitoring-budget-empat-fase.md) | Filter sumber/approval, rincian frekuensi, total fase, PDF/XLSX dan inventaris pemakai helper lain | Full suite 1.789 test / 10.685 assertion lulus; browser nyata dibatasi alat |
