@@ -32,7 +32,7 @@ test('presentation levels preserve totals and filters for every phase source and
         expect($data['subTotalSemuaProject'])->toBe($base['subTotalSemuaProject'])
             ->and($data['recapDetails']['total'])->toBe($base['phaseBreakdown']['total'] ?? $base['subTotalSemuaProject'])
             ->and($data['recapDetails']['projects'][0]['total'])->toBe((float) $base['programKerjas'][0]->custom_total_budget);
-        expect($view->render())->toContain('Grand total rincian:', 'name="detail_level"');
+        expect($view->render())->toContain('data-recap-level="project"', 'name="detail_level"');
         if (in_array($phase, ['design', 'planning'], true) && $level === 'frequency') {
             expect($view->render())->toContain('nominal tidak dibagi atau dikalikan dengan jumlah frekuensi');
         }
@@ -119,7 +119,7 @@ test('level dropdown belongs to the export form and PDF uses the identical detai
     expect($xpath->query('//form[@id="filterForm"]//select[@name="detail_level"]/option[@selected]')->item(0)->getAttribute('value'))->toBe('frequency');
     $pdf = $this->get(route('program-kerja.cetak-rekap', ['tahun_ajaran' => $f['tp']->id, 'budget_filter' => 'show_all', 'budget_phase' => 'reporting', 'detail_level' => 'frequency', 'cetak' => 'pdf']))->assertOk()->assertHeader('content-type', 'application/pdf');
     expect(substr($pdf->getContent(), 0, 4))->toBe('%PDF');
-    expect(view('pdf.rekap-program-kerja', $view->getData())->render())->toContain('Grand total rincian:', 'Realisasi #');
+    expect(view('pdf.rekap-program-kerja', $view->getData())->render())->toContain('data-recap-level="frequency"', 'Realisasi #');
 });
 
 test('invalid level is rejected instead of silently changing presentation', function ($level) {
@@ -189,3 +189,79 @@ test('detail builder rejects an unauthorized project even when it has no event r
     $f['user']->syncRoles([$role]); session(['active_role' => 'KEPALA_UNIT']);
     app(\App\Services\Budget\RekapBudgetDetails::class)->build($data['programKerjas'], collect(), 'reporting', 'frequency', false, false, true, true, collect(), collect());
 })->throws(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+
+test('project table nests each event and frequency under its own parent in HTML and PDF', function (string $level, string $channel) {
+    $f = rekapSummaryFixture(); $this->actingAs($f['user']);
+    // Add a second authorized project to catch details appended after the entire project list.
+    $second = DB::table('program_kerja')->insertGetId([
+        'nama_program_kerja' => 'Second project', 'id_organization' => $f['org']->id,
+        'id_tahun_pelajaran' => $f['tp']->id, 'status_approval' => $f['pk']->getRawOriginal('status_approval'),
+    ]);
+    $secondEvent = DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
+        'id_program_kerja' => $second, 'nama_kegiatan' => 'Second event', 'is_active' => true,
+    ]);
+    $view = rekapLevelView($f, ['detail_level' => $level, 'budget_phase' => 'reporting', 'only_budgeted' => false]);
+    $html = $channel === 'pdf' ? view('pdf.rekap-program-kerja', $view->getData())->render() : $view->render();
+    $dom = new DOMDocument; @$dom->loadHTML($html); $xpath = new DOMXPath($dom);
+    $table = '//table[contains(concat(" ",normalize-space(@class)," ")," recap-project-table ")]';
+    expect($xpath->query($table))->toHaveCount(1);
+    $rows = $xpath->query($table.'/tbody/tr[@data-recap-level]');
+    $currentProject = null; $currentEvent = null; $counts = [];
+    foreach ($rows as $row) {
+        $type = $row->getAttribute('data-recap-level');
+        $id = $row->getAttribute('data-project-id');
+        $counts[$type] = ($counts[$type] ?? 0) + 1;
+        if ($type === 'project') {
+            $currentProject = $id; $currentEvent = null;
+        } else {
+            expect($id)->toBe($currentProject);
+            if ($type === 'event') $currentEvent = $row->getAttribute('data-event-id');
+            else expect($row->getAttribute('data-event-id'))->toBe($currentEvent);
+        }
+        $columns = 0;
+        foreach ($xpath->query('./td|./th', $row) as $cell) $columns += $cell->hasAttribute('colspan') ? (int) $cell->getAttribute('colspan') : 1;
+        expect($columns)->toBe(9);
+    }
+    expect($counts['project'])->toBe(2);
+    if ($level === 'project') expect($counts)->not->toHaveKey('event');
+    else {
+        expect($counts['event'])->toBe(2);
+        if ($level === 'frequency') expect($counts['frequency'])->toBe(1)->and($counts['transaction'])->toBe(1);
+        else expect($counts)->not->toHaveKey('frequency');
+    }
+    expect($xpath->query('//section[contains(@class,"recap-hierarchy")]'))->toHaveCount(0);
+})->with(['project', 'event', 'frequency'])->with(['html', 'pdf']);
+
+test('main Excel sheet nests numeric detail rows and keeps the project subtotal unchanged', function (string $level) {
+    $f = rekapSummaryFixture(); $this->actingAs($f['user']);
+    $response = $this->get(route('program-kerja.cetak-rekap', [
+        'tahun_ajaran' => $f['tp']->id, 'budget_filter' => 'show_all', 'budget_phase' => 'reporting',
+        'detail_level' => $level, 'cetak' => 'excel',
+    ]))->assertOk();
+    // The export's last sheet installs a process-wide binder for its text identifiers.
+    // Reset it before reading: numeric XLSX cells without an explicit type use this binder.
+    \PhpOffice\PhpSpreadsheet\Cell\Cell::setValueBinder(new \PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder);
+    $book = IOFactory::load($response->baseResponse->getFile()->getPathname());
+    $sheet = $book->getSheet(0); $parent = null; $event = null; $frequency = null; $subtotal = null;
+    expect($sheet->getShowSummaryBelow())->toBeFalse();
+    for ($row = 1; $row <= $sheet->getHighestRow(); $row++) {
+        $label = (string) $sheet->getCell('C'.$row)->getValue();
+        if ($label === $f['pk']->nama_program_kerja) $parent = $row;
+        if (str_starts_with($label, 'Event #'.$f['event']->id.' — ')) {
+            $event = $row;
+            expect($sheet->getCell('D'.$row)->getDataType())->toBe('n')
+                ->and((float) $sheet->getCell('D'.$row)->getValue())->toBe(1085500.0)
+                ->and($sheet->getRowDimension($row)->getOutlineLevel())->toBe(1);
+        }
+        if (str_starts_with($label, 'Frekuensi #'.$f['freq']->id.' / ')) {
+            $frequency = $row;
+            expect($sheet->getRowDimension($row)->getOutlineLevel())->toBe(2);
+        }
+        if ($sheet->getCell('A'.$row)->getValue() === 'SUBTOTAL PROJECT') $subtotal = $row;
+    }
+    expect($parent)->not->toBeNull()->and($event)->toBe($parent + 1)->and($subtotal)->toBeGreaterThan($event)
+        ->and((float) $sheet->getCell('D'.$subtotal)->getValue())->toBe(1085500.0);
+    if ($level === 'frequency') expect($frequency)->toBe($event + 1);
+    else expect($frequency)->toBeNull();
+    $book->disconnectWorksheets();
+})->with(['event', 'frequency']);

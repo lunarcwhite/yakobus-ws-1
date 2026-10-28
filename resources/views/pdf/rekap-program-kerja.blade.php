@@ -225,7 +225,11 @@
         </div>
     </div>
 
-    <table class="main-table">
+    @php
+        $recapProjects = isset($recapDetails) ? $recapDetails['projects']->keyBy('id') : collect();
+    @endphp
+    @include('budget.rekap-hierarchy', ['forPdf' => true])
+    <table class="main-table recap-project-table table-readable-headings">
         <thead>
             <tr>
                 <th class="col-no">No</th>
@@ -249,7 +253,7 @@
             @endphp
 
             @forelse($programKerjas as $index => $programKerja)
-            <tr>
+            <tr data-recap-level="project" data-project-id="{{ $programKerja->id }}">
                 <td class="text-center">{{ $index + 1 }}</td>
                 <td class="text-center">{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                 <td class="text-left">{{ $programKerja->nama_program_kerja }}</td>
@@ -278,6 +282,9 @@
                 <td class="text-center">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td class="text-left" style="font-size: 8.5pt;">{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
             </tr>
+            @if(isset($recapDetails))
+                @include('budget.rekap-project-detail-rows', ['project' => $recapProjects[$programKerja->id]])
+            @endif
             @empty
             <tr>
                 <td colspan="9" class="text-center">Tidak ada data untuk ditampilkan</td>
@@ -309,6 +316,7 @@
                 <td class="text-right"><strong>Rp 0</strong></td>
                 <td colspan="3" style="font-size: 7.5pt; font-style: italic; color: #64748b;">Honor rutin non-event bulanan (SMP &amp; SMA) sesuai cakupan fase dan filter approval &mdash; di luar RAB project</td>
             </tr>
+            @include('budget.rekap-central-detail-rows')
             <tr style="background-color: #eee;">
                 <td colspan="3" class="text-right">
                     <strong>
@@ -471,7 +479,7 @@
     </div>
 
 @include('budget.rekap-phase-breakdown', ['forPdf' => true])
-@include('budget.rekap-hierarchy', ['forPdf' => true])
+
 </body>
 
 </html>

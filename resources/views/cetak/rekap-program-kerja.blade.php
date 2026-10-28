@@ -508,7 +508,7 @@
                             <option value="{{ $value }}" @selected($detailLevel === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <small>Ringkasan project tetap tampil. Rincian mengikuti filter yang sama pada HTML/PDF/Excel. Excel rinci memuat sheet ringkasan dan rincian.</small>
+                    <small>Event dan frekuensi tampil bertingkat di bawah Project. PDF dan sheet utama Excel mengikuti susunan ini; sheet kedua Excel menyediakan transaksi dasar.</small>
                 </div>
                 <div class="form-group">
                     <label for="only_budgeted">Hanya yang Beranggaran?</label>
@@ -683,6 +683,9 @@
         </div>
 
         @include('budget.rekap-phase-breakdown')
+        @php
+            $recapProjects = isset($recapDetails) ? $recapDetails['projects']->keyBy('id') : collect();
+        @endphp
         @include('budget.rekap-hierarchy')
         @include('filament.widgets.anggaran.budget-reconciliation', [
             'summary' => $budgetReconciliation,
@@ -780,7 +783,7 @@
         @endif
 
         <div class="table-container">
-            <table>
+            <table class="recap-project-table table-readable-headings">
                 <thead>
                     <tr>
                         <th style="width: 50px;">No</th>
@@ -804,7 +807,7 @@
                     @php
                     $viewUrl = \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $programKerja->id]);
                     @endphp
-                    <tr class="clickable-row" onclick="window.location.href='{{ $viewUrl }}'" style="cursor: pointer;">
+                    <tr data-recap-level="project" data-project-id="{{ $programKerja->id }}" class="clickable-row" onclick="window.location.href='{{ $viewUrl }}'" style="cursor: pointer;">
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td>{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                         <td>
@@ -848,9 +851,12 @@
                             {{ $raciText ?: '-' }}
                         </td> -->
                     </tr>
+                    @if(isset($recapDetails))
+                        @include('budget.rekap-project-detail-rows', ['project' => $recapProjects[$programKerja->id]])
+                    @endif
                     @empty
                     <tr>
-                        <td colspan="10" class="text-center">Tidak ada data untuk ditampilkan</td>
+                        <td colspan="9" class="text-center">Tidak ada data untuk ditampilkan</td>
                     </tr>
                     @endforelse
 
@@ -862,7 +868,7 @@
                         <td><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}</strong></td>
                         <td><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalSpp, false) }}</strong></td>
                         <td><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBos, false) }}</strong></td>
-                        <td colspan="4"></td>
+                        <td colspan="3"></td>
                     </tr>
                     @if($hasExtraHonor)
                     <tr style="background-color: #f8fafc;">
@@ -870,8 +876,9 @@
                         <td><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
                         <td><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
                         <td><strong>Rp 0</strong></td>
-                        <td colspan="4"><span style="font-size: 11px; color: #64748b; font-style: italic;">Honor rutin bulanan non-event (SMP &amp; SMA) sesuai cakupan fase dan filter approval &mdash; di luar RAB project</span></td>
+                        <td colspan="3"><span style="font-size: 11px; color: #64748b; font-style: italic;">Honor rutin bulanan non-event (SMP &amp; SMA) sesuai cakupan fase dan filter approval &mdash; di luar RAB project</span></td>
                     </tr>
+                    @include('budget.rekap-central-detail-rows')
                     <tr style="background-color: #f1f5f9; font-size: 13.5px;">
                         <td colspan="3" class="text-right">
                             <strong>
@@ -885,11 +892,11 @@
                         <td><strong style="color: #0f172a;">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}</strong></td>
                         <td><strong style="color: #0f172a;">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalSpp, false) }}</strong></td>
                         <td><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBos, false) }}</strong></td>
-                        <td colspan="4"></td>
+                        <td colspan="3"></td>
                     </tr>
                     @endif
                     <tr>
-                        <td colspan="10" class="text-right">
+                        <td colspan="9" class="text-right">
                             <strong>
                                 @if($hasExtraHonor)
                                     Total {{ $isPreparation ? 'pencairan dan pengajuan honor' : 'honor dan realisasi LPJ' }} {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}

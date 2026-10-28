@@ -1,7 +1,7 @@
 <table>
     <tr><th colspan="8">Rincian {{ \App\Services\Budget\RekapBudgetDetails::LEVELS[$detailLevel] }} — {{ $filterBudgetPhase === 'realisasi' ? 'reporting' : $filterBudgetPhase }}</th></tr>
     <tr><td colspan="8">{{ $tahunAjaran }} / {{ $selectedOrganizationLabel }} / {{ $selectedBudgetSourceLabel }} / status project {{ $filterStatus }} / Approved Preparation {{ $approvedPreparation ? 'aktif' : 'nonaktif' }} / Approved Reporting {{ $approvedReporting ? 'aktif' : 'nonaktif' }} / Approved Planning {{ $strictPlanning ? 'aktif' : 'nonaktif' }} / hanya beranggaran {{ $filterOnlyBudgeted }} / selisih saja {{ $selisihBudget ? 'aktif' : 'nonaktif' }}</td></tr>
-    <tr><td colspan="8">Baris nominal hanya transaksi/agregat terpilih; subtotal bertingkat tersedia pada HTML/PDF. Honor project/terpusat tidak dibagikan ke frekuensi event. Cash In dan Defisit terpisah.</td></tr>
+    <tr><td colspan="8">Baris nominal hanya transaksi/agregat terpilih; subtotal bertingkat tersedia pada tabel utama HTML/PDF dan sheet pertama Excel. Honor project/terpusat tidak dibagikan ke frekuensi event. Cash In dan Defisit terpisah.</td></tr>
     <tr><th>Unit</th><th>Project</th><th>Event</th><th>Cakupan / pelaksanaan</th><th>Jenis</th><th>Referensi</th><th>Status</th><th>Nominal</th></tr>
     @foreach($recapDetails['projects'] as $project)
         @foreach($project['events'] as $event)

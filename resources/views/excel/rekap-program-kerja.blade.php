@@ -1,3 +1,8 @@
+@if(isset($recapDetails))
+@php
+    $recapProjects = $recapDetails['projects']->keyBy('id');
+@endphp
+@endif
 <table>
     <thead>
         <tr>
@@ -43,6 +48,9 @@
         $idBos = \App\Models\SumberDana::where('slug', 'bos')->value('id');
         @endphp
 
+        @if(isset($recapDetails))
+        <tr><td colspan="9">Project → Event → Tanggal Frekuensi sesuai tingkat rincian. Baris induk adalah subtotal, bukan transaksi tambahan. Untuk menjumlahkan transaksi dasar gunakan sheet kedua. Pembagian sumber dana tersedia pada baris Project.</td></tr>
+        @endif
         @foreach($programKerjas as $index => $programKerja)
         @php
         if (isset($programKerja->has_custom_budget) && $programKerja->has_custom_budget) {
@@ -70,6 +78,9 @@
             <td style="border: 1px solid #000000; text-align: center;">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
             <td style="border: 1px solid #000000;">{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
         </tr>
+        @if(isset($recapDetails))
+            @include('budget.rekap-project-detail-rows', ['project' => $recapProjects[$programKerja->id], 'forExcel' => true])
+        @endif
         @endforeach
         @php
         $totalBudget = $subTotalSemuaProject;
@@ -96,6 +107,7 @@
             <td style="border: 1px solid #000000; text-align: right; font-weight: bold;">0</td>
             <td colspan="3" style="border: 1px solid #000000; font-style: italic; font-size: 8pt; color: #64748b;">Honor rutin bulanan non-event (SMP &amp; SMA) sesuai cakupan fase dan filter approval &mdash; di luar RAB project</td>
         </tr>
+        @include('budget.rekap-central-detail-rows', ['forExcel' => true])
         <tr>
             <td colspan="3" style="border: 1px solid #000000; text-align: right; font-weight: bold;">
                 @if($isPreparation)
