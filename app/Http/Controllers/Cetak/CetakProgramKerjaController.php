@@ -68,6 +68,11 @@ class CetakProgramKerjaController extends Controller
         $filterBudgetFilter = $request->input('budget_filter', 'exclude_all');
         $filterInvestasi = $request->input('investasi', 'all');
         $filterBudgetPhase = $request->input('budget_phase', 'planning');
+        abort_unless(
+            is_string($filterBudgetPhase) && in_array($filterBudgetPhase, ['design', 'planning', 'preparation', 'reporting', 'realisasi', 'all'], true),
+            422,
+            'Fase Budget tidak didukung. Pilih Design, Planning, Preparation, atau Reporting.'
+        );
         if ($filterBudgetPhase === 'all') {
             $filterBudgetPhase = 'planning'; // Legacy "all" has always calculated current Planning.
         }
@@ -166,10 +171,6 @@ class CetakProgramKerjaController extends Controller
                     $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, true, false, $approvedReporting);
                     $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, false, true, $approvedReporting);
                     $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, $excludeBos, $onlyBos, $approvedReporting);
-                } elseif ($filterBudgetPhase === 'execution') {
-                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, true, false);
-                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, false, true);
-                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, $excludeBos, $onlyBos);
                 } else {
                     // planning or 'all'
                     $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, true, $strictPlanning, false);

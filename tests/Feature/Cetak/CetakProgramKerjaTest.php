@@ -573,7 +573,48 @@ test('it renders cetak-rekap HTML preview with reconciliation stats for super ad
     $response->assertViewHas('totalCashIn');
     $response->assertViewHas('totalDefisit');
     $response->assertViewHas('unitHonors');
+    $document = new \DOMDocument;
+    @$document->loadHTML($response->getContent());
+    $options = (new \DOMXPath($document))->query('//select[@id="budget_phase"]/option');
+    $values = [];
+    foreach ($options as $option) {
+        $values[] = $option->getAttribute('value');
+    }
+    expect($values)->toBe(['design', 'planning', 'preparation', 'realisasi']);
 });
+
+test('rekap rejects execution unknown and malformed budget phases for HTML PDF and Excel', function ($phase, string $format) {
+    $user = User::create(['name' => 'Phase Validation Auditor', 'email' => 'phase-validation@example.com']);
+    $user->assignRole('SUPER_ADMIN');
+    $parameters = ['budget_phase' => $phase];
+    if ($format !== 'html') {
+        $parameters['cetak'] = $format;
+    }
+    $response = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', $parameters));
+    $response->assertUnprocessable();
+    // A JSON client also receives an explicit explanation, never a substituted phase/export.
+    $this->getJson(route('program-kerja.cetak-rekap', $parameters))->assertUnprocessable()
+        ->assertJsonPath('message', 'Fase Budget tidak didukung. Pilih Design, Planning, Preparation, atau Reporting.');
+})->with(['execution' => ['execution'], 'unknown' => ['unknown'], 'malformed' => [['execution']]])
+    ->with(['html', 'pdf', 'excel']);
+
+test('rekap supported budget phases and legacy aliases remain available across output formats', function (string $phase, string $expected) {
+    TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $user = User::create(['name' => 'Supported Phase Auditor', 'email' => 'supported-phase@example.com']);
+    $user->assignRole('SUPER_ADMIN');
+    $url = route('program-kerja.cetak-rekap', ['budget_phase' => $phase]);
+    $this->actingAs($user)->get($url)->assertOk()->assertViewHas('filterBudgetPhase', $expected);
+    $pdf = $this->get($url.'&cetak=pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect($pdf->getContent())->toStartWith('%PDF-');
+    $excel = $this->get($url.'&cetak=excel')->assertOk();
+    $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($excel->baseResponse->getFile()->getPathname());
+    $displayPhase = in_array($expected, ['realisasi', 'reporting'], true) ? 'REPORTING' : strtoupper($expected);
+    expect(collect($book->getActiveSheet()->toArray())->flatten()->implode(' '))->toContain('FASE BUDGET: '.$displayPhase);
+    $book->disconnectWorksheets();
+})->with([
+    ['design', 'design'], ['planning', 'planning'], ['preparation', 'preparation'],
+    ['reporting', 'reporting'], ['realisasi', 'realisasi'], ['all', 'planning'],
+]);
 
 test('it generates PDF export for preparation and reporting budget phases', function () {
     $tp = TahunPelajaran::create([

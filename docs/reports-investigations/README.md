@@ -46,7 +46,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 ## 4. Daftar Laporan Investigasi
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
-| 2026-10-28 | [Opsi Execution pada cetak rekap](2026-10-28-investigasi-opsi-execution-cetak-rekap.md) | Opsi lama sejak Juli masih ada pada dropdown/controller/PDF/Excel; tidak ditambahkan ulang oleh perbaikan modal | Penyebab terverifikasi; belum mengubah aplikasi |
+| 2026-10-28 | [Opsi Execution pada cetak rekap](2026-10-28-investigasi-opsi-execution-cetak-rekap.md) | Opsi dihapus, parameter Execution ditolak pada HTML/PDF/Excel; helper internal dan fase operasional tetap | Targeted 72 test / 683 assertion dan full suite 1.804 test / 10.761 assertion lulus; rekap investasi terpisah dilaporkan |
 | 2026-10-27 | [Perbaikan modal empat fase Monitoring Budget](2026-10-27-perbaikan-modal-monitoring-budget-empat-fase.md) | Filter sumber/approval, rincian frekuensi, total fase, PDF/XLSX dan inventaris pemakai helper lain | Full suite 1.789 test / 10.685 assertion lulus; browser nyata dibatasi alat |
 | 2026-10-27 | [Sumber Reporting/LPJ Dashboard Budget](2026-10-27-investigasi-sumber-reporting-lpj-dashboard-budget.md) | Sumber realisasi/honor, cakupan monitoring, paritas cetak/Excel dan perbedaan filter modal | Audit awal 68 test / 692 assertion; data 7 KAIH terverifikasi; dilanjutkan laporan perbaikan empat fase |
 | 2026-10-27 | [Selisih Planning antardashboard](2026-10-27-investigasi-selisih-planning-dashboard-preparation.md) | Rekonsiliasi 3 total: Rp11.395.000 status approval project dan Rp8.985.000 event Non Active | Terverifikasi; pengguna mengonfirmasi selisih approval; tanpa perubahan angka |

@@ -452,8 +452,6 @@
                     Pencairan sesuai filter approval dan total pengajuan honor selain ditolak Finance.
                 @elseif(in_array($filterBudgetPhase, ['realisasi', 'reporting']))
                     Realisasi LPJ dan total pengajuan honor mengikuti filter Approved Reporting; honor bukan realisasi nota.
-                @elseif($filterBudgetPhase === 'execution')
-                    Anggaran penggunaan dana (Pelaksanaan).
                 @endif
             </li>
             <li><strong>Sumber Bukan BOS:</strong> Menghitung sumber non-BOS, termasuk baris tanpa sumber dana, sesuai filter yang dipilih. Sumber di luar filter bernilai nol.</li>

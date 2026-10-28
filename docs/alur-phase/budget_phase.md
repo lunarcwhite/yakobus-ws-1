@@ -1,5 +1,11 @@
 # Dokumentasi Budget Phase — Dashboard Anggaran
 
+## Fase pada cetak rekap project (28 Oktober 2026)
+
+Filter Fase Budget di `/program-kerja/cetak-rekap` hanya menyediakan **Design, Planning, Preparation, dan Reporting**. Endpoint HTML, PDF dan Excel menolak `budget_phase=execution` serta nilai fase tidak dikenal dengan HTTP 422; parameter tidak dialihkan diam-diam ke fase lain. Alias lama `realisasi` tetap berarti Reporting dan `all` tetap mengikuti Planning sesuai kontrak sebelumnya. Tanpa parameter fase, default tetap Planning.
+
+Metrik budget Execution sudah dihentikan pada kanal rekap ini. Helper Execution internal dan fase operasional Pelaksanaan beserta tugas serta gate menuju LPJ tetap dipertahankan. Rincian audit dan perbaikan: [opsi Execution cetak rekap](../reports-investigations/2026-10-28-investigasi-opsi-execution-cetak-rekap.md).
+
 ## Rincian Monitoring Budget sesuai filter (27 Oktober 2026)
 
 Keempat kolom fase pada Monitoring Budget membuka rincian melalui `EventBudgetDetailsHelper::getMonitoringDetailsAction()`. Filter dibaca saat modal dievaluasi, bukan disalin ketika tabel dibuat. `MonitoringBudgetDetails` memeriksa ulang akses event, unit, tahun, approval project dan filter sumber/tipe; total rincian diperiksa terhadap ekspresi subquery kolom yang sama.

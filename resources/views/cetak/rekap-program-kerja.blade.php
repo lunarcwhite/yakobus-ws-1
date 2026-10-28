@@ -498,7 +498,6 @@
                         <option value="design" {{ $filterBudgetPhase == 'design' ? 'selected' : '' }}>Design</option>
                         <option value="planning" {{ $filterBudgetPhase == 'planning' ? 'selected' : '' }}>Planning</option>
                         <option value="preparation" {{ $filterBudgetPhase == 'preparation' ? 'selected' : '' }}>Preparation</option>
-                        <option value="execution" {{ $filterBudgetPhase == 'execution' ? 'selected' : '' }}>Pelaksanaan (Execution)</option>
                         <option value="realisasi" {{ in_array($filterBudgetPhase, ['realisasi', 'reporting']) ? 'selected' : '' }}>Reporting</option>
                     </select>
                 </div>

@@ -187,8 +187,6 @@
                     Cash Sudah Diambil (Non-Honor): {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['cash_taken']) }}.
                     Sudah Ditransfer (Catatan Finance, Non-Honor): {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['transfer_recorded']) }}.
                     Pembayaran operasional Approved Finance; transfer memakai tanggal pembayaran Finance tanpa syarat unggah bukti. Honor tetap pengajuan.
-                @elseif($filterBudgetPhase === 'execution')
-                    * Anggaran dihitung berdasarkan pengeluaran/penggunaan dana (tabel penggunaan_anggaran).
                 @elseif(in_array($filterBudgetPhase, ['realisasi', 'reporting'], true))
                     * Reporting: realisasi LPJ dan total pengajuan honor sesuai filter Approved Reporting; honor bukan realisasi nota.
                 @endif
