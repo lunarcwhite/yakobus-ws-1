@@ -547,3 +547,25 @@ Kompatibilitas: helper scalar lama dan perilaku default subquery Monitoring/Appr
 
 Rincian modal merangkum komponen menurut jenis transaksi sebelum rincian per frekuensi. Ringkasan, rincian, filter serta ekspor modal berasal dari payload service yang sama. Format tabel dan kontrak total Design/Planning tetap berlaku.
 
+## 11. Tingkat rincian cetak rekap: Project, Event, Tanggal Frekuensi
+
+Parameter `detail_level` menerima `project` (awal), `event`, atau `frequency`; pilihan lain ditolak HTTP 422. Pilihan ini mengubah penyajian, bukan filter record. Ringkasan project tetap tampil, kemudian rincian yang dipilih. Seluruh filter tahun/unit/status/sumber/investasi/approval/hanya beranggaran/selisih tetap berlaku sampai PDF dan Excel.
+
+[RekapBudgetDetails](../../app/Services/Budget/RekapBudgetDetails.php) membentuk hierarki dari project/event yang sudah terfilter, memeriksa ACL dan mencocokkan subtotal event, project serta grand total dengan agregat rekap. Query transaksi dilakukan batch dari sumber yang sama dengan kalkulasi fase. Ketidaksesuaian FK frekuensi terhadap event atau nominal yang tidak dapat dihitung ditolak, tanpa menebak tanggal/sumber.
+
+| Cakupan | Penyajian |
+| --- | --- |
+| Design/Planning | RAB tingkat event; tidak dibagi atau dikalikan dengan jumlah frekuensi |
+| Preparation | Rincian pencairan menurut FK frekuensi, Cash mengikuti proporsi pengambilan; referensi pengajuan/rincian dan status |
+| Reporting | Realisasi nota menurut frekuensi dan filter approval; referensi realisasi serta status LPJ |
+| Pengajuan tanpa FK frekuensi | Bagian tingkat event / belum terkait frekuensi |
+| Honor event bulanan | Bagian honor tingkat event menurut bulan/tahun pengajuan; tidak diduplikasi ke jadwal |
+| Honor ekskur | Bagian tingkat project sesuai hasil resolusi transport yang sudah berlaku |
+| Honor terpusat | Bagian non-event di luar project, menurut periode hasil kalkulasi |
+
+Format jadwal frekuensi memakai `DisplayJadwalPelaksanaan::getDetailState`, dengan relasi tanggal dan BiWeekly dimuat sekaligus. Makna jadwal single/multi-tanggal tetap mengikuti pedoman tanggal. Header PDF memuat identitas project; baris rincian juga memuat ID project/event agar konteks tetap jelas ketika renderer melewati header di halaman lanjutan. Subtotal bertingkat bukan transaksi tambahan.
+
+Excel Project tetap satu sheet **Ringkasan Project**. Pilihan Event/Frekuensi memakai [RekapProgramKerjaWorkbook](../../app/Exports/RekapProgramKerjaWorkbook.php): sheet ringkasan dan sheet rincian berisi baris nominal dasar, tanpa subtotal antara, sehingga tidak menggandakan jumlah transaksi. Kolom nominal H numerik, kolom identitas/referensi teks. Teks berawalan `=` pada ringkasan juga disimpan sebagai teks literal.
+
+Filter keberadaan RAB/snapshot kini melepas scope tahun aktif pada relasi anggaran: tahun diputuskan oleh event/project terpilih. Ini memperbaiki rekap tahun historis pada cakupan yang diuji; ACL tetap diterapkan terpisah dan tidak diubah.
+

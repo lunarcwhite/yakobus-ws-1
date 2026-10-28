@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Cetak;
 
 use App\Http\Controllers\Controller;
 use App\Services\Budget\RekapBudgetSummary;
+use App\Services\Budget\RekapBudgetDetails;
 use App\Utils\Budget\BudgetAmount;
 
 use App\Enums\StatusApproval;
@@ -70,6 +71,8 @@ class CetakProgramKerjaController extends Controller
         $filterBudgetFilter = $request->input('budget_filter', 'exclude_all');
         $filterInvestasi = $request->input('investasi', 'all');
         $filterBudgetPhase = $request->input('budget_phase', 'planning');
+        $detailLevel = $request->input('detail_level', 'project');
+        abort_unless(is_string($detailLevel) && array_key_exists($detailLevel, RekapBudgetDetails::LEVELS), 422, 'Tingkat rincian tidak didukung.');
         abort_unless(
             is_string($filterBudgetPhase) && in_array($filterBudgetPhase, ['design', 'planning', 'preparation', 'reporting', 'realisasi', 'all'], true),
             422,
@@ -282,8 +285,24 @@ class CetakProgramKerjaController extends Controller
             $phaseBreakdown['central_honor'] = $unitHonors;
             $phaseBreakdown['total'] = BudgetAmount::sum([$subTotalSemuaProject, $unitHonors]);
         }
+        $recapDetails = null;
+        if ($detailLevel !== 'project') {
+            $operationalPhase = in_array($filterBudgetPhase, ['preparation', 'reporting', 'realisasi'], true);
+            $recapDetails = app(RekapBudgetDetails::class)->build(
+                $programKerjas, $eventBudgets, $filterBudgetPhase, $detailLevel, $excludeBos, $onlyBos,
+                $approvedPreparation, $approvedReporting,
+                $operationalPhase && !$onlyBos && !$onlyInvestasi ? $ekskurHonorsByProker : collect(),
+                $operationalPhase ? $extraHonorPhases : collect()
+            );
+            $expectedDetailTotal = $operationalPhase ? $phaseBreakdown['total'] : $subTotalSemuaProject;
+            if (abs($recapDetails['total'] - $expectedDetailTotal) >= 0.0001) {
+                throw new \DomainException('Grand total rincian tidak cocok dengan ringkasan project.');
+            }
+        }
         // Data yang dikirim ke view PDF, Excel, dan Preview Web
         $viewData = [
+            'detailLevel' => $detailLevel,
+            'recapDetails' => $recapDetails,
             'phaseBreakdown' => $phaseBreakdown,
             'selectedBudgetSourceLabel' => ($onlyBos ? 'BOS' : ($excludeBos ? 'Non-BOS' : 'Semua sumber')).' / '.($onlyInvestasi ? 'Investasi' : ($excludeInvestasi ? 'Non-investasi' : 'Semua kategori')),
             'recordedDisbursements' => $filterBudgetPhase === 'preparation' ? \App\Utils\Budget\BudgetPhaseCalculator::getRecordedDisbursements(
@@ -340,7 +359,8 @@ class CetakProgramKerjaController extends Controller
 
         // Jika parameter cetak=excel, generate Excel
         if ($request->has('cetak') && $request->cetak == 'excel') {
-            return Excel::download(new RekapProgramKerjaExport($viewData), 'Rekap_Program_Kerja_' . date('Y-m-d') . '.xlsx');
+            $export = $detailLevel === 'project' ? new RekapProgramKerjaExport($viewData) : new \App\Exports\RekapProgramKerjaWorkbook($viewData);
+            return Excel::download($export, 'Rekap_Program_Kerja_' . date('Y-m-d') . '.xlsx');
         }
 
         // Tampilkan halaman view dengan filter dan preview

@@ -7,8 +7,13 @@ use Maatwebsite\Excel\Concerns\FromView;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Events\AfterSheet;
+use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 
-class RekapProgramKerjaExport implements FromView, ShouldAutoSize, WithEvents
+class RekapProgramKerjaExport extends DefaultValueBinder implements FromView, ShouldAutoSize, WithEvents, WithTitle, WithCustomValueBinder
 {
     protected $data;
 
@@ -20,6 +25,20 @@ class RekapProgramKerjaExport implements FromView, ShouldAutoSize, WithEvents
     public function view(): View
     {
         return view('excel.rekap-program-kerja', $this->data);
+    }
+
+    public function title(): string
+    {
+        return 'Ringkasan Project';
+    }
+
+    public function bindValue(Cell $cell, $value)
+    {
+        if (is_string($value) && str_starts_with($value, '=')) {
+            $cell->setValueExplicit($value, DataType::TYPE_STRING);
+            return true;
+        }
+        return parent::bindValue($cell, $value);
     }
 
     public function registerEvents(): array

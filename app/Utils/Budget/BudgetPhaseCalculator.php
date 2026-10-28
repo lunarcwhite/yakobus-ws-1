@@ -146,8 +146,10 @@ class BudgetPhaseCalculator
         if ($onlyBudgeted) {
             $query->where(function ($q) use ($excludeBos, $onlyBos) {
                 $q->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                    $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                     self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
                 })->orWhereHas('updateAnggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                    $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                     if (Schema::hasColumn('update_anggaran_program_kerja', 'id_sumber_dana')) {
                         self::applyBosFilter($sq, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
                     }
@@ -156,13 +158,15 @@ class BudgetPhaseCalculator
         } else {
             if ($onlyBos) {
                 $query->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                    $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                     self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
                 });
             } elseif ($excludeBos) {
                 $query->where(function ($q) use ($excludeBos, $onlyBos) {
                     $q->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                        $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                         self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-                    })->orWhereDoesntHave('anggaranProgramKerja');
+                    })->orWhereDoesntHave('anggaranProgramKerja', fn ($sq) => $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class));
                 });
             }
         }

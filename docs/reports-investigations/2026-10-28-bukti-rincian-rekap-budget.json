@@ -1,0 +1,808 @@
+{
+  "timestamp": "2026-10-28T14:12:51+07:00",
+  "mode": "READ ONLY; rollback",
+  "year": 1,
+  "cases": [
+    {
+      "phase": "design",
+      "source": "show_all",
+      "approved": true,
+      "level": "event",
+      "projects": 185,
+      "events": 375,
+      "expected": 5355068000,
+      "actual": 5355068000,
+      "same_scope": true,
+      "queries": 64,
+      "seconds": 2.019991874694824
+    },
+    {
+      "phase": "design",
+      "source": "show_all",
+      "approved": true,
+      "level": "frequency",
+      "projects": 185,
+      "events": 375,
+      "expected": 5355068000,
+      "actual": 5355068000,
+      "same_scope": true,
+      "queries": 64,
+      "seconds": 1.2544870376586914
+    },
+    {
+      "phase": "design",
+      "source": "show_all",
+      "approved": false,
+      "level": "event",
+      "projects": 185,
+      "events": 375,
+      "expected": 5355068000,
+      "actual": 5355068000,
+      "same_scope": true,
+      "queries": 64,
+      "seconds": 2.5062739849090576
+    },
+    {
+      "phase": "design",
+      "source": "show_all",
+      "approved": false,
+      "level": "frequency",
+      "projects": 185,
+      "events": 375,
+      "expected": 5355068000,
+      "actual": 5355068000,
+      "same_scope": true,
+      "queries": 64,
+      "seconds": 2.3233039379119873
+    },
+    {
+      "phase": "design",
+      "source": "exclude_all",
+      "approved": true,
+      "level": "event",
+      "projects": 177,
+      "events": 367,
+      "expected": 5237386000,
+      "actual": 5237386000,
+      "same_scope": true,
+      "queries": 62,
+      "seconds": 1.0947370529174805
+    },
+    {
+      "phase": "design",
+      "source": "exclude_all",
+      "approved": true,
+      "level": "frequency",
+      "projects": 177,
+      "events": 367,
+      "expected": 5237386000,
+      "actual": 5237386000,
+      "same_scope": true,
+      "queries": 62,
+      "seconds": 0.9597549438476562
+    },
+    {
+      "phase": "design",
+      "source": "exclude_all",
+      "approved": false,
+      "level": "event",
+      "projects": 177,
+      "events": 367,
+      "expected": 5237386000,
+      "actual": 5237386000,
+      "same_scope": true,
+      "queries": 62,
+      "seconds": 1.0815930366516113
+    },
+    {
+      "phase": "design",
+      "source": "exclude_all",
+      "approved": false,
+      "level": "frequency",
+      "projects": 177,
+      "events": 367,
+      "expected": 5237386000,
+      "actual": 5237386000,
+      "same_scope": true,
+      "queries": 62,
+      "seconds": 1.0431971549987793
+    },
+    {
+      "phase": "design",
+      "source": "only_bos",
+      "approved": true,
+      "level": "event",
+      "projects": 2,
+      "events": 2,
+      "expected": 53460000,
+      "actual": 53460000,
+      "same_scope": true,
+      "queries": 36,
+      "seconds": 0.14702677726745605
+    },
+    {
+      "phase": "design",
+      "source": "only_bos",
+      "approved": true,
+      "level": "frequency",
+      "projects": 2,
+      "events": 2,
+      "expected": 53460000,
+      "actual": 53460000,
+      "same_scope": true,
+      "queries": 36,
+      "seconds": 0.1510910987854004
+    },
+    {
+      "phase": "design",
+      "source": "only_bos",
+      "approved": false,
+      "level": "event",
+      "projects": 2,
+      "events": 2,
+      "expected": 53460000,
+      "actual": 53460000,
+      "same_scope": true,
+      "queries": 36,
+      "seconds": 0.1304919719696045
+    },
+    {
+      "phase": "design",
+      "source": "only_bos",
+      "approved": false,
+      "level": "frequency",
+      "projects": 2,
+      "events": 2,
+      "expected": 53460000,
+      "actual": 53460000,
+      "same_scope": true,
+      "queries": 36,
+      "seconds": 0.1417219638824463
+    },
+    {
+      "phase": "planning",
+      "source": "show_all",
+      "approved": true,
+      "level": "event",
+      "projects": 185,
+      "events": 375,
+      "expected": 5325291940,
+      "actual": 5325291940,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 1.567615032196045
+    },
+    {
+      "phase": "planning",
+      "source": "show_all",
+      "approved": true,
+      "level": "frequency",
+      "projects": 185,
+      "events": 375,
+      "expected": 5325291940,
+      "actual": 5325291940,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 1.3617210388183594
+    },
+    {
+      "phase": "planning",
+      "source": "show_all",
+      "approved": false,
+      "level": "event",
+      "projects": 185,
+      "events": 375,
+      "expected": 5325291940,
+      "actual": 5325291940,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 1.2519619464874268
+    },
+    {
+      "phase": "planning",
+      "source": "show_all",
+      "approved": false,
+      "level": "frequency",
+      "projects": 185,
+      "events": 375,
+      "expected": 5325291940,
+      "actual": 5325291940,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 0.9566621780395508
+    },
+    {
+      "phase": "planning",
+      "source": "exclude_all",
+      "approved": true,
+      "level": "event",
+      "projects": 177,
+      "events": 367,
+      "expected": 5198064940,
+      "actual": 5198064940,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 1.1029129028320312
+    },
+    {
+      "phase": "planning",
+      "source": "exclude_all",
+      "approved": true,
+      "level": "frequency",
+      "projects": 177,
+      "events": 367,
+      "expected": 5198064940,
+      "actual": 5198064940,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 1.4575328826904297
+    },
+    {
+      "phase": "planning",
+      "source": "exclude_all",
+      "approved": false,
+      "level": "event",
+      "projects": 177,
+      "events": 367,
+      "expected": 5198064940,
+      "actual": 5198064940,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 1.095978021621704
+    },
+    {
+      "phase": "planning",
+      "source": "exclude_all",
+      "approved": false,
+      "level": "frequency",
+      "projects": 177,
+      "events": 367,
+      "expected": 5198064940,
+      "actual": 5198064940,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 0.995607852935791
+    },
+    {
+      "phase": "planning",
+      "source": "only_bos",
+      "approved": true,
+      "level": "event",
+      "projects": 2,
+      "events": 2,
+      "expected": 63060000,
+      "actual": 63060000,
+      "same_scope": true,
+      "queries": 34,
+      "seconds": 0.14328217506408691
+    },
+    {
+      "phase": "planning",
+      "source": "only_bos",
+      "approved": true,
+      "level": "frequency",
+      "projects": 2,
+      "events": 2,
+      "expected": 63060000,
+      "actual": 63060000,
+      "same_scope": true,
+      "queries": 34,
+      "seconds": 0.1434800624847412
+    },
+    {
+      "phase": "planning",
+      "source": "only_bos",
+      "approved": false,
+      "level": "event",
+      "projects": 2,
+      "events": 2,
+      "expected": 63060000,
+      "actual": 63060000,
+      "same_scope": true,
+      "queries": 34,
+      "seconds": 0.2147212028503418
+    },
+    {
+      "phase": "planning",
+      "source": "only_bos",
+      "approved": false,
+      "level": "frequency",
+      "projects": 2,
+      "events": 2,
+      "expected": 63060000,
+      "actual": 63060000,
+      "same_scope": true,
+      "queries": 34,
+      "seconds": 0.2016439437866211
+    },
+    {
+      "phase": "preparation",
+      "source": "show_all",
+      "approved": true,
+      "level": "event",
+      "projects": 185,
+      "events": 375,
+      "expected": 1203896926,
+      "actual": 1203896926,
+      "same_scope": true,
+      "queries": 61,
+      "seconds": 2.3013970851898193
+    },
+    {
+      "phase": "preparation",
+      "source": "show_all",
+      "approved": true,
+      "level": "frequency",
+      "projects": 185,
+      "events": 375,
+      "expected": 1203896926,
+      "actual": 1203896926,
+      "same_scope": true,
+      "queries": 66,
+      "seconds": 3.943809986114502
+    },
+    {
+      "phase": "preparation",
+      "source": "show_all",
+      "approved": false,
+      "level": "event",
+      "projects": 185,
+      "events": 375,
+      "expected": 1211876926,
+      "actual": 1211876926,
+      "same_scope": true,
+      "queries": 61,
+      "seconds": 3.937904119491577
+    },
+    {
+      "phase": "preparation",
+      "source": "show_all",
+      "approved": false,
+      "level": "frequency",
+      "projects": 185,
+      "events": 375,
+      "expected": 1211876926,
+      "actual": 1211876926,
+      "same_scope": true,
+      "queries": 66,
+      "seconds": 7.024785995483398
+    },
+    {
+      "phase": "preparation",
+      "source": "exclude_all",
+      "approved": true,
+      "level": "event",
+      "projects": 177,
+      "events": 367,
+      "expected": 1148503496,
+      "actual": 1148503496,
+      "same_scope": true,
+      "queries": 61,
+      "seconds": 3.8601369857788086
+    },
+    {
+      "phase": "preparation",
+      "source": "exclude_all",
+      "approved": true,
+      "level": "frequency",
+      "projects": 177,
+      "events": 367,
+      "expected": 1148503496,
+      "actual": 1148503496,
+      "same_scope": true,
+      "queries": 66,
+      "seconds": 6.8975489139556885
+    },
+    {
+      "phase": "preparation",
+      "source": "exclude_all",
+      "approved": false,
+      "level": "event",
+      "projects": 177,
+      "events": 367,
+      "expected": 1156483496,
+      "actual": 1156483496,
+      "same_scope": true,
+      "queries": 61,
+      "seconds": 3.562525987625122
+    },
+    {
+      "phase": "preparation",
+      "source": "exclude_all",
+      "approved": false,
+      "level": "frequency",
+      "projects": 177,
+      "events": 367,
+      "expected": 1156483496,
+      "actual": 1156483496,
+      "same_scope": true,
+      "queries": 66,
+      "seconds": 5.377097129821777
+    },
+    {
+      "phase": "preparation",
+      "source": "only_bos",
+      "approved": true,
+      "level": "event",
+      "projects": 2,
+      "events": 2,
+      "expected": 54497500,
+      "actual": 54497500,
+      "same_scope": true,
+      "queries": 35,
+      "seconds": 0.266772985458374
+    },
+    {
+      "phase": "preparation",
+      "source": "only_bos",
+      "approved": true,
+      "level": "frequency",
+      "projects": 2,
+      "events": 2,
+      "expected": 54497500,
+      "actual": 54497500,
+      "same_scope": true,
+      "queries": 40,
+      "seconds": 0.2383420467376709
+    },
+    {
+      "phase": "preparation",
+      "source": "only_bos",
+      "approved": false,
+      "level": "event",
+      "projects": 2,
+      "events": 2,
+      "expected": 54497500,
+      "actual": 54497500,
+      "same_scope": true,
+      "queries": 35,
+      "seconds": 0.24113106727600098
+    },
+    {
+      "phase": "preparation",
+      "source": "only_bos",
+      "approved": false,
+      "level": "frequency",
+      "projects": 2,
+      "events": 2,
+      "expected": 54497500,
+      "actual": 54497500,
+      "same_scope": true,
+      "queries": 40,
+      "seconds": 0.3265419006347656
+    },
+    {
+      "phase": "reporting",
+      "source": "show_all",
+      "approved": true,
+      "level": "event",
+      "projects": 185,
+      "events": 375,
+      "expected": 502879541.99978,
+      "actual": 502879541.99978,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 3.386651039123535
+    },
+    {
+      "phase": "reporting",
+      "source": "show_all",
+      "approved": true,
+      "level": "frequency",
+      "projects": 185,
+      "events": 375,
+      "expected": 502879541.99978,
+      "actual": 502879541.99978,
+      "same_scope": true,
+      "queries": 65,
+      "seconds": 2.964996099472046
+    },
+    {
+      "phase": "reporting",
+      "source": "show_all",
+      "approved": false,
+      "level": "event",
+      "projects": 185,
+      "events": 375,
+      "expected": 928452796.9981999,
+      "actual": 928452796.9981999,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 2.298614025115967
+    },
+    {
+      "phase": "reporting",
+      "source": "show_all",
+      "approved": false,
+      "level": "frequency",
+      "projects": 185,
+      "events": 375,
+      "expected": 928452796.9981999,
+      "actual": 928452796.9981999,
+      "same_scope": true,
+      "queries": 65,
+      "seconds": 3.0257418155670166
+    },
+    {
+      "phase": "reporting",
+      "source": "exclude_all",
+      "approved": true,
+      "level": "event",
+      "projects": 177,
+      "events": 367,
+      "expected": 500898111.99978,
+      "actual": 500898111.99978,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 2.7551028728485107
+    },
+    {
+      "phase": "reporting",
+      "source": "exclude_all",
+      "approved": true,
+      "level": "frequency",
+      "projects": 177,
+      "events": 367,
+      "expected": 500898111.99978,
+      "actual": 500898111.99978,
+      "same_scope": true,
+      "queries": 65,
+      "seconds": 2.9780619144439697
+    },
+    {
+      "phase": "reporting",
+      "source": "exclude_all",
+      "approved": false,
+      "level": "event",
+      "projects": 177,
+      "events": 367,
+      "expected": 904733866.9981999,
+      "actual": 904733866.9981999,
+      "same_scope": true,
+      "queries": 60,
+      "seconds": 1.9830639362335205
+    },
+    {
+      "phase": "reporting",
+      "source": "exclude_all",
+      "approved": false,
+      "level": "frequency",
+      "projects": 177,
+      "events": 367,
+      "expected": 904733866.9981999,
+      "actual": 904733866.9981999,
+      "same_scope": true,
+      "queries": 65,
+      "seconds": 2.959212064743042
+    },
+    {
+      "phase": "reporting",
+      "source": "only_bos",
+      "approved": true,
+      "level": "event",
+      "projects": 2,
+      "events": 2,
+      "expected": 1085500,
+      "actual": 1085500,
+      "same_scope": true,
+      "queries": 34,
+      "seconds": 0.3049778938293457
+    },
+    {
+      "phase": "reporting",
+      "source": "only_bos",
+      "approved": true,
+      "level": "frequency",
+      "projects": 2,
+      "events": 2,
+      "expected": 1085500,
+      "actual": 1085500,
+      "same_scope": true,
+      "queries": 39,
+      "seconds": 0.3092920780181885
+    },
+    {
+      "phase": "reporting",
+      "source": "only_bos",
+      "approved": false,
+      "level": "event",
+      "projects": 2,
+      "events": 2,
+      "expected": 22823000,
+      "actual": 22823000,
+      "same_scope": true,
+      "queries": 34,
+      "seconds": 0.27364301681518555
+    },
+    {
+      "phase": "reporting",
+      "source": "only_bos",
+      "approved": false,
+      "level": "frequency",
+      "projects": 2,
+      "events": 2,
+      "expected": 22823000,
+      "actual": 22823000,
+      "same_scope": true,
+      "queries": 39,
+      "seconds": 0.26757001876831055
+    }
+  ],
+  "exports": [
+    {
+      "name": "preparation-event",
+      "sheets": [
+        "Ringkasan Project",
+        "Rincian Event"
+      ],
+      "leaf_rows": 381,
+      "leaf_sum": 1203896926,
+      "expected": 1203896926
+    },
+    {
+      "name": "preparation-frequency",
+      "sheets": [
+        "Ringkasan Project",
+        "Rincian Frekuensi"
+      ],
+      "leaf_rows": 648,
+      "leaf_sum": 1203896926,
+      "expected": 1203896926
+    },
+    {
+      "name": "reporting-event",
+      "sheets": [
+        "Ringkasan Project",
+        "Rincian Event"
+      ],
+      "leaf_rows": 381,
+      "leaf_sum": 502879541.99978,
+      "expected": 502879541.99978
+    },
+    {
+      "name": "reporting-frequency",
+      "sheets": [
+        "Ringkasan Project",
+        "Rincian Frekuensi"
+      ],
+      "leaf_rows": 363,
+      "leaf_sum": 502879541.99978,
+      "expected": 502879541.99978
+    }
+  ],
+  "event_706_reporting": {
+    "id": 706,
+    "name": "7 KAIH: Pemberian Makan Gizi Seimbang",
+    "total": 1085500,
+    "groups": [
+      {
+        "scope": "Frekuensi #35966 / 31 Agt 2026",
+        "rows": [
+          {
+            "event_id": 706,
+            "frequency_id": 35966,
+            "scope": "Frekuensi #35966 / 31 Agt 2026",
+            "sort": "2026-08-31",
+            "kind": "Realisasi nota LPJ",
+            "reference": "Realisasi #339",
+            "status": "Approved by Executive Director",
+            "amount": 198000
+          },
+          {
+            "event_id": 706,
+            "frequency_id": 35966,
+            "scope": "Frekuensi #35966 / 31 Agt 2026",
+            "sort": "2026-08-31",
+            "kind": "Realisasi nota LPJ",
+            "reference": "Realisasi #340",
+            "status": "Approved by Executive Director",
+            "amount": 787500
+          },
+          {
+            "event_id": 706,
+            "frequency_id": 35966,
+            "scope": "Frekuensi #35966 / 31 Agt 2026",
+            "sort": "2026-08-31",
+            "kind": "Realisasi nota LPJ",
+            "reference": "Realisasi #341",
+            "status": "Approved by Executive Director",
+            "amount": 100000
+          }
+        ],
+        "total": 1085500
+      }
+    ]
+  },
+  "event_706_preparation": {
+    "id": 706,
+    "name": "7 KAIH: Pemberian Makan Gizi Seimbang",
+    "total": 3937500,
+    "groups": [
+      {
+        "scope": "Frekuensi #35966 / 31 Agt 2026",
+        "rows": [
+          {
+            "event_id": 706,
+            "frequency_id": 35966,
+            "scope": "Frekuensi #35966 / 31 Agt 2026",
+            "sort": "2026-08-31",
+            "kind": "Cash",
+            "reference": "Pengajuan #58 / rincian #105",
+            "status": "Approved by Finance",
+            "amount": 1277500
+          }
+        ],
+        "total": 1277500
+      },
+      {
+        "scope": "Frekuensi #35967 / 28 Sep 2026",
+        "rows": [
+          {
+            "event_id": 706,
+            "frequency_id": 35967,
+            "scope": "Frekuensi #35967 / 28 Sep 2026",
+            "sort": "2026-09-28",
+            "kind": "Cash",
+            "reference": "Pengajuan #291 / rincian #647",
+            "status": "Approved by Finance",
+            "amount": 1260000
+          }
+        ],
+        "total": 1260000
+      },
+      {
+        "scope": "Frekuensi #35968 / 26 Okt 2026",
+        "rows": [
+          {
+            "event_id": 706,
+            "frequency_id": 35968,
+            "scope": "Frekuensi #35968 / 26 Okt 2026",
+            "sort": "2026-10-26",
+            "kind": "Cash",
+            "reference": "Pengajuan #292 / rincian #648",
+            "status": "Approved by Finance",
+            "amount": 1400000
+          }
+        ],
+        "total": 1400000
+      }
+    ]
+  },
+  "pdf_checks": {
+    "preparation-frequency": {
+      "pages": 150,
+      "missing_project_context": [],
+      "event706_pages": [
+        137,
+        138
+      ]
+    },
+    "reporting-frequency": {
+      "pages": 117,
+      "missing_project_context": [],
+      "event706_pages": [
+        104,
+        105
+      ]
+    },
+    "reporting-event": {
+      "pages": 64,
+      "missing_project_context": [],
+      "event706_pages": [
+        59
+      ]
+    }
+  },
+  "verification": {
+    "baseline_tests": 67,
+    "baseline_assertions": 336,
+    "targeted_tests": 150,
+    "targeted_assertions": 1256,
+    "detail_final_tests": 41,
+    "detail_final_assertions": 366,
+    "full_tests": 1878,
+    "full_assertions": 11189,
+    "full_failures": 0,
+    "full_workers": 4
+  }
+}

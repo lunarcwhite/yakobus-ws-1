@@ -471,6 +471,7 @@
     </div>
 
 @include('budget.rekap-phase-breakdown', ['forPdf' => true])
+@include('budget.rekap-hierarchy', ['forPdf' => true])
 </body>
 
 </html>

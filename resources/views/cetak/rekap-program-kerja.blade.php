@@ -502,6 +502,15 @@
                     </select>
                 </div>
                 <div class="form-group">
+                    <label for="detail_level">Tingkat Rincian</label>
+                    <select name="detail_level" id="detail_level">
+                        @foreach(\App\Services\Budget\RekapBudgetDetails::LEVELS as $value => $label)
+                            <option value="{{ $value }}" @selected($detailLevel === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <small>Ringkasan project tetap tampil. Rincian mengikuti filter yang sama pada HTML/PDF/Excel. Excel rinci memuat sheet ringkasan dan rincian.</small>
+                </div>
+                <div class="form-group">
                     <label for="only_budgeted">Hanya yang Beranggaran?</label>
                     <select name="only_budgeted" id="only_budgeted">
                         <option value="0" {{ ($filterOnlyBudgeted ?? '0') == '0' ? 'selected' : '' }}>Semua Project</option>
@@ -674,6 +683,7 @@
         </div>
 
         @include('budget.rekap-phase-breakdown')
+        @include('budget.rekap-hierarchy')
         @include('filament.widgets.anggaran.budget-reconciliation', [
             'summary' => $budgetReconciliation,
             'scope' => 'Ringkasan Design/Planning untuk project, tahun, unit, status dan sumber/kategori sesuai filter cetak. Total fase terpilih pada tabel utama mengikuti pilihan fase.',
