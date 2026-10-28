@@ -44,6 +44,14 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
 
     protected static ?string $navigationLabel = 'Perencanaan Project';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $user = Auth::user();

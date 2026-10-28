@@ -50,6 +50,14 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
 
     protected static ?string $title = 'Approval Laporan Honor';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function getNavigationBadge(): ?string
     {
         $query = HonorNonEkskur::query()

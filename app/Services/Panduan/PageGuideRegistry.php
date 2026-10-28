@@ -10,12 +10,13 @@ use App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ViewPengajuanPencai
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan;
 use InvalidArgumentException;
 
-/** Explicit coverage of the disbursement pilot; this registry grants no permissions. */
+/** Explicit operational guide coverage; this registry grants no permissions. */
 class PageGuideRegistry
 {
     public static function pages(): array
     {
         return [
+            ...WorkflowGuideRegistry::pages(),
             PengajuanAnggaran::class => 'pencairan-event',
             ViewPencairan::class => 'pencairan-pengajuan',
             ListPengajuanPencairanAnggarans::class => 'pencairan-verifikasi',
@@ -34,6 +35,7 @@ class PageGuideRegistry
     public static function topics(): array
     {
         $definitions = [
+            ...WorkflowGuideRegistry::definitions(),
             'pencairan-event' => [
                 'title' => 'Memilih Event untuk Pengajuan Budget',
                 'summary' => 'Temukan event, periksa sisa budget, lalu buka Buat Pengajuan.',
@@ -102,6 +104,7 @@ class PageGuideRegistry
                 'icon' => 'heroicon-o-question-mark-circle',
                 'file' => "../panduan-pengguna/{$key}.md",
                 'audience' => 'operasional',
+                'module' => 'Pencairan',
                 'verified_at' => '28 Oktober 2026',
                 'owner' => 'Pengelola Sistem · proses Keuangan',
                 'related' => ['fase-persiapan', 'cash-in'],

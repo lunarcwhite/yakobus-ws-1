@@ -38,6 +38,14 @@ class LaporanHonorPendalamanMateri extends Page implements HasForms
     public ?array $summary = null;
     public bool $hasFetched = false;
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function shouldRegisterNavigation(): bool
     {
         return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN']) ?? false;

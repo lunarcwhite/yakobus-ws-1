@@ -37,6 +37,14 @@ class LaporanKehadiranPelatihEkskur extends Page implements HasForms
 
     protected string $view = 'filament.pages.ekskur.laporan-kehadiran-pelatih-ekskur';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function shouldRegisterNavigation(): bool
     {
         return auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN']) ?? false;

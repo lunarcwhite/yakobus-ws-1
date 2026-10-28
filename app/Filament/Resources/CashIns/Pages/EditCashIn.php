@@ -14,6 +14,7 @@ class EditCashIn extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             ViewAction::make(),
             DeleteAction::make(),
         ];

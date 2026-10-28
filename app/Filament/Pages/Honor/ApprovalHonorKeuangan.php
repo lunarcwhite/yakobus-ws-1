@@ -1084,6 +1084,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('tarik_data_honor_ws2')
                 ->label('Sync Honor WS-2')
                 ->icon('heroicon-o-arrow-path')

@@ -12,7 +12,7 @@ Untuk meningkatkan kenyamanan pengguna (guru, PIC kegiatan, kepala unit, keuanga
 1. **Konten Berbasis Tugas**: Petunjuk operasional disimpan di `docs/panduan-pengguna/`; referensi aturan bisnis dan implementasi tetap di `docs/alur-phase/`. Keduanya dirender dari file Markdown melalui registry. Perubahan proses wajib meninjau petunjuk pengguna dan aturan bisnis terkait; kedua narasi ini tidak tersinkron otomatis.
 2. **Petunjuk Sesuai Peran**: Filter peran menyaring katalog. Catatan kerja dalam artikel/panel mengikuti `User::hasRole()` yang menghormati peran aktif, simulasi Super Admin dan mode gabungan. Filter katalog tidak mengganti konteks peran akun maupun otorisasi tindakan.
 3. **Pencarian Cepat & Filter Kategori**: Memungkinkan pencarian instan berdasarkan kata kunci (contoh: "pencairan", "anggaran tambahan", "defisit", "single-tanggal").
-4. **Bantuan Kontekstual di Tempat**: Tombol **Panduan halaman ini** membuka panel samping berisi petunjuk operasional. Pilot mencakup enam halaman pencairan, dengan pemetaan eksplisit pada `PageGuideRegistry`; belum mencakup seluruh aplikasi. Petunjuk isian yang sudah ada, seperti batas hari kerja Tanggal Dibutuhkan, tetap tersedia pada form.
+4. **Bantuan Kontekstual di Tempat**: Tombol **Panduan halaman ini** membuka panel samping berisi petunjuk operasional. Cakupan saat ini 39 halaman: enam halaman pencairan dan 33 halaman Perencanaan, LPJ, Cash In, Defisit serta Honor. Pemetaan eksplisit dikelola PageGuideRegistry dan WorkflowGuideRegistry; belum mencakup seluruh aplikasi. Petunjuk isian yang sudah ada, seperti batas hari kerja Tanggal Dibutuhkan, tetap tersedia pada form.
 5. **Dukungan Diagram Alur Interaktif**: Diagram state machine dan flow Mermaid di dalam markdown dirender secara interaktif menggunakan Mermaid.js SVG renderer dengan deteksi Dark Mode otomatis.
 
 ---
@@ -92,6 +92,24 @@ Sumber langkah kerja tersedia di [folder petunjuk operasional](../panduan-penggu
 
 Tidak ada query transaksi, perhitungan, policy, handler keuangan, route cetak atau ekspor yang diubah. Bantuan menjelaskan cakupan keluaran yang sudah ada: Cetak Transfer per pengajuan dan Cetak Pengambilan per transaksi pengambilan; kedua halaman tersebut tidak memiliki ekspor Excel. Pilihan topik/peran panduan tidak dikirim sebagai filter dokumen keuangan.
 
+
+### E. Perluasan Workflow dan Review Pengguna
+
+| Modul tambahan | Halaman | Artikel operasional |
+|---|---:|---:|
+| Perencanaan | 6 | 6 |
+| LPJ | 4 | 4 |
+| Cash In | 5 | 4 |
+| Defisit | 5 | 4 |
+| Honor | 13 | 13 |
+| Total tambahan | 33 | 31 |
+
+Dengan pilot pencairan, total menjadi **39 halaman dan 37 artikel operasional**. Form tambah/edit Cash In dan Defisit memakai artikel yang sama, sedangkan daftar/detail/transfer memiliki petunjuk tersendiri. Daftar dan laporan sumber honor dibedakan dari approval, rekap unit, rekap penerima serta catatan pembayaran.
+
+WorkflowGuideRegistry berisi pemetaan class dan metadata per tugas. Daftar role tetap merupakan relevansi petunjuk, bukan pemberian hak akses. Tombol asli, handler, query, kebijakan dan URL cetak dipertahankan. Panduan menjelaskan Receipt/BKM Cash In dan Kwitansi/BKK Defisit menurut ID record yang benar.
+
+[Indeks review](../panduan-pengguna/daftar-review-panduan.md) memuat halaman, artikel, role dan tautan aplikasi dari route yang terdaftar. Detail yang memerlukan record diarahkan melalui daftar induk. Konten sudah disiapkan untuk review pengguna; ketercakupan otomatis tidak menggantikan pemeriksaan kecocokan isi oleh pengguna.
+
 ---
 
 ## 4. Standar Tampilan & Kompatibilitas Dark Mode
@@ -118,15 +136,15 @@ Pengguna sistem dapat memanfaatkan fitur bantuan ini melalui dua cara:
    - Gunakan tombol **Topik Sebelumnya** dan **Topik Selanjutnya** di bagian bawah halaman untuk membaca alur secara berurutan.
 
 ### B. Melalui Bantuan Kontekstual di Halaman Modul
-- Di enam halaman pilot pencairan, terdapat tombol **Panduan halaman ini** pada header halaman.
+- Pada 39 halaman yang dipetakan, terdapat tombol **Panduan halaman ini** pada header halaman. Lihat [daftar review lengkap dan tautannya](../panduan-pengguna/daftar-review-panduan.md).
 - Klik tombol tersebut untuk membuka lembar informasi (*slide-over drawer*) yang merangkum poin-poin penting, syarat berkas, dan tahapan persetujuan tanpa perlu meninggalkan pekerjaan Anda.
 - Untuk membaca atau mencari topik lain, pilih **Buka di Pusat Panduan (tab baru)**.
 
 ## 6. Verifikasi dan Pemeliharaan
 
-Jalankan `php artisan test tests/Unit/Panduan tests/Feature/Panduan` untuk memeriksa cakupan pemetaan, dokumen fisik, render action, pergantian peran, URL, validasi, TOC dan preservasi isian/filter pada tabel aktif. Setelah perubahan aplikasi, jalankan targeted test alur pencairan dan full suite sesuai AGENTS.md.
+Jalankan `php artisan test tests/Unit/Panduan tests/Feature/Panduan` untuk memeriksa cakupan pemetaan, dokumen fisik, render action, pergantian peran, URL, validasi, TOC dan preservasi isian/filter pada tabel aktif. Setelah perubahan aplikasi, jalankan targeted test modul terkait dan full suite sesuai AGENTS.md. Test modal menggunakan konteks render Livewire yang eksplisit, memeriksa isian/filter pada tabel aktif dan memastikan membaca panduan tidak mengirim request ke layanan sumber.
 
-Contoh factory di atas dieksekusi oleh test pada enam class pilot; menambahkan class baru tetap memerlukan pemetaan, konten dan pengujian. Setiap artikel memuat tujuan, persiapan, langkah, hasil, kendala serta cakupan filter/dokumen. Catatan peran berada di registry; tinjau bersama file artikel saat aturan berubah.
+Contoh factory di atas dieksekusi oleh test pada enam class pilot dan 33 class tambahan; menambahkan class baru tetap memerlukan pemetaan, konten dan pengujian. Setiap artikel memuat tujuan, persiapan, langkah, hasil, kendala serta cakupan filter/dokumen. Catatan peran berada di registry; tinjau bersama file artikel saat aturan berubah.
 
 Tampilan memakai Vanilla CSS ter-scope, variabel warna dan tema gelap; daftar topik menggunakan tombol yang dapat dioperasikan lewat keyboard. Diagram referensi masih mengimpor Mermaid dari CDN, dengan security level strict; ketersediaan diagram tetap membutuhkan akses ke CDN. Pemeriksaan visual browser aktual belum selesai karena alat computer-use menghentikan akses ketika URL Windows tidak dapat dipastikan.
 

@@ -18,6 +18,7 @@ class ListDefisits extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             CreateAction::make(),
         ];
     }

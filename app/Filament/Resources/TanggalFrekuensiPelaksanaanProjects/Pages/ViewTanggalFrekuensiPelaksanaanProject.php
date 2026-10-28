@@ -88,6 +88,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('lihat_event')
                 ->label('Lihat event')
                 ->color('info')

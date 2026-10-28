@@ -154,6 +154,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('submit_event_kepala_unit')
                 ->button()
                 ->label('Approve dan Ajukan event')

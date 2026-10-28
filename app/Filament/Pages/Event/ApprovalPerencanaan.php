@@ -38,6 +38,14 @@ class ApprovalPerencanaan extends Page implements HasTable
 
     public ?string $activeTab = 'Submitted';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public function updatedActiveTab()
     {
         $this->resetTable();

@@ -2,6 +2,7 @@
 
 use App\Filament\Pages\Panduan\PanduanSistem;
 use App\Models\User;
+use App\Services\Panduan\PanduanRegistry;
 use App\Utils\Help\ContextualHelpAction;
 use Filament\Actions\Action;
 use Illuminate\Database\Eloquent\Model;
@@ -230,6 +231,18 @@ test('the same help action reevaluates active combined and simulated roles at re
         ->not->toHaveKeys(['KEUANGAN', 'SUPER_ADMIN']);
 });
 
+function renderMountedPanduanModal(\Livewire\Component $component): string
+{
+    // Filament's modal template uses $this; bind the same Livewire render context as the UI.
+    $renderer = app(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::class);
+    $renderer->startLivewireRendering($component);
+    try {
+        return $component->getMountedAction()->toModalHtmlable()->toHtml();
+    } finally {
+        $renderer->endLivewireRendering();
+    }
+}
+
 class PanduanTableHelpHost extends \Filament\Pages\Page implements \Filament\Tables\Contracts\HasTable
 {
     use \Filament\Tables\Concerns\InteractsWithTable;
@@ -238,9 +251,16 @@ class PanduanTableHelpHost extends \Filament\Pages\Page implements \Filament\Tab
 
     public string $draft = '';
 
+    public string $guideTopic = 'pencairan-pengajuan';
+
+    public function mount(string $guideTopic = 'pencairan-pengajuan'): void
+    {
+        $this->guideTopic = $guideTopic;
+    }
+
     protected function getHeaderActions(): array
     {
-        return [ContextualHelpAction::make('pencairan-pengajuan', 'Panduan halaman ini')];
+        return [ContextualHelpAction::make($this->guideTopic, 'Panduan halaman ini')];
     }
 
     public function table(\Filament\Tables\Table $table): \Filament\Tables\Table
@@ -268,7 +288,7 @@ test('opening and closing real help modal preserves unsaved input and active tab
         ->assertSet('tableFilters.name.value', 'Keuangan')
         ->assertCanSeeTableRecords([$user])->assertCanNotSeeTableRecords([$other]);
     // Filament action modals are a Livewire partial, not part of the table's main HTML.
-    $modal = $component->instance()->getMountedAction()->toModalHtmlable()->toHtml();
+    $modal = renderMountedPanduanModal($component->instance());
     expect($modal)->toContain('Membuat dan Mengirim Pengajuan Pencairan', 'Yang perlu disiapkan');
     $component->unmountAction()
         ->assertSet('draft', 'Keterangan yang belum disimpan')
@@ -277,3 +297,28 @@ test('opening and closing real help modal preserves unsaved input and active tab
 
     expect($user->fresh()->name)->toBe('Keuangan');
 });
+
+test('workflow guide modal renders task and role without changing unsaved fields filters or sending HTTP', function (string $topicKey) {
+    view()->addNamespace('panduan-tests', base_path('tests/Fixtures'));
+    \Illuminate\Support\Facades\Http::fake();
+    Role::findOrCreate('SUPER_ADMIN', 'web');
+    $user = User::create(['name' => 'Keuangan', 'email' => 'workflow-guide@example.com']);
+    $user->assignRole('SUPER_ADMIN');
+    $other = User::create(['name' => 'Pengusul', 'email' => 'workflow-other@example.com']);
+    Auth::login($user);
+    $article = PanduanRegistry::getArticle($topicKey);
+    $actionName = 'panduan_'.str_replace('-', '_', $topicKey);
+    $component = Livewire::test(PanduanTableHelpHost::class, ['guideTopic' => $topicKey])
+        ->set('draft', 'Belum disimpan')
+        ->set('tableFilters.name.value', 'Keuangan')
+        ->assertCanSeeTableRecords([$user])->assertCanNotSeeTableRecords([$other])
+        ->mountAction($actionName)->assertActionMounted($actionName);
+    $modal = renderMountedPanduanModal($component->instance());
+    expect($modal)->toContain(e($article['title']), 'Langkah kerja', 'Hasil dan tahap berikutnya', 'Petunjuk sesuai peran aktif');
+    $component->unmountAction()
+        ->assertSet('draft', 'Belum disimpan')
+        ->assertSet('tableFilters.name.value', 'Keuangan')
+        ->assertCanSeeTableRecords([$user])->assertCanNotSeeTableRecords([$other]);
+    expect($user->fresh()->name)->toBe('Keuangan');
+    \Illuminate\Support\Facades\Http::assertNothingSent();
+})->with(array_keys(\App\Services\Panduan\WorkflowGuideRegistry::definitions()));

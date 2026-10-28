@@ -11,9 +11,10 @@ use Tests\TestCase;
 uses(TestCase::class);
 
 test('every pilot page registers its specific guide action and readable operational article', function () {
-    expect(PageGuideRegistry::pages())->toHaveCount(6);
+    $pilotPages = array_diff_key(PageGuideRegistry::pages(), \App\Services\Panduan\WorkflowGuideRegistry::pages());
+    expect($pilotPages)->toHaveCount(6);
 
-    foreach (PageGuideRegistry::pages() as $pageClass => $topic) {
+    foreach ($pilotPages as $pageClass => $topic) {
         $page = new $pageClass;
         $method = new ReflectionMethod($page, 'getHeaderActions');
         $actions = [];

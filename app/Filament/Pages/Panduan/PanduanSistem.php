@@ -84,6 +84,7 @@ class PanduanSistem extends Page
             'PLH' => 'PLH / Executive Director',
             'DIREKTUR' => 'Direktur',
             'YAYASAN' => 'Yayasan',
+            'PENGURUS_YAYASAN' => 'Pengurus Yayasan',
             'SUPER_ADMIN' => 'Super Admin',
         ];
     }

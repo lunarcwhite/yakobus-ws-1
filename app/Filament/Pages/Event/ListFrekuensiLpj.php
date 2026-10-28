@@ -38,6 +38,7 @@ class ListFrekuensiLpj extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('back')
                 ->label('Kembali')
                 ->color('gray')

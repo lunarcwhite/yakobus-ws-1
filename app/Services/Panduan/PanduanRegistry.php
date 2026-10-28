@@ -20,7 +20,7 @@ class PanduanRegistry
                 'key' => 'panduan-halaman',
                 'label' => 'Panduan Halaman',
                 'icon' => 'heroicon-o-question-mark-circle',
-                'description' => 'Langkah kerja pencairan sesuai halaman dan peran.',
+                'description' => 'Langkah kerja Perencanaan, pencairan, LPJ, Cash In, Defisit dan Honor sesuai halaman/peran.',
             ],
             'all' => [
                 'key' => 'all',

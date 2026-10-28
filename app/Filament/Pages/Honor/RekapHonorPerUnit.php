@@ -41,6 +41,14 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
 
     protected static ?int $navigationSort = 10;
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function shouldRegisterNavigation(): bool
     {
         return auth()->user()?->hasRole(['KEUANGAN', 'PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN']) ?? false;

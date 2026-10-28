@@ -34,6 +34,14 @@ class PerencanaanBerulang extends Page implements HasTable
 
     protected static ?string $title = 'Perencanaan Berulang';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function shouldRegisterNavigation(): bool
     {
         return false;

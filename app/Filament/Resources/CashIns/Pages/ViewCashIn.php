@@ -15,6 +15,7 @@ class ViewCashIn extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             EditAction::make(),
             Action::make('cetak')
                 ->label('Cetak Receipt')

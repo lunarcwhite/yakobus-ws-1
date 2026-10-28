@@ -33,6 +33,14 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
     public ?string $activeTab = '';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public function mount()
     {
         $user = auth()->user();

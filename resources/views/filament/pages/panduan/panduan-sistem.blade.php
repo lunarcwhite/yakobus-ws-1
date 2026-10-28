@@ -683,7 +683,7 @@
             <span>Pusat Panduan &amp; Bantuan Sistem</span>
           </h1>
           <p>
-            Temukan langkah kerja sesuai halaman dan peran Anda. Pilot panduan halaman saat ini mencakup alur pencairan; referensi alur lengkap tetap tersedia.
+            Temukan langkah kerja sesuai halaman dan peran Anda. Panduan halaman mencakup Perencanaan, pencairan, LPJ, Cash In, Defisit dan Honor; referensi alur lengkap tetap tersedia.
           </p>
         </div>
         <div>

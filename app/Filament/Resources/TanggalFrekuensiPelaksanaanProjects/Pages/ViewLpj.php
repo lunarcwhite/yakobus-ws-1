@@ -70,6 +70,7 @@ class ViewLpj extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('import_penggunaan_anggaran')
                 ->label('Import dari Penggunaan Budget')
                 ->color('warning')

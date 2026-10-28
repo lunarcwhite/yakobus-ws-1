@@ -44,6 +44,14 @@ class HonorEvent extends Page implements HasActions, HasTable
 
     protected static ?string $title = 'Laporan Honor';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function table(Table $table): Table
     {
         $kategoriHonor = KategoriItemAnggaran::where(
