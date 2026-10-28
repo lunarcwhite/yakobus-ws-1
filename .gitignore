@@ -31,4 +31,6 @@ Thumbs.db
 !/docs/reports-investigations/**
 !/docs/api/
 !/docs/api/**
+!/docs/panduan-pengguna/
+!/docs/panduan-pengguna/**
 .claude

@@ -88,6 +88,13 @@ class PengambilanDana extends Page implements HasTable
         ];
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $query = PengajuanPencairanAnggaran::query()

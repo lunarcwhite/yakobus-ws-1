@@ -91,7 +91,7 @@ class ListPengajuanPencairanAnggarans extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            \App\Utils\Help\ContextualHelpAction::make('fase-persiapan', 'Panduan Pencairan & Anggaran'),
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
         ];
     }
 }

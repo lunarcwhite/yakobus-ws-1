@@ -22,6 +22,7 @@ class ViewPengajuanPencairanAnggaran extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('approve')
                 ->label('Approve')
                 ->icon('heroicon-m-check-circle')

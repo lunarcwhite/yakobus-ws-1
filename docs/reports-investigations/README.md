@@ -46,6 +46,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 ## 4. Daftar Laporan Investigasi
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
+| 2026-10-28 | [Pilot panduan pencairan](2026-10-28-implementasi-pilot-panduan-pencairan.md) | Enam halaman, panel bantuan sesuai peran, petunjuk operasional, URL dan pencarian isi | Full suite 1.897 test / 11.447 assertion lulus; targeted 39 / 409; browser terhalang alat |
 | 2026-10-28 | [Kajian panduan per halaman](2026-10-28-laporan-audit-panduan-kontekstual.md) | Fondasi PanduanSistem, bantuan sesuai halaman/peran, konten operasional dan tahapan penerapan | Kajian kode selesai; 9 test / 151 assertion lulus; usulan belum diimplementasikan |
 | 2026-10-28 | [Nested loop rekap Project](2026-10-28-perbaikan-nested-loop-rekap-project.md) | Project → Event → Frekuensi dalam satu tabel HTML/PDF dan sheet utama Excel; transaksi dasar tetap tersedia untuk penjumlahan | Full 1.886 test / 11.280 assertion lulus; 8 workbook cocok; PDF ditinjau; browser berhenti di login |
 | 2026-10-28 | [Rincian rekap Project/Event/Frekuensi](2026-10-28-rincian-rekap-project-event-frekuensi.md) | Pilihan rincian HTML/PDF, dua sheet Excel, honor tidak diduplikasi, scope RAB historis dan ACL builder | Full 1.878 test / 11.189 assertion lulus; audit aktual 48 perbandingan cocok; PDF ditinjau; browser manual terhalang |

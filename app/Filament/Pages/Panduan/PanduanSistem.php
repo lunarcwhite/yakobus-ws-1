@@ -7,6 +7,9 @@ use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Url;
 use UnitEnum;
 
 class PanduanSistem extends Page
@@ -27,13 +30,17 @@ class PanduanSistem extends Page
 
     protected string $view = 'filament.pages.panduan.panduan-sistem';
 
-    public string $search = '';
+    #[Url(except: '')]
+    public mixed $search = '';
 
-    public string $category = 'all';
+    #[Url(except: 'all')]
+    public mixed $category = 'all';
 
-    public string $role = 'all';
+    #[Url(except: 'all')]
+    public mixed $role = 'all';
 
-    public string $activeTopicKey = 'fase-desain';
+    #[Url(as: 'topic', history: true, except: 'pencairan-event')]
+    public mixed $activeTopicKey = 'pencairan-event';
 
     /**
      * Halaman dapat diakses oleh seluruh pengguna yang terautentikasi
@@ -45,42 +52,64 @@ class PanduanSistem extends Page
 
     public function mount(): void
     {
-        $requestedTopic = request()->query('topic');
-        if ($requestedTopic && PanduanRegistry::getTopic($requestedTopic)) {
-            $this->activeTopicKey = $requestedTopic;
-        }
+        $this->validateGuideState();
+    }
 
-        $requestedCategory = request()->query('category');
-        if ($requestedCategory && array_key_exists($requestedCategory, PanduanRegistry::getCategories())) {
-            $this->category = $requestedCategory;
-        }
+    private function validateGuideState(): void
+    {
+        $validator = Validator::make([
+            'topic' => $this->activeTopicKey,
+            'category' => $this->category,
+            'role' => $this->role,
+            'search' => $this->search,
+        ], [
+            'topic' => ['required', 'string', Rule::in(array_keys(PanduanRegistry::getTopics()))],
+            'category' => ['required', 'string', Rule::in(array_keys(PanduanRegistry::getCategories()))],
+            'role' => ['required', 'string', Rule::in(array_keys(self::roleLabels()))],
+            'search' => ['present', 'string', 'max:250'],
+        ]);
+        abort_if($validator->fails(), 422, 'Pilihan atau kata pencarian panduan tidak valid.');
 
-        // Jika user memiliki active role tertentu, role filter bisa disesuaikan
-        $user = auth()->user();
-        $activeRole = ($user && method_exists($user, 'currentActiveRole'))
-            ? $user->currentActiveRole()
-            : session('active_role');
+    }
 
-        if ($activeRole && in_array($activeRole, ['PIC', 'KEPALA_UNIT', 'KEUANGAN', 'SUPER_ADMIN'])) {
-            // Biarkan default 'all', tapi sediakan tombol filter cepat
-        }
+    public static function roleLabels(): array
+    {
+        return [
+            'all' => 'Semua Peran',
+            'PIC_EVENT' => 'PIC Event',
+            'PIC' => 'PIC',
+            'KEPALA_UNIT' => 'Kepala Unit',
+            'KEUANGAN' => 'Keuangan',
+            'MANAJEMEN' => 'Manajemen',
+            'PLH' => 'PLH / Executive Director',
+            'DIREKTUR' => 'Direktur',
+            'YAYASAN' => 'Yayasan',
+            'SUPER_ADMIN' => 'Super Admin',
+        ];
     }
 
     public function selectTopic(string $key): void
     {
-        if (PanduanRegistry::getTopic($key)) {
-            $this->activeTopicKey = $key;
-            $this->dispatch('topic-changed', topic: $key);
-        }
+        Validator::make(['topic' => $key], [
+            'topic' => ['required', Rule::in(array_keys(PanduanRegistry::getTopics()))],
+        ])->validate();
+        $this->activeTopicKey = $key;
+        $this->dispatch('topic-changed', topic: $key);
     }
 
     public function setCategory(string $category): void
     {
+        Validator::make(['category' => $category], [
+            'category' => ['required', Rule::in(array_keys(PanduanRegistry::getCategories()))],
+        ])->validate();
         $this->category = $category;
     }
 
     public function setRole(string $role): void
     {
+        Validator::make(['role' => $role], [
+            'role' => ['required', Rule::in(array_keys(self::roleLabels()))],
+        ])->validate();
         $this->role = $role;
     }
 
@@ -93,12 +122,23 @@ class PanduanSistem extends Page
 
     public function getTopicsProperty(): array
     {
+        $this->validateGuideState();
+
         return PanduanRegistry::searchTopics($this->search, $this->category, $this->role);
     }
 
     public function getArticleProperty(): ?array
     {
+        $this->validateGuideState();
+
         return PanduanRegistry::getArticle($this->activeTopicKey);
+    }
+
+    public function getRoleGuidanceProperty(): array
+    {
+        $this->validateGuideState();
+
+        return PanduanRegistry::roleGuidance($this->activeTopicKey, auth()->user());
     }
 
     public function getCategoriesProperty(): array

@@ -2,8 +2,11 @@
 
 namespace App\Services\Panduan;
 
+use App\Filament\Pages\Panduan\PanduanSistem;
+use App\Models\User;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class PanduanRegistry
 {
@@ -13,6 +16,12 @@ class PanduanRegistry
     public static function getCategories(): array
     {
         return [
+            'panduan-halaman' => [
+                'key' => 'panduan-halaman',
+                'label' => 'Panduan Halaman',
+                'icon' => 'heroicon-o-question-mark-circle',
+                'description' => 'Langkah kerja pencairan sesuai halaman dan peran.',
+            ],
             'all' => [
                 'key' => 'all',
                 'label' => 'Semua Topik',
@@ -52,6 +61,7 @@ class PanduanRegistry
     public static function getTopics(): array
     {
         return [
+            ...PageGuideRegistry::topics(),
             // --- SIKLUS 5 FASE ---
             'fase-desain' => [
                 'key' => 'fase-desain',
@@ -340,6 +350,7 @@ class PanduanRegistry
     public static function getTopic(string $key): ?array
     {
         $topics = self::getTopics();
+
         return $topics[$key] ?? null;
     }
 
@@ -349,24 +360,23 @@ class PanduanRegistry
     public static function getArticle(string $key): ?array
     {
         $topic = self::getTopic($key);
-        if (!$topic) {
+        if (! $topic) {
             return null;
         }
 
-        $fullPath = base_path('docs/alur-phase/' . $topic['file']);
-        $rawContent = File::exists($fullPath)
-            ? File::get($fullPath)
-            : "> **Pemberitahuan**: Dokumen panduan untuk `{$topic['file']}` sedang dalam proses pembaruan.";
+        $fullPath = base_path('docs/alur-phase/'.$topic['file']);
+        if (! File::exists($fullPath)) {
+            throw new RuntimeException("Dokumen panduan tidak ditemukan: {$topic['file']}");
+        }
+        $rawContent = File::get($fullPath);
 
         // Hitung estimasi waktu membaca
         $wordCount = str_word_count(strip_tags($rawContent));
-        $readingTime = max(1, (int) ceil($wordCount / 180)) . ' menit';
+        $readingTime = max(1, (int) ceil($wordCount / 180)).' menit';
 
-        // Ekstraksi TOC dari markdown mentah
-        $toc = self::extractToc($rawContent);
-
-        // Render Markdown ke HTML
-        $html = self::renderMarkdown($rawContent);
+        $parsed = self::parseMarkdown($rawContent, $topic['file']);
+        $toc = $parsed['toc'];
+        $html = $parsed['html'];
 
         // Cari Prev dan Next Topic
         $allKeys = array_keys(self::getTopics());
@@ -385,63 +395,100 @@ class PanduanRegistry
         ];
     }
 
-    /**
-     * Ekstraksi heading ## dan ### untuk Table of Contents
-     */
     public static function extractToc(string $markdown): array
     {
-        $lines = explode("\n", $markdown);
+        return self::parseMarkdown($markdown, convertLinks: false)['toc'];
+    }
+
+    public static function renderMarkdown(string $markdown): string
+    {
+        return self::parseMarkdown($markdown)['html'];
+    }
+
+    /** Build TOC and unique anchors together, excluding fenced code headings. */
+    private static function parseMarkdown(string $markdown, ?string $sourceFile = null, bool $convertLinks = true): array
+    {
+        $html = Str::markdown($markdown, ['html_input' => 'strip', 'allow_unsafe_links' => false]);
         $toc = [];
+        $used = [];
+        $html = preg_replace_callback('/<h([2-3])>(.*?)<\/h\1>/is', function ($matches) use (&$toc, &$used) {
+            $title = html_entity_decode(strip_tags($matches[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $base = 'section-'.Str::slug($title);
+            $used[$base] = ($used[$base] ?? 0) + 1; // Counter for unique heading IDs.
+            $slug = $base.'-'.$used[$base];
+            $toc[] = ['level' => (int) $matches[1], 'title' => $title, 'slug' => $slug];
 
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if (preg_match('/^(#{2,3})\s+(.+)$/', $line, $matches)) {
-                $level = strlen($matches[1]);
-                $title = trim($matches[2]);
-                // Hilangkan simbol formatting markdown dari judul TOC
-                $cleanTitle = preg_replace('/[`*_~\[\]]/', '', $title);
-                $cleanTitle = preg_replace('/\s*\(.*?\)$/', '', $cleanTitle); // Opsional: bersihkan akhiran kurung
-                $slug = Str::slug($cleanTitle);
+            return '<h'.$matches[1].' id="'.$slug.'" class="panduan-heading">'
+                .$matches[2].'</h'.$matches[1].'>';
+        }, $html);
 
-                $toc[] = [
-                    'level' => $level,
-                    'title' => $cleanTitle,
-                    'slug' => $slug,
-                ];
+        if (! $convertLinks) {
+            return ['html' => $html, 'toc' => $toc];
+        }
+
+        // Real links support refresh, new tabs and keyboard navigation.
+        $paths = [];
+        foreach (self::getTopics() as $key => $topic) {
+            $path = realpath(base_path('docs/alur-phase/'.$topic['file']));
+            if ($path !== false) {
+                $paths[$path] = $key;
+            }
+        }
+        $baseDir = $sourceFile === null
+            ? base_path('docs/alur-phase')
+            : dirname(base_path('docs/alur-phase/'.$sourceFile));
+        $html = preg_replace_callback('/href="([^"]+)"/i', function ($matches) use ($paths, $baseDir) {
+            $href = html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $url = parse_url($href);
+            if ($url === false || isset($url['scheme']) || isset($url['host'])
+                || ! isset($url['path']) || ! str_ends_with($url['path'], '.md')
+                || str_starts_with($url['path'], '/')) {
+                return $matches[0];
+            }
+
+            $target = realpath($baseDir.'/'.rawurldecode($url['path']));
+            if ($target === false || ! isset($paths[$target])) {
+                return $matches[0];
+            }
+
+            $link = PanduanSistem::getUrl(['topic' => $paths[$target]], panel: 'admin');
+            if (isset($url['fragment'])) {
+                $fragment = $url['fragment'];
+                $targetToc = self::extractToc(File::get($target));
+                foreach ($targetToc as $heading) {
+                    if (Str::slug($heading['title']) === $url['fragment'] || $heading['slug'] === $url['fragment']) {
+                        $fragment = $heading['slug'];
+                        break;
+                    }
+                }
+                $link .= '#'.$fragment;
+            }
+
+            return 'href="'.e($link).'"';
+        }, $html);
+
+        return ['html' => $html, 'toc' => $toc];
+    }
+
+    /** Educational relevance only: these notes never grant record permissions. */
+    public static function roleGuidance(string $key, ?User $user): array
+    {
+        $topic = self::getTopic($key);
+        if ($topic === null) {
+            throw new \InvalidArgumentException("Topik panduan tidak terdaftar: {$key}");
+        }
+        if ($user === null) {
+            return [];
+        }
+
+        $notes = [];
+        foreach ($topic['role_guidance'] ?? [] as $role => $note) {
+            if ($user->hasRole($role)) {
+                $notes[$role] = $note;
             }
         }
 
-        return $toc;
-    }
-
-    /**
-     * Render Markdown ke HTML aman dengan ID anchor pada heading
-     */
-    public static function renderMarkdown(string $markdown): string
-    {
-        // 1. Render Markdown standar menggunakan Laravel Str::markdown
-        $html = Str::markdown($markdown);
-
-        // 2. Tambahkan ID anchor pada heading h2 dan h3 untuk link TOC
-        $html = preg_replace_callback('/<h([2-3])>(.*?)<\/h\1>/i', function ($matches) {
-            $level = $matches[1];
-            $inner = $matches[2];
-            $cleanText = strip_tags($inner);
-            $slug = Str::slug($cleanText);
-
-            return "<h{$level} id=\"{$slug}\" class=\"panduan-heading\">{$inner} <a href=\"#{$slug}\" class=\"panduan-anchor\" title=\"Salin tautan ke bagian ini\">#</a></h{$level}>";
-        }, $html);
-
-        // 3. Konversi tautan internal file .md yang merujuk ke topik lain
-        $topics = self::getTopics();
-        foreach ($topics as $tKey => $tData) {
-            $filename = basename($tData['file']);
-            // Replace link href="alur_xxx.md" atau href="1.desain/alur_xxx.md" menjadi wire:click topik
-            $pattern = '/href=["\'](?:[^"\']*\/)?' . preg_quote($filename, '/') . '["\']/i';
-            $html = preg_replace($pattern, 'href="javascript:void(0)" wire:click="selectTopic(\'' . $tKey . '\')"', $html);
-        }
-
-        return $html;
+        return $notes;
     }
 
     /**
@@ -461,7 +508,7 @@ class PanduanRegistry
             // Filter peran
             if ($role !== 'all') {
                 $hasRole = in_array('Semua Role', $item['roles']) || in_array($role, $item['roles']);
-                if (!$hasRole) {
+                if (! $hasRole) {
                     return false;
                 }
             }
@@ -479,7 +526,14 @@ class PanduanRegistry
                     }
                 }
 
-                return $inTitle || $inSummary || $inCategory || $inRoles;
+                $path = base_path('docs/alur-phase/'.$item['file']);
+                if (! File::exists($path)) {
+                    throw new RuntimeException("Dokumen panduan tidak ditemukan: {$item['file']}");
+                }
+                $inContent = str_contains(Str::lower(File::get($path)), $query);
+                $inGuidance = str_contains(Str::lower(implode(' ', $item['role_guidance'] ?? [])), $query);
+
+                return $inTitle || $inSummary || $inCategory || $inRoles || $inContent || $inGuidance;
             }
 
             return true;

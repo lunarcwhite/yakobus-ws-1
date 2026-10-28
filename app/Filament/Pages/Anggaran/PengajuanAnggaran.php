@@ -40,6 +40,13 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
 
     protected static ?string $pluralLabel = 'Pengajuan Budget Event';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $user = auth()->user();

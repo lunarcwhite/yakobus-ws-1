@@ -60,6 +60,13 @@ class TransferPengajuan extends Page implements HasActions, HasTable
         return 'Total pengajuan transfer yang diapprove';
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $query = PengajuanPencairanAnggaran::with([
