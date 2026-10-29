@@ -270,9 +270,9 @@ class EventPlanningHelper
     /**
      * Copy data from Planning to Preparation phase for a specific frequency record.
      */
-    public static function copyPlanningToPreparation(TanggalFrekuensiPelaksanaanProject $record): void
+    public static function copyPlanningToPreparation(TanggalFrekuensiPelaksanaanProject $record, bool $preserveExistingTimeline = false): void
     {
-        EventDataSyncHelper::copyPlanningToPreparation($record);
+        EventDataSyncHelper::copyPlanningToPreparation($record, $preserveExistingTimeline);
     }
 
     /**

@@ -143,7 +143,17 @@ Tambahan SUPER_ADMIN: `cleansing_data` (`ApprovalEvent.php:480`) — bukan trans
 | `SUBMITTED` → `REJECTED` | KEPALA_UNIT | `ViewTanggalFrekuensiPelaksanaanProject.php:213` (`reject_perencanaan`) | `revisiPerencanaan()->create(keterangan_revisi, id_user)` |
 
 Gate `submit_perencanaan`: disabled bila `approvalProposal` null atau `status_approved.isReadyForPersiapan()` false. 
-Data perencanaan berulang (termasuk yang disalin via `Tarik Semua Data Event`) berstatus draft (`null`) dan **tetap bisa diedit** sebelum disubmit, baik via tombol header `Ubah Perencanaan`, tombol baris tabel `Ubah`, maupun tombol edit per-tab. Jika terlanjur disubmit, form terkunci dan Kepala Unit dapat melakukan `reject_perencanaan` agar status kembali ke `REJECTED` dan dapat diedit kembali oleh PIC.
+Data perencanaan berulang (termasuk yang disalin via `Salin Rencana dari Pelaksanaan Sebelumnya`) berstatus draft (`null`) dan **tetap bisa diedit** sebelum disubmit, baik via tombol header `Ubah Perencanaan`, tombol baris tabel `Ubah`, maupun tombol edit per-tab. Jika terlanjur disubmit, form terkunci dan Kepala Unit dapat melakukan `reject_perencanaan` agar status kembali ke `REJECTED` dan dapat diedit kembali oleh PIC.
+
+### Salinan rencana antarfrekuensi
+
+PIC/PIC_EVENT memilih **ID frekuensi sumber**, dengan label nama event, tanggal aktual jadwal dan ID; sumber harus aktif, lebih awal dari tujuan, berstatus perencanaan APPROVED, dalam program kerja yang sama dan lolos ACL serta tahun pelajaran aktif. Tujuan harus frekuensi kedua atau berikutnya pada event multi-tanggal, berstatus draft/REJECTED. Syarat diperiksa kembali di server saat menyalin, bukan hanya melalui visibilitas tombol.
+
+`RecurringEventPlanCopy` menyalin materi, panitia beserta aktor, kebutuhan beserta rincian, rundown beserta materi yang dipetakan ke ID baru, SDM non-panitia beserta aktor, serta struktur linimasa semua fase **selain Design**. Tanggal rencana, tanggal kebutuhan dan tanggal rundown digeser sebesar selisih awal kedua frekuensi. Nilai tanggal opsional yang null tetap null. Status linimasa baru menjadi belum selesai; aktual dan lampiran tidak disalin. Desain tetap menjadi referensi induk; baris Design tujuan yang sudah ada dipertahankan. Approval, transaksi keuangan, peserta, hasil aktual dan dokumen LPJ tidak disalin.
+
+Ringkasan modal menunjukkan sumber/tujuan dan jumlah setiap bagian yang akan diganti, termasuk pengosongan bagian tujuan jika sumber kosong. Pengguna harus mengonfirmasi penggantian. Linimasa sumber tanpa rencana selain Design ditolak; tidak ada fallback ke blueprint atau frekuensi pertama. Seluruh penggantian berjalan dalam transaksi dan dibatalkan jika referensi materi tidak sah. Tidak ada migrasi atau rekonsiliasi otomatis atas Agustus/event 382.
+
+Pada approval perencanaan frekuensi yang sudah memiliki linimasa, propagasi ke Persiapan mempertahankan linimasa tersebut agar perubahan sumber tidak ditimpa blueprint. Objek rencana tetap diteruskan ke tabel Persiapan, termasuk pemetaan materi rundown ke `id_daftar_materi_persiapan` untuk cetak PDF. Status APPROVED dan propagasi ditulis dalam transaksi yang sama. Jalur penyiapan frekuensi pertama dari event induk tetap menggunakan perilaku sebelumnya.
 
 ## 7. Kolom stamp & model `ApprovalProposal`
 
@@ -252,7 +262,7 @@ Nav group 'Perencanaan Project', sort 99. `shouldRegisterNavigation`: PIC/MANAJE
 Hub approval. Header action semua transisi `StatusApprovalProposal` (§5). `aktifRelation()` (`:64-84`): tab aktif = 'linimasa' bila kosong, 'budget' bila ada task "Sinkronisasi budget event" status=0. Relation managers: `budget` (AnggaranProgramKerjaRelationManager), `linimasa` (LinimasaProgramKerjaRelationManager), `perencanaanBerulang` (TanggalFrekuensiPelaksanaanProjectRelationManager). Infolist tab (Event/Tujuan/Panitia/Materi/SDM/Kebutuhan/Rundown) visible bila linimasa task terkait ada; tab "Design" visible bila snapshot Desain ada. Action `sync` (`Tarik data linimasa event`) → `SyncLinimasa::execute`.
 
 ### `ViewTanggalFrekuensiPelaksanaanProject.php`
-Approval `StatusPerencanaan` per frekuensi. Header action: `submit_perencanaan` (PIC, gate `isReadyForPersiapan`), `approve_perencanaan`/`reject_perencanaan` (KEPALA_UNIT, status SUBMITTED), `lihat_event`, `status_indicator`, `getLoadAllDataAction` (copy data dari event lain ke frekuensi). Infolist: tab sama + section "Catatan Revisi Perencanaan" bila `revisiPerencanaan` ada.
+Approval `StatusPerencanaan` per frekuensi. Header action: `submit_perencanaan` (PIC, gate `isReadyForPersiapan`), `approve_perencanaan`/`reject_perencanaan` (KEPALA_UNIT, status SUBMITTED), `lihat_event`, `status_indicator`, `getRecurringPlanCopyAction` (salin rencana dari frekuensi sumber yang dipilih). Infolist: tab sama + section "Catatan Revisi Perencanaan" bila `revisiPerencanaan` ada.
 
 ### `LinimasaProgramKerjaRelationManager.php`
 CRUD `linimasaProgramKerja`. `canViewForRecord()`: `false` untuk role `MANAJEMEN` atau record `isManajemenProject()` (alur manajemen tidak menggunakan linimasa). `isReadOnly()` (`:49-68`): PIC only; proposal !rejected → read-only. Header action: `restore_additional_tasks` (PIC, pulihkan 8 task default bila ada yang terhapus), `sync` (Tarik data linimasa). Record action: preview PDF, edit, delete. Kolom `kegiatan` clickable via `slug` → halaman edit terkait. Ordering `FIELD(input_phase, 'Design','Planning','Preparation',...)`.

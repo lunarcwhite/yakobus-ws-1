@@ -129,63 +129,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 })
                 ->disabled(),
 
-            $this->getLoadAllDataAction(
-                sourceModel: TanggalPelaksanaanKegiatan::class,
-                labelField: 'nama_kegiatan',
-                programField: 'id_program_kerja',
-                relationsConfig: [
-                    // 1. Flat Relation
-                    'daftarMateri' => [
-                        'materi',
-                        'deskripsi',
-                    ],
-                    // 2. Nested Relation
-                    'panitiaEvent' => [
-                        'fields' => ['id_peran_panitia', 'tugas'],
-                        'children' => [
-                            'aktorPanitiaProgramKerja' => ['id_employee'],
-                        ],
-                    ],
-                    // 3. Nested Relation
-                    'kebutuhanEvent' => [
-                        'fields' => ['penyedia_kebutuhan', 'tanggal_mulai_dibutuhkan'],
-                        'children' => [
-                            'rincianKebutuhanEvent' => ['item_kebutuhan', 'jumlah', 'durasi'],
-                        ],
-                    ],
-                    // 4. Nested Relation
-                    'rundownTanggal' => [
-                        'fields' => ['tanggal', 'keterangan'],
-                        'children' => [
-                            'rundownEvent' => ['jam_mulai', 'jam_selesai', 'aktivitas', 'id_daftar_materi', 'PIC', 'lokasi'],
-                        ],
-                    ],
-                    // 5. Nested Relation
-                    'daftarSdmNonPanitia' => [
-                        'fields' => ['peran', 'tugas', 'id_program_kerja'],
-                        'children' => [
-                            'aktorSdmBukanPanitia' => ['nama'],
-                        ],
-                    ],
-                    // 6. Linimasa Event Relation
-                    'linimasaProgramKerja' => [
-                        'id_aktivitas_kunci',
-                        'id_employee',
-                        'rencana_mulai',
-                        'rencana_selesai',
-                        'kegiatan',
-                        'output',
-                        'status',
-                        'input_phase',
-                        'slug',
-                    ],
-                ],
-                relasi: null, // Boleh diisi null atau string/array relasi jika ingin memfilter opsi dropdown source event
-                doesntHaveIdProgramKerja: true,
-                foreignKeyMappings: [
-                    'id_daftar_materi' => 'daftarMateri'
-                ]
-            )->visible(function (?Model $record = null) {
+            $this->getRecurringPlanCopyAction()->visible(function (?Model $record = null) {
                 $record = $record ?? $this->getRecord();
                 return ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible();
             }),
@@ -286,11 +230,15 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 ->requiresConfirmation()
                 ->action(function (?Model $record = null) {
                     $record = $record ?? $this->getRecord();
-                    $record->update([
-                        'status_perencanaan' => \App\Enums\StatusPerencanaan::APPROVED,
-                    ]);
-
-                    EventPlanningHelper::copyPlanningToPreparation($record);
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($record) {
+                        EventPlanningHelper::copyPlanningToPreparation(
+                            $record,
+                            preserveExistingTimeline: $record->linimasaProgramKerja()->exists(),
+                        );
+                        $record->update([
+                            'status_perencanaan' => \App\Enums\StatusPerencanaan::APPROVED,
+                        ]);
+                    });
 
                     \Filament\Notifications\Notification::make()
                         ->title('Perencanaan berhasil di-approve dan data persiapan telah disiapkan')

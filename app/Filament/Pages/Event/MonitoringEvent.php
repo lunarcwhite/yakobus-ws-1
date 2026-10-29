@@ -254,6 +254,7 @@ class MonitoringEvent extends Page implements HasTable
                 TextColumn::make('programKerja.organization.nama_organization')
                     ->label('Unit')
                     ->searchable()
+                    ->hidden(fn() => auth()->user()->hasRole(['KEPALA_UNIT', 'UNIT']))
                     ->sortable(),
                 TextColumn::make('employee.nama')
                     ->label('PIC')

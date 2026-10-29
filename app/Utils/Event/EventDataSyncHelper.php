@@ -210,7 +210,7 @@ class EventDataSyncHelper
     /**
      * Copy data from Planning to Preparation phase for a specific frequency record.
      */
-    public static function copyPlanningToPreparation(TanggalFrekuensiPelaksanaanProject $record): void
+    public static function copyPlanningToPreparation(TanggalFrekuensiPelaksanaanProject $record, bool $preserveExistingTimeline = false): void
     {
         $planningRelations = [
             'panitiaEvent' => [
@@ -259,7 +259,8 @@ class EventDataSyncHelper
             ],
         ];
 
-        DB::transaction(function () use ($record, $planningRelations) {
+        DB::transaction(function () use ($record, $planningRelations, $preserveExistingTimeline) {
+            $materialIds = [];
             foreach ($planningRelations as $sourceRel => $config) {
                 $targetRel = $config['target'];
 
@@ -272,6 +273,10 @@ class EventDataSyncHelper
 
                     $targetItem = $record->{$targetRel}()->create($data);
 
+                    if ($sourceRel === 'daftarMateri') {
+                        $materialIds[$sourceItem->id] = $targetItem->id;
+                    }
+
                     if (isset($config['children'])) {
                         foreach ($config['children'] as $childSourceRel => $childConfig) {
                             $childTargetRel = $childConfig['target'];
@@ -279,11 +284,24 @@ class EventDataSyncHelper
 
                             foreach ($sourceItem->{$childSourceRel} as $childSourceItem) {
                                 $childData = collect($childSourceItem->toArray())->only($childFields)->toArray();
+                                if ($preserveExistingTimeline && $sourceRel === 'rundownTanggal') {
+                                    $materialId = $childData['id_daftar_materi'];
+                                    unset($childData['id_daftar_materi']);
+                                    if ($materialId !== null && ! isset($materialIds[$materialId])) {
+                                        throw \Illuminate\Validation\ValidationException::withMessages(['rundown' => 'Materi rundown tidak ditemukan dalam perencanaan frekuensi ini.']);
+                                    }
+                                    $childData['id_daftar_materi_persiapan'] = $materialId === null ? null : $materialIds[$materialId];
+                                }
                                 $targetItem->{$childTargetRel}()->create($childData);
                             }
                         }
                     }
                 }
+            }
+
+            // Recurring planning already has its own curated timeline. Do not reintroduce blueprint tasks.
+            if ($preserveExistingTimeline) {
+                return;
             }
 
             // Sync linimasa preparation
