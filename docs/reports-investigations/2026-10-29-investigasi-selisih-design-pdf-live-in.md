@@ -4,7 +4,7 @@
 
 - Tanggal audit: 2026-10-29 (Asia/Jakarta).
 - Pemicu: pengguna melaporkan modal Design Rp181.099.500, tetapi PDF Rp191.093.000.
-- Status: akar masalah terverifikasi melalui pembacaan database dan kode; perbaikan aplikasi belum dilakukan.
+- Status: selesai; targeted test, full suite dan PDF event 70 terverifikasi.
 - Modul: anggaran event, modal Design, cetak budget perencanaan.
 
 ## Ringkasan eksekutif
@@ -46,7 +46,9 @@ Timestamp record menunjukkan snapshot ID 897–907 dibuat pada 24 September 2026
 
 ## Solusi dan tindakan yang disarankan
 
-Untuk `phase=design`, samakan sumber data PDF dengan sumber modal: seluruh snapshot event ketika tersedia, dengan kontrak pemilihan fase yang konsisten. Seluruh atribut item, keterangan, satuan dan sumber dana harus berasal dari snapshot yang sama. Pisahkan dataset anggaran fase berjalan dari dataset Design. Tambahkan regresi untuk tambahan Planning tanpa snapshot dan snapshot tanpa pasangan aktif, serta verifikasi otorisasi dan hasil PDF. Belum ada perubahan aplikasi atau database dalam investigasi ini.
+Perbaikan pada `submitPerencanaanBudget()` mengambil seluruh relasi snapshot event untuk `phase=design` ketika snapshot tersedia. Seluruh atribut item, keterangan, satuan dan sumber dana kini berasal dari snapshot yang sama. Jika snapshot belum tersedia, pemilihan baris mengikuti kontrak modal yang sudah ada: anggaran aktif dengan `input_phase` null atau selain `Planning`. Ini mempertahankan perilaku modal yang sudah ada, bukan menambahkan kebijakan fallback baru. Cetak fase berjalan tetap menggunakan anggaran aktif. Data anggaran di database tidak diubah.
+
+Regresi ditambahkan pada [UrlAntiIdorAccessTest](../../tests/Feature/Security/UrlAntiIdorAccessTest.php): snapshot tanpa pasangan aktif, tambahan Planning, snapshot event lain, metadata Design yang berbeda dari data aktif, kondisi belum ada snapshot, cetak Planning, penolakan lintas unit dan pasangan project/event yang salah. Test mengeksekusi controller melalui endpoint HTTP, membuat PDF nyata, memeriksa dataset/template yang dipakai PDF dan menjalankan konten modal Design.
 
 ## Hasil verifikasi
 
@@ -55,3 +57,14 @@ Untuk `phase=design`, samakan sumber data PDF dengan sumber modal: seluruh snaps
 - Rekonsiliasi: Rp181.099.500 − Rp461.500 + Rp455.000 + Rp10.000.000 = Rp191.093.000.
 - PDF tidak dirender ulang dan browser tidak dioperasikan; bukti visual berasal dari gambar pengguna, didukung reproduksi dataset database dan penelusuran template.
 - Tidak menjalankan suite aplikasi karena perubahan hanya laporan dokumentasi. Pemeriksaan dokumentasi: tinjauan isi, tautan lokal, dan `git diff --check`.
+
+### Verifikasi setelah perbaikan
+
+- Baseline sebelum mengubah aplikasi: `php artisan test tests/Unit/Event/EventBudgetDetailsHelperLpjTest.php tests/Feature/Security/UrlAntiIdorAccessTest.php --compact` — 17 test, 202 assertion lulus.
+- Targeted: `php artisan test tests/Feature/Security/UrlAntiIdorAccessTest.php tests/Unit/Event/EventBudgetDetailsHelperLpjTest.php --compact` — 21 test, 232 assertion lulus.
+- Sebagian percobaan test di dalam sandbox tidak dapat membuka `vendor/autoload.php`; eksekusi di luar sandbox berhasil. Kegagalan awal fixture akibat schema minimal yang tidak lengkap telah diperbaiki dengan migration/kolom fisik terkait; tidak ada perubahan assertion untuk menyembunyikan kegagalan.
+- Controller dijalankan terhadap event lokal ID 70 dengan konteks otorisasi Super Admin melalui bootstrap Laravel tanpa menulis data bisnis. Hasilnya 28 snapshot dengan total Rp181.099.500, lalu PDF nyata dibuat di `storage/framework/testing/design-pdf/live-in-design.pdf`.
+- Ketiga halaman A4 landscape dirender menggunakan Poppler dan diperiksa visual. Baris P3K yang sebelumnya hilang muncul; total pada halaman terakhir Rp181.099.500; tabel, header berulang, nominal dan batas halaman terbaca. Poppler mengeluarkan peringatan font Symbol/ArialUnicode, tetapi hasil yang diperiksa tidak menunjukkan cacat visual terkait.
+- Kanal terdampak: tautan modal Design (`phase=design`), modal Planning (`phase=planning`), dan Cetak Proposal tanpa parameter fase. Cabang anggaran aktif tetap dipertahankan; endpoint ini hanya mengeluarkan PDF, tidak memiliki kanal Excel/API tersendiri. Modal tidak diubah dan sudah dibandingkan dengan hasil cetak melalui test.
+- Full suite: `php artisan test --compact` — 1.988 test, 12.900 assertion lulus, 0 failure/error, durasi 993,24 detik. Log di `storage/logs/design-pdf-full-suite.log`.
+- Tidak menjalankan interaksi browser; verifikasi memakai endpoint HTTP pada test, controller lokal, template nyata dan render PDF.

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 
-use App\Models\AnggaranProgramKerja;
 use App\Models\ProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Database\QueryUtils;
@@ -90,35 +89,30 @@ class SubmitPerencanaanProjectController extends Controller
             ->where('id', $eventId)
             ->firstOrFail();
 
-        // Fetch the budgets specifically for this project and event
-        // Eager load relationships to prevent N+1 query issues
-        $anggarans = AnggaranProgramKerja::with([
+        // Design uses the same complete snapshot dataset as the Design modal,
+        // including snapshots whose original active line has been deleted.
+        $isDesign = $request->get('phase') === 'design';
+        $hasDesignSnapshot = $isDesign && $event->updateAnggaranProgramKerja()->exists();
+        $budgetQuery = $hasDesignSnapshot
+            ? $event->updateAnggaranProgramKerja()
+            : $event->anggaranProgramKerja();
+
+        // Before a snapshot exists, only original Design lines belong to Design.
+        if ($isDesign && ! $hasDesignSnapshot) {
+            $budgetQuery->where(function ($query) {
+                $query->whereNull('input_phase')->orWhere('input_phase', '!=', 'Planning');
+            });
+        }
+
+        $anggarans = $budgetQuery->with([
             'itemAnggaran',
             'satuanKuantitas',
             'satuanFrekuensi',
             'satuanVolume',
             'sumberDana',
-            'updateAnggaranProgramKerja.sumberDana',
         ])
             ->where('id_program_kerja', $projectId)
-            ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
             ->get();
-
-        if ($request->get('phase') === 'design') {
-            foreach ($anggarans as $anggaran) {
-                $backup = $anggaran->updateAnggaranProgramKerja;
-                if ($backup) {
-                    $anggaran->q1_kuantitas = $backup->q1_kuantitas;
-                    $anggaran->q2_frekuensi = $backup->q2_frekuensi;
-                    $anggaran->q3_volume = $backup->q3_volume;
-                    $anggaran->harga_satuan = $backup->harga_satuan;
-                    $anggaran->total_budget_line = $backup->total_budget_line;
-                    if ($backup->sumberDana) {
-                        $anggaran->setRelation('sumberDana', $backup->sumberDana);
-                    }
-                }
-            }
-        }
 
         $filename = preg_replace('/[\\\\\/]/', '-', $event->nama_kegiatan ?? $eventId);
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('perencanaan-project.submit-budget', compact('project', 'event', 'anggarans'))
