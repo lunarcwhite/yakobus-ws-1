@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Filament\Pages\Event\ListFrekuensiLpj;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\BiWeeklyDates;
@@ -291,90 +293,92 @@ class ViewLpj extends ViewRecord
                     $record->load('approvalLpj');
                 }),
 
-            Action::make('cancel_submit_lpj')
-                ->label('Batalkan Submit LPJ')
-                ->color('danger')
-                ->icon('heroicon-o-x-circle')
-                ->visible(fn(Model $record) => SuperAdminLpjStatusHelper::canManageStatus() && $record->lpj_submitted_at !== null)
-                ->requiresConfirmation()
-                ->action(function (Model $record) {
-                    $result = SuperAdminLpjStatusHelper::updateStatus(
-                        $record,
-                        'draft',
-                        null,
-                        auth()->user()
-                    );
+            PageHeaderActionGroup::make('Administrasi LPJ', [
+                Action::make('cancel_submit_lpj')
+                    ->label('Batalkan Submit LPJ')
+                    ->color('danger')
+                    ->icon('heroicon-o-x-circle')
+                    ->visible(fn(Model $record) => SuperAdminLpjStatusHelper::canManageStatus() && $record->lpj_submitted_at !== null)
+                    ->requiresConfirmation()
+                    ->action(function (Model $record) {
+                        $result = SuperAdminLpjStatusHelper::updateStatus(
+                            $record,
+                            'draft',
+                            null,
+                            auth()->user()
+                        );
 
-                    Notification::make()
-                        ->title($result['success'] ? 'Berhasil!' : 'Gagal')
-                        ->body($result['message'])
-                        ->color($result['success'] ? 'warning' : 'danger')
-                        ->send();
-
-                    $this->record->refresh();
-                    $this->dispatch('lpjSubmitted');
-                }),
-
-            Action::make('ubah_status_lpj_super_admin')
-                ->label('Ubah Status LPJ (Super Admin)')
-                ->icon('heroicon-o-adjustments-horizontal')
-                ->color('warning')
-                ->visible(fn(?Model $record = null) => SuperAdminLpjStatusHelper::canManageStatus())
-                ->modalHeading('Ubah Status LPJ Event (Super Admin)')
-                ->modalDescription('Fitur khusus Super Admin untuk mengubah status persetujuan LPJ, mengembalikan ke draft/pending, atau me-reject LPJ dengan catatan.')
-                ->modalWidth('2xl')
-                ->schema([
-                    \Filament\Forms\Components\Select::make('target_status')
-                        ->label('Pilih Status Target LPJ')
-                        ->options(SuperAdminLpjStatusHelper::getStatusOptions())
-                        ->default(function (?Model $record = null) {
-                            $record = $record ?? $this->getRecord();
-                            return SuperAdminLpjStatusHelper::getCurrentStatusValue($record);
-                        })
-                        ->required()
-                        ->live(),
-                    \Filament\Forms\Components\Textarea::make('catatan')
-                        ->label('Catatan Perubahan / Alasan Reject')
-                        ->placeholder('Masukkan catatan (wajib diisi jika status reject)...')
-                        ->default(function (?Model $record = null) {
-                            $record = $record ?? $this->getRecord();
-                            return $record?->approvalLpj?->catatan;
-                        })
-                        ->rows(3)
-                        ->required(fn(Get $get) => SuperAdminLpjStatusHelper::isRejectStatus($get('target_status')))
-                        ->helperText('Catatan wajib diisi jika status yang dipilih adalah Reject.'),
-                ])
-                ->action(function (array $data, ?Model $record = null) {
-                    $record = $record ?? $this->getRecord();
-                    if (! $record) {
-                        return;
-                    }
-
-                    $result = SuperAdminLpjStatusHelper::updateStatus(
-                        $record,
-                        $data['target_status'],
-                        $data['catatan'] ?? null,
-                        auth()->user()
-                    );
-
-                    if ($result['success']) {
                         Notification::make()
-                            ->title('Berhasil!')
+                            ->title($result['success'] ? 'Berhasil!' : 'Gagal')
                             ->body($result['message'])
-                            ->success()
+                            ->color($result['success'] ? 'warning' : 'danger')
                             ->send();
-                    } else {
-                        Notification::make()
-                            ->title('Gagal Mengubah Status')
-                            ->body($result['message'])
-                            ->danger()
-                            ->send();
-                    }
 
-                    $this->record->refresh();
-                    $this->dispatch('lpjSubmitted');
-                }),
+                        $this->record->refresh();
+                        $this->dispatch('lpjSubmitted');
+                    }),
 
+                Action::make('ubah_status_lpj_super_admin')
+                    ->label('Ubah Status LPJ (Super Admin)')
+                    ->icon('heroicon-o-adjustments-horizontal')
+                    ->color('warning')
+                    ->visible(fn(?Model $record = null) => SuperAdminLpjStatusHelper::canManageStatus())
+                    ->modalHeading('Ubah Status LPJ Event (Super Admin)')
+                    ->modalDescription('Fitur khusus Super Admin untuk mengubah status persetujuan LPJ, mengembalikan ke draft/pending, atau me-reject LPJ dengan catatan.')
+                    ->modalWidth('2xl')
+                    ->schema([
+                        \Filament\Forms\Components\Select::make('target_status')
+                            ->label('Pilih Status Target LPJ')
+                            ->options(SuperAdminLpjStatusHelper::getStatusOptions())
+                            ->default(function (?Model $record = null) {
+                                $record = $record ?? $this->getRecord();
+                                return SuperAdminLpjStatusHelper::getCurrentStatusValue($record);
+                            })
+                            ->required()
+                            ->live(),
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Perubahan / Alasan Reject')
+                            ->placeholder('Masukkan catatan (wajib diisi jika status reject)...')
+                            ->default(function (?Model $record = null) {
+                                $record = $record ?? $this->getRecord();
+                                return $record?->approvalLpj?->catatan;
+                            })
+                            ->rows(3)
+                            ->required(fn(Get $get) => SuperAdminLpjStatusHelper::isRejectStatus($get('target_status')))
+                            ->helperText('Catatan wajib diisi jika status yang dipilih adalah Reject.'),
+                    ])
+                    ->action(function (array $data, ?Model $record = null) {
+                        $record = $record ?? $this->getRecord();
+                        if (! $record) {
+                            return;
+                        }
+
+                        $result = SuperAdminLpjStatusHelper::updateStatus(
+                            $record,
+                            $data['target_status'],
+                            $data['catatan'] ?? null,
+                            auth()->user()
+                        );
+
+                        if ($result['success']) {
+                            Notification::make()
+                                ->title('Berhasil!')
+                                ->body($result['message'])
+                                ->success()
+                                ->send();
+                        } else {
+                            Notification::make()
+                                ->title('Gagal Mengubah Status')
+                                ->body($result['message'])
+                                ->danger()
+                                ->send();
+                        }
+
+                        $this->record->refresh();
+                        $this->dispatch('lpjSubmitted');
+                    }),
+
+            ]),
             Action::make('approve_lpj')
                 ->label('Approve LPJ')
                 ->color('success')

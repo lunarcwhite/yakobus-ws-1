@@ -5,7 +5,7 @@
 - Tanggal: 29 Oktober 2026, Asia/Jakarta.
 - Pemicu: pengguna meminta meninjau seluruh 188 deklarasi sebelum perubahan lanjutan.
 - HEAD awal: `743b337e` (`fix(schedule): only red events disrupt weekly learning status`). Working tree awal bersih.
-- Status: tinjauan kode statis selesai; rekomendasi belum diimplementasikan.
+- Status: tinjauan kode statis selesai; rekomendasi Siswa/Administrasi LPJ ditindaklanjuti atas persetujuan pengguna. Rekap di bawah merekam kondisi sebelum implementasi.
 - Lingkup: method header halaman pada `app/Filament`, file `.bak.php` dikecualikan. Header tabel/Relation Manager, schema/form, aksi baris dan tombol dalam konten bukan bagian hitungan ini.
 
 ## Ringkasan eksekutif
@@ -242,7 +242,7 @@ Jumlah entri array pada lampiran adalah deklarasi kode, termasuk Panduan, grup d
 | 145 | [EditSatuanVolume](../../app/Filament/Resources/SatuanVolumes/Pages/EditSatuanVolume.php#L13) | Satu aksi | (DeleteAction) |
 | 146 | [ListSatuanVolumes](../../app/Filament/Resources/SatuanVolumes/Pages/ListSatuanVolumes.php#L13) | Satu aksi | (CreateAction) |
 | 147 | [EditSiswa](../../app/Filament/Resources/Siswas/Pages/EditSiswa.php#L14) | Tetap langsung: fungsi berbeda | (ViewAction); (DeleteAction) |
-| 148 | [ListSiswas](../../app/Filament/Resources/Siswas/Pages/ListSiswas.php#L16) | Prioritas: kelompok pendukung | (ExcelImportAction); syncBranchKelas; (CreateAction) |
+| 148 | [ListSiswas](../../app/Filament/Resources/Siswas/Pages/ListSiswas.php#L18) | Prioritas: kelompok pendukung | (ExcelImportAction); syncBranchKelas; (CreateAction) |
 | 149 | [ViewSiswa](../../app/Filament/Resources/Siswas/Pages/ViewSiswa.php#L13) | Satu aksi | (EditAction) |
 | 150 | [EditStatusWarnaKegiatan](../../app/Filament/Resources/StatusWarnaKegiatans/Pages/EditStatusWarnaKegiatan.php#L13) | Satu aksi | (DeleteAction) |
 | 151 | [ListStatusWarnaKegiatans](../../app/Filament/Resources/StatusWarnaKegiatans/Pages/ListStatusWarnaKegiatans.php#L13) | Satu aksi | (CreateAction) |
@@ -256,7 +256,7 @@ Jumlah entri array pada lampiran adalah deklarasi kode, termasuk Panduan, grup d
 | 159 | [EditSdmEventFrekuensi](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/EditSdmEventFrekuensi.php#L32) | Tetap langsung: fungsi berbeda | back; Tarik Data (getLoadNestedDataAction) |
 | 160 | [EditTanggalFrekuensiPelaksanaanProject](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/EditTanggalFrekuensiPelaksanaanProject.php#L14) | Satu aksi | (DeleteAction) |
 | 161 | [ListTanggalFrekuensiPelaksanaanProjects](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ListTanggalFrekuensiPelaksanaanProjects.php#L13) | Kosong | (kosong) |
-| 162 | [ViewLpj](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewLpj.php#L70) | Opsional: Administrasi LPJ | Panduan halaman ini; import_penggunaan_anggaran; go_to_pelaksanaan; submit_lpj; cancel_submit_lpj; ubah_status_lpj_super_admin; approve_lpj; reject_lpj; status_lpj_indicator; back |
+| 162 | [ViewLpj](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewLpj.php#L72) | Opsional: Administrasi LPJ | Panduan halaman ini; import_penggunaan_anggaran; go_to_pelaksanaan; submit_lpj; cancel_submit_lpj; ubah_status_lpj_super_admin; approve_lpj; reject_lpj; status_lpj_indicator; back |
 | 163 | [ViewPelaksanaan](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewPelaksanaan.php#L154) | Tetap langsung: proses/status/navigasi | go_to_persiapan; submit_pelaksanaan; go_to_lpj; back |
 | 164 | [ViewPenggunaanAnggaran](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewPenggunaanAnggaran.php#L36) | Tetap langsung: fungsi berbeda | submit_laporan; kembali |
 | 165 | [ViewPersiapan](../../app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewPersiapan.php#L82) | Tetap langsung: proses/status/navigasi | go_to_pelaksanaan; submit_persiapan; back |
@@ -283,3 +283,7 @@ Jumlah entri array pada lampiran adalah deklarasi kode, termasuk Panduan, grup d
 | 186 | [EditUndanganKegiatan](../../app/Filament/Resources/UndanganKegiatans/Pages/EditUndanganKegiatan.php#L13) | Satu aksi | (DeleteAction) |
 | 187 | [EditUser](../../app/Filament/Resources/Users/Pages/EditUser.php#L17) | Satu aksi | (DeleteAction) |
 | 188 | [ListUsers](../../app/Filament/Resources/Users/Pages/ListUsers.php#L13) | Satu aksi | (CreateAction) |
+
+## Tindak lanjut implementasi
+
+Pengguna menyetujui kedua rekomendasi. Menu Kelola Data Siswa dan Administrasi LPJ telah diterapkan tanpa mengubah handler/akses; lihat [laporan implementasi dan verifikasi](2026-10-29-implementasi-header-siswa-administrasi-lpj.md). Rekap delapan halaman terkelompok dan dua kandidat di atas adalah snapshot audit awal; setelah implementasi ada sepuluh halaman terkelompok, dengan jumlah deklarasi tetap 188.

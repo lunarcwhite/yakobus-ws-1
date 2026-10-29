@@ -126,4 +126,52 @@ it('registers explicit groups on real pages without moving primary process actio
         ['status_approval_indicator', 'submit_project_report', 'approve_project_report', 'reject_project_report']],
     'involvement monitoring' => [\App\Filament\Pages\MonitoringKeterlibatan\DashboardMonitoring::class,
         ['Ekspor / Cetak' => ['cetak_kalender_keterlibatan', 'export_sebaran_fase']], []],
+    'student data' => [\App\Filament\Resources\Siswas\Pages\ListSiswas::class,
+        ['Kelola Data Siswa' => ['import', 'syncBranchKelas']], ['create']],
+    'report administration' => [\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj::class,
+        ['Administrasi LPJ' => ['cancel_submit_lpj', 'ubah_status_lpj_super_admin']],
+        ['submit_lpj', 'approve_lpj', 'reject_lpj', 'status_lpj_indicator', 'back', 'go_to_pelaksanaan']],
+]);
+
+it('retains the original student import access and sync confirmation inside the group', function (string $role) {
+    $user = Mockery::mock(\App\Models\User::class)->makePartial();
+    $user->shouldReceive('hasRole')->with('SUPER_ADMIN')->andReturn($role === 'SUPER_ADMIN');
+    $this->actingAs($user);
+    $page = new \App\Filament\Resources\Siswas\Pages\ListSiswas;
+    $page->cacheInteractsWithHeaderActions();
+    $actions = $page->getCachedHeaderActions();
+    $import = $page->getAction('import');
+    $sync = $page->getAction('syncBranchKelas');
+
+    expect($actions[0]->getLabel())->toBe('Kelola Data Siswa')
+        ->and($actions[1]->getName())->toBe('create')
+        ->and($import)->toBeInstanceOf(\EightyNine\ExcelImport\ExcelImportAction::class)
+        ->and($import->isVisible())->toBe($role === 'SUPER_ADMIN')
+        ->and($import->getLabel())->toBe('Import data siswa')
+        ->and($sync->isConfirmationRequired())->toBeTrue()
+        ->and($sync->getLabel())->toBe('Sync Branch Kelas')
+        ->and($sync->isVisible())->toBeTrue();
+})->with(['SUPER_ADMIN', 'PIC']);
+
+it('preserves distinct LPJ admin availability and hides the group for other roles', function (string $role, bool $submitted) {
+    $user = Mockery::mock(\App\Models\User::class)->makePartial();
+    $user->shouldReceive('hasRole')->with('SUPER_ADMIN')->andReturn($role === 'SUPER_ADMIN');
+    $this->actingAs($user);
+    $record = new \App\Models\TanggalFrekuensiPelaksanaanProject;
+    $record->lpj_submitted_at = $submitted ? '2026-10-29 10:00:00' : null;
+    $page = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj;
+    $page->record = $record;
+    $page->cacheInteractsWithHeaderActions();
+    $group = collect($page->getCachedHeaderActions())->first(fn ($action) => $action instanceof ActionGroup);
+    $group->record($record);
+    $cancel = $page->getAction('cancel_submit_lpj')->record($record);
+    $status = $page->getAction('ubah_status_lpj_super_admin')->record($record);
+
+    expect($cancel->isVisible())->toBe($role === 'SUPER_ADMIN' && $submitted)
+        ->and($cancel->isConfirmationRequired())->toBeTrue()
+        ->and($status->isVisible())->toBe($role === 'SUPER_ADMIN')
+        ->and($group->isVisible())->toBe($role === 'SUPER_ADMIN')
+        ->and($page->getAction('import_penggunaan_anggaran')->isVisible())->toBeFalse();
+})->with([
+    ['SUPER_ADMIN', true], ['SUPER_ADMIN', false], ['PIC', true], ['PIC', false],
 ]);
