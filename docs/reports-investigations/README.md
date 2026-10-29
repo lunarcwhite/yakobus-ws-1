@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-29 | [Tinjauan seluruh header halaman](2026-10-29-audit-seluruh-header-halaman.md) | 188 deklarasi: 8 sudah terkelompok, Siswa prioritas, Administrasi LPJ opsional; tiga API lama tambahan | Audit statis selesai; belum mengubah aplikasi |
 | 2026-10-29 | [Implementasi status minggu merah](2026-10-29-investigasi-implementasi-status-minggu-merah.md) | Demand, flag gangguan, tooltip, dan cache mingguan hanya untuk event pengganggu merah | Selesai / Terverifikasi (2.009 test lulus) |
 | 2026-10-29 | [Aturan warna status minggu](2026-10-29-investigasi-rule-warna-minggu-status.md) | Rumus oranye/hijau, sumber event, dan cakupan perubahan merah saja | Analisis selesai / Belum mengubah aplikasi |
 | 2026-10-29 | [Pengelompokan header halaman](2026-10-29-pengelompokan-header-halaman.md) | Delapan halaman, kelompok aksi pendukung dan header responsif; preservasi merge penjadwalan/salin rencana | 1.988 test/12.900 assertion lulus; browser desktop/ponsel memakai fixture |
