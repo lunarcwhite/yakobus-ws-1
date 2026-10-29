@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-29 | [Ekspor status warna event](2026-10-29-investigasi-export-status-warna-event.md) | Pengisian warna melalui XLSX dan import berdasarkan ID event | Selesai / Terverifikasi (1.059 test lulus) |
 | 2026-10-29 | [Investigasi status warna API penjadwalan](2026-10-29-investigasi-status-warna-api-penjadwalan.md) | Hanya event merah/biru pada API kalender terautentikasi | Selesai / Terverifikasi (1.055 test lulus) |
 | 2026-10-13 | [`2026-10-13-investigasi-cash-in-event-7-kaih.md`](2026-10-13-investigasi-cash-in-event-7-kaih.md) | Analisa munculnya 2 record Cash In otomatis pada event "7KAIH Pemberian Makan Gizi Seimbang" (Unit TK) | Selesai / Terverifikasi |
 | 2026-10-14 | [`2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md`](2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md) | Tindak lanjut, perbaikan sistem, dan pemecahan pencairan multi-bulan Event 7KAIH | Selesai / Terimplementasi |

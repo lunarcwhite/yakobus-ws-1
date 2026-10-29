@@ -3,6 +3,7 @@
 namespace App\Filament\Pages\Event;
 
 use App\Exports\JadwalPelaksanaanEventExport;
+use App\Exports\StatusWarnaKegiatanExport;
 use App\Filament\Pages\Event\MonitoringDuplikatBudget;
 use App\Jobs\ExportJadwalPelaksanaanJob;
 use App\Models\Export;
@@ -33,6 +34,7 @@ use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 use App\Models\Employee;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use App\Enums\StatusActiveEvent;
 use App\Imports\StatusWarnaKegiatanImport;
 use App\Services\CreateUserForEmployee;
@@ -104,10 +106,36 @@ class MonitoringEvent extends Page implements HasTable
                 )
                 ->label('Import Status Warna')
                 ->modalHeading('Import Status Warna Kegiatan')
-                ->modalDescription('Upload file Excel dengan kolom "event" dan "warna" untuk memperbarui status warna kegiatan.')
+                ->modalDescription('Upload file Excel dengan kolom "event" dan "warna". File hasil Export Status Warna juga memakai "id_event" untuk memperbarui record secara tepat; jangan ubah kolom ID.')
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('info')
                 ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
+            Action::make('export_status_warna_kegiatan')
+                ->label('Export Status Warna')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('info')
+                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                ->modalHeading('Export Status Warna Kegiatan')
+                ->modalDescription('Mengikuti filter dan pencarian tabel. Isi kolom warna di Excel, jangan mengubah id_event, lalu unggah melalui Import Status Warna.')
+                ->schema([
+                    Toggle::make('hanya_belum_diisi')
+                        ->label('Hanya event dengan status warna kosong')
+                        ->default(true),
+                ])
+                ->action(function (array $data) {
+                    abort_unless(auth()->user()?->hasRole('SUPER_ADMIN'), 403);
+
+                    $query = clone $this->getFilteredTableQuery();
+                    if ($data['hanya_belum_diisi']) {
+                        $query->whereNull('id_status_warna_kegiatan');
+                    }
+                    $query->with(['statusWarnaKegiatan', 'programKerja.organization', 'employee']);
+
+                    return \Maatwebsite\Excel\Facades\Excel::download(
+                        new StatusWarnaKegiatanExport($query),
+                        'Status_Warna_Event_' . now()->format('Y_m_d_His') . '.xlsx',
+                    );
+                }),
             Action::make('export_jadwal')
                 ->label('Export Jadwal Pelaksanaan')
                 ->color('success')

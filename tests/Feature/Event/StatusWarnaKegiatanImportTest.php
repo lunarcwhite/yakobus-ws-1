@@ -260,6 +260,115 @@ class StatusWarnaKegiatanImportTest extends TestCase
         $this->seed(StatusWarnaKegiatanSeeder::class);
     }
 
+    protected function colorExportEvents(): array
+    {
+        $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+        $org = Organization::create(['nama_organization' => 'Unit Export']);
+        $proker = ProgramKerja::create([
+            'nama_program_kerja' => 'Program Export',
+            'id_organization' => $org->id,
+            'id_tahun_pelajaran' => $tp->id,
+        ]);
+        $red = StatusWarnaKegiatan::where('status', 'MERAH - Blocking')->firstOrFail();
+        $events = [];
+        foreach ([null, null, $red->id] as $statusId) {
+            $events[] = Model::withoutEvents(fn () => TanggalPelaksanaanKegiatan::create([
+                'id_program_kerja' => $proker->id,
+                'nama_kegiatan' => 'Event Sama',
+                'id_status_warna_kegiatan' => $statusId,
+                'tanggal_mulai_kegiatan' => '2026-10-01',
+                'tanggal_selesai_kegiatan' => '2026-10-02',
+                'frekuensi' => 0,
+                'is_active' => 1,
+            ]));
+        }
+        return $events;
+    }
+
+    public function test_export_action_executes_and_preserves_table_filters_and_empty_color_choice(): void
+    {
+        \Carbon\Carbon::setTestNow('2026-10-29 10:00:00');
+        try {
+            $events = $this->colorExportEvents();
+            Model::withoutEvents(fn () => $events[1]->update(['is_active' => 0]));
+            $admin = User::create(['name' => 'Exporter', 'email' => 'exporter@example.com', 'password' => bcrypt('password')]);
+            $admin->assignRole('SUPER_ADMIN');
+            $this->actingAs($admin);
+            \Maatwebsite\Excel\Facades\Excel::fake();
+
+            Livewire::test(MonitoringEvent::class)
+                ->searchTable('Event Sama')
+                ->filterTable('is_active', true)
+                ->callAction('export_status_warna_kegiatan');
+            \Maatwebsite\Excel\Facades\Excel::assertDownloaded('Status_Warna_Event_2026_10_29_100000.xlsx', function ($export) use ($events) {
+                $this->assertInstanceOf(\App\Exports\StatusWarnaKegiatanExport::class, $export);
+                $this->assertSame([$events[0]->id], $export->query()->pluck('id')->all());
+                return true;
+            });
+
+            Livewire::test(MonitoringEvent::class)
+                ->searchTable('Tidak Ada Event Ini')
+                ->callAction('export_status_warna_kegiatan', data: ['hanya_belum_diisi' => false]);
+            \Maatwebsite\Excel\Facades\Excel::assertDownloaded('Status_Warna_Event_2026_10_29_100000.xlsx', fn ($export) => $export->query()->count() === 0);
+
+            Livewire::test(MonitoringEvent::class)
+                ->callAction('export_status_warna_kegiatan', data: ['hanya_belum_diisi' => false]);
+            \Maatwebsite\Excel\Facades\Excel::assertDownloaded('Status_Warna_Event_2026_10_29_100000.xlsx', fn ($export) => $export->query()->count() === 3);
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
+
+    public function test_exported_xlsx_can_be_filled_and_imported_without_changing_same_named_events(): void
+    {
+        $events = $this->colorExportEvents();
+        $query = TanggalPelaksanaanKegiatan::whereIn('id', array_map(fn ($event) => $event->id, $events))
+            ->with(['statusWarnaKegiatan', 'programKerja.organization', 'employee'])->orderBy('id');
+        $export = new \App\Exports\StatusWarnaKegiatanExport($query);
+        $path = tempnam(sys_get_temp_dir(), 'color-export-');
+        try {
+            file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX));
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $book->getActiveSheet();
+            $this->assertSame($export->headings(), $sheet->rangeToArray('A1:I1')[0]);
+            $this->assertNull($sheet->getCell('B2')->getValue());
+            $this->assertSame((string) $events[0]->id, $sheet->getCell('C2')->getValue());
+            $this->assertSame('MERAH - Blocking', $sheet->getCell('B4')->getValue());
+            $this->assertIsNumeric($sheet->getCell('G2')->getValue());
+            $this->assertSame('list', $sheet->getCell('B2')->getDataValidation()->getType());
+            $sheet->setCellValue('B2', 'BIRU - Routine / Embedded / Academic Replacement');
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+
+            \Maatwebsite\Excel\Facades\Excel::import(new StatusWarnaKegiatanImport(), $path, null, \Maatwebsite\Excel\Excel::XLSX);
+            $blue = StatusWarnaKegiatan::where('status', 'BIRU - Routine / Embedded / Academic Replacement')->firstOrFail();
+            $this->assertSame($blue->id, $events[0]->fresh()->id_status_warna_kegiatan);
+            $this->assertNull($events[1]->fresh()->id_status_warna_kegiatan);
+            $this->assertSame($events[2]->id_status_warna_kegiatan, $events[2]->fresh()->id_status_warna_kegiatan);
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+    }
+
+    public function test_supplied_invalid_event_id_fails_without_name_matching_or_partial_updates(): void
+    {
+        $events = $this->colorExportEvents();
+        foreach ([999999, '', null, 'not-an-id'] as $invalidId) {
+            try {
+                (new StatusWarnaKegiatanImport())->collection(collect([
+                    ['id_event' => $events[0]->id, 'event' => 'Event Sama', 'warna' => 'MERAH'],
+                    ['id_event' => $invalidId, 'event' => 'Event Sama', 'warna' => 'BIRU'],
+                ]));
+                $this->fail('Invalid ID must fail explicitly.');
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                $this->assertStringContainsString('id_event', $exception->getMessage());
+            }
+        }
+        $this->assertNull($events[0]->fresh()->id_status_warna_kegiatan);
+        $this->assertNull($events[1]->fresh()->id_status_warna_kegiatan);
+    }
+
     public function test_sample_excel_route_can_be_downloaded(): void
     {
         $response = $this->get('/excel/status_warna_kegiatan');
@@ -369,7 +478,8 @@ class StatusWarnaKegiatanImportTest extends TestCase
 
         Livewire::test(MonitoringEvent::class)
             ->assertActionExists('import_status_warna_kegiatan')
-            ->assertActionVisible('import_status_warna_kegiatan');
+            ->assertActionVisible('import_status_warna_kegiatan')
+            ->assertActionVisible('export_status_warna_kegiatan');
     }
 
     public function test_monitoring_event_page_actions_hidden_for_non_super_admin(): void
@@ -391,7 +501,8 @@ class StatusWarnaKegiatanImportTest extends TestCase
 
         Livewire::test(MonitoringEvent::class)
             ->assertActionExists('import_status_warna_kegiatan')
-            ->assertActionHidden('import_status_warna_kegiatan');
+            ->assertActionHidden('import_status_warna_kegiatan')
+            ->assertActionHidden('export_status_warna_kegiatan');
     }
 
     public function test_import_accepts_latest_excel_format_with_standard_color_names_and_fuzzy_matches(): void
