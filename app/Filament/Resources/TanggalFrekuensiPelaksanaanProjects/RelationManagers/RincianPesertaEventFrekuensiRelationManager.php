@@ -54,9 +54,11 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord->linimasaProgramKerja()
-            ->where('kegiatan', 'Membuat rincian daftar peserta')
-            ->exists();
+        return $ownerRecord->rincianPeserta()->exists()
+            || $ownerRecord->sasaranPeserta()->exists()
+            || $ownerRecord->linimasaProgramKerja()
+                ->where('kegiatan', 'Membuat rincian daftar peserta')
+                ->exists();
     }
 
     public function isReadOnly(): bool

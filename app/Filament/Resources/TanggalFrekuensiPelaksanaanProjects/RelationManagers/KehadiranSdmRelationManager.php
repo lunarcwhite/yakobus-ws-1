@@ -77,6 +77,10 @@ class KehadiranSdmRelationManager extends RelationManager
                     ->collapsible(),
             ])
             ->defaultGroup('nama_peran')
+            ->emptyStateHeading('Belum ada data kehadiran SDM')
+            ->emptyStateDescription(fn() => $this->getOwnerRecord()->daftarSdmNonPanitia()->exists()
+                ? 'Data SDM sudah terdata di Perencanaan. Data akan otomatis disalin ke Persiapan saat Perencanaan di-approve oleh Kepala Unit.'
+                : 'Belum ada data SDM bukan panitia yang dikonfigurasi untuk event ini.')
             ->filters([
                 //
             ])
@@ -85,7 +89,7 @@ class KehadiranSdmRelationManager extends RelationManager
                     ->label('Check All')
                     ->icon('heroicon-m-check')
                     ->color('info')
-                    ->hidden(fn() => $this->isReadOnly())
+                    ->hidden(fn() => $this->isReadOnly() || ! $this->getOwnerRecord()->aktorSdm()->exists())
                     ->requiresConfirmation()
                     ->modalHeading('Ceklis Semua Kehadiran?')
                     ->modalDescription('Apakah Anda yakin ingin menceklis kehadiran untuk seluruh SDM?')

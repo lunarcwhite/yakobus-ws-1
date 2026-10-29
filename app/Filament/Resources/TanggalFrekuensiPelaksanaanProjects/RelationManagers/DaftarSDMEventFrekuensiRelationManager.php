@@ -58,9 +58,11 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord->linimasaProgramKerja()
-            ->where('kegiatan', 'Validasi daftar SDM non panitia')
-            ->exists();
+        return $ownerRecord->daftarSdmPersiapan()->exists()
+            || $ownerRecord->daftarSdmNonPanitia()->exists()
+            || $ownerRecord->linimasaProgramKerja()
+                ->where('kegiatan', 'Validasi daftar SDM non panitia')
+                ->exists();
     }
 
     public function isReadOnly(): bool

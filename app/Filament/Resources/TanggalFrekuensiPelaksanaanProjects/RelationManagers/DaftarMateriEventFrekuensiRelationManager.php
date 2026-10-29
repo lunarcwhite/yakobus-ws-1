@@ -48,9 +48,11 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord->linimasaProgramKerja()
-            ->where('kegiatan', 'Validasi daftar materi event')
-            ->exists();
+        return $ownerRecord->daftarMateriPersiapan()->exists()
+            || $ownerRecord->daftarMateri()->exists()
+            || $ownerRecord->linimasaProgramKerja()
+                ->where('kegiatan', 'Validasi daftar materi event')
+                ->exists();
     }
 
     public function isReadOnly(): bool

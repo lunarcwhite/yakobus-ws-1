@@ -55,9 +55,11 @@ class PanitiaEventFrekuensiRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord->linimasaProgramKerja()
-            ->where('kegiatan', 'Validasi daftar panitia')
-            ->exists();
+        return $ownerRecord->panitiaEventPersiapan()->exists()
+            || $ownerRecord->panitiaEvent()->exists()
+            || $ownerRecord->linimasaProgramKerja()
+                ->where('kegiatan', 'Validasi daftar panitia')
+                ->exists();
     }
 
     public function isReadOnly(): bool
