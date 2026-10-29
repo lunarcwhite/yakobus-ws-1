@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-29 | [Mapping kategori tombol header halaman](2026-10-29-laporan-audit-kategori-tombol-header-halaman.md) | 13 kategori fungsi, inventaris 188 deklarasi dan Approve/Reject pada delapan halaman | Pemetaan selesai; menunggu pilihan grouping tambahan |
 | 2026-10-29 | [Header Siswa dan Administrasi LPJ](2026-10-29-implementasi-header-siswa-administrasi-lpj.md) | Dua rekomendasi audit diterapkan; hak akses, proses utama dan linimasa dipertahankan | Selesai: 2.019 test/13.087 assertion lulus; browser memakai fixture grup asli |
 | 2026-10-29 | [Tinjauan seluruh header halaman](2026-10-29-audit-seluruh-header-halaman.md) | 188 deklarasi: 8 sudah terkelompok, Siswa prioritas, Administrasi LPJ opsional; tiga API lama tambahan | Audit selesai; dua rekomendasi ditindaklanjuti pada laporan implementasi |
 | 2026-10-29 | [Implementasi status minggu merah](2026-10-29-investigasi-implementasi-status-minggu-merah.md) | Demand, flag gangguan, tooltip, dan cache mingguan hanya untuk event pengganggu merah | Selesai / Terverifikasi (2.009 test lulus) |
