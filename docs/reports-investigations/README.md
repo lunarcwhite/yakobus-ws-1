@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-29 | [Selisih Design dan PDF Live-in](2026-10-29-investigasi-selisih-design-pdf-live-in.md) | PDF mencampur tambahan Planning dan melewatkan snapshot tanpa pasangan; selisih Rp9.993.500 | Akar masalah terverifikasi; belum diperbaiki |
 | 2026-10-29 | [Integrasi feat/penjadwalan ke dev](2026-10-29-investigasi-merge-dev-penjadwalan.md) | Resolusi konflik cache/indeks dan integrasi filter warna dengan ACL/tanggal | Selesai / Terverifikasi (1.973 test lulus) |
 | 2026-10-29 | [Ekspor status warna event](2026-10-29-investigasi-export-status-warna-event.md) | Pengisian warna melalui XLSX dan import berdasarkan ID event | Selesai / Terverifikasi (1.059 test lulus) |
 | 2026-10-29 | [Investigasi status warna API penjadwalan](2026-10-29-investigasi-status-warna-api-penjadwalan.md) | Hanya event merah/biru pada API kalender terautentikasi | Selesai / Terverifikasi (1.055 test lulus) |
