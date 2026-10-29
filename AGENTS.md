@@ -244,6 +244,17 @@ Lanjutan lima role MANAJEMEN, PENGURUS_YAYASAN, PURCHASING, UNIT dan YAYASAN: [l
 
 ---
 
+### D. Standar Pengelompokan Tombol Header Halaman
+
+- Aturan ini khusus header halaman (`getHeaderActions()`), terpisah dari header tabel pada Bagian 5.B. Inventarisasi aksi dan periksa commit terbaru serta working tree sebelum mengubah susunan; pertahankan fitur baru dari branch/merge lain.
+- Tentukan anggota kelompok secara eksplisit per halaman dan gunakan [PageHeaderActionGroup](app/Filament/Actions/PageHeaderActionGroup.php). Kelompokkan aksi pendukung sejenis seperti **Perencanaan**, **Pemeliharaan**, **Impor / Ekspor**, dan **Ekspor / Cetak**. Jangan membuat pengelompokan otomatis berdasarkan nama action atau membungkus seluruh halaman secara global.
+- Status, Panduan halaman ini, aksi proses utama (Submit/Approve/Reject) serta navigasi utama tetap langsung terlihat. Aksi tunggal atau aksi yang berbeda fungsi tidak wajib digabung. Pengecualian enam tombol linimasa pada Bagian 5.B tetap berlaku; pengelompokan aksi Salin Rencana di header halaman Perencanaan tidak mengubah tombol pada tabel linimasa.
+- Pertahankan instance/nama aksi, handler, form, konfirmasi, callback, kondisi fase/role/visible/hidden/disabled, tooltip, URL/filter dan tab baru. Grup anak yang sudah ada harus mempertahankan kondisi aksesnya sendiri. Menu yang seluruh isinya tersembunyi tidak boleh tampil; menu bukan pengganti otorisasi server.
+- Gunakan [tema header halaman](resources/views/filament/components/page-header-actions-theme.blade.php) dari AdminPanelProvider untuk pembungkusan judul, tombol dan label dropdown. Jangan mengecilkan font, memotong label penting, memaksa semua tombol tetap satu baris, atau mengubah vendor. CSS hanya berlaku pada header halaman browser, tidak pada tabel/form/PDF/Excel; warna mengikuti komponen tema Filament.
+- Rujuk [PageHeaderActionsPresentationTest](tests/Feature/Tables/PageHeaderActionsPresentationTest.php). Verifikasi konfigurasi halaman asli, registrasi aksi bernama melalui lifecycle Filament, render/form/handler Livewire, kondisi akses serta URL dan parameter. Test pencarian aksi memakai registri aksi atau `getFlatActions()` ketika menemukan grup; jangan melonggarkan assertion bisnis. Jalankan baseline, targeted test dan full suite sesuai Bagian 1, telusuri seluruh kanal hilir terkait dan uji browser terang/gelap, layar sempit, keyboard serta label panjang. Nyatakan apakah browser memakai fixture atau halaman terautentikasi.
+
+---
+
 ## 6. Standar Penampilan Jadwal & Format Tanggal Berdasarkan Status Frekuensi
 
 Untuk menjaga konsistensi tampilan tanggal pelaksanaan event di seluruh panel Filament, tabel resource, modal drill-down scorecard/dashboard, widget, formulir pemilihan event (Cash In/Defisit), dan cetakan dokumen, aplikasi menerapkan aturan sentralisasi format jadwal via [`App\Enums\StatusFrekuensi`](app/Enums/StatusFrekuensi.php) dan [`App\Utils\Event\DisplayJadwalPelaksanaan`](app/Utils/Event/DisplayJadwalPelaksanaan.php).

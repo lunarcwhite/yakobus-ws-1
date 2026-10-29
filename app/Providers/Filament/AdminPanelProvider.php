@@ -108,6 +108,7 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::HEAD_END,
                 fn(): string => view('filament.components.table-actions-theme')->render()
                     . view('filament.components.table-readability-theme')->render()
+                    . view('filament.components.page-header-actions-theme')->render()
             )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')

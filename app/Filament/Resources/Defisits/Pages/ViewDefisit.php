@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Defisits\Pages;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Filament\Resources\Defisits\DefisitResource;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use Filament\Actions\Action;
@@ -17,19 +19,21 @@ class ViewDefisit extends ViewRecord
         return [
             \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             EditAction::make(),
-            Action::make('cetak')
-                ->label('Cetak Kwitansi Defisit')
-                ->icon('heroicon-o-printer')
-                ->color('success')
-                ->url(fn ($record) => route('cetak.defisit', $record))
-                ->openUrlInNewTab(),
-            Action::make('cetak_bkk')
-                ->label('Cetak BKK')
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('gray')
-                ->visible(fn ($record) => filled($record->id_bukti_pengeluaran))
-                ->url(fn ($record) => route('cetak.bukti-pengeluaran', $record->id_bukti_pengeluaran))
-                ->openUrlInNewTab(),
+            PageHeaderActionGroup::make('Cetak', [
+                Action::make('cetak')
+                    ->label('Cetak Kwitansi Defisit')
+                    ->icon('heroicon-o-printer')
+                    ->color('success')
+                    ->url(fn ($record) => route('cetak.defisit', $record))
+                    ->openUrlInNewTab(),
+                Action::make('cetak_bkk')
+                    ->label('Cetak BKK')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->visible(fn ($record) => filled($record->id_bukti_pengeluaran))
+                    ->url(fn ($record) => route('cetak.bukti-pengeluaran', $record->id_bukti_pengeluaran))
+                    ->openUrlInNewTab(),
+            ]),
             Action::make('view_lpj')
                 ->label('Lihat LPJ')
                 ->icon('heroicon-o-document-text')

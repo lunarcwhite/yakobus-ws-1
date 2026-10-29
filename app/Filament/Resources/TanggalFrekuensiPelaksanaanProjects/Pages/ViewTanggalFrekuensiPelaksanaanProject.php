@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Enums\FasePerencanaan;
 use App\Utils\Event\EventPlanningHelper;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
@@ -129,112 +131,58 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 })
                 ->disabled(),
 
-            $this->getLoadAllDataAction(
-                sourceModel: TanggalPelaksanaanKegiatan::class,
-                labelField: 'nama_kegiatan',
-                programField: 'id_program_kerja',
-                relationsConfig: [
-                    // 1. Flat Relation
-                    'daftarMateri' => [
-                        'materi',
-                        'deskripsi',
-                    ],
-                    // 2. Nested Relation
-                    'panitiaEvent' => [
-                        'fields' => ['id_peran_panitia', 'tugas'],
-                        'children' => [
-                            'aktorPanitiaProgramKerja' => ['id_employee'],
-                        ],
-                    ],
-                    // 3. Nested Relation
-                    'kebutuhanEvent' => [
-                        'fields' => ['penyedia_kebutuhan', 'tanggal_mulai_dibutuhkan'],
-                        'children' => [
-                            'rincianKebutuhanEvent' => ['item_kebutuhan', 'jumlah', 'durasi'],
-                        ],
-                    ],
-                    // 4. Nested Relation
-                    'rundownTanggal' => [
-                        'fields' => ['tanggal', 'keterangan'],
-                        'children' => [
-                            'rundownEvent' => ['jam_mulai', 'jam_selesai', 'aktivitas', 'id_daftar_materi', 'PIC', 'lokasi'],
-                        ],
-                    ],
-                    // 5. Nested Relation
-                    'daftarSdmNonPanitia' => [
-                        'fields' => ['peran', 'tugas', 'id_program_kerja'],
-                        'children' => [
-                            'aktorSdmBukanPanitia' => ['nama'],
-                        ],
-                    ],
-                    // 6. Linimasa Event Relation
-                    'linimasaProgramKerja' => [
-                        'id_aktivitas_kunci',
-                        'id_employee',
-                        'rencana_mulai',
-                        'rencana_selesai',
-                        'kegiatan',
-                        'output',
-                        'status',
-                        'input_phase',
-                        'slug',
-                    ],
-                ],
-                relasi: null, // Boleh diisi null atau string/array relasi jika ingin memfilter opsi dropdown source event
-                doesntHaveIdProgramKerja: true,
-                foreignKeyMappings: [
-                    'id_daftar_materi' => 'daftarMateri'
-                ]
-            )->visible(function (?Model $record = null) {
-                $record = $record ?? $this->getRecord();
-                return ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible();
-            }),
-
-            ActionGroup::make([
-                Action::make('ubah_tanggal')
-                    ->label('Ubah Tanggal & Waktu')
-                    ->icon('heroicon-m-calendar')
-                    ->url(fn(?Model $record = null) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('edit', ['record' => $record ?? $this->getRecord()])),
-
-                Action::make('ubah_panitia')
-                    ->label('Ubah Panitia')
-                    ->icon('heroicon-m-user-group')
-                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists() ?? false)
-                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editPanitia', ['record' => ($record ?? $this->getRecord())->id])),
-
-                Action::make('ubah_materi')
-                    ->label('Ubah Daftar Materi')
-                    ->icon('heroicon-m-document-text')
-                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists() ?? false)
-                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarMateri', ['record' => ($record ?? $this->getRecord())->id])),
-
-                Action::make('ubah_sdm')
-                    ->label('Ubah SDM Non Panitia')
-                    ->icon('heroicon-m-users')
-                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists() ?? false)
-                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editSdmNonPanitia', ['record' => ($record ?? $this->getRecord())->id])),
-
-                Action::make('ubah_kebutuhan')
-                    ->label('Ubah Kebutuhan / Sarpras')
-                    ->icon('heroicon-m-cube')
-                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists() ?? false)
-                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarKebutuhan', ['record' => ($record ?? $this->getRecord())->id])),
-
-                Action::make('ubah_rundown')
-                    ->label('Ubah Rundown Acara')
-                    ->icon('heroicon-m-clock')
-                    ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists() ?? false)
-                    ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editRundown', ['record' => ($record ?? $this->getRecord())->id])),
-            ])
-                ->label('Ubah Perencanaan')
-                ->icon('heroicon-m-pencil-square')
-                ->color('warning')
-                ->button()
-                ->visible(function (?Model $record = null) {
+            PageHeaderActionGroup::make('Perencanaan', [
+                $this->getRecurringPlanCopyAction()->visible(function (?Model $record = null) {
                     $record = $record ?? $this->getRecord();
-                    return auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED);
+                    return ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible();
                 }),
 
+                ActionGroup::make([
+                    Action::make('ubah_tanggal')
+                        ->label('Ubah Tanggal & Waktu')
+                        ->icon('heroicon-m-calendar')
+                        ->url(fn(?Model $record = null) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('edit', ['record' => $record ?? $this->getRecord()])),
+
+                    Action::make('ubah_panitia')
+                        ->label('Ubah Panitia')
+                        ->icon('heroicon-m-user-group')
+                        ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists() ?? false)
+                        ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editPanitia', ['record' => ($record ?? $this->getRecord())->id])),
+
+                    Action::make('ubah_materi')
+                        ->label('Ubah Daftar Materi')
+                        ->icon('heroicon-m-document-text')
+                        ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists() ?? false)
+                        ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarMateri', ['record' => ($record ?? $this->getRecord())->id])),
+
+                    Action::make('ubah_sdm')
+                        ->label('Ubah SDM Non Panitia')
+                        ->icon('heroicon-m-users')
+                        ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists() ?? false)
+                        ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editSdmNonPanitia', ['record' => ($record ?? $this->getRecord())->id])),
+
+                    Action::make('ubah_kebutuhan')
+                        ->label('Ubah Kebutuhan / Sarpras')
+                        ->icon('heroicon-m-cube')
+                        ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists() ?? false)
+                        ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editDaftarKebutuhan', ['record' => ($record ?? $this->getRecord())->id])),
+
+                    Action::make('ubah_rundown')
+                        ->label('Ubah Rundown Acara')
+                        ->icon('heroicon-m-clock')
+                        ->visible(fn(?Model $record = null) => ($record ?? $this->getRecord())->tanggalPelaksanaanKegiatan?->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists() ?? false)
+                        ->url(fn(?Model $record = null) => route('filament.admin.resources.tanggal-frekuensi-pelaksanaan-projects.editRundown', ['record' => ($record ?? $this->getRecord())->id])),
+                ])
+                    ->label('Ubah Perencanaan')
+                    ->icon('heroicon-m-pencil-square')
+                    ->color('warning')
+                    ->button()
+                    ->visible(function (?Model $record = null) {
+                        $record = $record ?? $this->getRecord();
+                        return auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED);
+                    }),
+
+            ]),
             Action::make('submit_perencanaan')
                 ->label('Submit Perencanaan')
                 ->color('success')
@@ -286,11 +234,15 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 ->requiresConfirmation()
                 ->action(function (?Model $record = null) {
                     $record = $record ?? $this->getRecord();
-                    $record->update([
-                        'status_perencanaan' => \App\Enums\StatusPerencanaan::APPROVED,
-                    ]);
-
-                    EventPlanningHelper::copyPlanningToPreparation($record);
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($record) {
+                        EventPlanningHelper::copyPlanningToPreparation(
+                            $record,
+                            preserveExistingTimeline: $record->linimasaProgramKerja()->exists(),
+                        );
+                        $record->update([
+                            'status_perencanaan' => \App\Enums\StatusPerencanaan::APPROVED,
+                        ]);
+                    });
 
                     \Filament\Notifications\Notification::make()
                         ->title('Perencanaan berhasil di-approve dan data persiapan telah disiapkan')

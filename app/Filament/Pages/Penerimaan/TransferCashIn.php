@@ -141,7 +141,7 @@ class TransferCashIn extends Page implements HasActions, HasTable
                     ->searchable()
                     ->sortable(),
             ])
-            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.nama_kegiatan'],
             ))
@@ -240,8 +240,7 @@ class TransferCashIn extends Page implements HasActions, HasTable
                         FileUpload::make('bukti_transfer')
                             ->label('Upload Bukti Transfer')
                             ->directory('bukti-transfer')
-                            ->disk('public')
-                            ->required(),
+                            ->disk('public'),
                     ])
                     ->action(function ($record, array $data) {
                         $record->transferCashIn()->updateOrCreate(

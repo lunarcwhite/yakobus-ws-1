@@ -718,14 +718,14 @@ it('restricts export CSV action buttons visibility only to SUPER_ADMIN', functio
     // As Super Admin
     $this->actingAs($admin);
     $actionsAdmin = $method->invoke($viewPage);
-    $exportActionAdmin = collect($actionsAdmin)->first(fn($a) => $a->getName() === 'export_csv_project_report');
+    $exportActionAdmin = collect($actionsAdmin)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn($a) => $a->getName() === 'export_csv_project_report');
     expect($exportActionAdmin)->not->toBeNull()
         ->and($exportActionAdmin->isVisible())->toBeTrue();
 
     // As Kepala Unit (non-super-admin)
     $this->actingAs($kepalaUnit);
     $actionsKu = $method->invoke($viewPage);
-    $exportActionKu = collect($actionsKu)->first(fn($a) => $a->getName() === 'export_csv_project_report');
+    $exportActionKu = collect($actionsKu)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn($a) => $a->getName() === 'export_csv_project_report');
     expect($exportActionKu)->not->toBeNull()
         ->and($exportActionKu->isVisible())->toBeFalse();
 

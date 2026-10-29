@@ -936,6 +936,128 @@ beforeEach(function () {
     Role::findOrCreate('PIC');
 });
 
+describe('event budget PDF phase parity', function () {
+    beforeEach(function () {
+        Schema::table('sumber_danas', fn (Blueprint $table) => $table->renameColumn('nama_sumber_dana', 'sumber_dana'));
+        Schema::table('item_anggaran', fn (Blueprint $table) => $table->renameColumn('id_kategori_item_anggaran', 'kategori_item_anggaran_id'));
+        foreach (['satuan_kuantitas', 'satuan_frekuensi', 'satuan_volume'] as $unitTable) {
+            Schema::table($unitTable, fn (Blueprint $table) => $table->renameColumn('nama_satuan', $unitTable));
+        }
+        Schema::create('linimasa_program_kerjas', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        });
+        foreach ([
+            '2026_04_12_190334_create_karakter_spiritual_events_table.php',
+            '2025_11_26_155715_create_daftar_s_d_m_bukan_panitias_table.php',
+            '2026_04_01_203652_add_field_tanggal_pelaksanaan_kegiatan.php',
+            '2026_04_17_133145_create_kebutuhan_events_table.php',
+            '2026_04_23_132110_create_rundown_tanggals_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+        // Minimal additional columns from the budget migrations (2025-11 through
+        // 2026-04); SQLite verifies selection/rendering, not MySQL DDL behavior.
+        foreach (['anggaran_program_kerja', 'update_anggaran_program_kerja'] as $table) {
+            Schema::table($table, function (Blueprint $blueprint) use ($table) {
+                $blueprint->integer('q1_kuantitas')->nullable();
+                $blueprint->integer('q2_frekuensi')->nullable();
+                $blueprint->integer('q3_volume')->nullable();
+                $blueprint->float('harga_satuan')->nullable();
+                $blueprint->text('keterangan')->nullable();
+                $blueprint->string('input_phase')->nullable()->default('Desain');
+                if ($table === 'update_anggaran_program_kerja') {
+                    $blueprint->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
+                    $blueprint->unsignedBigInteger('id_item_anggaran')->nullable();
+                    $blueprint->unsignedBigInteger('id_satuan_kuantitas')->nullable();
+                    $blueprint->unsignedBigInteger('id_satuan_frekuensi')->nullable();
+                    $blueprint->unsignedBigInteger('id_satuan_volume')->nullable();
+                }
+            });
+        }
+        $this->budgetUser = User::create(['name' => 'PDF Auditor', 'email' => 'pdf-auditor@test.com', 'password' => bcrypt('secret')]);
+        $this->budgetUser->assignRole('SUPER_ADMIN');
+        $org = Organization::create(['nama_organization' => 'SMA']);
+        $this->budgetProject = ProgramKerja::create(['id_organization' => $org->id, 'nama_program_kerja' => 'Project Live-in']);
+        $this->budgetEvent = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $this->budgetProject->id, 'nama_kegiatan' => 'Live-in']);
+        $this->budgetLine = [
+            'id_program_kerja' => $this->budgetProject->id,
+            'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1,
+            'harga_satuan' => 180638000, 'total_budget_line' => 180638000,
+            'keterangan' => 'Design utama',
+        ];
+        $this->budgetParams = ['projectId' => $this->budgetProject->id, 'eventId' => $this->budgetEvent->id, 'phase' => 'design'];
+        $this->actingAs($this->budgetUser);
+        \Illuminate\Support\Facades\View::composer('perencanaan-project.submit-budget', function ($view) {
+            $this->printedBudgetData = $view->getData();
+        });
+    });
+
+    it('prints all Design snapshots and excludes Planning additions with complete snapshot metadata', function () {
+        $db = \Illuminate\Support\Facades\DB::class;
+        $activeId = $db::table('anggaran_program_kerja')->insertGetId([...$this->budgetLine,
+            'id_tanggal_pelaksanaan_kegiatan' => $this->budgetEvent->id, 'keterangan' => 'Rincian berubah', 'total_budget_line' => 99]);
+        $itemId = $db::table('item_anggaran')->insertGetId(['nama_item_anggaran' => 'Item Design']);
+        $unitId = $db::table('satuan_kuantitas')->insertGetId(['satuan_kuantitas' => 'paket Design']);
+        $sourceId = $db::table('sumber_danas')->insertGetId(['sumber_dana' => 'Dana Design']);
+        $db::table('update_anggaran_program_kerja')->insert([...$this->budgetLine,
+            'id_tgl_event' => $this->budgetEvent->id, 'id_anggaran_program_kerja' => $activeId,
+            'id_item_anggaran' => $itemId, 'id_satuan_kuantitas' => $unitId, 'id_sumber_dana' => $sourceId]);
+        $db::table('update_anggaran_program_kerja')->insert([...$this->budgetLine,
+            'id_tgl_event' => $this->budgetEvent->id, 'id_anggaran_program_kerja' => null,
+            'keterangan' => 'P3K snapshot tanpa pasangan', 'harga_satuan' => 461500, 'total_budget_line' => 461500]);
+        $db::table('anggaran_program_kerja')->insert([...$this->budgetLine,
+            'id_tanggal_pelaksanaan_kegiatan' => $this->budgetEvent->id, 'input_phase' => 'Planning',
+            'keterangan' => 'Tambahan Planning', 'total_budget_line' => 10455000]);
+        // A snapshot belonging to another event must never leak into this PDF.
+        $other = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $this->budgetProject->id, 'nama_kegiatan' => 'Lain']);
+        $db::table('update_anggaran_program_kerja')->insert([...$this->budgetLine, 'id_tgl_event' => $other->id]);
+
+        $response = $this->get(route('submit.perencanaan.budget', $this->budgetParams))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+        expect($response->getContent())->toStartWith('%PDF');
+        $data = $this->printedBudgetData;
+        expect($data['anggarans'])->toHaveCount(2)
+            ->and((float) $data['anggarans']->sum('total_budget_line'))->toBe(181099500.0);
+        $html = view('perencanaan-project.submit-budget', $data)->render();
+        expect($html)->toContain('181.099.500', 'Item Design', 'paket Design', 'Dana Design', 'P3K snapshot tanpa pasangan')
+            ->not->toContain('Tambahan Planning', 'Rincian berubah');
+        $schema = \App\Utils\Event\EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($this->budgetEvent);
+        expect((string) $schema[0]->getContent())->toContain('181.099.500', 'P3K snapshot tanpa pasangan')
+            ->not->toContain('Tambahan Planning');
+        expect((float) $db::table('anggaran_program_kerja')->where('id', $activeId)->value('total_budget_line'))->toBe(99.0);
+        $this->get(route('submit.perencanaan.budget', [...$this->budgetParams, 'phase' => 'planning']))->assertOk();
+        expect((float) $this->printedBudgetData['anggarans']->sum('total_budget_line'))->toBe(10455099.0);
+    });
+
+    it('matches the modal before snapshots exist and preserves current phase printing', function (string $phase, float $expected) {
+        foreach (['Desain' => 100, 'Planning' => 200, 'legacy' => 300] as $input => $amount) {
+            \Illuminate\Support\Facades\DB::table('anggaran_program_kerja')->insert([...$this->budgetLine,
+                'id_tanggal_pelaksanaan_kegiatan' => $this->budgetEvent->id,
+                'input_phase' => $input === 'legacy' ? null : $input,
+                'harga_satuan' => $amount, 'total_budget_line' => $amount]);
+        }
+        $this->get(route('submit.perencanaan.budget', [...$this->budgetParams, 'phase' => $phase]))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+        expect((float) $this->printedBudgetData['anggarans']->sum('total_budget_line'))->toBe($expected);
+        if ($phase === 'design') {
+            $schema = \App\Utils\Event\EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($this->budgetEvent);
+            expect((string) $schema[0]->getContent())->toContain('Rp 400');
+        }
+    })->with([['design', 400.0], ['planning', 600.0]]);
+
+    it('rejects foreign unit and mismatched project event requests before rendering', function () {
+        $this->budgetUser->syncRoles(['KEPALA_UNIT']);
+        session(['active_role' => 'KEPALA_UNIT']);
+        $this->get(route('submit.perencanaan.budget', $this->budgetParams))->assertNotFound();
+        $this->budgetUser->syncRoles(['SUPER_ADMIN']);
+        session(['active_role' => 'SUPER_ADMIN']);
+        $other = ProgramKerja::create(['id_organization' => $this->budgetProject->id_organization, 'nama_program_kerja' => 'Other']);
+        $this->get(route('submit.perencanaan.budget', [...$this->budgetParams, 'projectId' => $other->id]))->assertNotFound();
+        expect(isset($this->printedBudgetData))->toBeFalse();
+    });
+});
+
 it('unauthenticated guest is redirected to login when accessing cetak and export endpoints', function () {
     $this->get('/cetak-anggaran/1')->assertRedirect(route('login'));
     $this->get('/cetak-kwitansi/1')->assertRedirect(route('login'));

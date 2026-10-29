@@ -9,6 +9,7 @@ use Database\Seeders\StatusWarnaKegiatanSeeder;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
@@ -214,17 +215,35 @@ class StatusWarnaKegiatanImport implements ToCollection, WithHeadingRow
                 }
             }
 
-            if (empty($eventRaw) || empty($warnaRaw)) {
+            $rowValues = $row instanceof Collection ? $row->all() : $row;
+            $hasEventId = is_array($rowValues) && array_key_exists('id_event', $rowValues);
+            $eventId = $hasEventId ? $rowValues['id_event'] : null;
+            if ((empty($eventRaw) && !$hasEventId) || empty($warnaRaw)) {
                 continue;
             }
 
             // Abaikan jika baris data merupakan header yang terbaca ulang
-            if (strtolower(trim($eventRaw)) === 'event' && in_array(strtolower(trim($warnaRaw)), ['warna', 'status', 'status_warna'])) {
+            if (strtolower(trim((string) $eventRaw)) === 'event' && in_array(strtolower(trim($warnaRaw)), ['warna', 'status', 'status_warna'])) {
                 continue;
             }
 
             $statusId = $this->resolveStatusId($warnaRaw, $statusMap);
             if (!$statusId) {
+                if ($hasEventId) {
+                    throw ValidationException::withMessages(['file' => "Status warna untuk id_event {$eventId} tidak dikenali."]);
+                }
+                continue;
+            }
+
+            // Exported workbooks identify one exact record, even when event names are duplicated.
+            // An invalid supplied ID must never fall through to the legacy name matching path.
+            if ($hasEventId) {
+                $target = $allEvents->firstWhere('id', $eventId);
+                if (!ctype_digit((string) $eventId) || !$target) {
+                    throw ValidationException::withMessages(['file' => "id_event {$eventId} tidak ditemukan atau tidak valid."]);
+                }
+                $updatesByStatus[$statusId][] = $target->id;
+                $uniqueUpdatedEventIds[$target->id] = true;
                 continue;
             }
 

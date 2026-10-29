@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Pages;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Filament\Actions\ReassignPicProjectAction;
 use App\Filament\Components\Tabs\ProgramKerjaTabs;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
@@ -92,21 +94,23 @@ class ViewProjectReport extends ViewRecord
 
             ReassignPicProjectAction::make(),
 
-            \Filament\Actions\Action::make('cetak_project_report')
-                ->label('Cetak Project Report')
-                ->color('info')
-                ->icon('heroicon-o-printer')
-                ->url(fn(Model $record) => route('cetak.project-report', $record->id))
-                ->openUrlInNewTab(),
+            PageHeaderActionGroup::make('Ekspor / Cetak', [
+                \Filament\Actions\Action::make('cetak_project_report')
+                    ->label('Cetak Project Report')
+                    ->color('info')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn(Model $record) => route('cetak.project-report', $record->id))
+                    ->openUrlInNewTab(),
 
-            \Filament\Actions\Action::make('export_csv_project_report')
-                ->label('Export CSV Report')
-                ->color('success')
-                ->icon('heroicon-o-arrow-down-tray')
-                ->url(fn(Model $record) => route('export.project-report.csv', $record->id))
-                ->openUrlInNewTab()
-                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
+                \Filament\Actions\Action::make('export_csv_project_report')
+                    ->label('Export CSV Report')
+                    ->color('success')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->url(fn(Model $record) => route('export.project-report.csv', $record->id))
+                    ->openUrlInNewTab()
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
 
+            ]),
             \Filament\Actions\Action::make('submit_project_report')
                 ->label(fn(Model $record) => ($record->approvalProjectReport && in_array($record->approvalProjectReport->status_approved, [\App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT, \App\Enums\StatusApproval::DIREJECT_PLH])) ? 'Submit Ulang Project Report' : 'Submit Project Report')
                 ->color('success')

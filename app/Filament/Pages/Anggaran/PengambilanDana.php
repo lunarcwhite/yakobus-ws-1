@@ -176,7 +176,7 @@ class PengambilanDana extends Page implements HasTable
                         if ($record->id_tgl_frekuensi) {
                             $returned += (float) \App\Models\CashIn::withoutGlobalScopes()
                                 ->where('id_tanggal_frekuensi_pelaksanaan_project', $record->id_tgl_frekuensi)
-                                ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN)
+                                ->where('sumber_pengembalian', LpjBudgetHelper::SUMBER_PENCAIRAN)
                                 ->whereNull('id_pengajuan_pencairan_anggaran')
                                 ->sum('jumlah_yang_dikembalikan');
                         }
@@ -194,7 +194,7 @@ class PengambilanDana extends Page implements HasTable
                         if ($record->id_tgl_frekuensi) {
                             $returned += (float) \App\Models\CashIn::withoutGlobalScopes()
                                 ->where('id_tanggal_frekuensi_pelaksanaan_project', $record->id_tgl_frekuensi)
-                                ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN)
+                                ->where('sumber_pengembalian', LpjBudgetHelper::SUMBER_PENCAIRAN)
                                 ->whereNull('id_pengajuan_pencairan_anggaran')
                                 ->sum('jumlah_yang_dikembalikan');
                         }
@@ -206,13 +206,14 @@ class PengambilanDana extends Page implements HasTable
                     ->sortable(),
                 TextColumn::make('status_pengambilan')
                     ->label('Status')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->state(function ($record) {
                         $taken = (float) ($record->pengajuan_anggaran_diambil_sum_jumlah_anggaran_yang_diambil ?? 0);
                         $returned = (float) ($record->pengembalian_cash_ins_sum_jumlah_yang_dikembalikan ?? 0);
                         if ($record->id_tgl_frekuensi) {
                             $returned += (float) \App\Models\CashIn::withoutGlobalScopes()
                                 ->where('id_tanggal_frekuensi_pelaksanaan_project', $record->id_tgl_frekuensi)
-                                ->where('sumber_pengembalian', \App\Utils\Budget\LpjBudgetHelper::SUMBER_PENCAIRAN)
+                                ->where('sumber_pengembalian', LpjBudgetHelper::SUMBER_PENCAIRAN)
                                 ->whereNull('id_pengajuan_pencairan_anggaran')
                                 ->sum('jumlah_yang_dikembalikan');
                         }
@@ -233,7 +234,7 @@ class PengambilanDana extends Page implements HasTable
                         default => 'gray',
                     }),
             ])
-            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan'],
                 optionalColumns: ['rincianItemPencairanAnggaran'],

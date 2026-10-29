@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Carbon\CarbonPeriod;
 use App\Models\QuartalDate;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use App\Utils\Event\EventPlanningHelper;
@@ -213,11 +214,13 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                     ->sortable(),
                 TextColumn::make('tanggalPelaksanaanKegiatan.employee.nama')
                     ->label('PIC'),
-                TextColumn::make('tanggalPelaksanaanKegiatan.tanggal_mulai_kegiatan')
-                    ->date('d F Y')
-                    ->alignCenter()
-                    ->label('Tanggal pelaksanaan')
-                    ->sortable(),
+                TextColumn::make('jadwal_pelaksanaan')
+                    ->label('Tanggal Frekuensi Pelaksanaan')
+                    ->state(fn($record) => DisplayJadwalPelaksanaan::fetch($record->tanggalPelaksanaanKegiatan))
+                    ->color(fn($record) => DisplayJadwalPelaksanaan::getColor($record->tanggalPelaksanaanKegiatan))
+                    ->tooltip(fn($record) => DisplayJadwalPelaksanaan::getTooltip($record->tanggalPelaksanaanKegiatan))
+                    ->bulleted()
+                    ->listWithLineBreaks(),
                 \App\Utils\Event\EventBudgetDetailsHelper::getBudgetTableColumn(),
                 \App\Utils\Event\ApprovalDeadlineHelper::getSlaColumn(
                     'stamp_diapprove_kepala_unit',
@@ -227,9 +230,10 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                 ),
                 TextColumn::make('status_approved')
                     ->label('Status approval')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->alignCenter()
             ])
-            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'programKerja.nama_program_kerja', 'tanggalPelaksanaanKegiatan.employee.nama'],
                 optionalColumns: ['programKerja.nama_program_kerja'],
@@ -430,7 +434,7 @@ class ApprovalEvent extends Page implements HasActions, HasTable
                             ->warning()
                             ->send();
                     }),
-                
+
                 Action::make('lihat_catatan')
                     ->label('Lihat Catatan')
                     ->icon('heroicon-o-chat-bubble-bottom-center-text')

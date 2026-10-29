@@ -29,10 +29,11 @@ class PenjadwalanApiController extends Controller
         }
 
         $cacheVersion = \App\Utils\Cache\CacheStd::getActivitiesCacheVersion();
+        $projectsCacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
         $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $userId = $user ? $user->id : 0;
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "activities_list:{$cacheVersion}:{$scheduleCacheVersion}:user_{$userId}:q_{$queryParams}";
+        $cacheKey = "activities_list:red_blue_v1:{$cacheVersion}:{$projectsCacheVersion}:{$scheduleCacheVersion}:user_{$userId}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request, $user) {
             $kelas = $request->has('id_kelas') ? Kelas::find($request->input('id_kelas')) : null;
@@ -63,6 +64,7 @@ class PenjadwalanApiController extends Controller
 
             // 2. Filter Parent Data (Kategori, Role, Kelas)
             $query->whereHas('penjadwalanAktivitas', function ($q) use ($request, $user, $kelas) {
+                $q->whereHas('tanggalPelaksanaanKegiatan', fn ($eventQuery) => $eventQuery->forSchedulingApi());
 
                 // Filter unit
                 if ($request->has('id_unit') && $request->id_unit) {
@@ -246,9 +248,10 @@ class PenjadwalanApiController extends Controller
     public function getActivitiesByUnit(Request $request, $unitName)
     {
         $cacheVersion = \App\Utils\Cache\CacheStd::getActivitiesCacheVersion();
+        $projectsCacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
         $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "activities_unit:{$cacheVersion}:{$scheduleCacheVersion}:unit_{$unitName}:q_{$queryParams}";
+        $cacheKey = "activities_unit:red_blue_v1:{$cacheVersion}:{$projectsCacheVersion}:{$scheduleCacheVersion}:unit_{$unitName}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request, $unitName) {
             // 1. Get the Unit ID
@@ -267,6 +270,8 @@ class PenjadwalanApiController extends Controller
                 'sasaranPesertaEvent',
                 // Optional: if you want program info
             ]);
+
+            $query->whereHas('tanggalPelaksanaanKegiatan', fn ($eventQuery) => $eventQuery->forSchedulingApi());
 
             if ($request->has('id_kelas')) {
                 $kelas = Kelas::find($request->input('id_kelas'));
@@ -531,7 +536,8 @@ class PenjadwalanApiController extends Controller
             'penjadwalanAktivitas.tanggalPelaksanaanKegiatan.statusWarnaKegiatan',
             'penjadwalanAktivitas.sasaranPesertaEvent.jenjang',
             'penjadwalanAktivitas.sasaranPesertaEvent.satuanPeserta',
-        ])->findOrFail($id);
+        ])->whereHas('penjadwalanAktivitas.tanggalPelaksanaanKegiatan', fn ($query) => $query->forSchedulingApi())
+            ->findOrFail($id);
 
         $activity = $event->penjadwalanAktivitas;
         $date = Carbon::parse($event->tanggal_mulai);

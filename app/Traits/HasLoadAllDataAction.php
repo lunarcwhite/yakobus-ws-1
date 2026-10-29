@@ -9,6 +9,59 @@ use Illuminate\Support\Facades\DB;
 
 trait HasLoadAllDataAction
 {
+    protected function getRecurringPlanCopyAction(): Action
+    {
+        return Action::make('loadAllEventData')
+            ->label('Salin Rencana dari Pelaksanaan Sebelumnya')
+            ->icon('heroicon-m-document-duplicate')
+            ->color('warning')
+            ->hidden(fn () => ! (auth()->user()?->hasRole(['PIC', 'PIC_EVENT']) ?? false))
+            ->requiresConfirmation()
+            ->modalHeading('Salin Rencana dari Pelaksanaan Sebelumnya?')
+            ->modalDescription('Pilih pelaksanaan sumber, lalu periksa rencana yang akan menggantikan data tujuan.')
+            ->modalWidth('4xl')
+            ->extraModalWindowAttributes(['class' => 'recurring-plan-copy-modal'])
+            ->stickyModalFooter()
+            ->modalSubmitActionLabel('Salin Rencana')
+            ->modalCancelActionLabel('Batal')
+            ->schema([
+                Select::make('source_event')
+                    ->label('Frekuensi sumber — perencanaan disetujui')
+                    ->placeholder('Pilih pelaksanaan sumber')
+                    ->options(fn ($livewire) => app(\App\Services\RecurringEventPlanCopy::class)->options($livewire->getRecord()))
+                    ->native(false)
+                    ->searchable()
+                    ->wrapOptionLabels()
+                    ->live()
+                    ->required(),
+                \Filament\Forms\Components\Placeholder::make('copy_summary')
+                    ->hiddenLabel()
+                    ->content(function (\Filament\Schemas\Components\Utilities\Get $get, $livewire) {
+                        $sourceId = $get('source_event');
+                        if (! $sourceId) {
+                            return view('filament.components.recurring-plan-copy-summary', ['summary' => null]);
+                        }
+
+                        return view('filament.components.recurring-plan-copy-summary', [
+                            'summary' => app(\App\Services\RecurringEventPlanCopy::class)->summary($livewire->getRecord(), (int) $sourceId),
+                        ]);
+                    }),
+                \Filament\Forms\Components\Checkbox::make('confirm_replace')
+                    ->label('Saya memahami bagian rencana tujuan di atas akan diganti, termasuk jika sumber kosong.')
+                    ->accepted(),
+            ])
+            ->action(function (array $data, $livewire) {
+                if (($data['confirm_replace'] ?? false) !== true) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['confirm_replace' => 'Konfirmasi penggantian rencana diperlukan.']);
+                }
+                app(\App\Services\RecurringEventPlanCopy::class)->execute($livewire->getRecord(), (int) ($data['source_event'] ?? 0));
+                $livewire->getRecord()->refresh();
+                $livewire->dispatch('dataUpdated');
+                $livewire->dispatch('linimasaUpdated');
+                Notification::make()->title('Rencana frekuensi terpilih berhasil disalin')->success()->send();
+            });
+    }
+
     protected function getLoadAllDataAction(
         string $sourceModel,
         string $labelField,
