@@ -670,7 +670,7 @@ test('Tarik Ulang Data header action parses textarea input and dispatches FixDat
     $headerActions = $reflection->invoke($page);
 
     $fixHeaderAction = null;
-    foreach ($headerActions as $action) {
+    foreach (collect($headerActions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a]) as $action) {
         if ($action->getName() === 'fix_data_ws2') {
             $fixHeaderAction = $action;
             break;

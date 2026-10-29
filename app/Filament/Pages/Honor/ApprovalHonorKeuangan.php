@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages\Honor;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Enums\Bulan;
 use App\Enums\StatusApprovalProposal;
 use App\Models\PengajuanHonor;
@@ -1085,80 +1087,82 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
     {
         return [
             \App\Utils\Help\ContextualHelpAction::forPage(static::class),
-            Action::make('tarik_data_honor_ws2')
-                ->label('Sync Honor WS-2')
-                ->icon('heroicon-o-arrow-path')
-                ->color('success')
-                ->requiresConfirmation()
-                ->modalHeading('Sync Honor Ekskur, Bina Prestasi, dan Pendalaman Materi')
-                ->modalDescription('Mengambil seluruh data pending dari WS-2 tanpa filter periode di latar belakang (background job).')
-                ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
-                ->action(fn() => $this->startSyncHonorWs2()),
-            Action::make('fix_data_ws2')
-                ->label('Tarik Monitoring ID (Fix Data)')
-                ->icon('heroicon-o-wrench-screwdriver')
-                ->color('warning')
-                ->modalHeading('Tarik & Perbaiki Data Pertemuan WS-2 (Fix Data)')
-                ->modalDescription('Gunakan fitur ini untuk menarik data sesi kehadiran tertentu dari WS-2 berdasarkan Monitoring ID di latar belakang (background job).')
-                ->visible(auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
-                ->schema([
-                    Select::make('category')
-                        ->label('Kategori Honor')
-                        ->options(Ws2HonorFixDataService::getCategoryOptions())
-                        ->default(Ws2HonorFixDataService::CATEGORY_EKSKUR)
-                        ->required(),
-                    Textarea::make('monitoring_ids_raw')
-                        ->label('Daftar Monitoring ID (UUID)')
-                        ->placeholder("Tempelkan satu atau beberapa monitoring_id di sini...\nContoh:\n3c6c9c7a-0dc3-4628-a0e4-6019b54d708e\n8a6d2e3a-d915-474f-a153-43a139db4109")
-                        ->helperText('Bisa memasukkan satu atau beberapa UUID yang dipisahkan baris baru (enter), spasi, atau koma.')
-                        ->rows(4)
-                        ->required(),
-                ])
-                ->action(function (array $data, Ws2HonorFixDataService $service) {
-                    $category = $data['category'] ?? ($data['data']['category'] ?? '');
-                    $rawIds = $data['monitoring_ids_raw'] ?? ($data['data']['monitoring_ids_raw'] ?? '');
-                    $cleanIds = $service->extractCleanMonitoringIds($rawIds);
+            PageHeaderActionGroup::make('Pemeliharaan', [
+                Action::make('tarik_data_honor_ws2')
+                    ->label('Sync Honor WS-2')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Sync Honor Ekskur, Bina Prestasi, dan Pendalaman Materi')
+                    ->modalDescription('Mengambil seluruh data pending dari WS-2 tanpa filter periode di latar belakang (background job).')
+                    ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->action(fn() => $this->startSyncHonorWs2()),
+                Action::make('fix_data_ws2')
+                    ->label('Tarik Monitoring ID (Fix Data)')
+                    ->icon('heroicon-o-wrench-screwdriver')
+                    ->color('warning')
+                    ->modalHeading('Tarik & Perbaiki Data Pertemuan WS-2 (Fix Data)')
+                    ->modalDescription('Gunakan fitur ini untuk menarik data sesi kehadiran tertentu dari WS-2 berdasarkan Monitoring ID di latar belakang (background job).')
+                    ->visible(auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) ?? false)
+                    ->schema([
+                        Select::make('category')
+                            ->label('Kategori Honor')
+                            ->options(Ws2HonorFixDataService::getCategoryOptions())
+                            ->default(Ws2HonorFixDataService::CATEGORY_EKSKUR)
+                            ->required(),
+                        Textarea::make('monitoring_ids_raw')
+                            ->label('Daftar Monitoring ID (UUID)')
+                            ->placeholder("Tempelkan satu atau beberapa monitoring_id di sini...\nContoh:\n3c6c9c7a-0dc3-4628-a0e4-6019b54d708e\n8a6d2e3a-d915-474f-a153-43a139db4109")
+                            ->helperText('Bisa memasukkan satu atau beberapa UUID yang dipisahkan baris baru (enter), spasi, atau koma.')
+                            ->rows(4)
+                            ->required(),
+                    ])
+                    ->action(function (array $data, Ws2HonorFixDataService $service) {
+                        $category = $data['category'] ?? ($data['data']['category'] ?? '');
+                        $rawIds = $data['monitoring_ids_raw'] ?? ($data['data']['monitoring_ids_raw'] ?? '');
+                        $cleanIds = $service->extractCleanMonitoringIds($rawIds);
 
-                    if (empty($cleanIds)) {
-                        Notification::make()
-                            ->title('Gagal')
-                            ->body('Monitoring ID tidak boleh kosong atau tidak valid.')
-                            ->danger()
-                            ->send();
-                        return;
-                    }
+                        if (empty($cleanIds)) {
+                            Notification::make()
+                                ->title('Gagal')
+                                ->body('Monitoring ID tidak boleh kosong atau tidak valid.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
 
-                    $cleanCount = count($cleanIds);
-                    $this->dispatchFixDataWs2(
-                        [$category => $cleanIds],
-                        "Sebanyak {$cleanCount} Monitoring ID sedang ditarik dari WS-2 di latar belakang. Halaman akan otomatis memuat data terbaru setelah selesai."
-                    );
-                }),
-            Action::make('tarik_data_ekskur')
-                ->label('Tarik Data Ekskur WS-2')
-                ->icon('heroicon-o-arrow-path')
-                ->color('success')
-                // Disembunyikan dari header; tetap dipertahankan untuk tombol resubmitted di banner.
-                ->visible(fn() => false)
-                ->modalHeading('Tarik Data Kehadiran Pelatih Ekskur')
-                // ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
-                ->modalDescription('Proses ini akan mengambil data pengajuan honor pelatih ekskur langsung dari sistem WS-2 untuk diproses pembayarannya di Keuangan.')
-                ->schema([
-                    TextEntry::make('info_tarik')
-                        ->hiddenLabel()
-                        ->state(new \Illuminate\Support\HtmlString('<div class="p-3 text-xs bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg border border-amber-200 dark:border-amber-900 leading-relaxed">
-                            <strong>📌 Ketentuan Sistem Penarikan Data:</strong><br>
-                             1. <strong>Bulan Laporan Otomatis:</strong> Bulan dan tahun laporan ditentukan secara dinamis berdasarkan tanggal persetujuan Kepala Unit (cutoff tanggal 13).<br>
-                             2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah Approved (Approved Finance) atau Rejected (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
-                             3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya Rejected oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Pending".
-                        </div>')),
-                    Toggle::make('hanya_resubmitted')
-                        ->label('Hanya Pengajuan Ulang (Resubmitted)')
-                        ->default(false),
-                ])
-                ->action(function (array $data) {
-                    $this->importEkskurData($data);
-                }),
+                        $cleanCount = count($cleanIds);
+                        $this->dispatchFixDataWs2(
+                            [$category => $cleanIds],
+                            "Sebanyak {$cleanCount} Monitoring ID sedang ditarik dari WS-2 di latar belakang. Halaman akan otomatis memuat data terbaru setelah selesai."
+                        );
+                    }),
+                Action::make('tarik_data_ekskur')
+                    ->label('Tarik Data Ekskur WS-2')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('success')
+                    // Disembunyikan dari header; tetap dipertahankan untuk tombol resubmitted di banner.
+                    ->visible(fn() => false)
+                    ->modalHeading('Tarik Data Kehadiran Pelatih Ekskur')
+                    // ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
+                    ->modalDescription('Proses ini akan mengambil data pengajuan honor pelatih ekskur langsung dari sistem WS-2 untuk diproses pembayarannya di Keuangan.')
+                    ->schema([
+                        TextEntry::make('info_tarik')
+                            ->hiddenLabel()
+                            ->state(new \Illuminate\Support\HtmlString('<div class="p-3 text-xs bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg border border-amber-200 dark:border-amber-900 leading-relaxed">
+                                <strong>📌 Ketentuan Sistem Penarikan Data:</strong><br>
+                                 1. <strong>Bulan Laporan Otomatis:</strong> Bulan dan tahun laporan ditentukan secara dinamis berdasarkan tanggal persetujuan Kepala Unit (cutoff tanggal 13).<br>
+                                 2. <strong>Keamanan Data:</strong> Data honor yang sebelumnya sudah Approved (Approved Finance) atau Rejected (Rejected) di Keuangan tidak akan ditimpa atau dihapus saat penarikan ulang.<br>
+                                 3. <strong>Pengajuan Ulang:</strong> Data yang sebelumnya Rejected oleh Finance lalu diajukan kembali di WS-2 akan otomatis di-update dan dikembalikan ke tab "Pending".
+                            </div>')),
+                        Toggle::make('hanya_resubmitted')
+                            ->label('Hanya Pengajuan Ulang (Resubmitted)')
+                            ->default(false),
+                    ])
+                    ->action(function (array $data) {
+                        $this->importEkskurData($data);
+                    }),
+            ]),
         ];
     }
 

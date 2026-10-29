@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-29 | [Pengelompokan header halaman](2026-10-29-pengelompokan-header-halaman.md) | Delapan halaman, kelompok aksi pendukung dan header responsif; preservasi merge penjadwalan/salin rencana | 1.988 test/12.900 assertion lulus; browser desktop/ponsel memakai fixture |
 | 2026-10-29 | [Selisih Design dan PDF Live-in](2026-10-29-investigasi-selisih-design-pdf-live-in.md) | PDF mencampur tambahan Planning dan melewatkan snapshot tanpa pasangan; selisih Rp9.993.500 | Akar masalah terverifikasi; belum diperbaiki |
 | 2026-10-29 | [Integrasi feat/penjadwalan ke dev](2026-10-29-investigasi-merge-dev-penjadwalan.md) | Resolusi konflik cache/indeks dan integrasi filter warna dengan ACL/tanggal | Selesai / Terverifikasi (1.973 test lulus) |
 | 2026-10-29 | [Ekspor status warna event](2026-10-29-investigasi-export-status-warna-event.md) | Pengisian warna melalui XLSX dan import berdasarkan ID event | Selesai / Terverifikasi (1.059 test lulus) |

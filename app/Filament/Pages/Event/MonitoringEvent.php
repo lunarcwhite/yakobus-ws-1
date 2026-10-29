@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages\Event;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Exports\JadwalPelaksanaanEventExport;
 use App\Exports\StatusWarnaKegiatanExport;
 use App\Filament\Pages\Event\MonitoringDuplikatBudget;
@@ -67,135 +69,139 @@ class MonitoringEvent extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('monitoring_duplikat_budget')
-                ->label('Monitoring Duplikat Budget')
-                ->color('warning')
-                ->icon('heroicon-o-exclamation-triangle')
-                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
-                ->url(fn(): string => MonitoringDuplikatBudget::getUrl()),
-            Action::make('cleansing_frekuensi')
-                ->label('Cleansing Frekuensi & Pencairan')
-                ->color('danger')
-                ->icon('heroicon-o-trash')
-                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
-                ->requiresConfirmation()
-                ->action(function () {
-                    $events = TanggalPelaksanaanKegiatan::all();
+            PageHeaderActionGroup::make('Pemeliharaan', [
+                Action::make('monitoring_duplikat_budget')
+                    ->label('Monitoring Duplikat Budget')
+                    ->color('warning')
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->url(fn(): string => MonitoringDuplikatBudget::getUrl()),
+                Action::make('cleansing_frekuensi')
+                    ->label('Cleansing Frekuensi & Pencairan')
+                    ->color('danger')
+                    ->icon('heroicon-o-trash')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->requiresConfirmation()
+                    ->action(function () {
+                        $events = TanggalPelaksanaanKegiatan::all();
 
-                    $cleanedCount = 0;
-                    foreach ($events as $event) {
-                        // Only update single-tanggal recurring frequencies (Harian, Mingguan, BiWeekly, DuaMingguan)
-                        if ($event->frekuensi !== \App\Enums\StatusFrekuensi::Sekali && $event->frekuensi->isSingleTanggal()) {
-                            \App\Jobs\OccuranceDatesProjectJob::dispatch($event);
-                            $cleanedCount++;
+                        $cleanedCount = 0;
+                        foreach ($events as $event) {
+                            // Only update single-tanggal recurring frequencies (Harian, Mingguan, BiWeekly, DuaMingguan)
+                            if ($event->frekuensi !== \App\Enums\StatusFrekuensi::Sekali && $event->frekuensi->isSingleTanggal()) {
+                                \App\Jobs\OccuranceDatesProjectJob::dispatch($event);
+                                $cleanedCount++;
+                            }
                         }
-                    }
 
-                    Notification::make()
-                        ->title('Cleansing Selesai')
-                        ->body("Berhasil membersihkan frekuensi untuk {$cleanedCount} event.")
-                        ->success()
-                        ->send();
-                }),
-            ExcelImportAction::make('import_status_warna_kegiatan')
-                ->use(StatusWarnaKegiatanImport::class)
-                ->sampleFileExcel(
-                    url: url('excel/status_warna_kegiatan'),
-                    sampleButtonLabel: 'Download Sample Excel',
-                    customiseActionUsing: fn(Action $action) => $action->color('secondary')
-                        ->icon('heroicon-m-clipboard'),
-                )
-                ->label('Import Status Warna')
-                ->modalHeading('Import Status Warna Kegiatan')
-                ->modalDescription('Upload file Excel dengan kolom "event" dan "warna". File hasil Export Status Warna juga memakai "id_event" untuk memperbarui record secara tepat; jangan ubah kolom ID.')
-                ->icon('heroicon-o-arrow-up-tray')
-                ->color('info')
-                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
-            Action::make('export_status_warna_kegiatan')
-                ->label('Export Status Warna')
-                ->icon('heroicon-o-arrow-down-tray')
-                ->color('info')
-                ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
-                ->modalHeading('Export Status Warna Kegiatan')
-                ->modalDescription('Mengikuti filter dan pencarian tabel. Isi kolom warna di Excel, jangan mengubah id_event, lalu unggah melalui Import Status Warna.')
-                ->schema([
-                    Toggle::make('hanya_belum_diisi')
-                        ->label('Hanya event dengan status warna kosong')
-                        ->default(true),
-                ])
-                ->action(function (array $data) {
-                    abort_unless(auth()->user()?->hasRole('SUPER_ADMIN'), 403);
-
-                    $query = clone $this->getFilteredTableQuery();
-                    if ($data['hanya_belum_diisi']) {
-                        $query->whereNull('id_status_warna_kegiatan');
-                    }
-                    $query->with(['statusWarnaKegiatan', 'programKerja.organization', 'employee']);
-
-                    return \Maatwebsite\Excel\Facades\Excel::download(
-                        new StatusWarnaKegiatanExport($query),
-                        'Status_Warna_Event_' . now()->format('Y_m_d_His') . '.xlsx',
-                    );
-                }),
-            Action::make('export_jadwal')
-                ->label('Export Jadwal Pelaksanaan')
-                ->color('success')
-                ->icon('heroicon-o-document-arrow-down')
-                // ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
-                ->schema([
-                    Select::make('id_organization')
-                        ->label('Unit / Divisi')
-                        ->options(fn() => Organization::yangDitampilkan()->pluck('nama_organization', 'id'))
-                        ->placeholder('Semua Unit (multi-sheet per unit)')
-                        ->searchable(),
-                ])
-                ->action(function (array $data) {
-                    $query = $this->getFilteredTableQuery();
-
-                    if (! $query) {
                         Notification::make()
-                            ->title('Tidak ada data')
-                            ->warning()
+                            ->title('Cleansing Selesai')
+                            ->body("Berhasil membersihkan frekuensi untuk {$cleanedCount} event.")
+                            ->success()
                             ->send();
-                        return;
-                    }
+                    }),
+            ]),
+            PageHeaderActionGroup::make('Impor / Ekspor', [
+                ExcelImportAction::make('import_status_warna_kegiatan')
+                    ->use(StatusWarnaKegiatanImport::class)
+                    ->sampleFileExcel(
+                        url: url('excel/status_warna_kegiatan'),
+                        sampleButtonLabel: 'Download Sample Excel',
+                        customiseActionUsing: fn(Action $action) => $action->color('secondary')
+                            ->icon('heroicon-m-clipboard'),
+                    )
+                    ->label('Import Status Warna')
+                    ->modalHeading('Import Status Warna Kegiatan')
+                    ->modalDescription('Upload file Excel dengan kolom "event" dan "warna". File hasil Export Status Warna juga memakai "id_event" untuk memperbarui record secara tepat; jangan ubah kolom ID.')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->color('info')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN')),
+                Action::make('export_status_warna_kegiatan')
+                    ->label('Export Status Warna')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('info')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->modalHeading('Export Status Warna Kegiatan')
+                    ->modalDescription('Mengikuti filter dan pencarian tabel. Isi kolom warna di Excel, jangan mengubah id_event, lalu unggah melalui Import Status Warna.')
+                    ->schema([
+                        Toggle::make('hanya_belum_diisi')
+                            ->label('Hanya event dengan status warna kosong')
+                            ->default(true),
+                    ])
+                    ->action(function (array $data) {
+                        abort_unless(auth()->user()?->hasRole('SUPER_ADMIN'), 403);
 
-                    $query->with([
-                        'programKerja.organization',
-                        'employee',
-                        'biWeeklyDates',
-                        'tanggalFrekuensiPelaksanaanProject' => fn($q) => $q->orderBy('tanggal_mulai'),
-                        'tanggalFrekuensiPelaksanaanProject.employee',
-                    ]);
+                        $query = clone $this->getFilteredTableQuery();
+                        if ($data['hanya_belum_diisi']) {
+                            $query->whereNull('id_status_warna_kegiatan');
+                        }
+                        $query->with(['statusWarnaKegiatan', 'programKerja.organization', 'employee']);
 
-                    $orgId = $data['id_organization'] ?? null;
-                    if (filled($orgId)) {
-                        $query->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
-                    }
+                        return \Maatwebsite\Excel\Facades\Excel::download(
+                            new StatusWarnaKegiatanExport($query),
+                            'Status_Warna_Event_' . now()->format('Y_m_d_His') . '.xlsx',
+                        );
+                    }),
+                Action::make('export_jadwal')
+                    ->label('Export Jadwal Pelaksanaan')
+                    ->color('success')
+                    ->icon('heroicon-o-document-arrow-down')
+                    // ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->schema([
+                        Select::make('id_organization')
+                            ->label('Unit / Divisi')
+                            ->options(fn() => Organization::yangDitampilkan()->pluck('nama_organization', 'id'))
+                            ->placeholder('Semua Unit (multi-sheet per unit)')
+                            ->searchable(),
+                    ])
+                    ->action(function (array $data) {
+                        $query = $this->getFilteredTableQuery();
 
-                    // Serialize query (membawa filter + ACL + eager-load) agar bisa
-                    // diproses di queue job tanpa akses state Livewire.
-                    $serialized = EloquentSerializeFacade::serialize($query);
+                        if (! $query) {
+                            Notification::make()
+                                ->title('Tidak ada data')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
 
-                    $export = Export::create([
-                        'id_user' => auth()->id(),
-                        'type' => 'jadwal_pelaksanaan',
-                        'file_name' => 'Jadwal_Pelaksanaan_Event_' . now()->format('Y_m_d') . '.xlsx',
-                        'serialized_query' => $serialized,
-                        'status' => 'pending',
-                    ]);
+                        $query->with([
+                            'programKerja.organization',
+                            'employee',
+                            'biWeeklyDates',
+                            'tanggalFrekuensiPelaksanaanProject' => fn($q) => $q->orderBy('tanggal_mulai'),
+                            'tanggalFrekuensiPelaksanaanProject.employee',
+                        ]);
 
-                    ExportJadwalPelaksanaanJob::dispatch($export->id);
+                        $orgId = $data['id_organization'] ?? null;
+                        if (filled($orgId)) {
+                            $query->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+                        }
 
-                    // Simpan ke property agar wire:poll bisa memantau statusnya
-                    $this->pendingExportId = $export->id;
+                        // Serialize query (membawa filter + ACL + eager-load) agar bisa
+                        // diproses di queue job tanpa akses state Livewire.
+                        $serialized = EloquentSerializeFacade::serialize($query);
 
-                    Notification::make()
-                        ->title('Export sedang diproses di background')
-                        ->body('File akan otomatis terdownload setelah selesai. Tutup halaman ini hanya jika sudah selesai.')
-                        ->success()
-                        ->send();
-                }),
+                        $export = Export::create([
+                            'id_user' => auth()->id(),
+                            'type' => 'jadwal_pelaksanaan',
+                            'file_name' => 'Jadwal_Pelaksanaan_Event_' . now()->format('Y_m_d') . '.xlsx',
+                            'serialized_query' => $serialized,
+                            'status' => 'pending',
+                        ]);
+
+                        ExportJadwalPelaksanaanJob::dispatch($export->id);
+
+                        // Simpan ke property agar wire:poll bisa memantau statusnya
+                        $this->pendingExportId = $export->id;
+
+                        Notification::make()
+                            ->title('Export sedang diproses di background')
+                            ->body('File akan otomatis terdownload setelah selesai. Tutup halaman ini hanya jika sudah selesai.')
+                            ->success()
+                            ->send();
+                    }),
+            ]),
         ];
     }
 

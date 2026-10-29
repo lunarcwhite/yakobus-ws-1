@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages\Event;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Models\UpdateAnggaranProgramKerja;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\Action;
@@ -38,83 +40,85 @@ class MonitoringDuplikatBudget extends Page implements HasTable
                 ->color('gray')
                 ->icon('heroicon-m-arrow-left')
                 ->url('/admin/monitoring-event'),
-            Action::make('clean_all_duplicates')
-                ->label('Bersihkan Semua Duplikat Budget')
-                ->color('danger')
-                ->icon('heroicon-o-trash')
-                ->requiresConfirmation()
-                ->modalHeading('Bersihkan Semua Duplikat Budget?')
-                ->modalDescription('Tindakan ini akan memindai seluruh data duplikat budget pelaksanaan (update_anggaran_program_kerja) pada semua event, mempertahankan record pertama yang dibuat (ID terkecil), dan menghapus record duplikat lainnya.')
-                ->action(function () {
-                    DB::transaction(function () {
-                        // Cari kombinasi event & anggaran_proker yang terduplikasi
-                        $duplicates = UpdateAnggaranProgramKerja::select('id_tgl_event', 'id_anggaran_program_kerja', DB::raw('MIN(id) as keep_id'))
-                            ->whereNotNull('id_tgl_event')
-                            ->whereNotNull('id_anggaran_program_kerja')
-                            ->groupBy('id_tgl_event', 'id_anggaran_program_kerja')
-                            ->havingRaw('COUNT(*) > 1')
-                            ->get();
+            PageHeaderActionGroup::make('Pemeliharaan', [
+                Action::make('clean_all_duplicates')
+                    ->label('Bersihkan Semua Duplikat Budget')
+                    ->color('danger')
+                    ->icon('heroicon-o-trash')
+                    ->requiresConfirmation()
+                    ->modalHeading('Bersihkan Semua Duplikat Budget?')
+                    ->modalDescription('Tindakan ini akan memindai seluruh data duplikat budget pelaksanaan (update_anggaran_program_kerja) pada semua event, mempertahankan record pertama yang dibuat (ID terkecil), dan menghapus record duplikat lainnya.')
+                    ->action(function () {
+                        DB::transaction(function () {
+                            // Cari kombinasi event & anggaran_proker yang terduplikasi
+                            $duplicates = UpdateAnggaranProgramKerja::select('id_tgl_event', 'id_anggaran_program_kerja', DB::raw('MIN(id) as keep_id'))
+                                ->whereNotNull('id_tgl_event')
+                                ->whereNotNull('id_anggaran_program_kerja')
+                                ->groupBy('id_tgl_event', 'id_anggaran_program_kerja')
+                                ->havingRaw('COUNT(*) > 1')
+                                ->get();
 
-                        $deletedCount = 0;
+                            $deletedCount = 0;
 
-                        foreach ($duplicates as $dup) {
-                            $deleted = UpdateAnggaranProgramKerja::where('id_tgl_event', $dup->id_tgl_event)
-                                ->where('id_anggaran_program_kerja', $dup->id_anggaran_program_kerja)
-                                ->where('id', '!=', $dup->keep_id)
-                                ->delete();
+                            foreach ($duplicates as $dup) {
+                                $deleted = UpdateAnggaranProgramKerja::where('id_tgl_event', $dup->id_tgl_event)
+                                    ->where('id_anggaran_program_kerja', $dup->id_anggaran_program_kerja)
+                                    ->where('id', '!=', $dup->keep_id)
+                                    ->delete();
 
-                            $deletedCount += $deleted;
-                        }
+                                $deletedCount += $deleted;
+                            }
 
-                        if ($deletedCount > 0) {
+                            if ($deletedCount > 0) {
+                                Notification::make()
+                                    ->success()
+                                    ->title('Berhasil Membersihkan Duplikat')
+                                    ->body("Berhasil menghapus {$deletedCount} baris anggaran duplikat.")
+                                    ->send();
+                            } else {
+                                Notification::make()
+                                    ->info()
+                                    ->title('Tidak Ada Duplikat')
+                                    ->body('Tidak ditemukan data duplikat budget di database saat ini.')
+                                    ->send();
+                            }
+                        });
+                    }),
+                Action::make('repair_null_events')
+                    ->label('Perbaiki Budget Tanpa Event (NULL)')
+                    ->color('warning')
+                    ->icon('heroicon-o-wrench-screwdriver')
+                    ->requiresConfirmation()
+                    ->modalHeading('Perbaiki Data Budget Terputus?')
+                    ->modalDescription('Sistem akan memindai seluruh data budget yang tidak memiliki referensi event (id_tgl_event NULL). Data tersebut akan dicocokkan kembali ke event aslinya atau dihapus jika data acuan desainnya sudah tidak ada.')
+                    ->action(function () {
+                        DB::transaction(function () {
+                            $orphanBudgets = UpdateAnggaranProgramKerja::whereNull('id_tgl_event')->get();
+                            $repairedCount = 0;
+                            $deletedCount = 0;
+
+                            foreach ($orphanBudgets as $updateBudget) {
+                                $originalBudget = \App\Models\AnggaranProgramKerja::find($updateBudget->id_anggaran_program_kerja);
+
+                                if ($originalBudget && $originalBudget->id_tanggal_pelaksanaan_kegiatan) {
+                                    $updateBudget->update([
+                                        'id_tgl_event' => $originalBudget->id_tanggal_pelaksanaan_kegiatan
+                                    ]);
+                                    $repairedCount++;
+                                } else {
+                                    $updateBudget->delete();
+                                    $deletedCount++;
+                                }
+                            }
+
                             Notification::make()
                                 ->success()
-                                ->title('Berhasil Membersihkan Duplikat')
-                                ->body("Berhasil menghapus {$deletedCount} baris anggaran duplikat.")
+                                ->title('Proses Cleansing Selesai')
+                                ->body("Berhasil memperbaiki {$repairedCount} data budget terputus dan menghapus {$deletedCount} data sampah.")
                                 ->send();
-                        } else {
-                            Notification::make()
-                                ->info()
-                                ->title('Tidak Ada Duplikat')
-                                ->body('Tidak ditemukan data duplikat budget di database saat ini.')
-                                ->send();
-                        }
-                    });
-                }),
-            Action::make('repair_null_events')
-                ->label('Perbaiki Budget Tanpa Event (NULL)')
-                ->color('warning')
-                ->icon('heroicon-o-wrench-screwdriver')
-                ->requiresConfirmation()
-                ->modalHeading('Perbaiki Data Budget Terputus?')
-                ->modalDescription('Sistem akan memindai seluruh data budget yang tidak memiliki referensi event (id_tgl_event NULL). Data tersebut akan dicocokkan kembali ke event aslinya atau dihapus jika data acuan desainnya sudah tidak ada.')
-                ->action(function () {
-                    DB::transaction(function () {
-                        $orphanBudgets = UpdateAnggaranProgramKerja::whereNull('id_tgl_event')->get();
-                        $repairedCount = 0;
-                        $deletedCount = 0;
-
-                        foreach ($orphanBudgets as $updateBudget) {
-                            $originalBudget = \App\Models\AnggaranProgramKerja::find($updateBudget->id_anggaran_program_kerja);
-
-                            if ($originalBudget && $originalBudget->id_tanggal_pelaksanaan_kegiatan) {
-                                $updateBudget->update([
-                                    'id_tgl_event' => $originalBudget->id_tanggal_pelaksanaan_kegiatan
-                                ]);
-                                $repairedCount++;
-                            } else {
-                                $updateBudget->delete();
-                                $deletedCount++;
-                            }
-                        }
-
-                        Notification::make()
-                            ->success()
-                            ->title('Proses Cleansing Selesai')
-                            ->body("Berhasil memperbaiki {$repairedCount} data budget terputus dan menghapus {$deletedCount} data sampah.")
-                            ->send();
-                    });
-                })
+                        });
+                    }),
+            ]),
         ];
     }
 

@@ -59,7 +59,7 @@ test('source options closure selects approved previous frequencies rather than b
     $future = Frequency::create(['id_tanggal_pelaksanaan_kegiatan' => $this->event->id, 'tanggal_mulai' => '2026-09-14', 'status_perencanaan' => StatusPerencanaan::APPROVED, 'is_active' => true]);
     $page = new ViewTanggalFrekuensiPelaksanaanProject;
     (new ReflectionProperty($page, 'record'))->setValue($page, $this->august);
-    $action = collect((new ReflectionMethod($page, 'getHeaderActions'))->invoke($page))->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'loadAllEventData');
+    $action = collect((new ReflectionMethod($page, 'getHeaderActions'))->invoke($page))->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'loadAllEventData');
     $components = (new ReflectionProperty($action, 'schema'))->getValue($action);
     $schema = Filament\Schemas\Schema::make($page)->components($components)->statePath('data');
     $components = $schema->getComponents();
@@ -101,7 +101,7 @@ test('real copy action uses July edits across phases and resets completion witho
     $page = new ViewTanggalFrekuensiPelaksanaanProject;
     (new ReflectionProperty($page, 'record'))->setValue($page, $this->august);
     $actions = (new ReflectionMethod($page, 'getHeaderActions'))->invoke($page);
-    $action = collect($actions)->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'loadAllEventData');
+    $action = collect($actions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'loadAllEventData');
     $closure = (new ReflectionProperty($action, 'action'))->getValue($action);
     $closure(['source_event' => $this->july->id, 'confirm_replace' => true], $page);
     $rows = $this->august->linimasaProgramKerja()->get();
@@ -145,7 +145,7 @@ test('copy requires explicit confirmation and preserves nullable plan dates', fu
     $page = new ViewTanggalFrekuensiPelaksanaanProject;
     (new ReflectionProperty($page, 'record'))->setValue($page, $this->august);
     $actions = (new ReflectionMethod($page, 'getHeaderActions'))->invoke($page);
-    $action = collect($actions)->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'loadAllEventData');
+    $action = collect($actions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'loadAllEventData');
     $closure = (new ReflectionProperty($action, 'action'))->getValue($action);
     expect(fn () => $closure(['source_event' => $this->july->id], $page))->toThrow(ValidationException::class);
     expect($this->august->linimasaProgramKerja()->count())->toBe(0);
@@ -236,7 +236,7 @@ test('selected frequency plans survive approval and appear in physical rundown P
     $page = new ViewTanggalFrekuensiPelaksanaanProject;
     (new ReflectionProperty($page, 'record'))->setValue($page, $this->august);
     $actions = (new ReflectionMethod($page, 'getHeaderActions'))->invoke($page);
-    $approve = collect($actions)->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'approve_perencanaan');
+    $approve = collect($actions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'approve_perencanaan');
     ((new ReflectionProperty($approve, 'action'))->getValue($approve))();
     expect($this->august->fresh()->status_perencanaan)->toBe(StatusPerencanaan::APPROVED);
     expect($this->august->linimasaProgramKerja()->firstOrFail()->getAttributes())->toBe($before);

@@ -586,7 +586,7 @@ test('ApprovalHonorKeuangan defines fix_data_ws2 header action with category and
     $reflection->setAccessible(true);
     $actions = $reflection->invoke($page);
 
-    $fixDataAction = collect($actions)->first(fn($a) => $a->getName() === 'fix_data_ws2');
+    $fixDataAction = collect($actions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn($a) => $a->getName() === 'fix_data_ws2');
     expect($fixDataAction)->not->toBeNull();
     $refSchema = new ReflectionProperty($fixDataAction, 'schema');
     $refSchema->setAccessible(true);

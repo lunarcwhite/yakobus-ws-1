@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages\MonitoringKeterlibatan;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Utils\Cache\CacheStd;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -140,25 +142,27 @@ class DashboardMonitoring extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('cetak_kalender_keterlibatan')
-                ->label('Cetak / Export Kalender Keterlibatan')
-                ->icon(Heroicon::Calendar)
-                ->color('success')
-                ->url(fn() => route('monitoring.cetak-kalender-keterlibatan', [
-                    'id_organization' => $this->filters['id_organization'] ?? '',
-                    'month_filter' => $this->filters['month_filter'] ?? '',
-                    'event_filter' => $this->filters['event_filter'] ?? 'recent_10',
-                    'status_selesai' => $this->filters['status_selesai'] ?? 'all',
-                    'fase_filter' => $this->filters['fase_filter'] ?? '',
-                ]))
-                ->openUrlInNewTab(),
-            Action::make('export_sebaran_fase')
-                ->label('Export Sebaran Fase Event')
-                ->icon(Heroicon::ArrowDownTray)
-                ->url(fn() => route('export.sebaran-fase-event', [
-                    'id_organization' => $this->filters['id_organization'] ?? '',
-                ]))
-                ->openUrlInNewTab(),
+            PageHeaderActionGroup::make('Ekspor / Cetak', [
+                Action::make('cetak_kalender_keterlibatan')
+                    ->label('Cetak / Export Kalender Keterlibatan')
+                    ->icon(Heroicon::Calendar)
+                    ->color('success')
+                    ->url(fn() => route('monitoring.cetak-kalender-keterlibatan', [
+                        'id_organization' => $this->filters['id_organization'] ?? '',
+                        'month_filter' => $this->filters['month_filter'] ?? '',
+                        'event_filter' => $this->filters['event_filter'] ?? 'recent_10',
+                        'status_selesai' => $this->filters['status_selesai'] ?? 'all',
+                        'fase_filter' => $this->filters['fase_filter'] ?? '',
+                    ]))
+                    ->openUrlInNewTab(),
+                Action::make('export_sebaran_fase')
+                    ->label('Export Sebaran Fase Event')
+                    ->icon(Heroicon::ArrowDownTray)
+                    ->url(fn() => route('export.sebaran-fase-event', [
+                        'id_organization' => $this->filters['id_organization'] ?? '',
+                    ]))
+                    ->openUrlInNewTab(),
+            ]),
         ];
     }
 }

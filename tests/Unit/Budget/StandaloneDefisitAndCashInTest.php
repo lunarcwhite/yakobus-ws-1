@@ -1255,7 +1255,7 @@ test('ViewCashIn and ViewDefisit have proper header actions for print and LPJ vi
     $refCashIn->setAccessible(true);
     $cashInActions = $refCashIn->invoke($viewCashIn);
 
-    $actionNames = array_map(fn($a) => $a->getName(), $cashInActions);
+    $actionNames = collect($cashInActions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->map(fn ($a) => $a->getName())->all();
     expect($actionNames)->toContain('edit')
         ->and($actionNames)->toContain('cetak')
         ->and($actionNames)->toContain('cetak_bkm')
@@ -1267,7 +1267,7 @@ test('ViewCashIn and ViewDefisit have proper header actions for print and LPJ vi
     $refDefisit->setAccessible(true);
     $defisitActions = $refDefisit->invoke($viewDefisit);
 
-    $defActionNames = array_map(fn($a) => $a->getName(), $defisitActions);
+    $defActionNames = collect($defisitActions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->map(fn ($a) => $a->getName())->all();
     expect($defActionNames)->toContain('edit')
         ->and($defActionNames)->toContain('cetak')
         ->and($defActionNames)->toContain('cetak_bkk')
