@@ -2540,6 +2540,14 @@ paths:
       tags:
       - Jam Pelajaran (JP)
       summary: Ambil Status Efektif Minggu Pembelajaran Per Kelas
+      description: >-
+        Warna orange jika demand JP melebihi supply atau terdapat gangguan pembelajaran;
+        hijau jika kedua kondisi tersebut tidak terjadi. Kandidat pengganggu priority 2/3/4
+        dibatasi pada event aktif MERAH - Blocking dengan peserta sesuai jenjang dan
+        tidak dikecualikan dari hitungan JP. Biru, kuning, abu-abu, dan status kosong tidak
+        menambah demand maupun flag gangguan. Baseline supply dan priority 1 tetap berlaku.
+        Event merah tetap harus memiliki irisan jadwal yang relevan; keberadaan merah saja
+        tidak otomatis membuat minggu orange.
       security:
       - BearerAuth: []
       parameters:

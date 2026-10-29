@@ -69,3 +69,5 @@ Ini usulan implementasi lanjutan, belum diterapkan. Tidak ada perubahan API, wid
 `php artisan test tests/Unit/JpCalculatorTest.php tests/Feature/Scorecard/PenjadwalanScorecardDashboardTest.php --compact` → **7 test lulus, 27 assertion**. Test yang ada mencakup filter approval dan presentasi indikator widget; pengujian widget memakai mock JpCalculator. Tidak ditemukan test langsung MingguStatus pada pencarian referensi test. Rumus/query mingguan pada laporan ini diverifikasi secara statis, belum melalui simulasi data produksi atau pengujian database khusus seluruh kombinasi warna.
 
 Perubahan file sesi ini hanya dokumentasi; full suite aplikasi tidak dijalankan ulang. Tautan lokal dan whitespace diperiksa sebelum commit dokumentasi.
+
+Tindak lanjut setelah pengguna menyetujui implementasi: lihat [implementasi status minggu merah](2026-10-29-investigasi-implementasi-status-minggu-merah.md). Uraian aturan di atas merekam kondisi sebelum perbaikan.
