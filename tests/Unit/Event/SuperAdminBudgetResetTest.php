@@ -619,4 +619,78 @@ test('AnggaranProgramKerjaRelationManager table summarizer closure renders Desig
         ->and((string) $htmlResult)->toContain('Planning Rp 2.500.000');
 });
 
+test('AnggaranProgramKerjaRelationManager view_design_budget_details_header action schema hides Cetak PDF button', function () {
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Header Action Test',
+        'status_approval' => \App\Enums\StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Header Action Test',
+    ]);
+
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => 101,
+        'q1_kuantitas' => 1,
+        'harga_satuan' => 1500000,
+        'total_budget_line' => 1500000,
+        'input_phase' => 'Desain',
+    ]);
+
+    $manager = new AnggaranProgramKerjaRelationManager();
+    $manager->ownerRecord = $event;
+    $manager->pageClass = ViewTanggalPelaksanaanKegiatan::class;
+
+    $table = $manager->table(new Table($manager));
+    $headerActions = $table->getHeaderActions();
+
+    $viewDesignAction = collect($headerActions)->first(fn($a) => $a instanceof \Filament\Actions\Action && $a->getName() === 'view_design_budget_details_header');
+    expect($viewDesignAction)->not->toBeNull();
+
+    $schemaClosure = (new \ReflectionProperty($viewDesignAction, 'schema'))->getValue($viewDesignAction);
+    $components = $schemaClosure->call($manager);
+
+    expect($components)->not->toBeEmpty();
+    $html = (string) $components[0]->getContent();
+    expect($html)->not->toContain('Cetak PDF')
+        ->and($html)->not->toContain('submit/perencanaan/budget');
+});
+
+test('AnggaranProgramKerjaRelationManager has cetak_proposal header action pointing to submit.perencanaan.budget', function () {
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Proker Cetak Action Test',
+        'status_approval' => \App\Enums\StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Cetak Action Test',
+    ]);
+
+    $manager = new AnggaranProgramKerjaRelationManager();
+    $manager->ownerRecord = $event;
+    $manager->pageClass = ViewTanggalPelaksanaanKegiatan::class;
+
+    $table = $manager->table(new Table($manager));
+    $headerActions = $table->getHeaderActions();
+
+    $cetakAction = collect($headerActions)->first(fn($a) => $a instanceof \Filament\Actions\Action && $a->getName() === 'cetak_proposal');
+    expect($cetakAction)->not->toBeNull();
+    expect($cetakAction->getLabel())->toBe('Cetak Proposal');
+    expect($cetakAction->getIcon())->toBe('heroicon-o-printer');
+    expect($cetakAction->getColor())->toBe('primary');
+    expect($cetakAction->shouldOpenUrlInNewTab())->toBeTrue();
+
+    $urlClosure = (new \ReflectionProperty($cetakAction, 'url'))->getValue($cetakAction);
+    $url = $urlClosure->call($manager);
+    expect($url)->toContain('/submit/perencanaan/budget')
+        ->and($url)->toContain('projectId=' . $proker->id)
+        ->and($url)->toContain('eventId=' . $event->id);
+});
+
+
+
 

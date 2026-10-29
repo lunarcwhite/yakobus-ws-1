@@ -71,6 +71,7 @@ class SubmitPerencanaanProjectController extends Controller
 
         $eventQuery = TanggalPelaksanaanKegiatan::with([
             'employee',
+            'approvalProposal',
             'sasaranPeserta.jenjang',
             'sasaranPeserta.satuanPeserta',
             'kegiatanOutputKunci.outputOutcome',
