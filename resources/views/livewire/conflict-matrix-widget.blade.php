@@ -110,7 +110,7 @@
                     <span class="conflict-legend-color" style="background-color: #f9fafb; border-color: #d1d5db;"></span>
                     <div class="conflict-legend-info">
                         <span class="conflict-legend-label">0 Konflik</span>
-                        <span class="conflict-legend-desc">Aman / Tidak ada bentrokan</span>
+                        <span class="conflict-legend-desc">Aman / Tidak ada irisan jadwal</span>
                     </div>
                 </div>
                 

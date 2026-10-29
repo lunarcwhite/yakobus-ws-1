@@ -80,6 +80,7 @@ class PengajuanPencairanAnggaransTable
                 TextColumn::make('tanggal_dibutuhkan')
                     ->alignCenter()
                     ->date('d M Y')
+                    ->toggleable()
                     ->sortable(),
                 TextColumn::make('jenis_pencairan_anggaran')
                     ->label('Jenis pencairan budget')
@@ -98,9 +99,11 @@ class PengajuanPencairanAnggaransTable
                 TextColumn::make('keterangan_kebutuhan_anggaran')
                     ->multiLineFormat()
                     ->label('Keterangan kebutuhan budget')
+                    ->toggleable()
                     ->searchable(),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
                     ->label('Informasi Transfer')
+                    ->toggleable()
                     ->description(function ($record) {
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
                         if (!$transfer)
@@ -184,7 +187,7 @@ class PengajuanPencairanAnggaransTable
                                 return 'Menunggu hari kerja (Batas waktu terlewat)';
                             }
 
-                            return 'Terlewat ' . abs($terlewat) . ' hari kerja (Eskalasi ke Pelaksana Harian (ED))';
+                            return 'Terlewat ' . abs($terlewat) . ' hari kerja (Eskalasi ke Executive Director)';
                         }
 
                         // 4. Jika MASIH DALAM masa deadline (Hitung sisa hari)
@@ -255,6 +258,13 @@ class PengajuanPencairanAnggaransTable
                     })
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'keterangan_kebutuhan_anggaran'],
+                optionalColumns: [
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran',
+                ],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),

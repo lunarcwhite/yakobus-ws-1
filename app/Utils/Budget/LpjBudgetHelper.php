@@ -45,6 +45,12 @@ class LpjBudgetHelper
      */
     public static function calculateTotalAnggaran(TanggalFrekuensiPelaksanaanProject $owner): float
     {
+        return array_sum(self::calculateAnggaranBreakdown($owner));
+    }
+
+    /** Cash diambil dan transfer disetujui sesuai kontrak total anggaran LPJ. */
+    public static function calculateAnggaranBreakdown(TanggalFrekuensiPelaksanaanProject $owner): array
+    {
         [$filterColumn, $filterId] = self::getBudgetFilter($owner);
 
         $transferTotal = (float) PengajuanPencairanAnggaran::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
@@ -59,7 +65,7 @@ class LpjBudgetHelper
                     ->where($filterColumn, $filterId);
             })->sum('jumlah_anggaran_yang_diambil');
 
-        return $transferTotal + $diambilTotal;
+        return ['cash' => $diambilTotal, 'transfer' => $transferTotal];
     }
 
     /**

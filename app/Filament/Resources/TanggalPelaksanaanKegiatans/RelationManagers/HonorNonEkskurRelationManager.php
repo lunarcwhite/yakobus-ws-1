@@ -415,6 +415,13 @@ class HonorNonEkskurRelationManager extends RelationManager
                     ->alignRight()
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'kegiatan',
+                    'nama_employee',
+                ],
+            ))
             ->defaultSort('tanggal', 'asc')
             ->headerActions([
                 CreateAction::make()

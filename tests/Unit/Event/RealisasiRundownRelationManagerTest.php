@@ -21,6 +21,52 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+test('rundown time edits save through the modal and reject foreign records and guests', function () {
+    $previousUnguarded = Model::isUnguarded();
+    Model::reguard();
+    \Carbon\Carbon::setTestNow('2026-10-26 10:00:00');
+    try {
+    (require database_path('migrations/2025_11_06_063800_create_permission_tables.php'))->up();
+    $role = \Spatie\Permission\Models\Role::create(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $user = User::create(['name' => 'Rundown Admin', 'email' => 'rundown-modal@test.com', 'password' => 'secret']);
+    $user->assignRole($role);
+    $this->actingAs($user);
+    $owner = Model::withoutEvents(fn() => TanggalFrekuensiPelaksanaanProject::create(['tanggal_mulai' => '2026-09-24', 'tanggal_selesai' => '2026-09-25']));
+    $date = RundownTanggalFrekuensiPersiapan::create(['id_tgl_frekuensi' => $owner->id, 'tanggal' => '2026-09-24']);
+    $row = RundownEventFrekuensiPersiapan::create(['id_tanggal_rundown_persiapan' => $date->id, 'aktivitas' => 'First']);
+    $manager = new RealisasiRundownRelationManager();
+    $manager->ownerRecord = $owner;
+    $table = $manager->table(Table::make($manager));
+    expect($table->getColumn('aktual_mulai'))->toBeInstanceOf(TextColumn::class)
+        ->and($table->getColumn('aktual_selesai'))->toBeInstanceOf(TextColumn::class)
+        ->and($table->getColumn('materi_tersampaikan'))->toBeInstanceOf(\Filament\Tables\Columns\CheckboxColumn::class);
+    $action = $table->getAction('edit')->record($row)->data(['aktual_mulai' => '08:15:00', 'aktual_selesai' => '09:45:00']);
+    $action->callBefore();
+    $action->call();
+    $action->callAfter();
+    expect($row->fresh()->aktual_mulai)->toBe('08:15:00')
+        ->and($row->fresh()->aktual_selesai)->toBe('09:45:00')
+        ->and($row->fresh()->aktual_tanggal)->toBe('2026-09-24')
+        ->and((bool) $row->fresh()->materi_tersampaikan)->toBeFalse();
+    $action->data(['aktual_mulai' => '08:20:00', 'aktual_selesai' => '09:45:00', 'aktual_tanggal' => null]);
+    $action->callBefore();
+    $action->call();
+    $action->callAfter();
+    expect($row->fresh()->aktual_tanggal)->toBeNull();
+    $other = Model::withoutEvents(fn() => TanggalFrekuensiPelaksanaanProject::create([]));
+    $otherDate = RundownTanggalFrekuensiPersiapan::create(['id_tgl_frekuensi' => $other->id, 'tanggal' => '2026-09-25']);
+    $foreign = RundownEventFrekuensiPersiapan::create(['id_tanggal_rundown_persiapan' => $otherDate->id]);
+    $action->record($foreign);
+    expect(fn() => $action->callBefore())->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    auth()->guard()->forgetUser();
+    $action->record($row);
+    expect(fn() => $action->callBefore())->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    } finally {
+        Model::unguard($previousUnguarded);
+        \Carbon\Carbon::setTestNow();
+    }
+});
+
 beforeEach(function () {
     Model::unguard();
 
@@ -114,7 +160,7 @@ test('RealisasiRundownRelationManager columns do not expose inline TextInputColu
     // It should be a TextColumn (toggleable), NOT a TextInputColumn
     expect($columns['aktual_tanggal'])->toBeInstanceOf(TextColumn::class);
     expect($columns['aktual_tanggal']->isToggleable())->toBeTrue();
-    expect($columns['aktual_tanggal']->isToggledHiddenByDefault())->toBeTrue();
+    expect($columns['aktual_tanggal']->isToggledHiddenByDefault())->toBeFalse();
 });
 
 test('aktivitas column displays shift warning description when aktual_tanggal differs from tanggal_rundown', function () {
@@ -198,7 +244,7 @@ test('salin_target_ke_realisasi header action populates dates, times, and status
     $manager->ownerRecord = $owner;
 
     $table = $manager->table(Table::make($manager));
-    $action = collect($table->getHeaderActions())->first(fn ($a) => $a->getName() === 'salin_target_ke_realisasi');
+    $action = $table->getAction('salin_target_ke_realisasi');
 
     expect($action)->not->toBeNull();
 
@@ -260,7 +306,7 @@ test('set_tanggal_aktual header action updates all items under selected day', fu
     $manager->ownerRecord = $owner;
 
     $table = $manager->table(Table::make($manager));
-    $action = collect($table->getHeaderActions())->first(fn ($a) => $a->getName() === 'set_tanggal_aktual');
+    $action = $table->getAction('set_tanggal_aktual');
 
     expect($action)->not->toBeNull();
 
@@ -343,16 +389,9 @@ test('autoFillAktualTanggalIfEmpty automatically stamps tanggal_rundown when edi
     $manager->ownerRecord = $owner;
 
     $table = $manager->table(Table::make($manager));
-    $colMulai = $table->getColumns()['aktual_mulai'];
-
-    // Simulate updating state via TextInputColumn
-    $colMulai->record($item1);
-    // Call the afterStateUpdated hook
-    $hook = (new \ReflectionClass($colMulai))->getProperty('afterStateUpdated');
-    $hook->setAccessible(true);
-    $closure = $hook->getValue($colMulai);
-
-    $closure($item1, '08:15:00', $colMulai);
+    expect($table->getColumns()['aktual_mulai'])->toBeInstanceOf(TextColumn::class)
+        ->and($table->getColumns()['aktual_selesai'])->toBeInstanceOf(TextColumn::class);
+    $table->getAction('edit')->record($item1)->callAfter();
 
     $item1->refresh();
     expect($item1->aktual_tanggal)->toBe('2026-09-24');
@@ -376,7 +415,7 @@ test('form and action reactive closures execute without SQL runtime errors', fun
     $table = $manager->table(Table::make($manager));
 
     // 1. Test salin_target_ke_realisasi form options
-    $actionSalin = collect($table->getHeaderActions())->first(fn ($a) => $a->getName() === 'salin_target_ke_realisasi');
+    $actionSalin = $table->getAction('salin_target_ke_realisasi');
     $schemaSalin = \Filament\Schemas\Schema::make($table->getLivewire());
     $formSalin = $actionSalin->getSchema($schemaSalin);
     $targetScopeComponent = collect($formSalin->getComponents())->first(fn ($c) => $c->getName() === 'target_scope');
@@ -385,7 +424,7 @@ test('form and action reactive closures execute without SQL runtime errors', fun
     expect($optionsScope)->toHaveKey($tgl1->id);
 
     // 2. Test set_tanggal_aktual form options and afterStateUpdated
-    $actionSetTgl = collect($table->getHeaderActions())->first(fn ($a) => $a->getName() === 'set_tanggal_aktual');
+    $actionSetTgl = $table->getAction('set_tanggal_aktual');
     $schemaSetTgl = \Filament\Schemas\Schema::make($table->getLivewire());
     $formSetTgl = $actionSetTgl->getSchema($schemaSetTgl);
     $selectHari = collect($formSetTgl->getComponents())->first(fn ($c) => $c->getName() === 'id_tanggal_rundown_persiapan');

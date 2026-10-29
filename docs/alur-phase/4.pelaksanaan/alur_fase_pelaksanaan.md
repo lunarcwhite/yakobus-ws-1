@@ -17,6 +17,8 @@ Fokus pelaporan mencakup:
 
 Tujuh file titik mulai:
 
+**Edit jam realisasi melalui modal:** pada tabel Realisasi Rundown, `aktual_mulai` dan `aktual_selesai` menjadi kolom baca. Gunakan **Aksi → Edit Realisasi** dan tekan **Simpan**. Handler memuat ulang owner/record, memeriksa ulang hak edit dan memastikan record berada pada relasi rundown owner yang sedang dibuka. Form menawarkan tanggal rencana saat tanggal aktual belum terisi; tanggal yang sengaja dikosongkan pengguna tetap kosong setelah disimpan. Pembaruan linimasa tetap dijalankan. Checkbox `materi_tersampaikan` di tabel tetap tersedia sesuai aturan semula; komponen tanggal dan alur salin target tidak dipindahkan oleh perubahan ini.
+
 | File | Peran dalam alur |
 |---|---|
 | `app/Filament/Pages/Event/TabelPelaksanaanEvent.php` | *Entry point* awal PIC. Menampilkan daftar *event* yang sudah berstatus `readyForPersiapan()`. |
@@ -111,7 +113,7 @@ Model utama yang digunakan: `App\Models\TanggalFrekuensiPelaksanaanProject`.
 ### Fitur Pengisian Realisasi Rundown (UX Harian)
 
 Untuk mengatasi kelelahan pengisian tanggal per baris pada rundown harian:
-1. **Penyederhanaan Tabel (Opsi A)**: Input datepicker inline per baris dihilangkan; tabel hanya fokus pada jam aktual dan checklist materi. Indikator pergeseran tanggal otomatis muncul di kolom Aktivitas jika tanggal aktual berbeda dari rencana. Kolom `aktual_tanggal` tetap dapat diaktifkan melalui fitur toggle kolom tabel. Jika PIC mengedit jam atau checklist materi, tanggal aktual otomatis terisi sesuai tanggal rencana bila masih kosong.
+1. **Penyederhanaan Tabel (Opsi A)**: Tabel menampilkan jam aktual dan checklist materi; pengubahan jam dilakukan melalui modal Edit Realisasi. Indikator pergeseran tanggal otomatis muncul di kolom Aktivitas jika tanggal aktual berbeda dari rencana. Kolom `aktual_tanggal` tetap dapat diaktifkan melalui fitur toggle kolom tabel. Form modal menawarkan tanggal rencana ketika tanggal aktual belum terisi, tetapi tanggal yang sengaja dikosongkan tetap dihormati. Perubahan checklist materi di tabel tetap mengisi tanggal rencana bila tanggal aktual kosong.
 2. **Batch Tanggal per Hari (Opsi B)**: Tersedia Header Action *"Set Tanggal Aktual per Hari"* untuk memindahkan seluruh sesi pada suatu hari rencana ke tanggal aktual baru hanya dengan sekali klik.
 3. **Smart Autofill Target ke Realisasi (Opsi C)**: Tersedia Header Action *"Salin Target ke Realisasi"* dan Bulk Action *"Salin Target ke Aktual"* untuk menyalin jam dan tanggal target ke realisasi aktual bagi seluruh sesi atau hari tertentu secara instan.
 

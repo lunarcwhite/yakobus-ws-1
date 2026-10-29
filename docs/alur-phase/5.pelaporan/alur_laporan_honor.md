@@ -17,7 +17,21 @@ Fitur Laporan Honor digunakan oleh PIC event untuk mengajukan klaim honor berdas
 - **Validasi Ketat Sisa Budget**: Sistem mencegah pembuatan rincian honor jika nominal melebihi sisa alokasi budget Honorarium di event tersebut.
 - **Auto-Rekap (Grouping)**: Honor yang sudah disetujui Finance secara otomatis dikelompokkan ke dalam `RekapHonorPerOrang` berdasarkan Unit, Bulan, dan Pegawai.
 
+### Perubahan nominal dan transport oleh Keuangan
+
+Pada tabel **Approval Honor**, hanya kolom Honor yang menjadi tampilan nominal. Kolom Transport tetap berupa CheckboxColumn dengan aturan akses/pembayaran semula. Gunakan menu baris **Aksi → Ubah Honor** (nama internal `edit_nominal`) untuk membuka modal berisi pegawai, kegiatan, unit, periode, total saat ini, nominal honor dan pilihan transport. Saat modal dibuka, record dimuat ulang dan toggle transport diisi dari nilai tersimpan (aktif/nonaktif). Total saat ini adalah nilai tersimpan; total baru dihitung ketika **Simpan** ditekan menggunakan tarif transport yang berlaku pada model.
+
+KEUANGAN dan SUPER_ADMIN memiliki wewenang lintas unit untuk operasi ini. Handler memeriksa ulang role aktif, mengambil ulang record server dalam transaksi, memastikan status masih Pending Keuangan, Approved Finance atau Rejected Finance, dan menolak perubahan jika rekap sudah dibayar sebagian maupun seluruhnya. Rekap yang dirujuk tetapi tidak ditemukan ditolak dengan exception, tanpa mengasumsikan belum dibayar. ID rekap dari form tidak diterima sebagai bukti otorisasi.
+
+Nominal wajib numerik dan tidak negatif; pilihan transport wajib berupa boolean. Keduanya disimpan bersama melalui `PengajuanHonor::update()`, sehingga hook model tetap menghitung `total_amount`, memperbarui total rekap dan menyinkronkan nominal ke model sumber honor. Laporan HTML/PDF dan pembaca data lain tetap menggunakan nilai tersimpan yang sama. Perubahan honor ini berlaku pada individu yang dipilih; perilaku cascading approve/reject per sesi tetap mengikuti alurnya sendiri.
+
 ---
+
+### Edit nominal pembayaran dan catatan rekap
+
+Pada **Rekap Honor Per Orang**, nominal `dibayarkan` dan `catatan` ditampilkan sebagai kolom baca. Gunakan **Aksi → Ubah Pembayaran dan Catatan** untuk memperbarui keduanya lewat modal. Modal memuat ulang record terbaru; handler memeriksa kembali role aktif KEUANGAN/SUPER_ADMIN dan scope akses QueryUtils sebelum menyimpan. Edit Rekap lengkap tetap tersedia melalui action sebelumnya.
+
+Kolom `tanggal_dibayarkan` tetap memakai `dateInput()` secara inline sesuai cakupan keputusan pengguna. Saat nominal pembayaran berubah, tanggal yang belum terisi diisi otomatis; mengosongkan nominal menghapus tanggal. Tanggal yang sudah ada dipertahankan, dan perubahan catatan saja tidak mengisi tanggal. Nilai nol tetap merupakan nominal sah dan dibedakan dari nominal kosong.
 
 ## 2. Diagram Alur End-to-End
 

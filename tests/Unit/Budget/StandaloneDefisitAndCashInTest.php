@@ -352,6 +352,14 @@ test('it creates standalone defisit reimburse on an event without LPJ', function
     $bukti = BuktiPengeluaran::find($defisit->id_bukti_pengeluaran);
     expect($bukti)->not->toBeNull()
         ->and($bukti->no_bukti)->toContain('BKK/');
+
+    $html = view('cetak.bukti-pengeluaran', ['record' => $bukti])->render();
+    expect($html)->toContain('Cash')->not->toContain('TUNAI');
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a5', 'landscape')->output();
+    expect($pdf)->toStartWith('%PDF-');
+    $directory = storage_path('framework/testing/pola3');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    file_put_contents($directory . '/cash-pengeluaran.pdf', $pdf);
 });
 
 test('anti-double reimbursement: earlier standalone defisit reduces remaining deficit on LPJ approval', function () {
@@ -478,7 +486,7 @@ test('it auto-creates BuktiPenerimaan for Transfer CashIn > Rp 500.000 and rende
     expect($html)->toContain('DITERIMA DARI')
         ->and($html)->toContain('TRANSFER');
 
-    // Buat Cash In kedua bertipe Cash dan hubungkan ke bukti yang sama -> harus menjadi TUNAI/TRANSFER
+    // Buat Cash In kedua bertipe Cash dan hubungkan ke bukti yang sama.
     $cashInCash = CashIn::create([
         'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
         'jumlah_yang_dikembalikan' => 300000,
@@ -490,7 +498,13 @@ test('it auto-creates BuktiPenerimaan for Transfer CashIn > Rp 500.000 and rende
     $bukti->refresh();
     $bukti->load(['cashIns.tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization', 'cashIns.transferCashIn']);
     $htmlMixed = view('cetak.bukti-penerimaan', ['record' => $bukti])->render();
-    expect($htmlMixed)->toContain('TUNAI/TRANSFER');
+    expect($htmlMixed)->toContain('Cash/Transfer');
+    expect($cashInCash->fresh()->jenis_pengembalian)->toBe(JenisPengembalian::CASH);
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($htmlMixed)->setPaper('a5', 'landscape')->output();
+    expect($pdf)->toStartWith('%PDF-');
+    $directory = storage_path('framework/testing/pola3');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    file_put_contents($directory . '/cash-transfer-penerimaan.pdf', $pdf);
 
     // Uji formatting recordTitle pada AssociateAction di BuktiPenerimaan
     $livewire = \Mockery::mock(\Filament\Tables\Contracts\HasTable::class);

@@ -68,7 +68,7 @@ class PengajuanPencairanSlaGateTest extends TestCase
         $this->assertNotEmpty($textComponents);
 
         $helperContent = $textComponents[0] instanceof Text ? $textComponents[0]->getContent() : '';
-        $this->assertStringContainsString('Ambil Tunai (Cash)', (string) $helperContent);
+        $this->assertStringContainsString('Cash minimal', (string) $helperContent);
         $this->assertStringContainsString('3 hari kerja (≤ Rp 1.000.000)', (string) $helperContent);
         $this->assertStringContainsString('7 hari kerja (> Rp 1.000.000)', (string) $helperContent);
         $this->assertStringContainsString('Transfer minimal 1 hari kerja', (string) $helperContent);

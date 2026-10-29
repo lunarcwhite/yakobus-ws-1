@@ -1,5 +1,7 @@
 # Investigasi Selisih Angka Honorarium pada Drill-down Scorecard Budget
 
+> Pembaruan keputusan pengguna pada 20 Oktober 2026: basis honor diseragamkan menjadi **total pengajuan honor termasuk komponen tambahan** untuk scorecard, chart, rincian dan rekap. Laporan ini mempertahankan riwayat keputusan Opsi B sebelumnya; kontrak dan verifikasi terkini dicatat di [laporan perbaikan sinkronisasi](2026-10-20-perbaikan-sinkronisasi-angka-anggaran.md).
+
 ## 1. Metadata
 
 | Item | Keterangan |

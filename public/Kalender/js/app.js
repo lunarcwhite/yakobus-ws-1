@@ -917,14 +917,14 @@ function renderKaldik() {
 
     <!-- Conflicts -->
     <div class="card">
-      <div class="card-title">⚠️ Potensi Bentrok Jadwal</div>
+      <div class="card-title">⚠️ Potensi Jadwal Beririsan</div>
       <label class="flex items-start gap-3 cursor-pointer mb-3">
         <input type="checkbox" class="w-4 h-4 mt-1 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
           ${CONFIG.showConflicts ? 'checked' : ''}
           onchange="CONFIG.showConflicts = this.checked; markAsUnsaved(); renderSection()">
         <div class="flex-1">
-          <div class="font-semibold text-sm text-gray-900">Tampilkan tabel bentrok jadwal di dokumen hasil print</div>
-          <div class="text-xs text-gray-600 mt-0.5">Analisa bentrok jadwal di bawah ini akan dihitung dan ditampilkan secara otomatis.</div>
+          <div class="font-semibold text-sm text-gray-900">Tampilkan tabel jadwal beririsan di dokumen hasil print</div>
+          <div class="text-xs text-gray-600 mt-0.5">Analisa jadwal beririsan di bawah ini akan dihitung dan ditampilkan secara otomatis.</div>
         </div>
       </label>
       ${renderConflictsTable()}

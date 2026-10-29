@@ -22,7 +22,7 @@
 
     <div style="overflow-x:auto;">
 
-        <table style="min-width:100%; font-size:14px; border-collapse:collapse; border:1px solid #d1d5db;">
+        <table class="table-readable-headings" style="min-width:100%; font-size:14px; border-collapse:collapse; border:1px solid #d1d5db;">
 
             <thead style="background-color:#e5e7eb;">
                 <tr>
@@ -47,7 +47,7 @@
                         {{ $row['tanggal'] }}
                     </td>
 
-                    <td style="border:1px solid #d1d5db; padding:8px;">
+                    <td class="table-readable-text" style="border:1px solid #d1d5db; padding:8px;">
                         <strong>
                             <a href="{{ route('filament.admin.resources.program-kerjas.view', $row['id_program_kerja_a']) }}"
                                 style="color:#2563eb; text-decoration:none;">
@@ -57,7 +57,7 @@
                         {{ $row['unit_a'] }}
                     </td>
 
-                    <td style="border:1px solid #d1d5db; padding:8px;">
+                    <td class="table-readable-text" style="border:1px solid #d1d5db; padding:8px;">
                         <strong>
                             <a href="{{ route('filament.admin.resources.program-kerjas.view', $row['id_program_kerja_b']) }}"
                                 style="color:#2563eb; text-decoration:none;">
@@ -67,7 +67,7 @@
                         {{ $row['unit_b'] }}
                     </td>
 
-                    <td style="border:1px solid #d1d5db; padding:8px;">
+                    <td class="table-readable-text" style="border:1px solid #d1d5db; padding:8px;">
                         {{ $row['peserta'] }}
                     </td>
 

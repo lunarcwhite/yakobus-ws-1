@@ -389,7 +389,7 @@ class PenjadwalanScorecardDetailHelper
         return [
             'type'        => 'jp_demand',
             'title'       => 'Rincian Kebutuhan Waktu (Demand JP Kegiatan)',
-            'description' => 'Akumulasi jam pelajaran yang dibutuhkan untuk pelaksanaan program inti P1 ditambah bentrokan waktu dari program pendukung (P2–P4).',
+            'description' => 'Akumulasi jam pelajaran yang dibutuhkan untuk pelaksanaan program inti P1 ditambah irisan waktu jadwal dari program pendukung (P2–P4).',
             'kpis'        => [
                 [
                     'label' => 'Total Demand JP',
@@ -682,7 +682,7 @@ class PenjadwalanScorecardDetailHelper
 
         return [
             'type'        => 'jadwal_bentrok',
-            'title'       => 'Analisis Deteksi Konflik & Bentrok Jadwal Lintas Unit',
+            'title'       => 'Analisis Jadwal Beririsan Lintas Unit',
             'description' => 'Pemantauan potensi tabrakan jadwal, waktu overlap, atau penggunaan sumber daya lintas jenjang dan unit kerja.',
             'kpis'        => [
                 [

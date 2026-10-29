@@ -1,5 +1,14 @@
 <div class="bsc-modal-container">
     <style>
+        .bsc-modal-container .bsc-table-wrapper {
+            max-height: 360px;
+            overflow: auto;
+        }
+        .bsc-modal-container .bsc-table-wrapper thead th {
+            position: sticky;
+            top: 0;
+            background: var(--bsc-card-bg);
+        }
         /* Pure Vanilla CSS with CSS Custom Properties for Light & Dark Mode */
         .bsc-modal-container {
             --bsc-bg: #ffffff;
@@ -426,6 +435,12 @@
         $secondaryCtaUrl = $data['secondary_cta_url'] ?? null;
         $secondaryCtaLabel = $data['secondary_cta_label'] ?? 'Buka Rekap Honor';
     @endphp
+    @if(isset($data['budget_reconciliation']))
+        @include('filament.widgets.anggaran.budget-reconciliation', [
+            'summary' => $data['budget_reconciliation'],
+            'scope' => 'Sumber angka: event dan sumber/kategori sesuai filter aktif Dashboard Budget.',
+        ])
+    @endif
 
     <!-- Subtitle & Badge Header -->
     <div class="bsc-header-row">
@@ -465,6 +480,33 @@
         </div>
     @endif
 
+    @if(!empty($data['sources']))
+        <div class="bsc-section">
+            <div class="bsc-section-title">Sumber Pembentuk Total</div>
+            <div class="bsc-table-wrapper">
+                <table class="bsc-table">
+                    <thead><tr><th>Event / Honor</th><th>Project</th><th>Unit / Organisasi</th><th>Kontribusi sesuai filter</th></tr></thead>
+                    <tbody>
+                        @foreach($data['sources'] as $source)
+                            <tr>
+                                <td>@if($source['url'])<a href="{{ $source['url'] }}" target="_blank" rel="noopener">{{ $source['name'] }}</a>@else{{ $source['name'] }}@endif</td>
+                                <td>{{ $source['project'] ?? '—' }}</td>
+                                <td>{{ $source['unit'] ?? '—' }}</td>
+                                <td class="bsc-mono">{{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($source['amount']) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot>
+                        @if(($data['sources_rounding'] ?? 0) != 0)
+                            <tr><td colspan="3">Selisih pembulatan tampilan (data asli tetap presisi)</td><td class="bsc-mono">{{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($data['sources_rounding']) }}</td></tr>
+                        @endif
+                        <tr><th colspan="3">Total</th><th class="bsc-mono">{{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($data['sources_total']) }}</th></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    @endif
+
     <!-- Content: 1. Total Pengajuan Awal (Design) -->
     @if($key === 'design')
         @if(!empty($data['units']))
@@ -476,10 +518,10 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Pengajuan Awal (Design)</th>
-                                <th>Terkunci (Planning)</th>
+                                <th>Planning</th>
                                 <th>Selisih (Design - Planning)</th>
                                 <th style="width: 20%;">Porsi dari Total</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -509,12 +551,12 @@
                                             <div class="bsc-progress-bar-fill fill-info" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -536,7 +578,7 @@
                             <tr>
                                 <th>Kategori Anggaran</th>
                                 <th>Pengajuan Awal (Design)</th>
-                                <th>Terkunci (Planning)</th>
+                                <th>Planning</th>
                                 <th>Selisih (Design - Planning)</th>
                                 <th style="width: 20%;">Porsi dari Total</th>
                             </tr>
@@ -580,11 +622,11 @@
                         <thead>
                             <tr>
                                 <th>Unit / Organisasi</th>
-                                <th>Alokasi Terkunci (Planning)</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Alokasi Planning</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Sisa Plafon</th>
                                 <th style="width: 20%;">% Serapan Pencairan</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -611,12 +653,12 @@
                                             <div class="bsc-progress-bar-fill fill-primary" style="width: {{ min(100, $u['serap_pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -637,8 +679,8 @@
                         <thead>
                             <tr>
                                 <th>Kategori Anggaran</th>
-                                <th>Alokasi Terkunci (Planning)</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Alokasi Planning</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Sisa Plafon</th>
                                 <th style="width: 20%;">% Porsi Terhadap Total</th>
                             </tr>
@@ -668,7 +710,7 @@
 
 
 
-    <!-- Content: 3. Total Dana Dicairkan (Preparation) -->
+    <!-- Content: 3. Total Cash Diambil &amp; Pengajuan Non-Cash/Honor (Preparation) -->
     @elseif($key === 'preparation')
         @if(!empty($data['units']))
             <div>
@@ -679,10 +721,10 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Alokasi Planning</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Sisa Anggaran</th>
                                 <th style="width: 20%;">% Penyerapan</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -709,12 +751,12 @@
                                             <div class="bsc-progress-bar-fill {{ $u['pct'] < 50 ? 'fill-info' : ($u['pct'] < 85 ? 'fill-warning' : 'fill-danger') }}" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -740,7 +782,7 @@
                             <tr>
                                 <th>Kategori Anggaran</th>
                                 <th>Planning</th>
-                                <th>Dana Dicairkan</th>
+                                <th>Pencairan &amp; Pengajuan Honor</th>
                                 <th>Sisa Anggaran</th>
                                 <th style="width: 20%;">% Penyerapan</th>
                             </tr>
@@ -774,17 +816,17 @@
     @elseif($key === 'reporting')
         @if(!empty($data['units']))
             <div>
-                <div class="bsc-section-title">Total Realisasi Pelaporan (LPJ & Honor) per Unit / Organisasi</div>
+                <div class="bsc-section-title">Total Realisasi Reporting (LPJ & Honor) per Unit / Organisasi</div>
                 <div class="bsc-table-wrapper">
                     <table class="bsc-table">
                         <thead>
                             <tr>
                                 <th>Unit / Organisasi</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Realisasi LPJ & Honor</th>
                                 <th>Selisih (Cair - LPJ)</th>
-                                <th style="width: 20%;">% Kepatuhan LPJ</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th style="width: 20%;">Rasio Reporting / Preparation</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -811,12 +853,12 @@
                                             <div class="bsc-progress-bar-fill {{ $u['pct'] < 40 ? 'fill-danger' : ($u['pct'] < 75 ? 'fill-warning' : 'fill-success') }}" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -841,10 +883,10 @@
                         <thead>
                             <tr>
                                 <th>Kategori Anggaran</th>
-                                <th>Dana Dicairkan (Persiapan)</th>
+                                <th>Pencairan &amp; Pengajuan Honor (Preparation)</th>
                                 <th>Realisasi LPJ (Reporting)</th>
                                 <th>Selisih (Cair - LPJ)</th>
-                                <th style="width: 20%;">% Kepatuhan LPJ</th>
+                                <th style="width: 20%;">Rasio Reporting / Preparation</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -872,7 +914,7 @@
 
 
 
-    <!-- Content: 5. Total Pengembalian (CashIn) -->
+    <!-- Content: 5. Total Cash In -->
     @elseif($key === 'cash_in')
         @if(!empty($data['units']))
             <div>
@@ -883,11 +925,11 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Total Pengembalian</th>
-                                <th>Tunai (Cash)</th>
+                                <th>Cash</th>
                                 <th>Transfer Bank</th>
                                 <th>Jumlah Transaksi</th>
                                 <th style="width: 20%;">% Porsi dari Total</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -918,12 +960,12 @@
                                             <div class="bsc-progress-bar-fill fill-success" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -953,11 +995,11 @@
                             <tr>
                                 <th>Unit / Organisasi</th>
                                 <th>Total Penggantian Defisit</th>
-                                <th>Tunai (Cash)</th>
+                                <th>Cash</th>
                                 <th>Transfer Bank</th>
                                 <th>Jumlah Transaksi</th>
                                 <th style="width: 20%;">% Porsi dari Total</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -988,12 +1030,12 @@
                                             <div class="bsc-progress-bar-fill fill-danger" style="width: {{ min(100, $u['pct']) }}%;"></div>
                                         </div>
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -1076,7 +1118,7 @@
                                 <th>Defisit (+)</th>
                                 <th>Dana Keluar Bersih</th>
                                 <th>Sisa Budget Tersedia</th>
-                                <th style="width: 5rem; text-align: center;">Aksi</th>
+                                <th class="table-action-heading" style="width: 5rem; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1099,12 +1141,12 @@
                                     <td class="bsc-mono" style="font-weight: 700; color: {{ ($u['sisa_val'] ?? 0) > 0 ? 'var(--bsc-warning-text)' : 'var(--bsc-danger-text)' }};">
                                         {{ $u['sisa'] }}
                                     </td>
-                                    <td style="text-align: center;">
+                                    <td class="table-action-cell" style="text-align: center;">
                                         @if(!empty($u['url']))
-                                            <a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
+                                            <x-table-row-actions><a href="{{ $u['url'] }}" target="_blank" class="bsc-btn-action" x-on:click.stop title="Lihat di Resource">
                                                 <span>Buka</span>
                                                 <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span style="color: var(--bsc-text-muted);">-</span>
                                         @endif
@@ -1126,7 +1168,7 @@
                             <tr>
                                 <th>Kategori Anggaran</th>
                                 <th>Alokasi Planning</th>
-                                <th>Dana Dicairkan (Gross)</th>
+                                <th>Preparation (Gross)</th>
                                 <th>Realisasi LPJ</th>
                                 <th>Sisa Budget Plafon</th>
                             </tr>

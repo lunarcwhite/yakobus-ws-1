@@ -119,6 +119,13 @@ class IndikatorOutcomeRelationManager extends RelationManager
                     })
                     ->alignCenter(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'indikator_outcome',
+                    'aktual',
+                ],
+            ))
             ->defaultGroup('id_outcome')
             ->groups([
                 Group::make('id_outcome')

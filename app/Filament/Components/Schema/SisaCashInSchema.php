@@ -133,7 +133,7 @@ class SisaCashInSchema
                 ->required();
 
             $schema[] = Section::make('Sisa Pencairan Belum Diambil')
-                ->description('Ditemukan sisa pencairan tunai (Cash) yang belum diambil/dicairkan PIC.')
+                ->description('Ditemukan sisa pencairan Cash yang belum diambil/dicairkan PIC.')
                 ->schema($pencairanComponents);
         }
 

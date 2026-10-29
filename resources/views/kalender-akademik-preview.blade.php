@@ -63,17 +63,17 @@
       </table>
 
       @if($kalender->show_conflicts && !empty($conflicts))
-        <h3 class="sub" style="margin-top:18px;">Potensi Bentrok Jadwal</h3>
+        <h3 class="sub" style="margin-top:18px;">Potensi Jadwal Beririsan</h3>
         
         @if(!empty($conflicts['foundations']) || !empty($conflicts['programs']) || !empty($conflicts['other_activities']) || !empty($conflicts['holidays']))
             <div style="background-color: #fffaf0; border: 1px solid #fbd38d; padding: 12px; border-radius: 8px; margin-bottom: 8px;">
                 <span style="font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;">⚠️ Perhatian: Konflik Jadwal Terdeteksi</span>
-                <span style="color: #744210; font-size: 13px; margin-bottom: 10px; display: block;">Terdapat bentrok jadwal pada rentang tanggal <strong>{{ $conflicts['range_string'] ?? '' }}</strong>:</span>
+                <span style="color: #744210; font-size: 13px; margin-bottom: 10px; display: block;">Terdapat jadwal beririsan pada rentang tanggal <strong>{{ $conflicts['range_string'] ?? '' }}</strong>:</span>
                 <hr style="border: 0; border-top: 1px solid #fbd38d; margin: 8px 0;">
                 
                 @if(!empty($conflicts['programs']) && $conflicts['programs']->isNotEmpty())
                 <div style="background-color: #fefaf2; border: 1px solid #FECACA; padding: 10px; border-radius: 6px; margin-bottom: 10px;">
-                    <span style="font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;">Project Bentrok:</span>
+                    <span style="font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;">Project Beririsan:</span>
                     <ul style="list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;">
                         @foreach($conflicts['programs'] as $p)
                             <li style="margin-bottom: 4px;"><span>{{ $p->nama_program_kerja }}</span> <span style="font-size: 0.85em; color: #9CA3AF; margin-left: 6px;">{{ \App\Utils\Formater\FormatRangeTanggal::format($p->real_start_date, $p->real_end_date) }}</span></li>
@@ -84,7 +84,7 @@
                 
                 @if(!empty($conflicts['other_activities']) && $conflicts['other_activities']->isNotEmpty())
                 <div style="background-color: #fefaf2; border: 1px solid #FECACA; padding: 10px; border-radius: 6px; margin-bottom: 10px;">
-                    <span style="font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;">Event Bentrok:</span>
+                    <span style="font-weight: bold; color: #997e1b; margin-bottom: 5px; display: block;">Event Beririsan:</span>
                     <ul style="list-style-type: disc; padding-left: 20px; color: #4B5563; margin: 0; text-align: start;">
                         @foreach($conflicts['other_activities'] as $e)
                             <li style="margin-bottom: 4px;"><span>{{ $e->nama }}</span></li>
@@ -94,7 +94,7 @@
                 @endif
             </div>
         @else
-            <p class="muted">Tidak terdeteksi bentrok jadwal.</p>
+            <p class="muted">Tidak terdeteksi jadwal beririsan.</p>
         @endif
       @endif
     </section>

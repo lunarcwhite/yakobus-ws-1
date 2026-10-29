@@ -35,7 +35,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(\Filament\Tables\Table::class, \App\Filament\Tables\Table::class);
+        $this->app->scoped(\App\Utils\Database\ReadQueryContext::class);
     }
 
     /**
@@ -43,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\DB::listen(function (\Illuminate\Database\Events\QueryExecuted $query): void {
+            app(\App\Utils\Database\ReadQueryContext::class)->invalidate($query);
+        });
+        Event::listen([
+            \Illuminate\Database\Events\TransactionRolledBack::class,
+            \Illuminate\Database\Events\TransactionCommitted::class,
+        ], fn () => app(\App\Utils\Database\ReadQueryContext::class)->clear());
         LogViewer::auth(function ($request) {
             return $request->user() && $request->user()->hasRole('SUPER_ADMIN');
         });
@@ -264,8 +272,8 @@ class AppServiceProvider extends ServiceProvider
         ];
         foreach ($conflictModels as $modelClass) {
             if (class_exists($modelClass)) {
-                $modelClass::saved(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
-                $modelClass::deleted(fn() => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::saved(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
+                $modelClass::deleted(fn () => \App\Utils\ScheduleConflict\EventFrekuensiConflictChecker::clearCache());
             }
         }
 
@@ -335,7 +343,7 @@ class AppServiceProvider extends ServiceProvider
             $key = (string) ($request->input('username') ?: $request->input('email') ?: 'guest');
 
             return Limit::perMinute(10)
-                ->by($key . '|' . $request->ip())
+                ->by($key.'|'.$request->ip())
                 ->response($standardThrottledResponse);
         });
 

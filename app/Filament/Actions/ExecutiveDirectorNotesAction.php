@@ -18,7 +18,7 @@ class ExecutiveDirectorNotesAction
         $action = $type === 'header' ? HeaderAction::make('executive_director_notes') : Action::make('executive_director_notes');
 
         return $action
-            ->label('Catatan dari Pelaksana Harian (ED)')
+            ->label('Catatan dari Executive Director')
             ->icon('heroicon-m-clipboard-document-list')
             ->color('gray')
             ->visible(function (): bool {
@@ -32,7 +32,7 @@ class ExecutiveDirectorNotesAction
                     })
                     ->exists();
             })
-            ->modalHeading('Catatan dari Pelaksana Harian (ED)')
+            ->modalHeading('Catatan dari Executive Director')
             ->modalSubmitAction(false)
             ->modalCancelAction(fn($action) => $action->label('Tutup'))
             ->modalContent(function () {

@@ -14,6 +14,14 @@ class ListHonorNonEkskurs extends ListRecords
 {
     protected static string $resource = HonorNonEkskurResource::class;
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public function getTabs(): array
     {
         return [

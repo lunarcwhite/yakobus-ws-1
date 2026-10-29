@@ -23,7 +23,7 @@ class JpDemand extends BaseWidget
             $jpDemand = app(JpCalculator::class)->hitungJpDemandPerKelas($kelas->id);
 
             $stats[] = Stat::make('JP Demand ' . $kelas->nama_kelas, number_format($jpDemand, 1) . ' JP')
-                ->description('Total JP Demand (P1 + bentrok P2-4)')
+                ->description('Total JP Demand (P1 + beririsan P2-4)')
                 ->color('danger');
         }
 

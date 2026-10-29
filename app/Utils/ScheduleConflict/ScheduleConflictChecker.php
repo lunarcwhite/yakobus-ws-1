@@ -543,7 +543,7 @@ class ScheduleConflictChecker
     protected function makeGlobalBlockerItem(string $type, Slot $blockerSlot, Slot $eventSlot, ?string $mainLabel = null): array
     {
         $name = $blockerSlot->meta['name'] ?? '-';
-        $labelPrefix = $type === 'holiday' ? '[Hari Libur]' : '[Hari Pondasi]';
+        $labelPrefix = $type === 'holiday' ? '[Hari Libur]' : '[Agenda Yayasan]';
 
         $who = $mainLabel ? "{$mainLabel} " : 'Event ';
 
@@ -652,7 +652,7 @@ class ScheduleConflictChecker
                 // Jika bentrok lebih dari 1 kali, kita ubah teksnya agar user tahu ini adalah bentrok berulang
                 $originalText = $item['text'];
                 // Contoh Hasil: "Terjadi 401 kali bentrok! Slot testing bertabrakan... s/d ... (dan 400 hari lainnya)."
-                $item['text'] = "Terjadi **{$item['clash_count']} kali** bentrok berulang! " .
+                $item['text'] = "Terjadi **{$item['clash_count']} kali** jadwal beririsan! " .
                     $originalText . " (dan " . ($item['clash_count'] - 1) . " jadwal lainnya).";
             }
 

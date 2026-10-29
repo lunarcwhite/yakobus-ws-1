@@ -20,7 +20,7 @@
         </div>
 
         <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;">
+            <table class="table-readable-headings" style="width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;">
                 <thead>
                     <tr style="background-color: #ffffff; border-bottom: 1px solid #f3f4f6;">
                         <th style="padding: 12px 16px; color: #9ca3af; font-weight: 600; text-transform: uppercase; font-size: 10px; width: 25%;">Field</th>
@@ -37,13 +37,13 @@
                     @foreach($attributes as $key => $newValue)
                     @if(!in_array($key, ['updated_at', 'id', 'id_user', 'id_program_kerja', 'id_organization', 'id_bidang', 'id_tahun_pelajaran']))
                     <tr style="border-bottom: 1px solid #f9fafb;">
-                        <td style="padding: 12px 16px; font-weight: 600; color: #4b5563; background-color: #fcfcfd;">
+                        <td style="padding: 12px 16px; font-weight: 600; color: #4b5563; background-color: #fcfcfd;" class="table-readable-text">
                             {{ str($key)->replace('_', ' ')->title() }}
                         </td>
-                        <td style="padding: 12px 16px; color: #6b7280; background-color: #fffafb; text-decoration: line-through;">
+                        <td style="padding: 12px 16px; color: #6b7280; background-color: #fffafb; text-decoration: line-through;" class="table-readable-text">
                             {{ is_array($old[$key] ?? null) ? json_encode($old[$key]) : ($old[$key] ?? '-') }}
                         </td>
-                        <td style="padding: 12px 16px; color: #111827; background-color: #fafffa; font-weight: 500;">
+                        <td style="padding: 12px 16px; color: #111827; background-color: #fafffa; font-weight: 500;" class="table-readable-text">
                             {{ is_array($newValue) ? json_encode($newValue) : $newValue }}
                         </td>
                     </tr>

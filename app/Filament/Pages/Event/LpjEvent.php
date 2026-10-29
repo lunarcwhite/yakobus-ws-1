@@ -43,6 +43,14 @@ class LpjEvent extends Page implements HasActions, HasTable
 
     protected static ?string $title = 'LPJ Event';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function table(Table $table): Table
     {
         $user = auth()->user();
@@ -166,6 +174,18 @@ class LpjEvent extends Page implements HasActions, HasTable
                         return null;
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'nama_kegiatan',
+                    'employee.nama',
+                    'jadwal_pelaksanaan',
+                ],
+                optionalColumns: [
+                    'tanggal_mulai_kegiatan',
+                    'tanggal_selesai_kegiatan',
+                ],
+            ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),

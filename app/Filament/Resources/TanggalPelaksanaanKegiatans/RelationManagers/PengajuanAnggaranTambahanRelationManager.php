@@ -99,7 +99,7 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                             ->label('Tanggal Dibutuhkan')
                             ->displayFormat('d M Y')
                             ->native(false)
-                            ->helperText('Batas waktu: Ambil Tunai (Cash) minimal 3 hari kerja (≤ Rp 1jt) / 7 hari kerja (> Rp 1jt), dan Transfer minimal 1 hari kerja.')
+                            ->helperText('Batas waktu: Cash minimal 3 hari kerja (≤ Rp 1jt) / 7 hari kerja (> Rp 1jt), dan Transfer minimal 1 hari kerja.')
                             ->required(),
                         Textarea::make('keterangan_kebutuhan')
                             ->label('Alasan & Kebutuhan Anggaran Tambahan')
@@ -151,7 +151,7 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                         Select::make('jenis_pencairan_anggaran')
                             ->label('Metode Pencairan')
                             ->options([
-                                'Cash' => 'Cash (Ambil Tunai)',
+                                'Cash' => 'Cash',
                                 'Transfer Langsung' => 'Transfer',
                             ])
                             ->default('Cash')
@@ -346,6 +346,13 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                     ->label('Total Nominal')
                     ->alignRight(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'keterangan_kebutuhan',
+                    'rincianItems.itemAnggaran.nama_item_anggaran',
+                ],
+            ))
             ->defaultSort('created_at', 'desc')
             ->recordActions([
                 ViewAction::make(),

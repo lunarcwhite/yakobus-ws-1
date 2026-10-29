@@ -263,6 +263,9 @@ class ProgramKerjaTabs
                     'Tanggal pelaksanaan event (Design Phase)',
                     'Tanggal pelaksanaan event',
                     [
+                        TextEntry::make('design_data_explanation')
+                            ->hiddenLabel()
+                            ->state('Design adalah data awal yang disimpan sebagai snapshot sebelum perubahan pada fase Planning. Untuk melihat data terkini yang digunakan pada fase selanjutnya, buka tab Planning.'),
                         Group::make()->schema([
                             TextEntry::make('tanggal_mulai_rentang_program')
                                 ->label('Project start date')
@@ -353,6 +356,21 @@ class ProgramKerjaTabs
     {
         return Tab::make('Tanggal pelaksanaan (Perencanaan)')
             ->schema([
+                TextEntry::make('planning_data_explanation')
+                    ->hiddenLabel()
+                    ->state('Planning menampilkan data terkini setelah pembaruan dan menjadi acuan fase selanjutnya. Data yang tampil belum tentu proposalnya sudah disetujui. Filter Proposal Disetujui hanya membatasi daftar event di tab ini; bukan penanda seluruh perencanaan per periode telah selesai.'),
+                \Filament\Schemas\Components\Actions::make([
+                    Action::make('filterApprovedPlanningProposals')
+                        ->label(fn ($livewire) => $livewire->onlyApprovedPlanningProposals
+                            ? 'Proposal Disetujui: Aktif'
+                            : 'Proposal Disetujui: Nonaktif')
+                        ->icon('heroicon-o-funnel')
+                        ->color(fn ($livewire) => $livewire->onlyApprovedPlanningProposals ? 'primary' : 'gray')
+                        ->visible(fn ($livewire) => $livewire instanceof \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja)
+                        ->action(function ($livewire): void {
+                            $livewire->onlyApprovedPlanningProposals = !$livewire->onlyApprovedPlanningProposals;
+                        }),
+                ]),
                 Group::make()->schema([
                     TextEntry::make('tanggal_mulai_rentang_program')
                         ->label('Project start date')
@@ -364,6 +382,17 @@ class ProgramKerjaTabs
 
                 RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                     ->hiddenLabel()
+                    ->state(function ($record, $livewire) {
+                        $query = $record->tanggalPelaksanaanKegiatan();
+
+                        if ($livewire instanceof \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja
+                            && $livewire->onlyApprovedPlanningProposals) {
+                            $query->whereHas('approvalProposal', fn ($proposal) => $proposal
+                                ->whereIn('status_approved', \App\Enums\StatusApprovalProposal::readyForPersiapan()));
+                        }
+
+                        return $query->get();
+                    })
                     ->schema([
                         Section::make(function ($record) {
                             $budget = '';
@@ -510,7 +539,10 @@ class ProgramKerjaTabs
                             ]),
                     ])
                     ->label('')
-                    ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
+                    ->placeholder(fn ($livewire) => $livewire instanceof \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja
+                        && $livewire->onlyApprovedPlanningProposals
+                            ? 'Tidak ada event dengan proposal yang sudah disetujui.'
+                            : 'Project tidak memiliki tanggal pelaksanaan event'),
             ]);
     }
 
@@ -861,7 +893,7 @@ class ProgramKerjaTabs
                             'activity' => 'Activity',
                             'school_hours' => 'Jam Sekolah',
                             'holiday' => 'Hari Libur',
-                            'foundation' => 'Foundation Board Days',
+                            'foundation' => 'Agenda Yayasan',
                             'other' => 'Lainnya',
                         ];
 
@@ -951,7 +983,7 @@ class ProgramKerjaTabs
                                                             TextEntry::make('participant_jenjang_name')
                                                                 ->hiddenLabel()
                                                                 ->visible(fn($state) => ! empty($state))
-                                                                ->formatStateUsing(fn($state) => "Bentrok untuk: {$state}")
+                                                                ->formatStateUsing(fn($state) => "Jadwal beririsan untuk: {$state}")
                                                                 ->columnSpanFull(),
                                                         ])
                                                         ->columnSpanFull(),

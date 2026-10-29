@@ -37,6 +37,10 @@ class ApprovalProgramKerjaPLHSTable
             ->description(new HtmlString(OrganizationApprovalHeaderHelper::deadlineHtml()))
             ->query(self::baseQuery())
             ->columns(self::columns())
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_organization'],
+            ))
             ->defaultPaginationPageOption(25)
             ->recordActions(self::recordActions())
             ->defaultSort('belum_diapprove_count', 'desc')
@@ -128,7 +132,7 @@ class ApprovalProgramKerjaPLHSTable
     {
         return [
             Action::make('lihatProker')
-                ->label('Lihat projects need approve')
+                ->label('Lihat Project untuk Approval')
                 ->icon('heroicon-m-arrow-right-circle')
                 ->button()
                 ->outlined()

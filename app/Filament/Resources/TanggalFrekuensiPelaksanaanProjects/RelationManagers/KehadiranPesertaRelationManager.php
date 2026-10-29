@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
 
+use App\Filament\Tables\HeaderActionGroup;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -90,6 +91,14 @@ class KehadiranPesertaRelationManager extends RelationManager
                         $this->updateLinimasa();
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'kategoriAktor.kategori',
+                    'jenjang',
+                    'nama_peserta',
+                ],
+            ))
             ->groups([
                 Group::make('kategoriAktor.kategori')
                     ->label('Kategori')
@@ -152,96 +161,99 @@ class KehadiranPesertaRelationManager extends RelationManager
                             ->send();
                     }),
 
-                Action::make('salin_target_peserta')
-                    ->label('Salin Target ke Realisasi')
-                    ->icon('heroicon-m-clipboard-document-check')
-                    ->color('gray')
-                    ->hidden(fn() => $this->isReadOnly())
-                    ->visible(fn() => $this->getOwnerRecord()->sasaranPeserta()->exists())
-                    ->requiresConfirmation()
-                    ->modalHeading('Salin Target ke Realisasi Peserta?')
-                    ->modalDescription('Apakah Anda yakin ingin menyalin seluruh jumlah target peserta ke kolom realisasi?')
-                    ->action(function () {
-                        $sasaranList = $this->getOwnerRecord()->sasaranPeserta()->get();
-                        foreach ($sasaranList as $sp) {
-                            $sp->update([
-                                'realisasi_peserta' => $sp->jumlah_peserta,
+                HeaderActionGroup::make('Pengisian Massal', [
+                    Action::make('salin_target_peserta')
+                        ->label('Salin Target ke Realisasi')
+                        ->icon('heroicon-m-clipboard-document-check')
+                        ->color('gray')
+                        ->hidden(fn() => $this->isReadOnly())
+                        ->visible(fn() => $this->getOwnerRecord()->sasaranPeserta()->exists())
+                        ->requiresConfirmation()
+                        ->modalHeading('Salin Target ke Realisasi Peserta?')
+                        ->modalDescription('Apakah Anda yakin ingin menyalin seluruh jumlah target peserta ke kolom realisasi?')
+                        ->action(function () {
+                            $sasaranList = $this->getOwnerRecord()->sasaranPeserta()->get();
+                            foreach ($sasaranList as $sp) {
+                                $sp->update([
+                                    'realisasi_peserta' => $sp->jumlah_peserta,
+                                ]);
+                            }
+                            $this->updateLinimasa();
+
+                            Notification::make()
+                                ->title('Target peserta berhasil disalin ke realisasi')
+                                ->success()
+                                ->send();
+                        }),
+
+                    Action::make('check_all')
+                        ->label('Check All')
+                        ->icon('heroicon-m-check')
+                        ->color('info')
+                        ->hidden(fn() => $this->isReadOnly())
+                        ->visible(fn() => $this->getOwnerRecord()->rincianPeserta()->exists())
+                        ->requiresConfirmation()
+                        ->modalHeading('Ceklis Semua Kehadiran?')
+                        ->modalDescription('Apakah Anda yakin ingin menceklis kehadiran untuk seluruh peserta?')
+                        ->action(function () {
+                            $this->getOwnerRecord()->rincianPeserta()->update(['kehadiran' => true]);
+                            $this->updateLinimasa();
+
+                            Notification::make()
+                                ->title('Semua kehadiran peserta berhasil diceklis')
+                                ->success()
+                                ->send();
+                        }),
+                ]),
+                HeaderActionGroup::make('Bukti Kehadiran', [
+                    Action::make('upload_bukti')
+                        ->label(fn() => $this->getOwnerRecord()->bukti_kehadiran ? 'Update Bukti Kehadiran' : 'Upload Bukti Kehadiran')
+                        ->icon('heroicon-m-document-arrow-up')
+                        ->color('success')
+                        ->hidden(fn() => $this->isReadOnly())
+                        ->form([
+                            FileUpload::make('bukti_kehadiran')
+                                ->label('Upload File (bukti kehadiran)')
+                                ->helperText('Unggah file dokumen/foto bukti absensi kehadiran peserta. Mengunggah bukti kehadiran akan otomatis menyelesaikan kegiatan linimasa.')
+                                ->directory('bukti-kehadiran')
+                                ->disk('public')
+                                ->required()
+                                ->maxSize(12 * 1024)
+                                ->acceptedFileTypes(['application/pdf', 'image/*'])
+                                ->validationMessages([
+                                    'max' => 'Ukuran file terlalu besar. Maksimal 12MB.',
+                                ]),
+                        ])
+                        ->fillForm(fn() => [
+                            'bukti_kehadiran' => $this->getOwnerRecord()->bukti_kehadiran,
+                        ])
+                        ->action(function (array $data) {
+                            $record = $this->getOwnerRecord();
+                            $record->update([
+                                'bukti_kehadiran' => $data['bukti_kehadiran'],
                             ]);
-                        }
-                        $this->updateLinimasa();
+                            $this->updateLinimasa();
 
-                        Notification::make()
-                            ->title('Target peserta berhasil disalin ke realisasi')
-                            ->success()
-                            ->send();
-                    }),
+                            Notification::make()
+                                ->title('Bukti kehadiran berhasil diperbarui')
+                                ->success()
+                                ->send();
+                        }),
 
-                Action::make('check_all')
-                    ->label('Check All')
-                    ->icon('heroicon-m-check')
-                    ->color('info')
-                    ->hidden(fn() => $this->isReadOnly())
-                    ->visible(fn() => $this->getOwnerRecord()->rincianPeserta()->exists())
-                    ->requiresConfirmation()
-                    ->modalHeading('Ceklis Semua Kehadiran?')
-                    ->modalDescription('Apakah Anda yakin ingin menceklis kehadiran untuk seluruh peserta?')
-                    ->action(function () {
-                        $this->getOwnerRecord()->rincianPeserta()->update(['kehadiran' => true]);
-                        $this->updateLinimasa();
-
-                        Notification::make()
-                            ->title('Semua kehadiran peserta berhasil diceklis')
-                            ->success()
-                            ->send();
-                    }),
-
-                Action::make('upload_bukti')
-                    ->label(fn() => $this->getOwnerRecord()->bukti_kehadiran ? 'Update Bukti Kehadiran' : 'Upload Bukti Kehadiran')
-                    ->icon('heroicon-m-document-arrow-up')
-                    ->color('success')
-                    ->hidden(fn() => $this->isReadOnly())
-                    ->form([
-                        FileUpload::make('bukti_kehadiran')
-                            ->label('Upload File (bukti kehadiran)')
-                            ->helperText('Unggah file dokumen/foto bukti absensi kehadiran peserta. Mengunggah bukti kehadiran akan otomatis menyelesaikan kegiatan linimasa.')
-                            ->directory('bukti-kehadiran')
-                            ->disk('public')
-                            ->required()
-                            ->maxSize(12 * 1024)
-                            ->acceptedFileTypes(['application/pdf', 'image/*'])
-                            ->validationMessages([
-                                'max' => 'Ukuran file terlalu besar. Maksimal 12MB.',
-                            ]),
-                    ])
-                    ->fillForm(fn() => [
-                        'bukti_kehadiran' => $this->getOwnerRecord()->bukti_kehadiran,
-                    ])
-                    ->action(function (array $data) {
-                        $record = $this->getOwnerRecord();
-                        $record->update([
-                            'bukti_kehadiran' => $data['bukti_kehadiran'],
-                        ]);
-                        $this->updateLinimasa();
-
-                        Notification::make()
-                            ->title('Bukti kehadiran berhasil diperbarui')
-                            ->success()
-                            ->send();
-                    }),
-
-                Action::make('lihat_bukti')
-                    ->label('Lihat Bukti Kehadiran')
-                    ->icon('heroicon-m-eye')
-                    ->color('gray')
-                    ->visible(fn() => !empty($this->getOwnerRecord()->bukti_kehadiran))
-                    ->modalHeading('Bukti Kehadiran')
-                    ->modalWidth('4xl')
-                    ->modalContent(fn() => view('filament.components.attachment-preview', [
-                        'url' => Storage::url($this->getOwnerRecord()->bukti_kehadiran),
-                        'title' => 'Bukti Kehadiran / Absensi',
-                    ]))
-                    ->modalSubmitAction(false)
-                    ->modalCancelActionLabel('Tutup'),
+                    Action::make('lihat_bukti')
+                        ->label('Lihat Bukti Kehadiran')
+                        ->icon('heroicon-m-eye')
+                        ->color('gray')
+                        ->visible(fn() => !empty($this->getOwnerRecord()->bukti_kehadiran))
+                        ->modalHeading('Bukti Kehadiran')
+                        ->modalWidth('4xl')
+                        ->modalContent(fn() => view('filament.components.attachment-preview', [
+                            'url' => Storage::url($this->getOwnerRecord()->bukti_kehadiran),
+                            'title' => 'Bukti Kehadiran / Absensi',
+                        ]))
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Tutup'),
+                ]),
             ])
             ->emptyStateHeading(
                 fn() => $this->getOwnerRecord()->sasaranPeserta()->exists()

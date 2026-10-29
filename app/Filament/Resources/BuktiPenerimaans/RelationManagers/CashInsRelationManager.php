@@ -49,6 +49,10 @@ class CashInsRelationManager extends RelationManager
                     ->alignCenter()
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.nama_kegiatan'],
+            ))
             ->filters([
                 //
             ])

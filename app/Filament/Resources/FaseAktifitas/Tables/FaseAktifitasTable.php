@@ -25,6 +25,10 @@ class FaseAktifitasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['fase'],
+            ))
             ->filters([
                 //
             ])

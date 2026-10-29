@@ -224,7 +224,7 @@ class DraftProgramKerjaScheduleConflict
             'activity' => ['label' => 'Aktivitas', 'accent' => '#0f766e'],
             'school_hours' => ['label' => 'Jam Sekolah', 'accent' => '#7c3aed'],
             'holiday' => ['label' => 'Hari Libur', 'accent' => '#dc2626'],
-            'foundation' => ['label' => 'Hari Pondasi', 'accent' => '#ea580c'],
+            'foundation' => ['label' => 'Agenda Yayasan', 'accent' => '#ea580c'],
             'other' => ['label' => 'Lainnya', 'accent' => '#4b5563'],
         ];
 
@@ -286,7 +286,7 @@ class DraftProgramKerjaScheduleConflict
 
                     $jenjangBentrok = $c['participant_jenjang_name'] ?? null;
                     $jenjangBentrokLine = $jenjangBentrok
-                        ? ('<div style="margin-top:4px;font-size:12px;color:#6b7280;"><b>Bentrok untuk:</b> ' . e($jenjangBentrok) . '</div>')
+                        ? ('<div style="margin-top:4px;font-size:12px;color:#6b7280;"><b>Jadwal beririsan untuk:</b> ' . e($jenjangBentrok) . '</div>')
                         : '';
 
                     $itemStyle = 'margin-top:8px;border:1px solid #eef2f7;border-radius:10px;padding:10px;background:#f9fafb;';
@@ -456,7 +456,7 @@ class DraftProgramKerjaScheduleConflict
             'activity' => ['label' => 'Aktivitas', 'accent' => '#0f766e'],
             'school_hours' => ['label' => 'Jam Sekolah', 'accent' => '#7c3aed'],
             'holiday' => ['label' => 'Hari Libur', 'accent' => '#dc2626'],
-            'foundation' => ['label' => 'Hari Pondasi', 'accent' => '#ea580c'],
+            'foundation' => ['label' => 'Agenda Yayasan', 'accent' => '#ea580c'],
             'other' => ['label' => 'Lainnya', 'accent' => '#4b5563'],
         ];
 
@@ -547,7 +547,7 @@ class DraftProgramKerjaScheduleConflict
 
                     $jenjangBentrok = $c['participant_jenjang_name'] ?? null;
                     $jenjangBentrokLine = $jenjangBentrok
-                        ? ('<div style="margin-top:4px;font-size:12px;color:#6b7280;"><b>Bentrok untuk:</b> ' . e($jenjangBentrok) . '</div>')
+                        ? ('<div style="margin-top:4px;font-size:12px;color:#6b7280;"><b>Jadwal beririsan untuk:</b> ' . e($jenjangBentrok) . '</div>')
                         : '';
 
                     $itemStyle = 'margin-top:8px;border:1px solid #eef2f7;border-radius:10px;padding:10px;background:#f9fafb;';

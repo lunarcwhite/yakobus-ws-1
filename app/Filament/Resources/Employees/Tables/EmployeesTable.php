@@ -57,6 +57,11 @@ class EmployeesTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama', 'email', 'unit', 'job_position', 'job_level'],
+                optionalColumns: ['mobile_phone', 'email', 'job_level'],
+            ))
             ->filters([
                 TernaryFilter::make('is_active')
                     ->label('Status Aktif'),

@@ -59,6 +59,10 @@ class GroupCeksTable
                     ->alignEnd()
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['unit_tercakup'],
+            ))
             ->filters([
                 //
             ])

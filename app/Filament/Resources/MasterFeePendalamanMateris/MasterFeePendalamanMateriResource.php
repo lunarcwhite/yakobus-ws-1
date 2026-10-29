@@ -57,6 +57,10 @@ class MasterFeePendalamanMateriResource extends Resource
                 TextColumn::make('fee_pertemuan')->label('Fee per Pertemuan')->money('IDR')->sortable(),
                 IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kegiatan'],
+            ))
             ->recordActions([
                 \Filament\Actions\EditAction::make(),
             ])

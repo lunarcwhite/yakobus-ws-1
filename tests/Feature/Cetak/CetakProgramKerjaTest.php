@@ -1,23 +1,40 @@
 <?php
 
+use App\Enums\StatusApproval;
+use App\Models\AnggaranProgramKerja;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
-use App\Models\TanggalPelaksanaanKegiatan;
-use App\Models\TahunPelajaran;
 use App\Models\SumberDana;
+use App\Models\TahunPelajaran;
+use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\User;
-use App\Models\Employee;
-use App\Models\AnggaranProgramKerja;
-use App\Enums\StatusApproval;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
-    Model::unguard();
 
-    if (!Schema::hasTable('activity_log')) {
+    // Batch rekap evaluates the real correlated queries even on empty datasets.
+    // Physical columns: create_rincian_honor + 2026_06_02_add_id_anggaran_program_kerja_to_rincian_honor.
+    if (! Schema::hasTable('rincian_honor')) {
+        Schema::create('rincian_honor', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
+        });
+    }
+
+    if (! Schema::hasTable('approval_proposal')) {
+        Schema::create('approval_proposal', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja');
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->boolean('status_approved')->default(0);
+        });
+    }
+
+    if (! Schema::hasTable('activity_log')) {
         Schema::create('activity_log', function (Blueprint $table) {
             $table->id();
             $table->string('log_name')->nullable();
@@ -31,7 +48,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('bidang')) {
+    if (! Schema::hasTable('bidang')) {
         Schema::create('bidang', function (Blueprint $table) {
             $table->id();
             $table->string('nama_bidang')->nullable();
@@ -39,7 +56,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('organization')) {
+    if (! Schema::hasTable('organization')) {
         Schema::create('organization', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_bidang')->nullable();
@@ -54,7 +71,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('siswas')) {
+    if (! Schema::hasTable('siswas')) {
         Schema::create('siswas', function (Blueprint $table) {
             $table->id();
             $table->string('nama_lengkap')->nullable();
@@ -63,7 +80,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('kelas')) {
+    if (! Schema::hasTable('kelas')) {
         Schema::create('kelas', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_jenjang')->nullable();
@@ -71,7 +88,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('honor')) {
+    if (! Schema::hasTable('honor')) {
         Schema::create('honor', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -81,7 +98,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('kepala_unit')) {
+    if (! Schema::hasTable('kepala_unit')) {
         Schema::create('kepala_unit', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_organization')->nullable();
@@ -90,7 +107,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('tahun_pelajaran')) {
+    if (! Schema::hasTable('tahun_pelajaran')) {
         Schema::create('tahun_pelajaran', function (Blueprint $table) {
             $table->id();
             $table->string('tahun_pelajaran')->nullable();
@@ -101,7 +118,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('users')) {
+    if (! Schema::hasTable('users')) {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name')->nullable();
@@ -113,7 +130,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('roles')) {
+    if (! Schema::hasTable('roles')) {
         Schema::create('roles', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -122,7 +139,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('permissions')) {
+    if (! Schema::hasTable('permissions')) {
         Schema::create('permissions', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -131,7 +148,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('model_has_roles')) {
+    if (! Schema::hasTable('model_has_roles')) {
         Schema::create('model_has_roles', function (Blueprint $table) {
             $table->unsignedBigInteger('role_id');
             $table->string('model_type');
@@ -140,7 +157,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('model_has_permissions')) {
+    if (! Schema::hasTable('model_has_permissions')) {
         Schema::create('model_has_permissions', function (Blueprint $table) {
             $table->unsignedBigInteger('permission_id');
             $table->string('model_type');
@@ -149,7 +166,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('user_organization')) {
+    if (! Schema::hasTable('user_organization')) {
         Schema::create('user_organization', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_user')->nullable();
@@ -160,7 +177,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('employee')) {
+    if (! Schema::hasTable('employee')) {
         Schema::create('employee', function (Blueprint $table) {
             $table->id();
             $table->string('nama')->nullable();
@@ -171,9 +188,10 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('sumber_danas')) {
+    if (! Schema::hasTable('sumber_danas')) {
         Schema::create('sumber_danas', function (Blueprint $table) {
             $table->id();
+            $table->string('sumber_dana');
             $table->string('nama')->nullable();
             $table->string('nama_sumber_dana')->nullable();
             $table->string('slug')->nullable();
@@ -181,7 +199,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('program_kerja')) {
+    if (! Schema::hasTable('program_kerja')) {
         Schema::create('program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_organization')->nullable();
@@ -196,7 +214,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('outcome')) {
+    if (! Schema::hasTable('outcome')) {
         Schema::create('outcome', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -204,7 +222,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('indikator_outcome')) {
+    if (! Schema::hasTable('indikator_outcome')) {
         Schema::create('indikator_outcome', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_outcome')->nullable();
@@ -212,7 +230,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('output_outcome')) {
+    if (! Schema::hasTable('output_outcome')) {
         Schema::create('output_outcome', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_outcome')->nullable();
@@ -220,7 +238,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('kategori_item_anggaran')) {
+    if (! Schema::hasTable('kategori_item_anggaran')) {
         Schema::create('kategori_item_anggaran', function (Blueprint $table) {
             $table->id();
             $table->string('nama_kategori_item_anggaran')->nullable();
@@ -228,7 +246,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('item_anggaran')) {
+    if (! Schema::hasTable('item_anggaran')) {
         Schema::create('item_anggaran', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('kategori_item_anggaran_id')->nullable();
@@ -237,7 +255,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+    if (! Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
         Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -250,7 +268,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+    if (! Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
         Schema::create('tanggal_frekuensi_pelaksanaan_projects', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
@@ -260,12 +278,13 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('anggaran_program_kerja')) {
+    if (! Schema::hasTable('anggaran_program_kerja')) {
         Schema::create('anggaran_program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_sumber_dana')->nullable();
+            $table->unsignedBigInteger('id_item_anggaran')->nullable();
             $table->double('harga_satuan')->default(0);
             $table->double('q1_kuantitas')->default(1);
             $table->double('q2_frekuensi')->default(1);
@@ -275,7 +294,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('update_anggaran_program_kerja')) {
+    if (! Schema::hasTable('update_anggaran_program_kerja')) {
         Schema::create('update_anggaran_program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -287,7 +306,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('program_kerja_investasis')) {
+    if (! Schema::hasTable('program_kerja_investasis')) {
         Schema::create('program_kerja_investasis', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -295,7 +314,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('pengajuan_pencairan_anggarans')) {
+    if (! Schema::hasTable('pengajuan_pencairan_anggarans')) {
         Schema::create('pengajuan_pencairan_anggarans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
@@ -309,7 +328,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('rincian_item_pencairan_anggarans')) {
+    if (! Schema::hasTable('rincian_item_pencairan_anggarans')) {
         Schema::create('rincian_item_pencairan_anggarans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
@@ -319,7 +338,20 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('pengajuan_anggaran_diambil')) {
+    if (! Schema::hasTable('transfer_pencairan_anggaran')) {
+        Schema::create('transfer_pencairan_anggaran', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pencairan_anggaran');
+        });
+    }
+    if (! Schema::hasTable('pengajuan_anggaran_transfer')) {
+        Schema::create('pengajuan_anggaran_transfer', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_transfer_pencairan_anggaran');
+            $table->date('tanggal_pembayaran')->nullable();
+        });
+    }
+    if (! Schema::hasTable('pengajuan_anggaran_diambil')) {
         Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
@@ -328,7 +360,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('pengajuan_pencairan_anggaran')) {
+    if (! Schema::hasTable('pengajuan_pencairan_anggaran')) {
         Schema::create('pengajuan_pencairan_anggaran', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
@@ -342,18 +374,19 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('realisasi_anggarans')) {
+    if (! Schema::hasTable('realisasi_anggarans')) {
         Schema::create('realisasi_anggarans', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->unsignedBigInteger('id_item_anggaran')->nullable();
+            $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
             $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
             $table->double('total')->default(0);
             $table->timestamps();
         });
     }
 
-    if (!Schema::hasTable('sasaran_peserta_program_kerja')) {
+    if (! Schema::hasTable('sasaran_peserta_program_kerja')) {
         Schema::create('sasaran_peserta_program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_event')->nullable();
@@ -363,7 +396,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('pengajuan_honors')) {
+    if (! Schema::hasTable('pengajuan_honors')) {
         Schema::create('pengajuan_honors', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
@@ -386,7 +419,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('approval_lpj')) {
+    if (! Schema::hasTable('approval_lpj')) {
         Schema::create('approval_lpj', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
@@ -395,27 +428,29 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('cash_ins')) {
+    if (! Schema::hasTable('cash_ins')) {
         Schema::create('cash_ins', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
             $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
             $table->double('jumlah_yang_dikembalikan')->default(0);
+            $table->tinyInteger('jenis_pengembalian')->nullable();
             $table->timestamps();
         });
     }
 
-    if (!Schema::hasTable('defisits')) {
+    if (! Schema::hasTable('defisits')) {
         Schema::create('defisits', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
             $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
             $table->double('jumlah_defisit')->default(0);
+            $table->tinyInteger('jenis_pembayaran')->nullable();
             $table->timestamps();
         });
     }
 
-    if (!Schema::hasTable('peran')) {
+    if (! Schema::hasTable('peran')) {
         Schema::create('peran', function (Blueprint $table) {
             $table->id();
             $table->string('peran')->nullable();
@@ -423,7 +458,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('perans')) {
+    if (! Schema::hasTable('perans')) {
         Schema::create('perans', function (Blueprint $table) {
             $table->id();
             $table->string('peran')->nullable();
@@ -431,7 +466,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('darci')) {
+    if (! Schema::hasTable('darci')) {
         Schema::create('darci', function (Blueprint $table) {
             $table->id();
             $table->string('darci')->nullable();
@@ -440,7 +475,7 @@ beforeEach(function () {
         });
     }
 
-    if (!Schema::hasTable('aktor')) {
+    if (! Schema::hasTable('aktor')) {
         Schema::create('aktor', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
@@ -456,9 +491,48 @@ beforeEach(function () {
     Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
 
-    SumberDana::firstOrCreate(['slug' => 'spp'], ['nama' => 'SPP', 'nama_sumber_dana' => 'SPP']);
-    SumberDana::firstOrCreate(['slug' => 'bos'], ['nama' => 'BOS', 'nama_sumber_dana' => 'BOS']);
+    SumberDana::firstOrCreate(['slug' => 'spp'], ['sumber_dana' => 'SPP']);
+    SumberDana::firstOrCreate(['slug' => 'bos'], ['sumber_dana' => 'BOS']);
 });
+
+test('official print templates render Executive Director in actual pdf outputs', function (string $template) {
+    $user = User::create(['name' => 'Print terminology admin', 'email' => 'print-terminology@example.com']);
+    $user->assignRole('SUPER_ADMIN');
+    $this->actingAs($user);
+
+    $data = ['tahunAjaran' => '2026/2027', 'programKerjas' => collect()];
+    if ($template === 'cetak.group-cek') {
+        $data = ['record' => (object) [
+            'no_cek' => 'TEST-POLA3', 'tanggal' => '2026-10-20',
+            'pengajuanPencairanAnggaran' => collect(),
+        ]];
+    } elseif ($template === 'cetak.transfer-pengajuan') {
+        $data = ['record' => (object) [
+            'id' => 17, 'tanggal_dibutuhkan' => '2026-10-20',
+            'id_tgl_frekuensi' => null, 'id_tanggal_pelaksanaan_kegiatan' => null,
+            'rincianItemPencairanAnggaran' => collect(), 'total_pencairan' => 3000000,
+            'ifJenisPengajuanPencairanAnggaranIsTransfer' => (object) [
+                'atas_nama' => 'PIC Test', 'nama_bank' => 'Bank Test', 'no_rekening' => '000017',
+                'pengajuanAnggaranTransfer' => (object) ['bank_sumber' => 'Bank Test', 'tanggal_pembayaran' => '2026-10-20'],
+            ],
+        ]];
+    }
+
+    $html = view($template, $data)->render();
+    expect(strtoupper($html))->toContain('EXECUTIVE DIRECTOR')->not->toContain('PELAKSANA HARIAN');
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'landscape');
+    $bytes = $pdf->output();
+    expect($bytes)->toStartWith('%PDF-')
+        ->and($pdf->getDomPDF()->getCanvas()->get_page_count())->toBeGreaterThan(0);
+    $directory = storage_path('framework/testing/pola3');
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+    file_put_contents($directory.'/'.str_replace('.', '-', $template).'.pdf', $bytes);
+})->with([
+    'investment' => ['pdf.program-kerja-investasi'],
+    'background' => ['pdf.rekap-program-kerja-latar-belakang'],
+    'cash cheque' => ['cetak.group-cek'],
+    'transfer' => ['cetak.transfer-pengajuan'],
+]);
 
 test('it redirects unauthenticated user to login for cetak-rekap', function () {
     $response = $this->get(route('program-kerja.cetak-rekap'));
@@ -511,7 +585,48 @@ test('it renders cetak-rekap HTML preview with reconciliation stats for super ad
     $response->assertViewHas('totalCashIn');
     $response->assertViewHas('totalDefisit');
     $response->assertViewHas('unitHonors');
+    $document = new \DOMDocument;
+    @$document->loadHTML($response->getContent());
+    $options = (new \DOMXPath($document))->query('//select[@id="budget_phase"]/option');
+    $values = [];
+    foreach ($options as $option) {
+        $values[] = $option->getAttribute('value');
+    }
+    expect($values)->toBe(['design', 'planning', 'preparation', 'realisasi']);
 });
+
+test('rekap rejects execution unknown and malformed budget phases for HTML PDF and Excel', function ($phase, string $format) {
+    $user = User::create(['name' => 'Phase Validation Auditor', 'email' => 'phase-validation@example.com']);
+    $user->assignRole('SUPER_ADMIN');
+    $parameters = ['budget_phase' => $phase];
+    if ($format !== 'html') {
+        $parameters['cetak'] = $format;
+    }
+    $response = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', $parameters));
+    $response->assertUnprocessable();
+    // A JSON client also receives an explicit explanation, never a substituted phase/export.
+    $this->getJson(route('program-kerja.cetak-rekap', $parameters))->assertUnprocessable()
+        ->assertJsonPath('message', 'Fase Budget tidak didukung. Pilih Design, Planning, Preparation, atau Reporting.');
+})->with(['execution' => ['execution'], 'unknown' => ['unknown'], 'malformed' => [['execution']]])
+    ->with(['html', 'pdf', 'excel']);
+
+test('rekap supported budget phases and legacy aliases remain available across output formats', function (string $phase, string $expected) {
+    TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $user = User::create(['name' => 'Supported Phase Auditor', 'email' => 'supported-phase@example.com']);
+    $user->assignRole('SUPER_ADMIN');
+    $url = route('program-kerja.cetak-rekap', ['budget_phase' => $phase]);
+    $this->actingAs($user)->get($url)->assertOk()->assertViewHas('filterBudgetPhase', $expected);
+    $pdf = $this->get($url.'&cetak=pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect($pdf->getContent())->toStartWith('%PDF-');
+    $excel = $this->get($url.'&cetak=excel')->assertOk();
+    $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($excel->baseResponse->getFile()->getPathname());
+    $displayPhase = in_array($expected, ['realisasi', 'reporting'], true) ? 'REPORTING' : strtoupper($expected);
+    expect(collect($book->getActiveSheet()->toArray())->flatten()->implode(' '))->toContain('FASE BUDGET: '.$displayPhase);
+    $book->disconnectWorksheets();
+})->with([
+    ['design', 'design'], ['planning', 'planning'], ['preparation', 'preparation'],
+    ['reporting', 'reporting'], ['realisasi', 'realisasi'], ['all', 'planning'],
+]);
 
 test('it generates PDF export for preparation and reporting budget phases', function () {
     $tp = TahunPelajaran::create([
@@ -642,9 +757,17 @@ test('it restricts kepala unit to only view their own organization programs', fu
     $response = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', [
         'organization' => $org2->id,
         'tahun_ajaran' => $tp->id,
+        'only_budgeted' => '0', // Isolasi akses juga berlaku pada project tanpa event/budget.
     ]));
 
-    $response->assertStatus(200);
+    $response->assertForbidden();
+
+    $response = $this->actingAs($user)->get(route('program-kerja.cetak-rekap', [
+        'organization' => $org1->id,
+        'tahun_ajaran' => $tp->id,
+        'only_budgeted' => '0',
+    ]));
+    $response->assertOk();
     $programsInView = $response->viewData('programKerjas');
     expect($programsInView->pluck('id')->toArray())->toContain($prog1->id);
     expect($programsInView->pluck('id')->toArray())->not->toContain($prog2->id);
@@ -675,12 +798,12 @@ test('it ensures data consistency across web preview, PDF, and Excel export when
 
     $sumberSpp = SumberDana::create([
         'nama' => 'SPP',
-        'nama_sumber_dana' => 'SPP Yayasan',
+        'sumber_dana' => 'SPP Yayasan',
         'slug' => 'spp',
     ]);
     $sumberBos = SumberDana::create([
         'nama' => 'BOS',
-        'nama_sumber_dana' => 'BOS',
+        'sumber_dana' => 'BOS',
         'slug' => 'bos',
     ]);
 
@@ -829,6 +952,22 @@ test('it ensures data consistency across web preview, PDF, and Excel export when
         'tahun_ajaran' => 'all',
     ]));
     $resInvestasi->assertStatus(200);
+    // Default investment print must count donations as SPP/non-BOS, including historical years.
+    Model::unguarded(function () use ($pk3, $ev3) {
+        \Illuminate\Support\Facades\DB::table('program_kerja_investasis')->insert(['id_program_kerja' => $pk3->id]);
+        $donation = SumberDana::create(['sumber_dana' => 'Donasi', 'slug' => 'donasi']);
+        AnggaranProgramKerja::create(['id_program_kerja' => $pk3->id, 'id_tanggal_pelaksanaan_kegiatan' => $ev3->id,
+            'id_sumber_dana' => $donation->id, 'harga_satuan' => 555.25,
+            'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1]);
+    });
+    $investmentParams = ['organization' => 'all', 'tahun_ajaran' => 'all'];
+    $resInvestasi = $this->get(route('program-kerja.cetak-investasi', $investmentParams));
+    $resInvestasi->assertOk();
+    $printed = $resInvestasi->viewData('programKerjas')->firstWhere('id', $pk3->id);
+    expect($resInvestasi->viewData('filterBudgetPhase'))->toBe('planning')
+        ->and((float) $printed->custom_val_spp)->toBe(555.25)
+        ->and((float) $printed->custom_val_bos)->toBe(10000000.0)
+        ->and((float) $printed->custom_total_budget)->toBe(10000555.25);
+    $this->get(route('program-kerja.cetak-investasi', $investmentParams + ['cetak' => 'pdf']))->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->get(route('program-kerja.cetak-investasi', $investmentParams + ['cetak' => 'excel']))->assertOk();
 });
-
-

@@ -88,6 +88,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('lihat_event')
                 ->label('Lihat event')
                 ->color('info')
@@ -340,7 +341,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
 
         return [
             'data'     => $isDataFound ? 'Terdata' : 'Belum terdata',
-            'icon'     => $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark',
+            'icon'     => $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle',
             'color'    => $isDataFound ? 'info' : 'primary',
             'is_found' => $isDataFound,
         ];
@@ -381,7 +382,7 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             'Daftar SDM Non Panitia' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists(),
                             'Daftar Kebutuhan' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists(),
                             'Rundown event' => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists(),
-                            'Jadwal Bentrok' => true,
+                            'Jadwal Beririsan' => true,
                         ];
 
                         $visibleTabs = [];
@@ -518,13 +519,13 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar panitia')->exists())
-                            ->icon(fn(Model $record) => $record->panitiaEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->panitiaEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('panitia_state')
                                     ->heading(fn(Model $record) => $record->panitiaEvent()->exists() ? 'Terdata' : 'Belum terdata')
                                     ->description(fn(Model $record) => $record->panitiaEvent()->exists() ? 'Data kepanitiaan sudah dikonfigurasi.' : 'Mulai dengan menambahkan data panitia baru.')
-                                    ->icon(fn(Model $record) => $record->panitiaEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->icon(fn(Model $record) => $record->panitiaEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle')
                                     ->visible(fn(Model $record) => ! $record->panitiaEvent()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
@@ -582,13 +583,13 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar materi event')->exists())
-                            ->icon(fn(Model $record) => $record->daftarMateri()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->daftarMateri()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('materi_state')
                                     ->heading(fn(Model $record) => $record->daftarMateri()->exists() ? 'Terdata' : 'Belum terdata')
                                     ->description(fn(Model $record) => $record->daftarMateri()->exists() ? 'Data materi sudah tersedia.' : 'Belum ada materi untuk event ini.')
-                                    ->icon(fn(Model $record) => $record->daftarMateri()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->icon(fn(Model $record) => $record->daftarMateri()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle')
                                     ->visible(fn(Model $record) => ! $record->daftarMateri()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
@@ -632,13 +633,13 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists())
-                            ->icon(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('sdm_state')
                                     ->heading(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'Terdata' : 'Belum terdata')
                                     ->description(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'Data SDM non panitia sudah dikonfigurasi.' : 'Mulai dengan menambahkan data SDM non panitia.')
-                                    ->icon(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->icon(fn(Model $record) => $record->daftarSdmNonPanitia()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle')
                                     ->visible(fn(Model $record) => ! $record->daftarSdmNonPanitia()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
@@ -697,13 +698,13 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists())
-                            ->icon(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('kebutuhan_state')
                                     ->heading(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'Terdata' : 'Belum terdata')
                                     ->description(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'Data kebutuhan event sudah dikonfigurasi.' : 'Mulai dengan menambahkan data kebutuhan event.')
-                                    ->icon(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->icon(fn(Model $record) => $record->kebutuhanEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle')
                                     ->visible(fn(Model $record) => ! $record->kebutuhanEvent()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(
@@ -773,13 +774,13 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                             ->badgeColor('info')
                             ->badgeTooltip(fn() => 'Ada catatan')
                             ->visible(fn($record) => $record->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists())
-                            ->icon(fn(Model $record) => $record->rundownEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
+                            ->icon(fn(Model $record) => $record->rundownEvent()->exists() ? 'heroicon-m-check-circle' : 'heroicon-m-information-circle')
                             ->iconPosition(IconPosition::After)
                             ->schema([
                                 EmptyState::make('rundown_state')
                                     ->heading(fn(Model $record) => $record->rundownEvent()->exists() ? 'Terdata' : 'Belum terdata')
                                     ->description(fn(Model $record) => $record->rundownEvent()->exists() ? 'Data rundown sudah dikonfigurasi.' : 'Mulai dengan menambahkan rundown.')
-                                    ->icon(fn(Model $record) => $record->rundownEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark')
+                                    ->icon(fn(Model $record) => $record->rundownEvent()->exists() ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle')
                                     ->visible(fn(Model $record) => ! $record->rundownEvent()->exists())
                                     ->footer([
                                         EventPlanningHelper::emptyStateFooterAction(

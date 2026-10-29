@@ -307,8 +307,8 @@ test('kepala unit sees rejected lpjs in tab regardless of whether rejected by KU
     expect($results)->toHaveCount(2);
 });
 
-test('view lpj header action displays prominent danger status indicator and tooltip when rejected', function () {
-    Model::withoutEvents(function () use (&$freq, &$approval) {
+test('view lpj header action displays the actual rejecting role and danger status', function ($rejectedStatus, $roleLabel) {
+    Model::withoutEvents(function () use (&$freq, &$approval, $rejectedStatus) {
         $org = Organization::create(['nama_organization' => 'Unit SMA']);
         $pk = ProgramKerja::create(['nama_program_kerja' => 'RKT SMA', 'id_organization' => $org->id]);
         $kegiatan = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $pk->id, 'nama_kegiatan' => 'Retret SMA']);
@@ -319,7 +319,7 @@ test('view lpj header action displays prominent danger status indicator and tool
 
         $approval = ApprovalLpjModel::create([
             'id_tgl_frekuensi' => $freq->id,
-            'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+            'status_approved' => $rejectedStatus,
             'catatan' => 'Perbaiki laporan keuangan dan nota penginapan.',
         ]);
 
@@ -336,7 +336,7 @@ test('view lpj header action displays prominent danger status indicator and tool
     expect($statusAction)->not->toBeNull();
     $statusAction->record($freq);
 
-    expect($statusAction->getLabel())->toContain('LPJ Ditolak: Rejected by Executive Director');
+    expect($statusAction->getLabel())->toBe('LPJ Ditolak: Rejected by ' . $roleLabel);
     expect($statusAction->getColor())->toBe('danger');
     expect($statusAction->getTooltip())->toContain('Perbaiki laporan keuangan');
 
@@ -346,7 +346,10 @@ test('view lpj header action displays prominent danger status indicator and tool
 
     expect($submitAction->getLabel())->toBe('Submit Ulang LPJ Event');
     expect($submitAction->getColor())->toBe('warning');
-});
+})->with([
+    'Finance' => [StatusApprovalProposal::DIREJECT_FINANCE, 'Finance'],
+    'Executive Director' => [StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR, 'Executive Director'],
+]);
 
 test('list frekuensi lpj action button highlights rejection with Perbaiki LPJ label and danger color', function () {
     Model::withoutEvents(function () use (&$kegiatan, &$freq, &$approval) {
@@ -370,7 +373,8 @@ test('list frekuensi lpj action button highlights rejection with Perbaiki LPJ la
     $page->record = $kegiatan->id;
     $table = $page->table(\Filament\Tables\Table::make($page));
 
-    $recordActions = $table->getActions();
+    $table->getRecordActions();
+    $recordActions = $table->getFlatActions();
     $viewAction = collect($recordActions)->first(fn($a) => $a instanceof \Filament\Tables\Actions\ViewAction || $a->getName() === 'view');
 
     expect($viewAction)->not->toBeNull();
@@ -438,7 +442,8 @@ test('lpj event table column displays red warning status badge when a frequency 
     expect($statusCol->getColor($state))->toBe('danger');
     expect($statusCol->getTooltip($state))->toContain('Kwitansi hilang');
 
-    $actions = $table->getActions();
+    $table->getRecordActions();
+    $actions = $table->getFlatActions();
     $lihatAction = collect($actions)->first(fn($a) => $a->getName() === 'lihat_persiapan');
     expect($lihatAction)->not->toBeNull();
     $lihatAction->record($kegiatan);

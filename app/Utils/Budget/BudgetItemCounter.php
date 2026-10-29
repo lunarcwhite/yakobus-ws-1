@@ -59,64 +59,20 @@ class BudgetItemCounter
     private static function fetch(int $id, bool $desain = false): Collection
     {
         if ($desain) {
-            $eventIds = \App\Models\TanggalPelaksanaanKegiatan::where('id_program_kerja', $id)->pluck('id')->toArray();
-            
-            $collection = collect();
-            
-            foreach ($eventIds as $eventId) {
-                $hasBackup = UpdateAnggaranProgramKerja::where('id_tgl_event', $eventId)->exists();
-                
-                $modelClass = $hasBackup ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
-                $foreignKey = $hasBackup ? 'id_tgl_event' : 'id_tanggal_pelaksanaan_kegiatan';
-                
-                $query = $modelClass::where($foreignKey, $eventId);
-
-                if (! $hasBackup) {
-                    $query->where(function ($q) {
-                        $q->whereNull('input_phase')
-                            ->orWhere('input_phase', '!=', 'Planning');
-                    });
-                }
-
-                $items = $query->with([
-                        'itemAnggaran.kategoriItemAnggaran',
-                        'tanggalPelaksanaanKegiatan',
-                        'programKerja',
-                        'satuanKuantitas',
-                        'satuanFrekuensi',
-                        'satuanVolume',
-                        'sumberDana',
-                    ])
-                    ->get();
-                    
-                $collection = $collection->concat($items);
-            }
-            
-            $hasNullBackup = UpdateAnggaranProgramKerja::where('id_program_kerja', $id)->whereNull('id_tgl_event')->exists();
-            $nullClass = $hasNullBackup ? UpdateAnggaranProgramKerja::class : AnggaranProgramKerja::class;
-            $nullForeign = $hasNullBackup ? 'id_tgl_event' : 'id_tanggal_pelaksanaan_kegiatan';
-            
-            $nullQuery = $nullClass::where('id_program_kerja', $id)->whereNull($nullForeign);
-
-            if (! $hasNullBackup) {
-                $nullQuery->where(function ($q) {
-                    $q->whereNull('input_phase')
-                        ->orWhere('input_phase', '!=', 'Planning');
-                });
-            }
-
-            $nullItems = $nullQuery->with([
-                    'itemAnggaran.kategoriItemAnggaran',
-                    'tanggalPelaksanaanKegiatan',
-                    'programKerja',
-                    'satuanKuantitas',
-                    'satuanFrekuensi',
-                    'satuanVolume',
-                    'sumberDana',
-                ])
-                ->get();
-                
-            return $collection->concat($nullItems);
+            $relations = ['itemAnggaran.kategoriItemAnggaran', 'tanggalPelaksanaanKegiatan',
+                'programKerja', 'satuanKuantitas', 'satuanFrekuensi', 'satuanVolume', 'sumberDana'];
+            $snapshots = UpdateAnggaranProgramKerja::where('id_program_kerja', $id)->with($relations)->get();
+            $activeDesign = AnggaranProgramKerja::where('id_program_kerja', $id)
+                ->where(fn ($q) => $q->whereNull('input_phase')->orWhere('input_phase', '!=', 'Planning'))
+                ->whereNotExists(function ($q) {
+                    $q->selectRaw('1')->from('update_anggaran_program_kerja as design_snapshot')
+                        ->whereColumn('design_snapshot.id_program_kerja', 'anggaran_program_kerja.id_program_kerja')
+                        ->where(fn ($events) => $events
+                            ->whereColumn('design_snapshot.id_tgl_event', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan')
+                            ->orWhere(fn ($unlinked) => $unlinked->whereNull('design_snapshot.id_tgl_event')->whereNull('anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan')))
+                        ->whereRaw('(CASE WHEN design_snapshot.id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = ?) THEN 1 ELSE 0 END) = (CASE WHEN anggaran_program_kerja.id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = ?) THEN 1 ELSE 0 END)', ['bos', 'bos']);
+                })->with($relations)->get();
+            return $snapshots->concat($activeDesign);
         }
 
         return AnggaranProgramKerja::where('id_program_kerja', $id)

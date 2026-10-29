@@ -85,9 +85,13 @@ class RiwayatLoginTableWidget extends TableWidget
                     ->sortable(),
                 TextColumn::make('user_agent')
                     ->label('Perangkat')
-                    ->limit(50)
                     ->tooltip(fn ($state) => $state),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['user.name', 'user.email', 'user_roles', 'user_agent'],
+                optionalColumns: ['ip_address', 'user_agent'],
+            ))
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)
             ->filters([]);

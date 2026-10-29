@@ -133,6 +133,11 @@ class EkstrakurikulerWs4Resource extends Resource
                     ->sortable()
                     ->searchable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['organization.nama_organization', 'extracurricular_name', 'employee_name', 'position'],
+                optionalColumns: ['employee_id'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make(),
             ])

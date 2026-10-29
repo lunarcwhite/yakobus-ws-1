@@ -2,15 +2,13 @@
 
 namespace App\Filament\Widgets\Anggaran;
 
-use App\Utils\Budget\BudgetStat;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Utils\Budget\BudgetPhaseCalculator;
-use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Utils\Budget\BudgetStat;
 use Filament\Support\RawJs;
-use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
-class BudgetPhaseChartWidget extends ApexChartWidget
+class BudgetPhaseChartWidget extends BudgetChartWidget
 {
     use InteractsWithPageFilters;
 
@@ -25,25 +23,15 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         return parent::__get($property);
     }
 
-    public function rendering(): void
-    {
-        $this->updateOptions();
-    }
-
-    public function updatedPageFilters(): void
-    {
-        $this->updateOptions();
-    }
-
     protected static ?string $chartId = 'budgetPhaseChartWidget';
 
     protected static ?string $heading = 'Perbandingan Budget per Fase';
 
-    protected static ?string $subheading = 'Visualisasi alokasi budget pada fase Design, Perencanaan, Preparation, dan Reporting per Unit/Divisi';
+    protected static ?string $subheading = 'Visualisasi alokasi budget pada fase Design, Planning, Preparation, dan Reporting per Unit/Divisi';
 
     protected string|int|array $columnSpan = 'full';
 
-    protected function getOptions(): array
+    protected function buildBudgetOptions(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
@@ -93,6 +81,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
                 'budget_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                 'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                'budget_honor_preparation' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, false),
                 'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
             ])
             ->get();
@@ -110,6 +99,15 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         ]);
 
         $categories = [];
+        $extraPreparationHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'organization_id' => $orgId,
+            'tahun_pelajaran' => $tahunPelajaran,
+            'approved_reporting' => false,
+            'exclude_bos' => $excludeBos,
+            'exclude_investasi' => $excludeInvestasi,
+            'only_bos' => $onlyBos,
+            'only_investasi' => $onlyInvestasi,
+        ]);
         $desainData = [];
         $perencanaanData = [];
         $persiapanData = [];
@@ -119,7 +117,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
             $extraHonor = (float) ($extraHonorsByUnit[$orgName] ?? 0);
             $desainVal = (float) $orgEvents->sum('budget_desain');
             $perencanaanVal = (float) $orgEvents->sum('budget_perencanaan');
-            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor') + $extraHonor;
+            $persiapanVal = (float) $orgEvents->sum('budget_persiapan') + (float) $orgEvents->sum('budget_honor_preparation') + (float) ($extraPreparationHonorsByUnit[$orgName] ?? 0);
             $pelaporanVal = (float) $orgEvents->sum('budget_honor') + (float) $orgEvents->sum('budget_realisasi') + $extraHonor;
 
             // Skip organizations with no budget to keep the chart clean
@@ -147,8 +145,8 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         }
 
         // Include organizations that only have non-event honors but no event activities
-        foreach ($extraHonorsByUnit as $extraOrgName => $extraHonorVal) {
-            if (!isset($grouped[$extraOrgName]) && (float) $extraHonorVal > 0) {
+        foreach ($extraPreparationHonorsByUnit as $extraOrgName => $extraHonorVal) {
+            if (! isset($grouped[$extraOrgName]) && (float) $extraHonorVal > 0) {
                 $categories[] = $extraOrgName;
                 $desainData[] = [
                     'x' => $extraOrgName,
@@ -164,7 +162,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                 ];
                 $pelaporanData[] = [
                     'x' => $extraOrgName,
-                    'y' => (float) $extraHonorVal,
+                    'y' => (float) ($extraHonorsByUnit[$extraOrgName] ?? 0),
                 ];
             }
         }
@@ -251,14 +249,14 @@ class BudgetPhaseChartWidget extends ApexChartWidget
         ];
     }
 
-    protected function extraJsOptions(): ?RawJs
+    protected function budgetExtraJsOptions(): ?RawJs
     {
         return RawJs::make(<<<'JS'
         {
             yaxis: {
                 labels: {
                     formatter: function (val) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                        return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(val);
                     }
                 }
             },
@@ -276,7 +274,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                     if (typeof pl === 'object' && pl !== null) { pl = pl.y || 0; }
 
                     var formatRupiah = function(num) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
+                        return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(num);
                     };
 
                     var isDark = document.querySelector('html').classList.contains('dark');
@@ -298,7 +296,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>
                                     <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #6366f1;'></span>
-                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Desain</span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Design</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ds)}</span>
                             </div>
@@ -333,7 +331,7 @@ class BudgetPhaseChartWidget extends ApexChartWidget
 
     protected function getFooter(): \Illuminate\Support\HtmlString
     {
-        return new \Illuminate\Support\HtmlString("
+        return new \Illuminate\Support\HtmlString('
             <style>
                 #budgetPhaseChartWidget .apexcharts-tooltip {
                     background: transparent !important;
@@ -341,6 +339,6 @@ class BudgetPhaseChartWidget extends ApexChartWidget
                     box-shadow: none !important;
                 }
             </style>
-        ");
+        ');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
 
+use App\Filament\Tables\HeaderActionGroup;
 use App\Models\DaftarMateriEventFrekuensiPersiapan;
 use App\Models\RundownTanggalFrekuensiPersiapan;
 use App\Models\RundownEventFrekuensiPersiapan;
@@ -24,7 +25,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\CheckboxColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Grouping\Group;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -187,25 +187,15 @@ class RealisasiRundownRelationManager extends RelationManager
                     ->placeholder(fn ($record) => $record->tanggal_rundown ? \Carbon\Carbon::parse($record->tanggal_rundown)->format('d M Y') . ' (Sesuai)' : '-')
                     ->badge()
                     ->color(fn ($record) => (!empty($record->aktual_tanggal) && $record->aktual_tanggal !== $record->tanggal_rundown) ? 'warning' : 'gray')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextInputColumn::make('aktual_mulai')
+                    ->toggleable(isToggledHiddenByDefault: false),
+                TextColumn::make('aktual_mulai')
                     ->alignCenter()
                     ->label('Aktual Mulai')
-                    ->type('time')
-                    ->disabled(fn() => $this->isReadOnly())
-                    ->afterStateUpdated(function ($record) {
-                        $this->autoFillAktualTanggalIfEmpty($record);
-                        $this->updateLinimasa();
-                    }),
-                TextInputColumn::make('aktual_selesai')
+                    ->time('H:i'),
+                TextColumn::make('aktual_selesai')
                     ->alignCenter()
                     ->label('Aktual Selesai')
-                    ->type('time')
-                    ->disabled(fn() => $this->isReadOnly())
-                    ->afterStateUpdated(function ($record) {
-                        $this->autoFillAktualTanggalIfEmpty($record);
-                        $this->updateLinimasa();
-                    }),
+                    ->time('H:i'),
                 CheckboxColumn::make('materi_tersampaikan')
                     ->label('Materi Tersampaikan')
                     ->alignCenter()
@@ -215,6 +205,15 @@ class RealisasiRundownRelationManager extends RelationManager
                         $this->updateLinimasa();
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'aktivitas',
+                    'daftarMateriPersiapan.materi',
+                    'PIC',
+                    'lokasi',
+                ],
+            ))
             ->groups([
                 Group::make('tanggal_rundown')
                     ->label('Tanggal')
@@ -226,153 +225,155 @@ class RealisasiRundownRelationManager extends RelationManager
             ])
             ->defaultGroup('tanggal_rundown')
             ->headerActions([
-                Action::make('salin_target_ke_realisasi')
-                    ->label('Salin Target ke Realisasi')
-                    ->icon('heroicon-m-bolt')
-                    ->color('success')
-                    ->hidden(fn() => $this->isReadOnly())
-                    ->modalHeading('Salin Target Rencana ke Realisasi')
-                    ->modalDescription('Salin jadwal target rencana ke realisasi aktual secara otomatis. Anda tetap dapat menyesuaikan jam sesudahnya.')
-                    ->modalSubmitActionLabel('Salin Target')
-                    ->form([
-                        Select::make('target_scope')
-                            ->label('Pilih Cakupan Hari')
-                            ->options(function () {
-                                $options = ['all' => 'Semua Hari (Seluruh Rundown)'];
-                                $hariList = RundownTanggalFrekuensiPersiapan::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
-                                    ->orderBy('tanggal')
-                                    ->get();
-                                foreach ($hariList as $h) {
-                                    $tgl = \Carbon\Carbon::parse($h->tanggal)->format('l, d F Y');
-                                    $options[$h->id] = $h->keterangan ? "$tgl ({$h->keterangan})" : $tgl;
+                HeaderActionGroup::make('Pengisian Realisasi', [
+                    Action::make('salin_target_ke_realisasi')
+                        ->label('Salin Target ke Realisasi')
+                        ->icon('heroicon-m-bolt')
+                        ->color('success')
+                        ->hidden(fn() => $this->isReadOnly())
+                        ->modalHeading('Salin Target Rencana ke Realisasi')
+                        ->modalDescription('Salin jadwal target rencana ke realisasi aktual secara otomatis. Anda tetap dapat menyesuaikan jam sesudahnya.')
+                        ->modalSubmitActionLabel('Salin Target')
+                        ->form([
+                            Select::make('target_scope')
+                                ->label('Pilih Cakupan Hari')
+                                ->options(function () {
+                                    $options = ['all' => 'Semua Hari (Seluruh Rundown)'];
+                                    $hariList = RundownTanggalFrekuensiPersiapan::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
+                                        ->orderBy('tanggal')
+                                        ->get();
+                                    foreach ($hariList as $h) {
+                                        $tgl = \Carbon\Carbon::parse($h->tanggal)->format('l, d F Y');
+                                        $options[$h->id] = $h->keterangan ? "$tgl ({$h->keterangan})" : $tgl;
+                                    }
+                                    return $options;
+                                })
+                                ->default('all')
+                                ->required(),
+                            Grid::make(2)
+                                ->schema([
+                                    Checkbox::make('isi_tanggal')
+                                        ->label('Set Tanggal Aktual = Tanggal Jadwal')
+                                        ->helperText('Otomatis mengisi tanggal aktual dengan tanggal rencana.')
+                                        ->default(true),
+                                    Checkbox::make('tandai_tersampaikan')
+                                        ->label('Tandai Materi Tersampaikan')
+                                        ->helperText('Otomatis mencentang materi tersampaikan.')
+                                        ->default(true),
+                                    Checkbox::make('isi_jam')
+                                        ->label('Set Jam Mulai & Selesai = Target')
+                                        ->helperText('Menyalin jam mulai & jam selesai dari target.')
+                                        ->default(true),
+                                    Checkbox::make('overwrite_existing')
+                                        ->label('Timpa Data yang Sudah Diisi')
+                                        ->helperText('Jika tidak dicentang, hanya baris kosong yang diperbarui.')
+                                        ->default(false),
+                                ]),
+                        ])
+                        ->action(function (array $data) {
+                            $owner = $this->getOwnerRecord();
+                            $query = RundownEventFrekuensiPersiapan::query()
+                                ->whereHas('rundownTanggalPersiapan', function ($q) use ($owner) {
+                                    $q->where('id_tgl_frekuensi', $owner->id);
+                                })
+                                ->with('rundownTanggalPersiapan');
+
+                            if ($data['target_scope'] !== 'all') {
+                                $query->where('id_tanggal_rundown_persiapan', $data['target_scope']);
+                            }
+
+                            $items = $query->get();
+                            $count = 0;
+
+                            foreach ($items as $item) {
+                                $update = [];
+
+                                if ($data['isi_tanggal'] && (empty($item->aktual_tanggal) || $data['overwrite_existing'])) {
+                                    $jadwalTgl = $item->rundownTanggalPersiapan?->tanggal;
+                                    if ($jadwalTgl) {
+                                        $update['aktual_tanggal'] = $jadwalTgl;
+                                    }
                                 }
-                                return $options;
-                            })
-                            ->default('all')
-                            ->required(),
-                        Grid::make(2)
-                            ->schema([
-                                Checkbox::make('isi_tanggal')
-                                    ->label('Set Tanggal Aktual = Tanggal Jadwal')
-                                    ->helperText('Otomatis mengisi tanggal aktual dengan tanggal rencana.')
-                                    ->default(true),
-                                Checkbox::make('tandai_tersampaikan')
-                                    ->label('Tandai Materi Tersampaikan')
-                                    ->helperText('Otomatis mencentang materi tersampaikan.')
-                                    ->default(true),
-                                Checkbox::make('isi_jam')
-                                    ->label('Set Jam Mulai & Selesai = Target')
-                                    ->helperText('Menyalin jam mulai & jam selesai dari target.')
-                                    ->default(true),
-                                Checkbox::make('overwrite_existing')
-                                    ->label('Timpa Data yang Sudah Diisi')
-                                    ->helperText('Jika tidak dicentang, hanya baris kosong yang diperbarui.')
-                                    ->default(false),
-                            ]),
-                    ])
-                    ->action(function (array $data) {
-                        $owner = $this->getOwnerRecord();
-                        $query = RundownEventFrekuensiPersiapan::query()
-                            ->whereHas('rundownTanggalPersiapan', function ($q) use ($owner) {
-                                $q->where('id_tgl_frekuensi', $owner->id);
-                            })
-                            ->with('rundownTanggalPersiapan');
 
-                        if ($data['target_scope'] !== 'all') {
-                            $query->where('id_tanggal_rundown_persiapan', $data['target_scope']);
-                        }
+                                if ($data['isi_jam']) {
+                                    if (empty($item->aktual_mulai) || $data['overwrite_existing']) {
+                                        $update['aktual_mulai'] = $item->jam_mulai;
+                                    }
+                                    if (empty($item->aktual_selesai) || $data['overwrite_existing']) {
+                                        $update['aktual_selesai'] = $item->jam_selesai;
+                                    }
+                                }
 
-                        $items = $query->get();
-                        $count = 0;
+                                if ($data['tandai_tersampaikan'] && (!$item->materi_tersampaikan || $data['overwrite_existing'])) {
+                                    $update['materi_tersampaikan'] = true;
+                                }
 
-                        foreach ($items as $item) {
-                            $update = [];
-
-                            if ($data['isi_tanggal'] && (empty($item->aktual_tanggal) || $data['overwrite_existing'])) {
-                                $jadwalTgl = $item->rundownTanggalPersiapan?->tanggal;
-                                if ($jadwalTgl) {
-                                    $update['aktual_tanggal'] = $jadwalTgl;
+                                if (!empty($update)) {
+                                    $item->update($update);
+                                    $count++;
                                 }
                             }
 
-                            if ($data['isi_jam']) {
-                                if (empty($item->aktual_mulai) || $data['overwrite_existing']) {
-                                    $update['aktual_mulai'] = $item->jam_mulai;
-                                }
-                                if (empty($item->aktual_selesai) || $data['overwrite_existing']) {
-                                    $update['aktual_selesai'] = $item->jam_selesai;
-                                }
-                            }
+                            $this->updateLinimasa();
 
-                            if ($data['tandai_tersampaikan'] && (!$item->materi_tersampaikan || $data['overwrite_existing'])) {
-                                $update['materi_tersampaikan'] = true;
-                            }
+                            Notification::make()
+                                ->title("Target rencana berhasil disalin untuk {$count} aktivitas.")
+                                ->success()
+                                ->send();
+                        }),
 
-                            if (!empty($update)) {
-                                $item->update($update);
-                                $count++;
-                            }
-                        }
+                    Action::make('set_tanggal_aktual')
+                        ->label('Set Tanggal Aktual per Hari')
+                        ->icon('heroicon-m-calendar-days')
+                        ->color('warning')
+                        ->hidden(fn() => $this->isReadOnly())
+                        ->modalHeading('Sesuaikan Tanggal Aktual Pelaksanaan')
+                        ->modalDescription('Pilih hari rundown rencana dan tentukan tanggal pelaksanaan aktual untuk seluruh sesi/aktivitas pada hari tersebut.')
+                        ->modalSubmitActionLabel('Perbarui Tanggal')
+                        ->form([
+                            Select::make('id_tanggal_rundown_persiapan')
+                                ->label('Hari / Tanggal Rundown Rencana')
+                                ->options(function () {
+                                    return RundownTanggalFrekuensiPersiapan::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
+                                        ->orderBy('tanggal')
+                                        ->get()
+                                        ->mapWithKeys(function ($item) {
+                                            $dateStr = \Carbon\Carbon::parse($item->tanggal)->format('l, d F Y');
+                                            $label = $item->keterangan ? "$dateStr ({$item->keterangan})" : $dateStr;
+                                            return [$item->id => $label];
+                                        });
+                                })
+                                ->required()
+                                ->searchable()
+                                ->preload()
+                                ->live()
+                                ->afterStateUpdated(function ($state, Set $set) {
+                                    $tglRecord = RundownTanggalFrekuensiPersiapan::find($state);
+                                    if ($tglRecord) {
+                                        $set('tanggal_aktual', $tglRecord->tanggal);
+                                    }
+                                }),
+                            DatePicker::make('tanggal_aktual')
+                                ->label('Tanggal Pelaksanaan Aktual Baru')
+                                ->native(false)
+                                ->required()
+                                ->helperText('Seluruh sesi/aktivitas pada hari yang dipilih akan diset tanggal aktualnya ke tanggal ini.'),
+                        ])
+                        ->action(function (array $data) {
+                            $idTanggal = $data['id_tanggal_rundown_persiapan'];
+                            $tanggalAktual = $data['tanggal_aktual'];
 
-                        $this->updateLinimasa();
+                            $updated = RundownEventFrekuensiPersiapan::where('id_tanggal_rundown_persiapan', $idTanggal)
+                                ->update(['aktual_tanggal' => $tanggalAktual]);
 
-                        Notification::make()
-                            ->title("Target rencana berhasil disalin untuk {$count} aktivitas.")
-                            ->success()
-                            ->send();
-                    }),
+                            $this->updateLinimasa();
 
-                Action::make('set_tanggal_aktual')
-                    ->label('Set Tanggal Aktual per Hari')
-                    ->icon('heroicon-m-calendar-days')
-                    ->color('warning')
-                    ->hidden(fn() => $this->isReadOnly())
-                    ->modalHeading('Sesuaikan Tanggal Aktual Pelaksanaan')
-                    ->modalDescription('Pilih hari rundown rencana dan tentukan tanggal pelaksanaan aktual untuk seluruh sesi/aktivitas pada hari tersebut.')
-                    ->modalSubmitActionLabel('Perbarui Tanggal')
-                    ->form([
-                        Select::make('id_tanggal_rundown_persiapan')
-                            ->label('Hari / Tanggal Rundown Rencana')
-                            ->options(function () {
-                                return RundownTanggalFrekuensiPersiapan::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
-                                    ->orderBy('tanggal')
-                                    ->get()
-                                    ->mapWithKeys(function ($item) {
-                                        $dateStr = \Carbon\Carbon::parse($item->tanggal)->format('l, d F Y');
-                                        $label = $item->keterangan ? "$dateStr ({$item->keterangan})" : $dateStr;
-                                        return [$item->id => $label];
-                                    });
-                            })
-                            ->required()
-                            ->searchable()
-                            ->preload()
-                            ->live()
-                            ->afterStateUpdated(function ($state, Set $set) {
-                                $tglRecord = RundownTanggalFrekuensiPersiapan::find($state);
-                                if ($tglRecord) {
-                                    $set('tanggal_aktual', $tglRecord->tanggal);
-                                }
-                            }),
-                        DatePicker::make('tanggal_aktual')
-                            ->label('Tanggal Pelaksanaan Aktual Baru')
-                            ->native(false)
-                            ->required()
-                            ->helperText('Seluruh sesi/aktivitas pada hari yang dipilih akan diset tanggal aktualnya ke tanggal ini.'),
-                    ])
-                    ->action(function (array $data) {
-                        $idTanggal = $data['id_tanggal_rundown_persiapan'];
-                        $tanggalAktual = $data['tanggal_aktual'];
-
-                        $updated = RundownEventFrekuensiPersiapan::where('id_tanggal_rundown_persiapan', $idTanggal)
-                            ->update(['aktual_tanggal' => $tanggalAktual]);
-
-                        $this->updateLinimasa();
-
-                        Notification::make()
-                            ->title("Tanggal aktual berhasil diperbarui untuk {$updated} aktivitas.")
-                            ->success()
-                            ->send();
-                    }),
+                            Notification::make()
+                                ->title("Tanggal aktual berhasil diperbarui untuk {$updated} aktivitas.")
+                                ->success()
+                                ->send();
+                        }),
+                ]),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
@@ -427,7 +428,20 @@ class RealisasiRundownRelationManager extends RelationManager
                     ->icon('heroicon-o-pencil-square')
                     ->color('warning')
                     ->disabled(fn() => $this->isReadOnly())
-                    ->after(fn() => $this->updateLinimasa()),
+                    ->modalSubmitActionLabel('Simpan')
+                    ->before(function (Model $record): void {
+                        abort_unless(auth()->check(), 403);
+                        $this->getOwnerRecord()->refresh();
+                        abort_if($this->isReadOnly(), 403);
+                        $record->refresh();
+                        abort_unless($this->getRelationship()->whereKey($record->getKey())->exists(), 403);
+                    })
+                    ->after(function (Model $record, array $data): void {
+                        if (!array_key_exists('aktual_tanggal', $data)) {
+                            $this->autoFillAktualTanggalIfEmpty($record);
+                        }
+                        $this->updateLinimasa();
+                    }),
             ]);
     }
 

@@ -16,4 +16,12 @@ class ListRekapHonorPerOrangs extends ListRecords
     //         CreateAction::make(),
     //     ];
     // }
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
 }

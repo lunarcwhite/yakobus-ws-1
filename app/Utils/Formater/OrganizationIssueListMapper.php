@@ -58,7 +58,7 @@ class OrganizationIssueListMapper
                 // Tambahan konteks: bentrok untuk jenjang tertentu (kalau ada)
                 $jenjangName = $c['participant_jenjang_name'] ?? null;
                 if ($jenjangName) {
-                    $text .= " (Bentrok untuk: {$jenjangName})";
+                    $text .= " (Jadwal beririsan untuk: {$jenjangName})";
                 }
 
                 $list[] = [

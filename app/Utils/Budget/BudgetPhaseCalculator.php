@@ -20,9 +20,10 @@ class BudgetPhaseCalculator
                 return (int) $simOrgId;
             }
             $user = auth()->user();
-            if ($user && !$user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
+            if ($user && ! $user->hasAnyRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
                 return $user->organizationId();
             }
+
             return null;
         }
 
@@ -34,12 +35,13 @@ class BudgetPhaseCalculator
      * Mengambil dari UpdateAnggaranProgramKerja (backup) jika ada,
      * jika tidak ada menggunakan AnggaranProgramKerja.
      *
-     * @param TanggalPelaksanaanKegiatan|int $event
-     * @param bool $excludeBos
-     * @return float
+     * @param  TanggalPelaksanaanKegiatan|int  $event
      */
     public static function getDesignBudget($event, bool $excludeBos = true, bool $onlyBos = false): float
     {
+        if (! $excludeBos && ! $onlyBos) {
+            return self::getDesignBudget($event, true, false) + self::getDesignBudget($event, false, true);
+        }
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
         $backupQuery = \App\Models\UpdateAnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tgl_event', $eventId);
@@ -65,34 +67,24 @@ class BudgetPhaseCalculator
     {
         $eventId = $event instanceof TanggalPelaksanaanKegiatan ? $event->id : $event;
 
-        $hasBackup = \App\Models\UpdateAnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tgl_event', $eventId)->exists();
-        if (!$hasBackup && $strictPlanning) {
-            $isEventPastDesign = false;
-            if ($event instanceof TanggalPelaksanaanKegiatan && $event->relationLoaded('programKerja') && $event->programKerja) {
-                $isEventPastDesign = $event->programKerja->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH
-                    || (is_numeric($event->programKerja->status_approval) && (int) $event->programKerja->status_approval === \App\Enums\StatusApproval::DIAPPROVE_PLH->value);
-            } elseif ($eventId) {
-                $prokerStatus = \App\Models\ProgramKerja::withoutGlobalScopes()
-                    ->where('id', function ($sq) use ($eventId) {
-                        $sq->select('id_program_kerja')
-                            ->from('tanggal_pelaksanaan_kegiatan')
-                            ->where('id', $eventId);
-                    })
-                    ->value('status_approval');
-
-                $isEventPastDesign = $prokerStatus === \App\Enums\StatusApproval::DIAPPROVE_PLH 
-                    || (is_numeric($prokerStatus) && (int) $prokerStatus === \App\Enums\StatusApproval::DIAPPROVE_PLH->value);
-            }
-
-            if (!$isEventPastDesign) {
-                return 0.0;
-            }
+        $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+            ->whereIn('id_tanggal_pelaksanaan_kegiatan', self::activePlanningEventIds());
+        if ($strictPlanning) {
+            $activeQuery->whereIn('id_tanggal_pelaksanaan_kegiatan', self::approvedPlanningEventIds());
         }
-
-        $activeQuery = AnggaranProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
         self::applyBosFilter($activeQuery, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
 
         return (float) $activeQuery->sum('total_budget_line');
+    }
+
+    public static function approvedPlanningEventIds(): \Illuminate\Database\Query\Builder
+    {
+        // The enclosing budget query owns year/unit scoping, including historical years.
+        return DB::table('approval_proposal')
+            ->select('id_tanggal_pelaksanaan_kegiatan')
+            ->whereIn('status_approved', \App\Enums\StatusApprovalProposal::values(
+                \App\Enums\StatusApprovalProposal::readyForPersiapan()
+            ));
     }
 
     /**
@@ -101,14 +93,21 @@ class BudgetPhaseCalculator
      */
     public static function getDesignBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false)
     {
+        if (! $excludeBos && ! $onlyBos) {
+            $spp = self::getDesignBudgetSubquery(true, false)->toSql();
+            $bos = self::getDesignBudgetSubquery(false, true)->toSql();
+
+            return DB::query()->selectRaw("({$spp}) + ({$bos})");
+        }
         if ($onlyBos) {
             $bosCondition = "AND id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = 'bos')";
         } else {
-            $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : "";
+            $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : '';
         }
         $phaseCondition = Schema::hasColumn('anggaran_program_kerja', 'input_phase')
             ? "AND (input_phase IS NULL OR input_phase != 'Planning')"
-            : "";
+            : '';
+
         return DB::query()->selectRaw("CASE 
             WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
             THEN COALESCE((SELECT SUM(total_budget_line) FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
@@ -122,22 +121,19 @@ class BudgetPhaseCalculator
      */
     public static function getPlanningBudgetSubquery(bool $excludeBos = true, bool $strictPlanning = false, bool $onlyBos = false)
     {
-        if ($onlyBos) {
-            $bosCondition = "AND id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = 'bos')";
-        } else {
-            $bosCondition = $excludeBos ? "AND (id_sumber_dana IS NULL OR id_sumber_dana NOT IN (SELECT id FROM sumber_danas WHERE slug = 'bos'))" : "";
-        }
-        if ($strictPlanning) {
-            $diapprovePlhValue = \App\Enums\StatusApproval::DIAPPROVE_PLH->value;
-            return DB::query()->selectRaw("CASE 
-                WHEN EXISTS (SELECT 1 FROM update_anggaran_program_kerja WHERE id_tgl_event = tanggal_pelaksanaan_kegiatan.id {$bosCondition})
-                     OR EXISTS (SELECT 1 FROM program_kerja WHERE program_kerja.id = tanggal_pelaksanaan_kegiatan.id_program_kerja AND program_kerja.status_approval = {$diapprovePlhValue})
-                THEN COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)
-                ELSE 0
-            END");
-        } else {
-            return DB::query()->selectRaw("COALESCE((SELECT SUM(total_budget_line) FROM anggaran_program_kerja WHERE id_tanggal_pelaksanaan_kegiatan = tanggal_pelaksanaan_kegiatan.id {$bosCondition}), 0)");
-        }
+        return DB::table('anggaran_program_kerja')
+            ->selectRaw('COALESCE(SUM(total_budget_line), 0)')
+            ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+            ->whereIn('id_tanggal_pelaksanaan_kegiatan', self::activePlanningEventIds())
+            ->when($strictPlanning, fn ($query) => $query->whereIn('id_tanggal_pelaksanaan_kegiatan', self::approvedPlanningEventIds()))
+            ->when($excludeBos || $onlyBos, fn ($query) => self::applyBosFilter($query, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos));
+    }
+
+    /** Activity status is a Planning rule, independent of cross-unit ACL privileges. */
+    public static function activePlanningEventIds(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('tanggal_pelaksanaan_kegiatan')->select('id')
+            ->where('is_active', '!=', \App\Enums\StatusActiveEvent::NON_ACTIVE->value);
     }
 
     /**
@@ -150,8 +146,10 @@ class BudgetPhaseCalculator
         if ($onlyBudgeted) {
             $query->where(function ($q) use ($excludeBos, $onlyBos) {
                 $q->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                    $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                     self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
                 })->orWhereHas('updateAnggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                    $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                     if (Schema::hasColumn('update_anggaran_program_kerja', 'id_sumber_dana')) {
                         self::applyBosFilter($sq, 'update_anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
                     }
@@ -160,13 +158,15 @@ class BudgetPhaseCalculator
         } else {
             if ($onlyBos) {
                 $query->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                    $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                     self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
                 });
             } elseif ($excludeBos) {
                 $query->where(function ($q) use ($excludeBos, $onlyBos) {
                     $q->whereHas('anggaranProgramKerja', function ($sq) use ($excludeBos, $onlyBos) {
+                        $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                         self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-                    })->orWhereDoesntHave('anggaranProgramKerja');
+                    })->orWhereDoesntHave('anggaranProgramKerja', fn ($sq) => $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class));
                 });
             }
         }
@@ -177,37 +177,45 @@ class BudgetPhaseCalculator
     /**
      * Subquery untuk mendapatkan aggregate budget honor secara efisien.
      */
-    public static function getHonorBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
+    public static function getHonorBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, bool $includeUnlinked = false)
+    {
+        return self::getHonorBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly, $includeUnlinked)
+            ->selectRaw('COALESCE(SUM(total_amount), 0)');
+    }
+
+    /** Correlated source rows shared by Monitoring totals and their drill-down. */
+    public static function getHonorBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, bool $includeUnlinked = false)
     {
         $query = \App\Models\PengajuanHonor::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
             ->where('honorable_type', \App\Models\HonorNonEkskur::class)
-            ->whereIn('honorable_id', function ($q) use ($excludeBos, $onlyBos) {
+            ->whereIn('honorable_id', function ($q) use ($excludeBos, $onlyBos, $includeUnlinked) {
                 $q->select('id')
                     ->from('rincian_honor')
                     ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
 
-                $q->whereIn('id_anggaran_program_kerja', function ($sq) use ($excludeBos, $onlyBos) {
-                    $sq->select('id')->from('anggaran_program_kerja');
-                    self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-                });
+                if ($excludeBos || $onlyBos || ! $includeUnlinked) {
+                    $q->whereIn('id_anggaran_program_kerja', function ($sq) use ($excludeBos, $onlyBos) {
+                        $sq->select('id')->from('anggaran_program_kerja');
+                        self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+                    });
+                }
             });
 
         if ($approvedOnly) {
             $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+        } else {
+            $query->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
         }
 
-        return $query->selectRaw('COALESCE(SUM(total_amount), 0)');
+        return $query;
     }
 
     // ponytail: fase Pelaksanaan (Execution) sudah tidak ditampilkan di Dashboard Anggaran karena alur penggunaan anggaran digantikan Realisasi di LPJ. Method tetap dipertahankan untuk backward compatibility query internal (BudgetStat, dll). Hapus saat model PenggunaanAnggaran benar-benar dipensiunkan.
     /**
      * Menghitung total anggaran fase Pelaksanaan (PenggunaanAnggaran) untuk sebuah TanggalPelaksanaanKegiatan.
      *
-     * @param TanggalPelaksanaanKegiatan|int $event
-     * @param bool $excludeBos
-     * @param bool $onlyBos
-     * @return float
+     * @param  TanggalPelaksanaanKegiatan|int  $event
      */
     public static function getExecutionBudget($event, bool $excludeBos = true, bool $onlyBos = false): float
     {
@@ -258,7 +266,13 @@ class BudgetPhaseCalculator
      * Subquery untuk mendapatkan aggregate budget persiapan (Pencairan Anggaran) secara rincian item.
      * Untuk pencairan jenis Cash, hanya menghitung jumlah yang sudah diambil (PengajuanAnggaranDiambil).
      */
-    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
+    public static function getPersiapanBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null, bool $includeUnlinked = false)
+    {
+        return self::getPersiapanBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly, $paymentStage, $includeUnlinked)
+            ->selectRaw('COALESCE(SUM('.self::persiapanItemAmountSql().'), 0)');
+    }
+
+    public static function getPersiapanBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true, ?string $paymentStage = null, bool $includeUnlinked = false)
     {
         $query = \App\Models\RincianItemPencairanAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
@@ -277,36 +291,65 @@ class BudgetPhaseCalculator
                 });
         });
 
-        $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
-            $sq->select('id')->from('anggaran_program_kerja');
-            self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-        });
+        if ($excludeBos || $onlyBos || ! $includeUnlinked) {
+            $query->whereIn('id_anggaran', function ($sq) use ($excludeBos, $onlyBos) {
+                $sq->select('id')->from('anggaran_program_kerja');
+                self::applyBosFilter($sq, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
+            });
+        }
 
-        return $query->selectRaw("COALESCE(SUM(
-            CASE 
+        if ($paymentStage === 'cash_taken') {
+            $query->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', 'Cash');
+        } elseif ($paymentStage === 'transfer_recorded') {
+            $query->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC'])
+                ->whereExists(function ($payment) {
+                    $payment->selectRaw('1')->from('transfer_pencairan_anggaran')
+                        ->join('pengajuan_anggaran_transfer', 'pengajuan_anggaran_transfer.id_transfer_pencairan_anggaran', '=', 'transfer_pencairan_anggaran.id')
+                        ->whereColumn('transfer_pencairan_anggaran.id_pencairan_anggaran', 'pengajuan_pencairan_anggarans.id')
+                        ->whereNotNull('pengajuan_anggaran_transfer.tanggal_pembayaran');
+                });
+        } elseif ($paymentStage !== null) {
+            throw new \InvalidArgumentException('Tahap pembayaran tidak dikenal.');
+        }
+
+        return $query;
+    }
+
+    public static function persiapanItemAmountSql(): string
+    {
+        return "CASE
                 WHEN pengajuan_pencairan_anggarans.jenis_pencairan_anggaran = 'Cash' 
                 THEN rincian_item_pencairan_anggarans.jumlah_pengajuan * (
                     COALESCE((SELECT SUM(jumlah_anggaran_yang_diambil) FROM pengajuan_anggaran_diambil WHERE id_pengajuan_pencairan_anggaran = pengajuan_pencairan_anggarans.id), 0) 
                     / NULLIF(pengajuan_pencairan_anggarans.total_pencairan, 0)
                 )
                 ELSE rincian_item_pencairan_anggarans.jumlah_pengajuan 
-            END
-        ), 0)");
+            END";
+    }
+
+    /** Payment totals use approved operational items; honor submissions are not payment records. */
+    public static function getRecordedDisbursements(\Illuminate\Database\Eloquent\Builder $events, bool $excludeBos, bool $onlyBos): array
+    {
+        $rows = (clone $events)->reorder()->select('tanggal_pelaksanaan_kegiatan.id')
+            ->selectSub(self::getPersiapanBudgetSubquery($excludeBos, $onlyBos, true, 'cash_taken'), 'cash_taken')
+            ->selectSub(self::getPersiapanBudgetSubquery($excludeBos, $onlyBos, true, 'transfer_recorded'), 'transfer_recorded')
+            ->get();
+
+        return [
+            'cash_taken' => (float) $rows->sum('cash_taken'),
+            'transfer_recorded' => (float) $rows->sum('transfer_recorded'),
+        ];
     }
 
     /**
      * Menghitung total anggaran fase Persiapan (Pencairan Anggaran) untuk sebuah TanggalPelaksanaanKegiatan.
      * Untuk pencairan jenis Cash, hanya menghitung proporsi yang sudah diambil (PengajuanAnggaranDiambil).
      *
-     * @param TanggalPelaksanaanKegiatan|int $event
-     * @param bool $excludeBos
-     * @param bool $onlyBos
-     * @param bool $approvedOnly
-     * @return float
+     * @param  TanggalPelaksanaanKegiatan|int  $event
      */
     public static function getPersiapanBudget($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
     {
-        if (!Schema::hasTable('rincian_item_pencairan_anggarans') || !Schema::hasTable('pengajuan_pencairan_anggarans')) {
+        if (! Schema::hasTable('rincian_item_pencairan_anggarans') || ! Schema::hasTable('pengajuan_pencairan_anggarans')) {
             return 0.0;
         }
 
@@ -324,7 +367,7 @@ class BudgetPhaseCalculator
 
         $query->where(function ($w) use ($eventId, $frekuensiIds) {
             $w->where('pengajuan_pencairan_anggarans.id_tanggal_pelaksanaan_kegiatan', $eventId);
-            if (!empty($frekuensiIds)) {
+            if (! empty($frekuensiIds)) {
                 $w->orWhereIn('pengajuan_pencairan_anggarans.id_tgl_frekuensi', $frekuensiIds);
             }
         });
@@ -351,15 +394,11 @@ class BudgetPhaseCalculator
     /**
      * Menghitung total pengajuan honor disetujui Finance untuk sebuah TanggalPelaksanaanKegiatan.
      *
-     * @param TanggalPelaksanaanKegiatan|int $event
-     * @param bool $excludeBos
-     * @param bool $onlyBos
-     * @param bool $approvedOnly
-     * @return float
+     * @param  TanggalPelaksanaanKegiatan|int  $event
      */
     public static function getHonorBudget($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
     {
-        if (!Schema::hasTable('pengajuan_honors') || !Schema::hasTable('rincian_honor')) {
+        if (! Schema::hasTable('pengajuan_honors') || ! Schema::hasTable('rincian_honor')) {
             return 0.0;
         }
 
@@ -381,6 +420,8 @@ class BudgetPhaseCalculator
 
         if ($approvedOnly) {
             $query->where('status_approval', \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
+        } else {
+            $query->where('status_approval', '!=', \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE);
         }
 
         return (float) $query->sum('total_amount');
@@ -389,15 +430,11 @@ class BudgetPhaseCalculator
     /**
      * Menghitung total anggaran fase Pelaporan (RealisasiAnggaran) untuk sebuah TanggalPelaksanaanKegiatan.
      *
-     * @param TanggalPelaksanaanKegiatan|int $event
-     * @param bool $excludeBos
-     * @param bool $onlyBos
-     * @param bool $approvedOnly
-     * @return float
+     * @param  TanggalPelaksanaanKegiatan|int  $event
      */
     public static function getRealisasiBudget($event, bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true): float
     {
-        if (!Schema::hasTable('realisasi_anggarans') || !Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+        if (! Schema::hasTable('realisasi_anggarans') || ! Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
             return 0.0;
         }
 
@@ -422,12 +459,67 @@ class BudgetPhaseCalculator
                 }
             });
 
-        $query->whereIn('id_item_anggaran', function ($q) use ($eventId, $excludeBos, $onlyBos) {
-            $q->select('id_item_anggaran')
-                ->from('anggaran_program_kerja')
-                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId);
-            self::applyBosFilter($q, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-        });
+        if (! $excludeBos && ! $onlyBos) {
+            // Tampilkan seluruh realisasi (BOS + SPP) tanpa membatasi hanya item yang ada di anggaran
+        } elseif ($onlyBos) {
+            $bosSub = function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            };
+
+            $query->where(function ($w) use ($eventId, $bosSub) {
+                $w->whereIn('id_anggaran_program_kerja', function ($q) use ($bosSub) {
+                    $q->select('id')->from('anggaran_program_kerja')->whereIn('id_sumber_dana', $bosSub);
+                })
+                ->orWhereIn('id_item_anggaran', function ($q) use ($eventId, $bosSub) {
+                    $q->select('id_item_anggaran')->from('anggaran_program_kerja')
+                        ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                        ->whereIn('id_sumber_dana', $bosSub);
+                })
+                ->orWhere(function ($qPure) use ($eventId, $bosSub) {
+                    $qPure->whereExists(function ($q) use ($eventId, $bosSub) {
+                        $q->selectRaw('1')->from('anggaran_program_kerja')
+                            ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                            ->whereIn('id_sumber_dana', $bosSub);
+                    })->whereNotExists(function ($q) use ($eventId, $bosSub) {
+                        $q->selectRaw('1')->from('anggaran_program_kerja')
+                            ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                            ->where(function ($spp) use ($bosSub) {
+                                $spp->whereNull('id_sumber_dana')->orWhereNotIn('id_sumber_dana', $bosSub);
+                            });
+                    });
+                });
+            });
+        } elseif ($excludeBos) {
+            $bosSub = function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            };
+
+            $query->where(function ($w) use ($eventId, $bosSub) {
+                $w->where(function ($notApk) use ($bosSub) {
+                    $notApk->whereNull('id_anggaran_program_kerja')
+                        ->orWhereNotIn('id_anggaran_program_kerja', function ($q) use ($bosSub) {
+                            $q->select('id')->from('anggaran_program_kerja')->whereIn('id_sumber_dana', $bosSub);
+                        });
+                });
+                $w->whereNotIn('id_item_anggaran', function ($q) use ($eventId, $bosSub) {
+                    $q->select('id_item_anggaran')->from('anggaran_program_kerja')
+                        ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                        ->whereIn('id_sumber_dana', $bosSub);
+                });
+                $w->whereNotExists(function ($qPure) use ($eventId, $bosSub) {
+                    $qPure->selectRaw('1')->from('anggaran_program_kerja')
+                        ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                        ->whereIn('id_sumber_dana', $bosSub)
+                        ->whereNotExists(function ($q) use ($eventId, $bosSub) {
+                            $q->selectRaw('1')->from('anggaran_program_kerja')
+                                ->where('id_tanggal_pelaksanaan_kegiatan', $eventId)
+                                ->where(function ($spp) use ($bosSub) {
+                                    $spp->whereNull('id_sumber_dana')->orWhereNotIn('id_sumber_dana', $bosSub);
+                                });
+                        });
+                });
+            });
+        }
 
         return (float) $query->sum('total');
     }
@@ -436,6 +528,12 @@ class BudgetPhaseCalculator
      * Subquery untuk mendapatkan aggregate budget realisasi (RealisasiAnggaran) secara efisien.
      */
     public static function getRealisasiBudgetSubquery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
+    {
+        return self::getRealisasiBudgetItemsQuery($excludeBos, $onlyBos, $approvedOnly)
+            ->selectRaw('COALESCE(SUM(total), 0)');
+    }
+
+    public static function getRealisasiBudgetItemsQuery(bool $excludeBos = true, bool $onlyBos = false, bool $approvedOnly = true)
     {
         $query = \App\Models\RealisasiAnggaran::query()
             ->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
@@ -457,21 +555,75 @@ class BudgetPhaseCalculator
                 }
             });
 
-        $query->whereIn('id_item_anggaran', function ($q) use ($excludeBos, $onlyBos) {
-            $q->select('id_item_anggaran')
-                ->from('anggaran_program_kerja')
-                ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id');
-            self::applyBosFilter($q, 'anggaran_program_kerja.id_sumber_dana', $excludeBos, $onlyBos);
-        });
+        if (! $excludeBos && ! $onlyBos) {
+            // Tampilkan seluruh realisasi (BOS + SPP) tanpa membatasi hanya item yang ada di anggaran
+        } elseif ($onlyBos) {
+            $bosSub = function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            };
 
-        return $query->selectRaw('COALESCE(SUM(total), 0)');
+            $query->where(function ($w) use ($bosSub) {
+                $w->whereIn('id_anggaran_program_kerja', function ($q) use ($bosSub) {
+                    $q->select('id')->from('anggaran_program_kerja')->whereIn('id_sumber_dana', $bosSub);
+                })
+                ->orWhereIn('id_item_anggaran', function ($q) use ($bosSub) {
+                    $q->select('id_item_anggaran')->from('anggaran_program_kerja')
+                        ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                        ->whereIn('id_sumber_dana', $bosSub);
+                })
+                ->orWhere(function ($qPure) use ($bosSub) {
+                    $qPure->whereExists(function ($q) use ($bosSub) {
+                        $q->selectRaw('1')->from('anggaran_program_kerja')
+                            ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                            ->whereIn('id_sumber_dana', $bosSub);
+                    })->whereNotExists(function ($q) use ($bosSub) {
+                        $q->selectRaw('1')->from('anggaran_program_kerja')
+                            ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                            ->where(function ($spp) use ($bosSub) {
+                                $spp->whereNull('id_sumber_dana')->orWhereNotIn('id_sumber_dana', $bosSub);
+                            });
+                    });
+                });
+            });
+        } elseif ($excludeBos) {
+            $bosSub = function ($q) {
+                $q->select('id')->from('sumber_danas')->where('slug', 'bos');
+            };
+
+            $query->where(function ($w) use ($bosSub) {
+                $w->where(function ($notApk) use ($bosSub) {
+                    $notApk->whereNull('id_anggaran_program_kerja')
+                        ->orWhereNotIn('id_anggaran_program_kerja', function ($q) use ($bosSub) {
+                            $q->select('id')->from('anggaran_program_kerja')->whereIn('id_sumber_dana', $bosSub);
+                        });
+                });
+                $w->whereNotIn('id_item_anggaran', function ($q) use ($bosSub) {
+                    $q->select('id_item_anggaran')->from('anggaran_program_kerja')
+                        ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                        ->whereIn('id_sumber_dana', $bosSub);
+                });
+                $w->whereNotExists(function ($qPure) use ($bosSub) {
+                    $qPure->selectRaw('1')->from('anggaran_program_kerja')
+                        ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                        ->whereIn('id_sumber_dana', $bosSub)
+                        ->whereNotExists(function ($q) use ($bosSub) {
+                            $q->selectRaw('1')->from('anggaran_program_kerja')
+                                ->whereColumn('id_tanggal_pelaksanaan_kegiatan', 'tanggal_pelaksanaan_kegiatan.id')
+                                ->where(function ($spp) use ($bosSub) {
+                                    $spp->whereNull('id_sumber_dana')->orWhereNotIn('id_sumber_dana', $bosSub);
+                                });
+                        });
+                });
+            });
+        }
+
+        return $query;
     }
 
     /**
      * Menghitung total pengembalian (CashIn) untuk sebuah TanggalPelaksanaanKegiatan.
      *
-     * @param TanggalPelaksanaanKegiatan|int $event
-     * @return float
+     * @param  TanggalPelaksanaanKegiatan|int  $event
      */
     public static function getCashInBudget($event): float
     {
@@ -503,7 +655,7 @@ class BudgetPhaseCalculator
      */
     public static function getTotalCashInForEvents(array $eventIds): array
     {
-        if (empty($eventIds) || !\Illuminate\Support\Facades\Schema::hasTable('cash_ins')) {
+        if (empty($eventIds) || ! \Illuminate\Support\Facades\Schema::hasTable('cash_ins')) {
             return [
                 'total' => 0.0,
                 'cash' => 0.0,
@@ -519,22 +671,19 @@ class BudgetPhaseCalculator
                     ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds);
             });
 
-        $total = (float) $cashInQuery->sum('jumlah_yang_dikembalikan');
-        $cash = (float) (clone $cashInQuery)->where('jenis_pengembalian', \App\Enums\JenisPengembalian::CASH)->sum('jumlah_yang_dikembalikan');
-        $transfer = (float) (clone $cashInQuery)->where('jenis_pengembalian', \App\Enums\JenisPengembalian::TRANSFER)->sum('jumlah_yang_dikembalikan');
+        $totals = $cashInQuery->selectRaw('SUM(jumlah_yang_dikembalikan) as total, SUM(CASE WHEN jenis_pengembalian = ? THEN jumlah_yang_dikembalikan ELSE 0 END) as cash, SUM(CASE WHEN jenis_pengembalian = ? THEN jumlah_yang_dikembalikan ELSE 0 END) as transfer', [\App\Enums\JenisPengembalian::CASH->value, \App\Enums\JenisPengembalian::TRANSFER->value])->first();
 
         return [
-            'total' => $total,
-            'cash' => $cash,
-            'transfer' => $transfer,
+            'total' => (float) $totals->total,
+            'cash' => (float) $totals->cash,
+            'transfer' => (float) $totals->transfer,
         ];
     }
 
     /**
      * Menghitung total penggantian defisit LPJ untuk sebuah TanggalPelaksanaanKegiatan.
      *
-     * @param TanggalPelaksanaanKegiatan|int $event
-     * @return float
+     * @param  TanggalPelaksanaanKegiatan|int  $event
      */
     public static function getDefisitBudget($event): float
     {
@@ -566,7 +715,7 @@ class BudgetPhaseCalculator
      */
     public static function getTotalDefisitForEvents(array $eventIds): array
     {
-        if (empty($eventIds) || !\Illuminate\Support\Facades\Schema::hasTable('defisits')) {
+        if (empty($eventIds) || ! \Illuminate\Support\Facades\Schema::hasTable('defisits')) {
             return [
                 'total' => 0.0,
                 'cash' => 0.0,
@@ -582,15 +731,36 @@ class BudgetPhaseCalculator
                     ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds);
             });
 
-        $total = (float) $defisitQuery->sum('jumlah_defisit');
-        $cash = (float) (clone $defisitQuery)->where('jenis_pembayaran', \App\Enums\JenisPengembalian::CASH)->sum('jumlah_defisit');
-        $transfer = (float) (clone $defisitQuery)->where('jenis_pembayaran', \App\Enums\JenisPengembalian::TRANSFER)->sum('jumlah_defisit');
+        $totals = $defisitQuery->selectRaw('SUM(jumlah_defisit) as total, SUM(CASE WHEN jenis_pembayaran = ? THEN jumlah_defisit ELSE 0 END) as cash, SUM(CASE WHEN jenis_pembayaran = ? THEN jumlah_defisit ELSE 0 END) as transfer', [\App\Enums\JenisPengembalian::CASH->value, \App\Enums\JenisPengembalian::TRANSFER->value])->first();
 
         return [
-            'total' => $total,
-            'cash' => $cash,
-            'transfer' => $transfer,
+            'total' => (float) $totals->total,
+            'cash' => (float) $totals->cash,
+            'transfer' => (float) $totals->transfer,
         ];
+    }
+
+    /** Batch unit breakdowns by event, retaining count even for a null amount. */
+    public static function getCashFlowBreakdownByEvent(array $eventIds): array
+    {
+        $result = [];
+        foreach ([
+            'cash_in' => [\App\Models\CashIn::class, 'jumlah_yang_dikembalikan', 'jenis_pengembalian'],
+            'defisit' => [\App\Models\Defisit::class, 'jumlah_defisit', 'jenis_pembayaran'],
+        ] as $kind => [$model, $amount, $payment]) {
+            $table = (new $model)->getTable();
+            $rows = collect();
+            if ($eventIds !== [] && app(\App\Utils\Database\ReadQueryContext::class)->hasTable($table)) {
+                $rows = $model::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->join('tanggal_frekuensi_pelaksanaan_projects as cash_flow_dates', $table.'.id_tanggal_frekuensi_pelaksanaan_project', '=', 'cash_flow_dates.id')
+                    ->whereIn('cash_flow_dates.id_tanggal_pelaksanaan_kegiatan', $eventIds)
+                    ->selectRaw("cash_flow_dates.id_tanggal_pelaksanaan_kegiatan as event_id, SUM({$table}.{$amount}) as total, SUM(CASE WHEN {$table}.{$payment} = ? THEN {$table}.{$amount} ELSE 0 END) as cash, SUM(CASE WHEN {$table}.{$payment} = ? THEN {$table}.{$amount} ELSE 0 END) as transfer, COUNT(*) as count", [\App\Enums\JenisPengembalian::CASH->value, \App\Enums\JenisPengembalian::TRANSFER->value])
+                    ->groupBy('cash_flow_dates.id_tanggal_pelaksanaan_kegiatan')->get()->toBase()->keyBy('event_id');
+            }
+            $result[$kind] = $rows;
+        }
+
+        return $result;
     }
 
     /**
@@ -624,6 +794,7 @@ class BudgetPhaseCalculator
                     });
             });
         }
+
         return $query;
     }
 
@@ -632,16 +803,26 @@ class BudgetPhaseCalculator
      */
     public static function applyInvestasiFilter($query, bool $excludeInvestasi, bool $onlyInvestasi, ?string $relationPath = 'programKerja')
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable('program_kerja_investasis')) {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('program_kerja_investasis')) {
             return $query;
         }
 
-        if ($onlyInvestasi) {
-            return $relationPath ? $query->whereHas($relationPath, fn($q) => $q->has('programKerjaInvestasi')) : $query->has('programKerjaInvestasi');
+        if ($onlyInvestasi || $excludeInvestasi) {
+            $apply = function ($projects) use ($onlyInvestasi) {
+                $table = $projects->getModel()->getTable();
+                $subquery = function ($investment) use ($table) {
+                    $investment->selectRaw('1')->from('program_kerja_investasis')
+                        ->whereColumn('program_kerja_investasis.id_program_kerja', $table.'.id');
+                };
+
+                return $onlyInvestasi ? $projects->whereExists($subquery) : $projects->whereNotExists($subquery);
+            };
+
+            return $relationPath
+                ? $query->whereHas($relationPath, fn ($projects) => $apply($projects->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)))
+                : $apply($query);
         }
-        if ($excludeInvestasi) {
-            return $relationPath ? $query->whereHas($relationPath, fn($q) => $q->doesntHave('programKerjaInvestasi')) : $query->doesntHave('programKerjaInvestasi');
-        }
+
         return $query;
     }
 
@@ -651,11 +832,12 @@ class BudgetPhaseCalculator
     public static function determineExclusions(?string $filter): array
     {
         $filter = $filter ?: 'exclude_all';
+
         return [
             'exclude_bos' => in_array($filter, ['exclude_all', 'exclude_bos', 'only_investasi']),
             'exclude_investasi' => in_array($filter, ['exclude_all', 'exclude_investasi', 'only_bos']),
-            'only_bos' => $filter === 'only_bos',
-            'only_investasi' => $filter === 'only_investasi',
+            'only_bos' => in_array($filter, ['only_bos', 'only_bos_investasi']),
+            'only_investasi' => in_array($filter, ['only_investasi', 'only_bos_investasi']),
         ];
     }
 
@@ -665,12 +847,12 @@ class BudgetPhaseCalculator
     public static function getHonorEkskurBudget(\App\Models\ProgramKerja|int $proker, bool $approvedOnly = true): float
     {
         $honorTable = (new \App\Models\HonorEkskur)->getTable();
-        if (!Schema::hasTable('pengajuan_honors') || !Schema::hasTable($honorTable)) {
+        if (! Schema::hasTable('pengajuan_honors') || ! Schema::hasTable($honorTable)) {
             return 0.0;
         }
 
         $prokerId = $proker instanceof \App\Models\ProgramKerja ? $proker->id : $proker;
-        if (!$prokerId) {
+        if (! $prokerId) {
             return 0.0;
         }
 
@@ -679,7 +861,7 @@ class BudgetPhaseCalculator
             ->where('honorable_type', \App\Models\HonorEkskur::class)
             ->whereHasMorph('honorable', [\App\Models\HonorEkskur::class], function ($q) use ($prokerId) {
                 $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                  ->where('id_program_kerja', $prokerId);
+                    ->where('id_program_kerja', $prokerId);
             });
 
         if ($approvedOnly) {
@@ -692,10 +874,10 @@ class BudgetPhaseCalculator
     /**
      * Menghitung total anggaran fase Persiapan (Pencairan + Honor) untuk sebuah TanggalPelaksanaanKegiatan.
      */
-    public static function getPersiapanBudgetTotal($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true): float
+    public static function getPersiapanBudgetTotal($event, bool $excludeBos = false, bool $onlyBos = false, bool $approvedOnly = true, ?bool $approvedHonorOnly = null): float
     {
         return self::getPersiapanBudget($event, $excludeBos, $onlyBos, $approvedOnly)
-            + self::getHonorBudget($event, $excludeBos, $onlyBos, $approvedOnly);
+            + self::getHonorBudget($event, $excludeBos, $onlyBos, $approvedHonorOnly ?? $approvedOnly);
     }
 
     /**

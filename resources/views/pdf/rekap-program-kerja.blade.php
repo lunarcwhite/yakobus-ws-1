@@ -217,20 +217,27 @@
             <h4>REKAPITULASI PROJECT</h4>
             <p>TAHUN AJARAN: {{ $tahunAjaran }}</p>
             @if(isset($filterBudgetPhase) && $filterBudgetPhase !== 'all')
-                <p style="font-size: 8pt; font-weight: normal; color: #555; margin-top: 1px;">FASE BUDGET: {{ strtoupper($filterBudgetPhase) }}</p>
+                <p style="font-size: 8pt; font-weight: normal; color: #555; margin-top: 1px;">FASE BUDGET: {{ strtoupper(($filterBudgetPhase) === 'realisasi' ? 'reporting' : ($filterBudgetPhase)) }}</p>
+            @endif
+            @if(isset($selisihBudget) && $selisihBudget)
+                <p style="font-size: 8pt; font-weight: normal; color: #555;">Hanya event dengan Selisih Design vs Planning. Honor rutin non-event dikecualikan; honor ekskur mengikuti project terpilih.</p>
             @endif
         </div>
     </div>
 
-    <table class="main-table">
+    @php
+        $recapProjects = isset($recapDetails) ? $recapDetails['projects']->keyBy('id') : collect();
+    @endphp
+    @include('budget.rekap-hierarchy', ['forPdf' => true])
+    <table class="main-table recap-project-table table-readable-headings">
         <thead>
             <tr>
                 <th class="col-no">No</th>
                 <th class="col-unit">Unit / Divisi</th>
                 <th class="col-project">Project</th>
-                <th class="col-budget">Budget Project</th>
-                <th class="col-budget">SPP / Uang Kegiatan</th>
-                <th class="col-budget">Dana Bos</th>
+                <th class="col-budget">Budget Project (sesuai filter)</th>
+                <th class="col-budget">Sumber Bukan BOS</th>
+                <th class="col-budget">Dana BOS</th>
                 <th class="col-date">Mulai</th>
                 <th class="col-date">Selesai</th>
                 <th>PIC Project</th>
@@ -246,7 +253,7 @@
             @endphp
 
             @forelse($programKerjas as $index => $programKerja)
-            <tr>
+            <tr data-recap-level="project" data-project-id="{{ $programKerja->id }}">
                 <td class="text-center">{{ $index + 1 }}</td>
                 <td class="text-center">{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                 <td class="text-left">{{ $programKerja->nama_program_kerja }}</td>
@@ -267,23 +274,27 @@
                 $totalBos += $valBos;
                 @endphp
 
-                <td class="text-right">Rp {{ number_format($subTotalBaris, 0, ',', '.') }}</td>
-                <td class="text-right">Rp {{ number_format($valSpp, 0, ',', '.') }}</td>
-                <td class="text-right">Rp {{ number_format($valBos, 0, ',', '.') }}</td>
+                <td class="text-right">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($subTotalBaris, false) }}</td>
+                <td class="text-right">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($valSpp, false) }}</td>
+                <td class="text-right">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($valBos, false) }}</td>
 
                 <td class="text-center">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td class="text-center">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td class="text-left" style="font-size: 8.5pt;">{{ App\Utils\Formater\ProgramKerjaPicPicker::get($programKerja) }}</td>
             </tr>
+            @if(isset($recapDetails))
+                @include('budget.rekap-project-detail-rows', ['project' => $recapProjects[$programKerja->id]])
+            @endif
             @empty
             <tr>
                 <td colspan="9" class="text-center">Tidak ada data untuk ditampilkan</td>
             </tr>
             @endforelse
             @php
-            $displayUnit = auth()->user()->hasRole(['PLH', 'SUPER_ADMIN'])
-            ? 'semua unit/division'
-            : "unit/division " . (auth()->user()->organization->nama_organization ?? '-');
+            $displayUnit = $selectedOrganizationLabel ?? '—';
+            $totalBudget = $subTotalSemuaProject;
+            $totalSpp = $totalSppSemuaProject;
+            $totalBos = $totalBosSemuaProject;
             $isPreparation = ($filterBudgetPhase ?? 'all') === 'preparation';
             $isReporting = in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']);
             $hasExtraHonor = ($isPreparation || $isReporting) && ($unitHonors ?? 0) > 0;
@@ -292,32 +303,33 @@
             @endphp
             <tr>
                 <td colspan="3" class="text-right"><strong>SUBTOTAL PROJECT</strong></td>
-                <td class="text-right"><strong>Rp {{ number_format($totalBudget, 0, ',', '.') }}</strong></td>
-                <td class="text-right"><strong>Rp {{ number_format($totalSpp, 0, ',', '.') }}</strong></td>
-                <td class="text-right"><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
+                <td class="text-right"><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}</strong></td>
+                <td class="text-right"><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalSpp, false) }}</strong></td>
+                <td class="text-right"><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBos, false) }}</strong></td>
                 <td colspan="3"></td>
             </tr>
             @if($hasExtraHonor)
             <tr style="background-color: #f8fafc;">
                 <td colspan="3" class="text-right"><strong>HONOR TERPUSAT UNIT (BINA PRESTASI &amp; PM)</strong></td>
-                <td class="text-right"><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
-                <td class="text-right"><strong style="color: #4f46e5;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</strong></td>
+                <td class="text-right"><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
+                <td class="text-right"><strong style="color: #4f46e5;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</strong></td>
                 <td class="text-right"><strong>Rp 0</strong></td>
-                <td colspan="3" style="font-size: 7.5pt; font-style: italic; color: #64748b;">Honor rutin non-event bulanan (SMP &amp; SMA) disetujui Keuangan &mdash; di luar RAB project</td>
+                <td colspan="3" style="font-size: 7.5pt; font-style: italic; color: #64748b;">Honor rutin non-event bulanan (SMP &amp; SMA) sesuai cakupan fase dan filter approval &mdash; di luar RAB project</td>
             </tr>
+            @include('budget.rekap-central-detail-rows')
             <tr style="background-color: #eee;">
                 <td colspan="3" class="text-right">
                     <strong>
                         @if($isPreparation)
-                            TOTAL DANA DICAIRKAN (PREPARATION)
+                            TOTAL CASH DIAMBIL &amp; PENGAJUAN NON-CASH/HONOR (PREPARATION)
                         @else
-                            TOTAL REALISASI (REPORTING)
+                            TOTAL HONOR &amp; REALISASI LPJ (REPORTING)
                         @endif
                     </strong>
                 </td>
-                <td class="text-right"><strong>Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}</strong></td>
-                <td class="text-right"><strong>Rp {{ number_format($displayTotalSpp, 0, ',', '.') }}</strong></td>
-                <td class="text-right"><strong>Rp {{ number_format($totalBos, 0, ',', '.') }}</strong></td>
+                <td class="text-right"><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}</strong></td>
+                <td class="text-right"><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalSpp, false) }}</strong></td>
+                <td class="text-right"><strong>Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBos, false) }}</strong></td>
                 <td colspan="3"></td>
             </tr>
             @endif
@@ -325,9 +337,9 @@
                 <td colspan="9" class="text-right">
                     <strong>
                         @if($hasExtraHonor)
-                            Total {{ $isPreparation ? 'dana dicairkan' : 'realisasi' }} {{ $displayUnit }} : Rp {{ number_format($displayTotalBudget, 0, ',', '.') }}
+                            Total {{ $isPreparation ? 'pencairan dan pengajuan honor' : 'honor dan realisasi LPJ' }} {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($displayTotalBudget, false) }}
                         @else
-                            Total project budget {{ $displayUnit }} : Rp {{ number_format($totalBudget, 0, ',', '.') }}
+                            Total project budget {{ $displayUnit }} : Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}
                         @endif
                     </strong>
                 </td>
@@ -344,31 +356,31 @@
                 </td>
             </tr>
             <tr>
-                <td style="padding-top: 4px; width: 70%;">Subtotal Anggaran Project ({{ strtoupper($filterBudgetPhase ?? 'PLANNING') }}):</td>
-                <td style="padding-top: 4px; text-align: right; font-weight: 600;">Rp {{ number_format($totalBudget, 0, ',', '.') }}</td>
+                <td style="padding-top: 4px; width: 70%;">Subtotal Anggaran Project ({{ strtoupper(($filterBudgetPhase ?? 'PLANNING') === 'realisasi' ? 'reporting' : ($filterBudgetPhase ?? 'PLANNING')) }}):</td>
+                <td style="padding-top: 4px; text-align: right; font-weight: 600;">Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalBudget, false) }}</td>
             </tr>
             @if(($unitHonors ?? 0) > 0)
             <tr>
                 <td style="padding-top: 2px;">Honorarium Terpusat (Bina Prestasi &amp; Pendalaman Materi Non-Event):</td>
-                <td style="padding-top: 2px; text-align: right; font-weight: 600;">+ Rp {{ number_format($unitHonors, 0, ',', '.') }}</td>
+                <td style="padding-top: 2px; text-align: right; font-weight: 600;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($unitHonors, false) }}</td>
             </tr>
             @endif
             @if(($totalCashIn ?? 0) > 0)
             <tr>
                 <td style="padding-top: 2px;">Total Pengembalian Dana (Cash In):</td>
-                <td style="padding-top: 2px; text-align: right; color: #16a34a; font-weight: 600;">- Rp {{ number_format($totalCashIn, 0, ',', '.') }}</td>
+                <td style="padding-top: 2px; text-align: right; color: #16a34a; font-weight: 600;">- Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalCashIn, false) }}</td>
             </tr>
             @endif
             @if(($totalDefisit ?? 0) > 0)
             <tr>
                 <td style="padding-top: 2px;">Total Penggantian Defisit (LPJ):</td>
-                <td style="padding-top: 2px; text-align: right; color: #dc2626; font-weight: 600;">+ Rp {{ number_format($totalDefisit, 0, ',', '.') }}</td>
+                <td style="padding-top: 2px; text-align: right; color: #dc2626; font-weight: 600;">+ Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totalDefisit, false) }}</td>
             </tr>
             @endif
             <tr style="border-top: 1px solid #cbd5e1;">
                 <td style="padding-top: 4px; font-weight: bold;">
                     @if(($filterBudgetPhase ?? 'all') === 'preparation')
-                        Total Dana Dicairkan Bersih (Disbursed Net):
+                        Preparation Bersih (Disbursed Net):
                     @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
                         Total Realisasi Bersih (Reporting Net):
                     @else
@@ -377,17 +389,17 @@
                 </td>
                 <td style="padding-top: 4px; text-align: right; font-weight: bold; font-size: 8.5pt;">
                     @if(($filterBudgetPhase ?? 'all') === 'preparation')
-                        Rp {{ number_format($danaKeluarBersih ?? max(0, $totalBudget + ($unitHonors ?? 0) - ($totalCashIn ?? 0) + ($totalDefisit ?? 0)), 0, ',', '.') }}
+                        Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($danaKeluarBersih ?? max(0, $totalBudget + ($unitHonors ?? 0) - ($totalCashIn ?? 0) + ($totalDefisit ?? 0)), false) }}
                     @elseif(in_array(($filterBudgetPhase ?? 'all'), ['realisasi', 'reporting']))
-                        Rp {{ number_format(max(0, $totalBudget + ($unitHonors ?? 0)), 0, ',', '.') }}
+                        Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah(max(0, $totalBudget + ($unitHonors ?? 0)), false) }}
                     @else
-                        Rp {{ number_format($sisaBudgetTersedia ?? max(0, ($totalPlanningSemuaProject ?? $totalBudget) - ($danaKeluarBersih ?? 0)), 0, ',', '.') }}
+                        Rp {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($sisaBudgetTersedia ?? max(0, ($totalPlanningSemuaProject ?? $totalBudget) - ($danaKeluarBersih ?? 0)), false) }}
                     @endif
                 </td>
             </tr>
             <tr>
                 <td colspan="2" style="padding-top: 6px; font-size: 7pt; color: #64748b; font-style: italic; border-top: 1px dashed #cbd5e1;">
-                    *Catatan: Honor narasumber, juri, dan pelatih kegiatan sudah melekat di dalam Subtotal Anggaran Project. Baris Honor Terpusat hanya mencatat pengajuan honor rutin non-event bulanan (SMP &amp; SMA) yang disetujui Keuangan.
+                    *Catatan: Honor narasumber, juri, dan pelatih kegiatan sudah melekat di dalam Subtotal Anggaran Project. Baris Honor Terpusat hanya mencatat pengajuan honor rutin non-event bulanan (SMP &amp; SMA) sesuai cakupan fase dan filter approval.
                 </td>
             </tr>
         </table>
@@ -395,6 +407,7 @@
     @endif
 
     <div class="signature-container">
+        @include('pdf.budget-reconciliation')
         <p class="signature-date">Jakarta, {{ now()->translatedFormat('d F Y') }}</p>
         <table class="signature-table">
             <thead>
@@ -407,7 +420,7 @@
                     <td>
                         <div style="margin-bottom: 60px;">Disetujui Oleh,</div>
                         <div class="signature-name">( .................................... )</div>
-                        <div style="font-size: 8pt; margin-top: 5px;">PELAKSANA HARIAN (ED)</div>
+                        <div style="font-size: 8pt; margin-top: 5px;">EXECUTIVE DIRECTOR</div>
                     </td>
                     <td>
                         <div style="margin-bottom: 60px;">Disetujui Oleh,</div>
@@ -425,39 +438,47 @@
     <div style="margin-top: 30px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; font-size: 7.5pt; color: #475569; page-break-inside: avoid;">
         <strong style="display: block; font-size: 8pt; margin-bottom: 6px; text-transform: uppercase; color: #1e293b;">Keterangan Sumber & Pengecualian Anggaran:</strong>
         <ul style="list-style-type: disc; margin-left: 15px; line-height: 1.4;">
-            <li><strong>Filter Sumber Dana / Kategori:</strong> 
+            <li><strong>Filter Sumber Dana / Kategori:</strong>
                 @php
                     $bfLabels = [
-                        'exclude_all' => 'Hanya SPP (Default Scorecard)',
+                        'exclude_all' => 'Bukan Dana BOS, Bukan Project Investasi',
                         'exclude_bos' => 'Kecualikan Dana BOS',
                         'exclude_investasi' => 'Kecualikan Project Investasi',
-                        'show_all' => 'Semua Sumber Dana (SPP, BOS & Investasi)',
-                        'only_bos' => 'Hanya Dana BOS',
-                        'only_investasi' => 'Hanya Project Investasi',
+                        'show_all' => 'Semua sumber dan kategori (empat bagian)',
+                        'only_bos' => 'BOS / non-investasi',
+                        'only_investasi' => 'Investasi / non-BOS',
+                        'only_bos_investasi' => 'BOS / investasi',
                     ];
                 @endphp
-                {{ $bfLabels[$filterBudgetFilter ?? 'exclude_all'] ?? 'Hanya SPP' }}
+                {{ $bfLabels[$filterBudgetFilter ?? 'exclude_all'] ?? 'Bukan Dana BOS, Bukan Project Investasi' }}
             </li>
-            <li><strong>Fase Budget ({{ strtoupper($filterBudgetPhase ?? 'ALL / ACTIVE') }}):</strong> 
+            <li><strong>Fase Budget ({{ strtoupper(($filterBudgetPhase ?? 'ALL / ACTIVE') === 'realisasi' ? 'reporting' : ($filterBudgetPhase ?? 'ALL / ACTIVE')) }}):</strong>
                 @if(($filterBudgetPhase ?? 'all') === 'all')
-                    Anggaran aktif saat ini (Perencanaan Planning).
+                    Anggaran aktif saat ini (Planning terkini).
                 @elseif($filterBudgetPhase === 'design')
-                    Anggaran awal fase desain (snapshot <code>update_anggaran_program_kerja</code>) termasuk komitmen yang dihapus saat planning.
+                    Anggaran awal fase Design (snapshot <code>update_anggaran_program_kerja</code>) termasuk komitmen yang dihapus saat planning.
                 @elseif($filterBudgetPhase === 'planning')
-                    Alokasi rencana anggaran yang dikunci (Planning).
+                    {{ ($strictPlanning ?? false) ? 'Planning dari proposal disetujui (Approved Planning aktif).' : 'Planning terkini sesuai filter aktif.' }}
                 @elseif($filterBudgetPhase === 'preparation')
-                    Total dana dicairkan disetujui Finance (Pencairan operasional & Honorarium kegiatan).
+                    Pencairan sesuai filter approval dan total pengajuan honor selain ditolak Finance.
                 @elseif(in_array($filterBudgetPhase, ['realisasi', 'reporting']))
-                    Total realisasi LPJ disetujui Finance beserta honorarium kegiatan.
-                @elseif($filterBudgetPhase === 'execution')
-                    Anggaran penggunaan dana (Pelaksanaan).
+                    Realisasi LPJ dan total pengajuan honor mengikuti filter Approved Reporting; honor bukan realisasi nota.
                 @endif
             </li>
-            <li><strong>SPP / Uang Kegiatan:</strong> Menghitung baris anggaran bersumber dana 'spp' serta baris anggaran tanpa sumber dana (null) sebagai default internal.</li>
+            <li><strong>Sumber Bukan BOS:</strong> Menghitung sumber non-BOS, termasuk baris tanpa sumber dana, sesuai filter yang dipilih. Sumber di luar filter bernilai nol.</li>
             <li><strong>Dana BOS:</strong> Menghitung baris anggaran bersumber dana dengan slug 'bos'.</li>
+            <li><strong>Preparation:</strong> Cash mengikuti pengambilan, non-Cash mengikuti rincian pengajuan sesuai filter; pengajuan honor selain ditolak Finance.</li>
+            @if($isPreparation)
+                <li><strong>Cash Sudah Diambil (Non-Honor):</strong> {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['cash_taken']) }}.</li>
+                <li><strong>Sudah Ditransfer (Catatan Finance, Non-Honor):</strong> {{ \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($recordedDisbursements['transfer_recorded']) }}. Pembayaran operasional Approved Finance; transfer memakai tanggal pembayaran Finance tanpa syarat unggah bukti. Honor tetap pengajuan.</li>
+            @endif
+            <li><strong>Reporting:</strong> Realisasi LPJ dan pengajuan honor {{ ($approvedReporting ?? true) ? 'Approved Finance' : 'selain ditolak Finance sesuai filter aktif' }}; honor bukan realisasi nota.</li>
+            <li><strong>Sisa:</strong> Maksimum nol dari Planning dikurangi Preparation bersih (Preparation - Cash In + Defisit, minimum nol); bukan saldo kas.</li>
             <li><strong>Pengecualian:</strong> Project yang telah dihapus (deleted) tidak dihitung.</li>
         </ul>
     </div>
+
+@include('budget.rekap-phase-breakdown', ['forPdf' => true])
 
 </body>
 

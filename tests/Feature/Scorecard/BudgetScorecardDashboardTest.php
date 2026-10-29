@@ -39,6 +39,12 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 beforeEach(function () {
+    Schema::create('approval_proposal', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->boolean('status_approved')->default(0);
+    });
     Model::unguard();
     Cache::flush();
 
@@ -374,6 +380,19 @@ beforeEach(function () {
         });
     }
 
+    if (! Schema::hasTable('transfer_pencairan_anggaran')) {
+        Schema::create('transfer_pencairan_anggaran', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pencairan_anggaran');
+        });
+    }
+    if (! Schema::hasTable('pengajuan_anggaran_transfer')) {
+        Schema::create('pengajuan_anggaran_transfer', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_transfer_pencairan_anggaran');
+            $table->date('tanggal_pembayaran')->nullable();
+        });
+    }
     if (!Schema::hasTable('pengajuan_anggaran_diambil')) {
         Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
             $table->id();
@@ -974,17 +993,17 @@ it('uses the same approved honor submission total in preparation and reporting m
     $preparation = BudgetScorecardDetailHelper::getDetailData('preparation', $filters);
     $reporting = BudgetScorecardDetailHelper::getDetailData('reporting', $filters);
 
-    expect($preparation['summary'][2]['label'])->toBe('Honorarium Disetujui')
-        ->and($reporting['summary'][2]['label'])->toBe('Realisasi Honorarium')
+    expect($preparation['summary'][2]['label'])->toBe('Pengajuan Honor (selain ditolak Finance)')
+        ->and($reporting['summary'][2]['label'])->toBe('Pengajuan Honor (Approved Finance)')
         ->and($preparation['summary'][2]['value'])->toBe('Rp 500.000')
         ->and($reporting['summary'][2]['value'])->toBe('Rp 500.000')
         ->and($preparation['summary'][2]['value'])->toBe($reporting['summary'][2]['value']);
 
     $honorUrl = $preparation['summary'][2]['url'] ?? null;
     expect($honorUrl)->not->toBeNull()
-        ->and($reporting['summary'][2]['url'] ?? null)->toBe($honorUrl)
+        ->and($reporting['summary'][2]['url'] ?? null)->toContain('status=approved_finance')
         ->and($preparation['secondary_cta_url'] ?? null)->toBe($honorUrl)
-        ->and($reporting['secondary_cta_url'] ?? null)->toBe($honorUrl)
+        ->and($reporting['secondary_cta_url'] ?? null)->toContain('status=approved_finance')
         ->and($honorUrl)->toContain('/honor/cetak-rekap');
 
     parse_str((string) parse_url($honorUrl, PHP_URL_QUERY), $honorQuery);
@@ -993,7 +1012,7 @@ it('uses the same approved honor submission total in preparation and reporting m
         'format' => 'per-kegiatan',
         'organization' => (string) $org->id,
         'bulan' => 'all',
-        'status' => 'approved_finance',
+        'status' => 'not_rejected_finance',
         'in_out' => 'all',
         'source' => 'all',
     ]);
@@ -1152,7 +1171,7 @@ it('renders budget modal blade view with total unit data and replaces recent pro
         expect($data['secondary_cta_url'] ?? null)->not->toBeNull()
             ->and($data['summary'][2]['url'] ?? null)->toBe($data['secondary_cta_url'])
             ->and($rendered)->toContain('honor/cetak-rekap')
-            ->and($rendered)->toContain('Buka Rekap Honor (Approved Finance)')
+            ->and($rendered)->toContain($key === 'preparation' ? 'Buka Rekap Honor (selain ditolak Finance)' : 'Buka Rekap Honor (Approved Finance)')
             ->and($rendered)->toContain('Buka Rekap Honor');
     }
 

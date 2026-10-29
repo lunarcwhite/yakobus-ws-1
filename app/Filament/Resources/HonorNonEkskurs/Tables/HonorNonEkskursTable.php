@@ -80,6 +80,10 @@ class HonorNonEkskursTable
                     ->alignRight()
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'kegiatan', 'nama_employee'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->matchByName(),

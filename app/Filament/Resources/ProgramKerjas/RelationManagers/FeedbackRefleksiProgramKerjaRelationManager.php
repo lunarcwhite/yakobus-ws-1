@@ -67,6 +67,13 @@ class FeedbackRefleksiProgramKerjaRelationManager extends RelationManager
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'feedback',
+                    'creator.name',
+                ],
+            ))
             ->filters([
                 //
             ])

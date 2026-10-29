@@ -34,6 +34,14 @@ class KalenderAkademik extends Page
 
     protected string $view = 'filament.pages.penjadwalan.kalender-akademik';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return (auth()->user()?->hasRole([
+            'SUPER_ADMIN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN', 'KEPALA_UNIT',
+            'UNIT', 'MANAJEMEN', 'PURCHASING', 'PIC', 'PIC_EVENT', 'PIC_LINIMASA',
+        ]) ?? false) && parent::shouldRegisterNavigation();
+    }
+
     public $tahunPelajaranOptions = [];
     public $kategoriOptions = [];
     public $programKerjaOptions = [];

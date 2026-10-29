@@ -68,6 +68,10 @@ class FeeTransportResource extends Resource
                     ->label('Keterangan')
                     ->limit(50),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama', 'keterangan'],
+            ))
             ->filters([
                 //
             ])

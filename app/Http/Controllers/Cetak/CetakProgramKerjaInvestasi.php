@@ -35,13 +35,18 @@ class CetakProgramKerjaInvestasi extends Controller
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', 'all');
-        $filterBudgetPhase = $request->input('budget_phase', 'all');
+        $filterBudgetPhase = $request->input('budget_phase', 'planning');
+        if ($filterBudgetPhase === 'all') {
+            $filterBudgetPhase = 'planning';
+        }
 
         // HANYA ambil Program Kerja yang memiliki ProgramKerjaInvestasi
         $query = ProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-            ->has('programKerjaInvestasi')
+            ->whereHas('programKerjaInvestasi', fn ($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class))
             ->with([
             'organization',
+            'anggaranProgramKerja' => fn ($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class),
+            'updateAnggaranProgramKerja' => fn ($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class),
             'aktor.employee',
             'aktor.darci',
             'anggaranProgramKerja.itemAnggaran',
@@ -54,7 +59,7 @@ class CetakProgramKerjaInvestasi extends Controller
             'updateAnggaranProgramKerja.satuanKuantitas',
             'updateAnggaranProgramKerja.satuanFrekuensi',
             'updateAnggaranProgramKerja.satuanVolume',
-            'tanggalPelaksanaanKegiatan',
+            'tanggalPelaksanaanKegiatan' => fn ($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class),
         ]);
 
         $query = \App\Utils\Database\QueryUtils::applyAccessControl($query);

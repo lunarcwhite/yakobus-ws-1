@@ -16,7 +16,7 @@ class PenjadwalanHariPondasisTable
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Nama Tanggal Penting Foundation Board')
+                    ->label('Nama Agenda Yayasan')
                     ->searchable()
                     ->html()
                     ->formatStateUsing(fn($state, $record) => "
@@ -62,6 +62,10 @@ class PenjadwalanHariPondasisTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['name'],
+            ))
             ->filters([
                 //
             ])

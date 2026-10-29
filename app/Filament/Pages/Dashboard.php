@@ -30,6 +30,16 @@ class Dashboard extends BaseDashboard
 
     protected function getHeaderWidgets(): array
     {
+        if (auth()->user()?->hasActiveRole('KEUANGAN')) {
+            return [
+                AccountWidget::class,
+                \App\Filament\Widgets\Scorecard\ScorecardStatsWidget::class,
+                \App\Filament\Widgets\Keuangan\FinanceDashboardIntroWidget::class,
+                \App\Filament\Widgets\Keuangan\FinanceBudgetedEventsWidget::class,
+                \App\Filament\Widgets\Keuangan\FinanceLpjApprovalWidget::class,
+            ];
+        }
+
         return [
             AccountWidget::class,
             \App\Filament\Widgets\Scorecard\ScorecardStatsWidget::class,

@@ -134,11 +134,11 @@ test('fast-track path for GA1/GA2 skips Kepala Unit directly to DIAJUKAN_KE_PLH 
     // In bulk / fast-track, updater can be called with enforceTransition=false or valid transition
     $payloadFastTrack = $this->updater->payload(
         toStatus: StatusApproval::DIAJUKAN_KE_PLH,
-        phase: 'Diajukan Langsung ke Pelaksana Harian (ED)'
+        phase: 'Diajukan Langsung ke Executive Director'
     );
 
     expect($payloadFastTrack['status_approval'])->toBe(StatusApproval::DIAJUKAN_KE_PLH)
-        ->and($payloadFastTrack['status_phase'])->toBe('Diajukan Langsung ke Pelaksana Harian (ED)');
+        ->and($payloadFastTrack['status_phase'])->toBe('Diajukan Langsung ke Executive Director');
 
     // Simulate direct fast-track update
     $modelMock->update($payloadFastTrack);

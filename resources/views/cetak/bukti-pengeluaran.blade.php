@@ -162,11 +162,11 @@
 
     @php
     $paymentMethods = $record->defisits->map(function ($defisit) {
-        return $defisit->jenis_pembayaran === \App\Enums\JenisPengembalian::CASH ? 'TUNAI' : 'TRANSFER';
+        return $defisit->jenis_pembayaran === \App\Enums\JenisPengembalian::CASH ? 'Cash' : 'TRANSFER';
     })->unique();
 
     if ($paymentMethods->count() > 1) {
-        $metodeBayar = 'TUNAI/TRANSFER';
+        $metodeBayar = 'Cash/Transfer';
     } elseif ($paymentMethods->count() === 1) {
         $metodeBayar = $paymentMethods->first();
     } else {

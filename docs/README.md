@@ -52,6 +52,7 @@ Dokumentasi alur bisnis aktif (*production state*) yang mengatur state machine, 
 | **Fase 4: Pelaksanaan** | [`alur-phase/4.pelaksanaan/`](alur-phase/4.pelaksanaan/) | Pelaksanaan kegiatan, monitoring linimasa, dan submit gate pelaksanaan. |
 | **Fase 5: Pelaporan (LPJ)** | [`alur-phase/5.pelaporan/`](alur-phase/5.pelaporan/) | LPJ, [Alur Defisit](alur-phase/5.pelaporan/alur_defisit.md), [Alur Cash In](alur-phase/5.pelaporan/alur_cash_in.md), [Laporan Honor](alur-phase/5.pelaporan/alur_laporan_honor.md), dan [Project Report](alur-phase/5.pelaporan/alur_project_report.md). |
 | **Proses Lintas Fase** | [`alur-phase/`](alur-phase/) | Transisi skor ([`event_transition.md`](alur-phase/event_transition.md)), Logging Pengguna ([`alur_logging_aktivitas_pengguna.md`](alur-phase/alur_logging_aktivitas_pengguna.md)), Filter Terpusat ([`alur_filter_terpusat.md`](alur-phase/alur_filter_terpusat.md)), Sinkronisasi Pegawai & Posisi ([`alur_sinkronisasi_pegawai_dan_posisi.md`](alur-phase/alur_sinkronisasi_pegawai_dan_posisi.md)), Webhook Sync ([`alur_webhook_sync_data.md`](alur-phase/alur_webhook_sync_data.md)), dan Tahun Pelajaran Aktif ([`tahun_pelajaran_aktif_flow.md`](alur-phase/tahun_pelajaran_aktif_flow.md)). |
+| **Dashboard Finance** | [`alur-phase/dashboard_finance.md`](alur-phase/dashboard_finance.md) | Proposal dan LPJ event beranggaran pada dashboard utama Keuangan, termasuk nilai Cash dan Transfer. |
 
 #### Dokumen Lintas Fase & Pendukung
 - 🎭 **[alur_role_switcher.md](alur-phase/alur_role_switcher.md)**: Role switcher, simulasi Super Admin, dan impersonasi.
@@ -118,6 +119,7 @@ Spesifikasi kontrak dan integrasi dengan Portal SSO Terpusat:
 Arsip forensik anomali data transaksi, audit saldo finansial, dan klarifikasi investigasi sistem:
 
 - 📋 **[README.md](reports-investigations/README.md)**: Panduan tata kelola, format standar, dan indeks laporan audit.
+- 🗂️ **[Backlog tindak lanjut Pola 2–4 dan Dashboard Finance](reports-investigations/2026-10-21-backlog-tindak-lanjut-pola-2-4-dashboard-finance.md)**: Status item tertunda, klarifikasi yang diperlukan, penundaan, serta daftar pekerjaan selesai agar tidak diulang.
 - 🔍 **[2026-10-13-investigasi-cash-in-event-7-kaih.md](reports-investigations/2026-10-13-investigasi-cash-in-event-7-kaih.md)**: Analisa forensik terbentuknya data Cash In otomatis pada event 7KAIH (Unit TK).
 - 🧾 **[2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md](reports-investigations/2026-10-14-laporan-penyelesaian-dan-perbaikan-cash-in-7kaih.md)**: Tindak lanjut, perbaikan sistem, dan pemecahan pencairan multi-bulan Event 7KAIH.
 - 📚 **[2026-10-20-laporan-audit-dokumentasi.md](reports-investigations/2026-10-20-laporan-audit-dokumentasi.md)**: Audit kualitas, konsistensi, integritas tautan, dan status dokumentasi `docs/`.
@@ -133,3 +135,6 @@ Setiap penambahan atau perubahan fitur wajib mematuhi aturan di [`AGENTS.md`](..
 1. **Dokumentasi Alur**: Perubahan proses bisnis atau state machine wajib diperbarui di `docs/alur-phase/`.
 2. **Dokumentasi API**: Perubahan endpoint, request payload, atau response wajib diperbarui di `docs/api/collections/openapi_ws1.yml` dan dokumen terkait di `docs/api/`.
 3. **Dokumentasi Plan**: Rencana fitur baru wajib ditempatkan di `docs/plan/` dan disinkronkan statusnya dengan `docs/plan/keterkaitan-alur-phase-dan-plan.md`.
+
+## Pedoman Teknis Agent
+Aturan utama ada di [AGENTS.md](../AGENTS.md). Contoh dan ketentuan rinci memoization Eloquent serta preservasi filter Filament tersedia di [pedoman-agent-contoh-teknis.md](alur-phase/pedoman-agent-contoh-teknis.md); wajib dibaca untuk perubahan pada area terkait.

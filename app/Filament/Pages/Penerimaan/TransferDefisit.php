@@ -48,6 +48,14 @@ class TransferDefisit extends Page implements HasActions, HasTable
 
     protected static ?string $navigationLabel = 'Transfer Defisit';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function getNavigationBadge(): ?string
     {
         return QueryUtils::applyAccessControl(
@@ -127,6 +135,10 @@ class TransferDefisit extends Page implements HasActions, HasTable
                     ->date('d M Y')
                     ->placeholder('-'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.nama_kegiatan'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja'),

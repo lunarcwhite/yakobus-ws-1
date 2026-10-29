@@ -53,6 +53,10 @@ class TahunPelajaransTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tahun_pelajaran'],
+            ))
             ->filters([
                 TernaryFilter::make('is_active')
                     ->label('Status Tahun')

@@ -9,8 +9,8 @@ use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
-use Filament\Widgets\TableWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
+use Filament\Widgets\TableWidget;
 use Illuminate\Support\HtmlString;
 
 class MonitoringBudget extends TableWidget
@@ -24,6 +24,29 @@ class MonitoringBudget extends TableWidget
     protected string $view = 'filament.widgets.custom-table-widget';
 
     protected array $projectBudgetCache = [];
+
+    private ?\WeakMap $eventPhaseCache = null;
+
+    private ?string $budgetRenderContext = null;
+
+    private function prepareBudgetRenderContext(): void
+    {
+        $context = serialize([$this->pageFilters, auth()->id(), session('active_role'), session('simulated_role'), session('simulated_org_id'), session('tahun_pelajaran_aktif')]);
+        if ($this->budgetRenderContext !== $context) {
+            if ($this->budgetRenderContext !== null) {
+                $this->projectBudgetCache = [];
+            }
+            $this->eventPhaseCache = new \WeakMap;
+            $this->budgetRenderContext = $context;
+        }
+    }
+
+    protected function getEventPhase(TanggalPelaksanaanKegiatan $record): string
+    {
+        $this->prepareBudgetRenderContext();
+
+        return $this->eventPhaseCache[$record] ??= \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($record);
+    }
 
     public function getTable(): Table
     {
@@ -93,7 +116,9 @@ class MonitoringBudget extends TableWidget
                     $designSubquery = BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
                     $planningSubquery = BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
 
-                    $query->whereRaw("({$designSubquery->toSql()}) != ({$planningSubquery->toSql()})");
+                    $query->whereRaw("({$designSubquery->toSql()}) != ({$planningSubquery->toSql()})", [
+                        ...$designSubquery->getBindings(), ...$planningSubquery->getBindings(),
+                    ]);
                 }
 
                 $faseFilter = $this->filters['fase_berjalan'] ?? null;
@@ -121,7 +146,7 @@ class MonitoringBudget extends TableWidget
                         ->select('tanggal_pelaksanaan_kegiatan.*')
                         ->with(['programKerja', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja'])
                         ->get()
-                        ->filter(fn($event) => \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($event) === $faseFilter)
+                        ->filter(fn ($event) => \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($event) === $faseFilter)
                         ->pluck('id')
                         ->toArray();
 
@@ -130,18 +155,20 @@ class MonitoringBudget extends TableWidget
 
                 $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
                 $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
+
                 return $query
                     ->with([
                         'programKerja.organization',
                         'approvalProposal',
                         'pengajuanPencairanAnggaran',
                         'tanggalFrekuensiPelaksanaanProject',
-                        'linimasaProgramKerja'
+                        'linimasaProgramKerja',
                     ])
                     ->addSelect([
                         'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
                         'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                        'budget_honor_preparation' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, false),
                         'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
                         'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                         'budget_cash_in' => BudgetPhaseCalculator::getCashInBudgetSubquery(),
@@ -161,11 +188,11 @@ class MonitoringBudget extends TableWidget
                         $totals = $this->getProjectBudgetTotals($record->id_program_kerja);
                         $unit = $record->programKerja?->organization?->nama_organization ?? '-';
 
-                        $fmtDesain = 'Rp ' . number_format($totals['desain'], 0, ',', '.');
-                        $fmtPlanning = 'Rp ' . number_format($totals['planning'], 0, ',', '.');
-                        $fmtPersiapan = 'Rp ' . number_format($totals['persiapan'], 0, ',', '.');
-                        $fmtLpj = 'Rp ' . number_format($totals['lpj'], 0, ',', '.');
-                        $penyerapan = number_format($totals['penyerapan'], 1, ',', '.') . '%';
+                        $fmtDesain = \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totals['desain']);
+                        $fmtPlanning = \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totals['planning']);
+                        $fmtPersiapan = \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totals['persiapan']);
+                        $fmtLpj = \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($totals['lpj']);
+                        $penyerapan = number_format($totals['penyerapan'], 1, ',', '.').'%';
 
                         $badgeColor = $totals['penyerapan'] > 100
                             ? '#ef4444'
@@ -174,13 +201,13 @@ class MonitoringBudget extends TableWidget
                         return new HtmlString("
                             <div style=\"display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-size: 0.8125rem;\">
                                 <span style=\"background: rgba(107, 114, 128, 0.15); padding: 2px 8px; border-radius: 4px; font-weight: 600;\">Unit: {$unit}</span>
-                                <span>Desain: <strong>{$fmtDesain}</strong></span>
+                                <span>Design: <strong>{$fmtDesain}</strong></span>
                                 <span>&bull;</span>
                                 <span>Planning: <strong>{$fmtPlanning}</strong></span>
                                 <span>&bull;</span>
                                 <span>Preparation: <strong>{$fmtPersiapan}</strong></span>
                                 <span>&bull;</span>
-                                <span>LPJ: <strong>{$fmtLpj}</strong></span>
+                                <span>Reporting: <strong>{$fmtLpj}</strong></span>
                                 <span>&bull;</span>
                                 <span style=\"display: inline-flex; align-items: center; gap: 4px;\">
                                     Penyerapan: <span style=\"background: {$badgeColor}20; color: {$badgeColor}; font-weight: 700; padding: 1px 7px; border-radius: 9999px; border: 1px solid {$badgeColor}40;\">{$penyerapan}</span>
@@ -204,11 +231,12 @@ class MonitoringBudget extends TableWidget
                 TextColumn::make('tanggal_pelaksanaan')
                     ->label('Tanggal Pelaksanaan')
                     ->getStateUsing(function ($record) {
-                        if (!$record->tanggal_mulai_kegiatan) {
+                        if (! $record->tanggal_mulai_kegiatan) {
                             return '-';
                         }
                         $start = \Carbon\Carbon::parse($record->tanggal_mulai_kegiatan)->translatedFormat('d M Y');
                         $end = $record->tanggal_selesai_kegiatan ? \Carbon\Carbon::parse($record->tanggal_selesai_kegiatan)->translatedFormat('d M Y') : null;
+
                         return $end ? "{$start} - {$end}" : $start;
                     })
                     ->sortable(query: function ($query, $direction) {
@@ -217,68 +245,75 @@ class MonitoringBudget extends TableWidget
                 TextColumn::make('status_event')
                     ->label('Status Event')
                     ->badge()
-                    ->getStateUsing(fn($record) => \App\Utils\Event\EventStatusCalculator::calculatePlanningStatus($record->linimasaProgramKerja))
-                    ->color(fn(string $state): string => \App\Utils\Event\EventStatusCalculator::getStatusColor($state)),
+                    ->getStateUsing(fn ($record) => \App\Utils\Event\EventStatusCalculator::calculatePlanningStatus($record->linimasaProgramKerja))
+                    ->color(fn (string $state): string => \App\Utils\Event\EventStatusCalculator::getStatusColor($state)),
                 TextColumn::make('fase_berjalan')
                     ->label('Fase Berjalan')
                     ->badge()
-                    ->getStateUsing(fn($record) => \App\Utils\Event\EventProgressCalculator::getFaseBerjalanForEvent($record))
-                    ->color(fn(string $state): string => \App\Utils\Event\EventProgressCalculator::getFaseColor($state)),
+                    ->getStateUsing(fn ($record) => $this->getEventPhase($record))
+                    ->color(fn (string $state): string => \App\Utils\Event\EventProgressCalculator::getFaseColor($state)),
                 TextColumn::make('status_fase_event')
                     ->label('Status Fase Event')
                     ->badge()
-                    ->getStateUsing(fn($record) => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusLabel($record))
-                    ->color(fn($record): string => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusColor($record)),
+                    ->getStateUsing(fn ($record) => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusLabel($record, $this->getEventPhase($record)))
+                    ->color(fn ($record): string => \App\Utils\Event\EventPhaseStatusCalculator::getPhaseStatusColor($record, $this->getEventPhase($record))),
                 TextColumn::make('budget_desain')
-                    ->label('Desain Budget')
+                    ->label('Design Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable()
                     ->tooltip('Klik untuk melihat rincian budget awal')
-                    ->action(EventBudgetDetailsHelper::getDesignBudgetDetailsAction()),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('design', fn () => $this->filters)),
                 TextColumn::make('budget_perencanaan')
                     ->label('Planning Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable()
                     ->tooltip('Klik untuk melihat rincian budget')
-                    ->action(EventBudgetDetailsHelper::getBudgetDetailsAction()),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('planning', fn () => $this->filters)),
                 TextColumn::make('budget_persiapan')
                     ->label('Preparation Budget')
-                    ->state(fn($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor ?? 0))
+                    ->state(fn ($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor_preparation ?? 0))
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable(false)
                     ->tooltip('Klik untuk melihat rincian budget persiapan')
-                    ->action(EventBudgetDetailsHelper::getPreparationBudgetDetailsAction()),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('preparation', fn () => $this->filters)),
                 ColumnGroup::make('Reporting Budget', [
                     TextColumn::make('budget_pelaporan')
                         ->label('LPJ')
-                        ->state(fn($record) => (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0))
+                        ->state(fn ($record) => (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0))
                         ->money('IDR', locale: 'id')
                         ->alignEnd()
                         ->sortable(false)
                         ->tooltip('Klik untuk melihat rincian budget pelaporan')
-                        ->action(EventBudgetDetailsHelper::getReportingBudgetDetailsAction()),
+                        ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('reporting', fn () => $this->filters)),
                     TextColumn::make('penyerapan')
-                        ->label('Penyerapan')
+                        ->label('Serapan LPJ')
+                        ->tooltip('Reporting (realisasi LPJ + pengajuan honor sesuai filter) / Planning × 100%. Di atas 100% berarti nominal Reporting melebihi Planning, bukan persentase jumlah LPJ selesai.')
                         ->state(function ($record) {
                             $planning = (float) ($record->budget_perencanaan ?? 0);
                             $lpj = (float) ($record->budget_honor ?? 0) + (float) ($record->budget_realisasi ?? 0);
+
                             return $planning > 0 ? round(($lpj / $planning) * 100, 1) : 0.0;
                         })
                         ->badge()
-                        ->color(fn($state) => (float) $state > 100 ? 'danger' : ((float) $state >= 80 ? 'success' : 'warning'))
-                        ->formatStateUsing(fn($state) => number_format((float) $state, 1, ',', '.') . '%')
+                        ->color(fn ($state) => (float) $state > 100 ? 'danger' : ((float) $state >= 80 ? 'success' : 'warning'))
+                        ->formatStateUsing(fn ($state) => number_format((float) $state, 1, ',', '.').'%')
                         ->alignCenter(),
                 ]),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['programKerja.organization.nama_organization', 'nama_kegiatan'],
+            ))
             ->filters([])
             ->striped();
     }
 
     protected function getProjectBudgetTotals(?int $programKerjaId): array
     {
+        $this->prepareBudgetRenderContext();
         $default = [
             'desain' => 0.0,
             'planning' => 0.0,
@@ -305,34 +340,40 @@ class MonitoringBudget extends TableWidget
         $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
         $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
 
+        $projectIds = $this->getTableRecords()->pluck('id_program_kerja')->push($programKerjaId)->filter()->unique()->all();
         $eventQuery = TanggalPelaksanaanKegiatan::query()
-            ->where('id_program_kerja', $programKerjaId);
+            ->whereIn('id_program_kerja', $projectIds);
 
         BudgetPhaseCalculator::applyFilters($eventQuery, $excludeBos, $excludeInvestasi, false, $onlyBos, $onlyInvestasi);
 
         $events = $eventQuery
-            ->select('tanggal_pelaksanaan_kegiatan.id')
+            ->select(['tanggal_pelaksanaan_kegiatan.id', 'tanggal_pelaksanaan_kegiatan.id_program_kerja'])
             ->addSelect([
                 'budget_desain' => BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos),
                 'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
                 'budget_realisasi' => BudgetPhaseCalculator::getRealisasiBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                'budget_honor_preparation' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, false),
                 'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
                 'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
             ])
             ->get();
 
-        $desain = (float) $events->sum('budget_desain');
-        $planning = (float) $events->sum('budget_perencanaan');
-        $persiapan = (float) $events->sum(fn ($e) => (float) ($e->budget_pencairan_persiapan ?? 0) + (float) ($e->budget_honor ?? 0));
-        $lpj = (float) $events->sum(fn ($e) => (float) ($e->budget_honor ?? 0) + (float) ($e->budget_realisasi ?? 0));
-        $penyerapan = $planning > 0 ? round(($lpj / $planning) * 100, 1) : 0.0;
+        $byProject = $events->groupBy('id_program_kerja');
+        foreach ($projectIds as $projectId) {
+            $projectEvents = $byProject->get($projectId, collect());
+            $desain = (float) $projectEvents->sum('budget_desain');
+            $planning = (float) $projectEvents->sum('budget_perencanaan');
+            $persiapan = (float) $projectEvents->sum(fn ($e) => (float) ($e->budget_pencairan_persiapan ?? 0) + (float) ($e->budget_honor_preparation ?? 0));
+            $lpj = (float) $projectEvents->sum(fn ($e) => (float) ($e->budget_honor ?? 0) + (float) ($e->budget_realisasi ?? 0));
+            $this->projectBudgetCache[$projectId] = [
+                'desain' => $desain,
+                'planning' => $planning,
+                'persiapan' => $persiapan,
+                'lpj' => $lpj,
+                'penyerapan' => $planning > 0 ? round(($lpj / $planning) * 100, 1) : 0.0,
+            ];
+        }
 
-        return $this->projectBudgetCache[$programKerjaId] = [
-            'desain' => $desain,
-            'planning' => $planning,
-            'persiapan' => $persiapan,
-            'lpj' => $lpj,
-            'penyerapan' => $penyerapan,
-        ];
+        return $this->projectBudgetCache[$programKerjaId];
     }
 }

@@ -168,6 +168,11 @@ class ApprovedPengajuan extends Page implements HasActions, HasTable
                     ->label('Diapprove pada')
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization', 'tanggalPelaksanaanKegiatan.nama_kegiatan', 'tanggalPelaksanaanKegiatan.employee.nama', 'ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank', 'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran', 'keterangan_kebutuhan_anggaran'],
+                optionalColumns: ['approved_at'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),

@@ -9,7 +9,6 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Schemas\Schema;
@@ -34,11 +33,11 @@ class PenggunaanAnggaranRelationManager extends RelationManager
     public function isReadOnly(): bool
     {
         $user = auth()->user();
-        if ($user->hasRole('SUPER_ADMIN')) {
+        if ($user?->hasRole('SUPER_ADMIN')) {
             return false;
         }
 
-        if ($user->employee && $user->employee->id == $this->ownerRecord->id_employee) {
+        if ($user?->employee && $user->employee->id == $this->ownerRecord->id_employee) {
             return false;
         }
 
@@ -190,6 +189,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ->preload(),
                 TextInput::make('harga_satuan')
                     ->moneyInput()
+                    ->rules(['nullable', 'numeric'])
                     ->default(0),
             ]);
     }
@@ -219,34 +219,27 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ->options(fn() => \App\Models\ItemAnggaran::pluck('nama_item_anggaran', 'id')->toArray())
                     ->searchable()
                     ->disabled(fn() => $this->isReadOnly()),
-                TextInputColumn::make('kuantitas')
-                    ->label('Kuantitas')
-                    ->disabled(fn() => $this->isReadOnly())
-                    ->rules(['numeric']),
+                TextColumn::make('kuantitas')
+                    ->label('Kuantitas'),
                 SelectColumn::make('id_satuan_kuantitas')
                     ->label('Satuan Kuantitas')
                     ->options(fn() => \App\Models\SatuanKuantitas::pluck('satuan_kuantitas', 'id')->toArray())
                     ->disabled(fn() => $this->isReadOnly()),
-                TextInputColumn::make('frekuensi')
-                    ->label('Freq')
-                    ->disabled(fn() => $this->isReadOnly())
-                    ->rules(['numeric']),
+                TextColumn::make('frekuensi')
+                    ->label('Freq'),
                 SelectColumn::make('id_satuan_frekuensi')
                     ->label('Satuan Freq')
                     ->options(fn() => \App\Models\SatuanFrekuensi::pluck('satuan_frekuensi', 'id')->toArray())
                     ->disabled(fn() => $this->isReadOnly()),
-                TextInputColumn::make('volume')
-                    ->label('Vol')
-                    ->disabled(fn() => $this->isReadOnly())
-                    ->rules(['numeric']),
+                TextColumn::make('volume')
+                    ->label('Vol'),
                 SelectColumn::make('id_satuan_volume')
                     ->label('Satuan Vol')
                     ->options(fn() => \App\Models\SatuanVolume::pluck('satuan_volume', 'id')->toArray())
                     ->disabled(fn() => $this->isReadOnly()),
-                TextInputColumn::make('harga_satuan')
+                TextColumn::make('harga_satuan')
                     ->label('Harga satuan')
-                    ->disabled(fn() => $this->isReadOnly())
-                    ->moneyInput(),
+                    ->money('IDR', locale: 'id', decimalPlaces: 5),
                 TextColumn::make('jumlah')
                     ->label('Jumlah')
                     ->money('IDR', locale: 'id')
@@ -272,10 +265,8 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                                     <div style='display: grid; grid-template-columns: auto 1fr; gap: 8px; text-align: left; font-size: 0.875rem; line-height: 1.5; padding: 4px 0;'>
                                         <div style='font-weight: 600; min-width: 180px;'>Jumlah Pengajuan : </div>
                                         <div style='text-align: right;'>{$formatPengajuan}</div>
-                                        
                                         <div style='font-weight: 600; min-width: 180px; border-top: 1px solid #e5e7eb; padding-top: 4px;'>Total Penggunaan Anggaran : </div>
                                         <div style='text-align: right; border-top: 1px solid #e5e7eb; padding-top: 4px;'>{$formatPenggunaan}</div>
-                                        
                                         <div style='font-weight: 600; min-width: 180px; border-top: 1px solid #e5e7eb; padding-top: 4px;'>Sisa Anggaran : </div>
                                         <div style='text-align: right; font-weight: 700; color: {$sisaColor}; border-top: 1px solid #e5e7eb; padding-top: 4px;'>{$formatSisa}</div>
                                     </div>
@@ -283,6 +274,9 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                             })
                     ),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+            ))
             ->filters([
                 SelectFilter::make('id_nota_penggunaan_anggaran')
                     ->label('Filter Berdasarkan Nota')
@@ -307,7 +301,17 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ->visible(fn($record) => $record->notaPenggunaanAnggaran?->attachment !== null),
                 ReplicateAction::make()
                     ->visible(fn() => !$this->isReadOnly()),
-                EditAction::make()->visible(fn() => !$this->isReadOnly()),
+                EditAction::make()
+                    ->label('Ubah Penggunaan')
+                    ->modalSubmitActionLabel('Simpan')
+                    ->visible(fn() => !$this->isReadOnly())
+                    ->before(function (Model $record): void {
+                        abort_unless(auth()->check(), 403);
+                        $this->getOwnerRecord()->refresh();
+                        abort_if($this->isReadOnly(), 403);
+                        $record->refresh();
+                        abort_unless($this->getRelationship()->whereKey($record->getKey())->exists(), 403);
+                    }),
                 DeleteAction::make()->visible(fn() => !$this->isReadOnly()),
             ]);
     }

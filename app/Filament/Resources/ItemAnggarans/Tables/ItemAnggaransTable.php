@@ -43,6 +43,11 @@ class ItemAnggaransTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_item_anggaran', 'satuan_item_anggaran', 'isEditable.name', 'keterangan'],
+                optionalColumns: ['keterangan'],
+            ))
             ->filters([
                 SelectFilter::make('kategori_item_anggaran_id')
                     ->label('Kategori')

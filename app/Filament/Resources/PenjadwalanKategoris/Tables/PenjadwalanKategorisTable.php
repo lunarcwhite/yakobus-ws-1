@@ -42,6 +42,11 @@ class PenjadwalanKategorisTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['name', 'contoh_kegiatan'],
+                optionalColumns: ['contoh_kegiatan'],
+            ))
             ->filters([
                 //
             ])

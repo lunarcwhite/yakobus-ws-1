@@ -141,6 +141,14 @@ class OutputKunciFrekuensiKegiatanRelationManager extends RelationManager
                     ->multiLineFormat()
                     ->placeholder('-'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'target',
+                    'output_kunci',
+                    'aktual',
+                ],
+            ))
             ->filters([
                 //
             ])

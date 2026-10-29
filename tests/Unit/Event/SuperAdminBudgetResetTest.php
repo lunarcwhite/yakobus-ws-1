@@ -459,11 +459,10 @@ test('Super Admin actions visibility closures evaluate accurately for SUPER_ADMI
     $manager->pageClass = ViewTanggalPelaksanaanKegiatan::class;
 
     $table = $manager->table(new Table($manager));
-    $headerActions = $table->getHeaderActions();
 
-    $resetAction = collect($headerActions)->first(fn($a) => $a->getName() === 'reset_to_design_budget');
-    $forceSyncAction = collect($headerActions)->first(fn($a) => $a->getName() === 'force_sync_baseline');
-    $setAllNewAction = collect($headerActions)->first(fn($a) => $a->getName() === 'set_all_as_new_planning_budget');
+    $resetAction = $table->getAction('reset_to_design_budget');
+    $forceSyncAction = $table->getAction('force_sync_baseline');
+    $setAllNewAction = $table->getAction('set_all_as_new_planning_budget');
 
     expect($resetAction)->not->toBeNull();
     expect($forceSyncAction)->not->toBeNull();
@@ -567,7 +566,7 @@ test('SuperAdminBudgetResetHelper::convertToNewPlanningBudget clears baseline sn
     // 3. getDesignBudget harus mengembalikan 0.0 dan getPlanningBudget mengembalikan total
     $event->refresh();
     expect(\App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event))->toBe(0.0)
-        ->and(\App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, strictPlanning: true))->toBe(7730000.0);
+        ->and(\App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, strictPlanning: false))->toBe(7730000.0);
 
     // 4. EventBudgetRuleHelper harus menandainya sebagai Budget line baru (Design: Rp 0)
     $rule = \App\Utils\Event\EventBudgetRuleHelper::checkBudgetRule($event);

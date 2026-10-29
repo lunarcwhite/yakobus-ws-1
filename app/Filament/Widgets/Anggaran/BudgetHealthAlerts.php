@@ -92,7 +92,7 @@ class BudgetHealthAlerts extends TableWidget
                 $innerQuery
                     ->addSelect([
                         'budget_perencanaan' => BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos),
-                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, $approvedReporting),
+                        'budget_honor' => BudgetPhaseCalculator::getHonorBudgetSubquery($excludeBos, $onlyBos, false),
                         'budget_pencairan_persiapan' => BudgetPhaseCalculator::getPersiapanBudgetSubquery($excludeBos, $onlyBos, $approvedPreparation),
                     ])
                     ->havingRaw('(COALESCE(budget_pencairan_persiapan, 0) + COALESCE(budget_honor, 0)) >= (COALESCE(budget_perencanaan, 0) * 0.9)')

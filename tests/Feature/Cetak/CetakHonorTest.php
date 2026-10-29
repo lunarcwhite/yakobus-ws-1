@@ -312,6 +312,18 @@ test('it displays pending keuangan box when there are pending honor items', func
     $response->assertSee('1 pengajuan menunggu verifikasi Finance');
 });
 
+test('honor report supports the preparation scope without including rejected submissions', function () {
+    $user = User::create(['name' => 'Finance Scope', 'email' => 'scope_finance@test.com', 'password' => bcrypt('secret')]);
+    $user->assignRole('KEUANGAN');
+    foreach ([StatusApprovalProposal::DIAJUKAN_KE_FINANCE, StatusApprovalProposal::DIAPPROVE_FINANCE, StatusApprovalProposal::DIREJECT_FINANCE] as $status) {
+        PengajuanHonor::create(['nama_employee' => 'Guru ' . $status->value, 'unit' => 'Unit SD', 'kegiatan' => 'Honor Scope', 'bulan' => 10, 'tanggal' => '2026-10-12', 'source' => 'Non-Ekskur', 'fee' => 135, 'total_amount' => 135, 'status_approval' => $status->value]);
+    }
+    $params = ['format' => 'per-kegiatan', 'organization' => 'all', 'bulan' => '10', 'status' => 'not_rejected_finance'];
+    $this->actingAs($user)->get(route('honor.cetak-rekap', $params))->assertOk()
+        ->assertViewHas('grandTotalAll', 270.0)->assertSee('Semua Pengajuan selain Ditolak Finance');
+    $this->actingAs($user)->get(route('honor.cetak-rekap', array_merge($params, ['cetak' => 'pdf'])))->assertOk()->assertHeader('content-type', 'application/pdf');
+});
+
 test('it handles empty dataset gracefully with 0 amounts in summarizer', function () {
     $user = User::create([
         'name' => 'Admin Empty',

@@ -7,7 +7,7 @@ class FormatAngkaJadiMataUang
     /**
      * Format angka menjadi Rupiah (default pakai prefix "Rp ").
      * Otomatis menampilkan angka bulat tanpa desimal jika tidak ada pecahan,
-     * dan menampilkan desimal secara presisi tanpa trailing zeros jika terdapat nilai pecahan desimal.
+     * dan maksimal dua desimal tanpa trailing zeros. Presisi eksplisit tetap didukung.
      */
     public static function rupiah(int|float|null $amount, bool $withPrefix = true, ?int $precision = null): string
     {
@@ -20,8 +20,11 @@ class FormatAngkaJadiMataUang
             if (floor($val) == $val) {
                 $formatted = number_format($val, 0, ',', '.');
             } else {
-                $formatted = number_format($val, 5, ',', '.');
+                $formatted = number_format($val, 2, ',', '.');
                 $formatted = rtrim(rtrim($formatted, '0'), ',');
+                if ($formatted === '-0') {
+                    $formatted = '0';
+                }
             }
         }
 

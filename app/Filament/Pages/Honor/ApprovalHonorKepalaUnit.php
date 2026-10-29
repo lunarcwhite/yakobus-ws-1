@@ -50,6 +50,14 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
 
     protected static ?string $title = 'Approval Laporan Honor';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function getNavigationBadge(): ?string
     {
         $query = HonorNonEkskur::query()
@@ -121,19 +129,20 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->label('Nama Employee')
                     ->searchable(),
                 TextColumn::make('tanggal')
-                    ->label('Tanggal')
+                    ->label('Tanggal & Jam')
                     ->alignCenter()
                     ->date('d M Y')
-                    ->sortable(),
-                TextColumn::make('jam_mulai')
-                    ->label('Jam Mulai')
-                    ->alignCenter()
-                    ->time('H:i')
-                    ->sortable(),
-                TextColumn::make('jam_selesai')
-                    ->label('Jam Selesai')
-                    ->alignCenter()
-                    ->time('H:i')
+                    ->description(function ($record) {
+                        if (!$record->jam_mulai && !$record->jam_selesai) {
+                            return null;
+                        }
+                        $mulai = $record->jam_mulai ? \Carbon\Carbon::parse($record->jam_mulai)->format('H:i') : null;
+                        $selesai = $record->jam_selesai ? \Carbon\Carbon::parse($record->jam_selesai)->format('H:i') : null;
+                        if ($mulai && $selesai) {
+                            return "{$mulai} - {$selesai}";
+                        }
+                        return $mulai ?: $selesai;
+                    })
                     ->sortable(),
                 TextColumn::make('jumlah_honor')
                     ->label('Jumlah Honor')
@@ -147,6 +156,18 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->url(fn($record) => $record->bukti ? Storage::url($record->bukti) : null)
                     ->openUrlInNewTab(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization',
+                    'tanggalPelaksanaanKegiatan.nama_kegiatan',
+                    'kegiatan',
+                    'nama_employee',
+                ],
+                optionalColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization',
+                ],
+            ))
             ->filters([
                 BulanSelectFilter::make()
                     ->options(fn () => BulanFormatter::getFilterOptions(

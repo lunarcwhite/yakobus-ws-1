@@ -37,6 +37,10 @@ class ActivitiesRelationManager extends RelationManager
                     ->dateTime('d F Y H:i:s')
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['description', 'causer.name'],
+            ))
             ->defaultSort('created_at', 'desc')
             ->filters([
                 //

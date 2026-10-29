@@ -103,6 +103,11 @@ class TabelPenggunaanAnggaran extends Page implements HasActions, HasTable
                     ->money('IDR', locale: 'id')
                     ->label('Budget'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'],
+                optionalColumns: ['tanggal_mulai_kegiatan', 'tanggal_selesai_kegiatan'],
+            ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),

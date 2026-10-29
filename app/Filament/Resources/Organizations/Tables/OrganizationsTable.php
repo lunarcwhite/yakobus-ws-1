@@ -30,7 +30,8 @@ class OrganizationsTable
                     ->formatStateUsing(fn($state) => $state->label()),
                 TextColumn::make('anggaran_awal')
                     ->label('Budget Awal')
-                    ->money('IDR', locale: 'id'),
+                    ->money('IDR', locale: 'id')
+                    ->toggleable(),
                 TextColumn::make('anggaran_organization')
                     ->label('Budget')
                     ->money('IDR', locale: 'id'),
@@ -58,6 +59,17 @@ class OrganizationsTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_organization', 'nama_organization_full'],
+                optionalColumns: [
+                    'nama_organization_full',
+                    'jumlah_siswa',
+                    'anggaran_per_siswa',
+                    'anggaran_event_peserta_didik',
+                    'tanggal_kunci_design_phase',
+                ],
+            ))
             ->filters([
                 TernaryFilter::make('is_active')
                     ->label('Status Aktif')

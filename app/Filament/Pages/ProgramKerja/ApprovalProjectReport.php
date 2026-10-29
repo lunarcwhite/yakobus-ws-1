@@ -262,6 +262,10 @@ class ApprovalProjectReport extends Page implements HasActions, HasTable
                     ->dateTime('d M Y H:i')
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['programKerja.organization.nama_organization', 'programKerja.nama_program_kerja', 'pic'],
+            ))
             ->recordActions([
                 Action::make('lihat_report')
                     ->label('Lihat Report')

@@ -1,0 +1,698 @@
+{
+  "meta": {
+    "audit_date": "2026-10-28",
+    "snapshot_started_at": "2026-10-28T12:50:58+07:00",
+    "database_mode": "READ ONLY; rollback in finally",
+    "academic_year_id": 1,
+    "academic_year": "2026/2027",
+    "role": "SUPER_ADMIN",
+    "organization": "all",
+    "only_approved_plh": true,
+    "only_budgeted": true,
+    "strict_planning": false,
+    "tolerance_rupiah": 0.0001
+  },
+  "before": {
+    "queries": 9820,
+    "sql_ms": 18372.13999999986,
+    "elapsed_seconds": 25.82713794708252,
+    "project_total": 449654541.99978,
+    "honor": 53225000,
+    "projects": 185
+  },
+  "after": {
+    "queries": 71,
+    "sql_ms": 2876.5399999999995,
+    "elapsed_seconds": 4.6001060009002686,
+    "project_total": 449654541.99978,
+    "honor": 53225000,
+    "projects": 185
+  },
+  "cases": [
+    {
+      "case": "show_all-preparation-approved",
+      "projects": 185,
+      "events": 375,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 1150671926,
+          "output": 1150671926,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 53225000,
+          "output": 53225000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 1203896926,
+          "output": 1203896926,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 970621926,
+          "output": 970621926,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 1203896926,
+          "output": 1203896925.9999998,
+          "difference": -2.384185791015625E-07,
+          "matched": true
+        },
+        {
+          "metric": "cash_recorded",
+          "source": 414995504,
+          "output": 414995504,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "transfer_recorded",
+          "source": 502146422,
+          "output": 502146422,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "show_all-reporting-approved",
+      "projects": 185,
+      "events": 375,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 449654541.99978,
+          "output": 449654541.99978,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 53225000,
+          "output": 53225000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 502879541.99978,
+          "output": 502879541.99978,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 269604541.99978,
+          "output": 269604541.99978,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 502879541.99978,
+          "output": 502879541.9997801,
+          "difference": 1.1920928955078125E-07,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "show_all-preparation-all-status",
+      "projects": 185,
+      "events": 375,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 1158651926,
+          "output": 1158651926,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 53225000,
+          "output": 53225000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 1211876926,
+          "output": 1211876926,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 978601926,
+          "output": 978601926,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 1211876926,
+          "output": 1211876926,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "cash_recorded",
+          "source": 414995504,
+          "output": 414995504,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "transfer_recorded",
+          "source": 502146422,
+          "output": 502146422,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "show_all-reporting-all-status",
+      "projects": 185,
+      "events": 375,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 875227796.9982,
+          "output": 875227796.9981999,
+          "difference": -1.1920928955078125E-07,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 53225000,
+          "output": 53225000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 928452796.9982,
+          "output": 928452796.9981999,
+          "difference": -1.1920928955078125E-07,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 695177796.9982,
+          "output": 695177796.9982,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 928452796.9982,
+          "output": 928452796.9982,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "exclude_all-preparation-approved",
+      "projects": 177,
+      "events": 367,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 1095278496,
+          "output": 1095278496,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 53225000,
+          "output": 53225000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 1148503496,
+          "output": 1148503496,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 915228496,
+          "output": 915228496,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 1148503496,
+          "output": 1148503496,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "cash_recorded",
+          "source": 369498004,
+          "output": 369498004,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "transfer_recorded",
+          "source": 492250492,
+          "output": 492250492,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "exclude_all-reporting-approved",
+      "projects": 177,
+      "events": 367,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 447673111.99978,
+          "output": 447673111.99978,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 53225000,
+          "output": 53225000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 500898111.99978,
+          "output": 500898111.99978,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 267623111.99978,
+          "output": 267623111.99978,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 500898111.99978,
+          "output": 500898111.9997801,
+          "difference": 1.1920928955078125E-07,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "exclude_all-preparation-all-status",
+      "projects": 177,
+      "events": 367,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 1103258496,
+          "output": 1103258496,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 53225000,
+          "output": 53225000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 1156483496,
+          "output": 1156483496,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 923208496,
+          "output": 923208496,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 1156483496,
+          "output": 1156483496,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "cash_recorded",
+          "source": 369498004,
+          "output": 369498004,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "transfer_recorded",
+          "source": 492250492,
+          "output": 492250492,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "exclude_all-reporting-all-status",
+      "projects": 177,
+      "events": 367,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 851508866.9982,
+          "output": 851508866.9981999,
+          "difference": -1.1920928955078125E-07,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 53225000,
+          "output": 53225000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 904733866.9982,
+          "output": 904733866.9981999,
+          "difference": -1.1920928955078125E-07,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 671458866.9982,
+          "output": 671458866.9982,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 904733866.9982,
+          "output": 904733866.9982002,
+          "difference": 1.1920928955078125E-07,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "only_bos-preparation-approved",
+      "projects": 2,
+      "events": 2,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 54497500,
+          "output": 54497500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 0,
+          "output": 0,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 54497500,
+          "output": 54497500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 54497500,
+          "output": 54497500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 54497500,
+          "output": 54497499.99999999,
+          "difference": -7.450580596923828E-09,
+          "matched": true
+        },
+        {
+          "metric": "cash_recorded",
+          "source": 45497500,
+          "output": 45497500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "transfer_recorded",
+          "source": 9000000,
+          "output": 9000000,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "only_bos-reporting-approved",
+      "projects": 2,
+      "events": 2,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 1085500,
+          "output": 1085500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 0,
+          "output": 0,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 1085500,
+          "output": 1085500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 1085500,
+          "output": 1085500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 1085500,
+          "output": 1085500,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "only_bos-preparation-all-status",
+      "projects": 2,
+      "events": 2,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 54497500,
+          "output": 54497500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 0,
+          "output": 0,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 54497500,
+          "output": 54497500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 54497500,
+          "output": 54497500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 54497500,
+          "output": 54497499.99999999,
+          "difference": -7.450580596923828E-09,
+          "matched": true
+        },
+        {
+          "metric": "cash_recorded",
+          "source": 45497500,
+          "output": 45497500,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "transfer_recorded",
+          "source": 9000000,
+          "output": 9000000,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    },
+    {
+      "case": "only_bos-reporting-all-status",
+      "projects": 2,
+      "events": 2,
+      "scope_equal": true,
+      "checks": [
+        {
+          "metric": "rekap_project",
+          "source": 22823000,
+          "output": 22823000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_honor_terpusat",
+          "source": 0,
+          "output": 0,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "rekap_grand_total",
+          "source": 22823000,
+          "output": 22823000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "monitor_event_total",
+          "source": 22823000,
+          "output": 22823000,
+          "difference": 0,
+          "matched": true
+        },
+        {
+          "metric": "scorecard_total",
+          "source": 22823000,
+          "output": 22823000,
+          "difference": 0,
+          "matched": true
+        }
+      ]
+    }
+  ],
+  "project_differences": [],
+  "monitor_differences": [],
+  "source_anomalies": [],
+  "menu_checks": {
+    "lpj_cells": 66,
+    "lpj_differences": [],
+    "finance_cells": 481,
+    "finance_differences": []
+  },
+  "exports": [
+    {
+      "phase": "preparation",
+      "project_rows_verified": 185,
+      "xlsx_differences": [],
+      "pdf_bytes": 100908,
+      "expected_project_total": 1150671926,
+      "expected_grand_total": 1203896926
+    },
+    {
+      "phase": "reporting",
+      "project_rows_verified": 185,
+      "xlsx_differences": [],
+      "pdf_bytes": 99884,
+      "expected_project_total": 449654541.99978,
+      "expected_grand_total": 502879541.99978
+    }
+  ],
+  "preparation_components": {
+    "cash": 414995504,
+    "non_cash": 544106422,
+    "event_honor": 11520000,
+    "ekskur": 180050000,
+    "central_honor": 53225000,
+    "total": 1203896926
+  },
+  "reporting_components": {
+    "lpj": 263104541.99978,
+    "event_honor": 6500000,
+    "ekskur": 180050000,
+    "central_honor": 53225000,
+    "total": 502879541.99978
+  },
+  "final_excel_components": {
+    "preparation": {
+      "component_cells": {
+        "cash": "D214",
+        "non_cash": "D215",
+        "event_honor": "D216",
+        "ekskur": "D217",
+        "central_honor": "D218",
+        "total": "D219"
+      },
+      "total": 1203896926
+    },
+    "reporting": {
+      "component_cells": {
+        "lpj": "D214",
+        "event_honor": "D215",
+        "ekskur": "D216",
+        "central_honor": "D217",
+        "total": "D218"
+      },
+      "total": 502879541.99978
+    }
+  }
+}

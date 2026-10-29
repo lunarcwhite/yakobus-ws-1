@@ -65,12 +65,15 @@ class ProjectRecycleBin extends Page implements HasActions, HasTable
                     })
                     ->listWithLineBreaks()
                     ->bulleted()
-                    ->limitList(3)
                     ->label('PIC'),
                 TextColumn::make('deleted_at')
                     ->label('Dihapus tanggal'),
 
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_program_kerja', 'organization.nama_organization', 'pic'],
+            ))
             ->recordActions([
                 RestoreAction::make()
                     ->successNotificationTitle('Project restored'),

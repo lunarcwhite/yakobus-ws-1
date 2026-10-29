@@ -23,6 +23,68 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+test('honor modal switches records on the same Livewire component', function () {
+    foreach (['role_has_permissions', 'model_has_permissions', 'model_has_roles', 'permissions', 'roles'] as $permissionTable) {
+        Schema::dropIfExists($permissionTable);
+    }
+    (require database_path('migrations/2025_11_06_063800_create_permission_tables.php'))->up();
+    Role::create(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $user = User::create(['name' => 'Modal Admin', 'email' => 'modal-admin@test.com', 'password' => 'secret']);
+    $user->assignRole('SUPER_ADMIN');
+    Auth::login($user);
+    [$first, $second] = Model::withoutEvents(fn() => [
+        PengajuanHonor::create([
+            'nama_employee' => 'COACH FIRST', 'kegiatan' => 'FIRST EVENT', 'unit' => 'SMA',
+            'bulan' => '8', 'tahun' => 2026, 'fee' => 110000, 'transport' => false,
+            'total_amount' => 110000, 'source' => 'Non-Ekskur',
+            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+        ]),
+        PengajuanHonor::create([
+            'nama_employee' => 'COACH SECOND', 'kegiatan' => 'SECOND EVENT', 'unit' => 'SD',
+            'bulan' => '9', 'tahun' => 2026, 'fee' => 220000, 'transport' => true,
+            'total_amount' => 280000, 'source' => 'Non-Ekskur',
+            'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+        ]),
+    ]);
+    $test = \Livewire\Livewire::test(ApprovalHonorKeuangan::class)
+        ->mountTableAction('edit_nominal', $first)
+        ->assertTableActionDataSet(['fee' => '110000', 'transport' => false])
+        ->unmountTableAction()
+        ->mountTableAction('edit_nominal', $second)
+        ->assertTableActionDataSet(['fee' => '220000', 'transport' => true]);
+    expect($test->instance()->getMountedAction()->getRecord()->getKey())->toBe($second->getKey());
+    expect($test->instance()->getMountedAction()->getModalHeading())->toBe('Ubah Honor - COACH SECOND');
+    $modalPartial = implode('', $test->effects['partials'] ?? []);
+    expect($modalPartial)->toContain('Ubah Honor - COACH SECOND')
+        ->not->toContain('Ubah Honor - COACH FIRST');
+    $schema = $test->instance()->getSchema('mountedActionSchema0');
+    $entries = collect($schema->getComponents())->keyBy(fn($component) => $component->getName());
+    expect((float) $entries['total_saat_ini']->getState())->toBe(280000.0);
+    $test->setTableActionData(['fee' => '330000', 'transport' => false])
+        ->callMountedTableAction()
+        ->assertHasNoErrors();
+    expect((float) $second->fresh()->fee)->toBe(330000.0)
+        ->and($second->fresh()->transport)->toBeFalse()
+        ->and((float) $first->fresh()->fee)->toBe(110000.0);
+    $test->mountTableAction('edit_nominal', $first)
+        ->assertTableActionDataSet(['fee' => '110000', 'transport' => false])
+        ->unmountTableAction()
+        ->mountTableAction('edit_nominal', $second)
+        ->assertTableActionDataSet(['fee' => '330000', 'transport' => false]);
+
+    // Rendering another row must not rebind the already mounted modal's fields.
+    $page = new ApprovalHonorKeuangan();
+    $action = $page->table(Table::make($page))->getAction('edit_nominal');
+    $firstAction = $action->getClone()->record($first);
+    $secondAction = $action->getClone()->record($second);
+    $firstSchema = $firstAction->getSchema(\Filament\Schemas\Schema::make($page)->model($first)->statePath('mountedActions.0.data'));
+    $secondSchema = $secondAction->getSchema(\Filament\Schemas\Schema::make($page)->model($second)->statePath('mountedActions.1.data'));
+    $firstAction->mount(['schema' => $firstSchema]);
+    $secondAction->mount(['schema' => $secondSchema]);
+    $firstEntries = collect($firstSchema->getComponents())->keyBy(fn($component) => $component->getName());
+    expect((float) $firstEntries['total_saat_ini']->getState())->toBe(110000.0);
+});
+
 beforeEach(function () {
     Model::unguard();
 
@@ -429,7 +491,7 @@ test('updating fee on PengajuanHonor automatically recalculates RekapHonorPerOra
     expect((float) $rekap->total_honor)->toBe(120000.0);
 });
 
-test('ApprovalHonorKeuangan fee and transport columns are enabled for KEUANGAN and SUPER_ADMIN, disabled for others', function () {
+test('ApprovalHonorKeuangan displays fee and transport and restricts the edit modal by role', function () {
     $keuanganUser = User::create(['name' => 'Finance Staff', 'email' => 'finance@test.com', 'password' => 'secret']);
     $keuanganUser->assignRole('KEUANGAN');
 
@@ -459,7 +521,7 @@ test('ApprovalHonorKeuangan fee and transport columns are enabled for KEUANGAN a
     $record = $ekskur->pengajuanHonor;
 
     $page = new ApprovalHonorKeuangan();
-    $table = $page->table(new Table($page));
+    $table = $page->table(Table::make($page));
     $feeColumn = $table->getColumn('fee');
     $transportColumn = $table->getColumn('transport');
 
@@ -467,25 +529,30 @@ test('ApprovalHonorKeuangan fee and transport columns are enabled for KEUANGAN a
     Auth::login($keuanganUser);
     $feeColumn->record($record);
     $transportColumn->record($record);
-    expect($feeColumn->isDisabled())->toBeFalse()
-        ->and($transportColumn->isDisabled())->toBeFalse();
+    expect($feeColumn)->toBeInstanceOf(\Filament\Tables\Columns\TextColumn::class)
+        ->and($transportColumn)->toBeInstanceOf(\Filament\Tables\Columns\CheckboxColumn::class)
+        ->and($transportColumn->isDisabled())->toBeFalse()
+        ->and($table->getAction('edit_nominal')->record($record)->isVisible())->toBeTrue();
 
     // 2. As SUPER_ADMIN
     Auth::login($superAdminUser);
     $feeColumn->record($record);
     $transportColumn->record($record);
-    expect($feeColumn->isDisabled())->toBeFalse()
-        ->and($transportColumn->isDisabled())->toBeFalse();
+    expect($table->getAction('edit_nominal')->record($record)->isVisible())->toBeTrue();
 
     // 3. As KEPALA_UNIT
     Auth::login($kepalaUnitUser);
     $feeColumn->record($record);
     $transportColumn->record($record);
-    expect($feeColumn->isDisabled())->toBeTrue()
-        ->and($transportColumn->isDisabled())->toBeTrue();
+    $action = $table->getAction('edit_nominal')->record($record);
+    expect($action->isVisible())->toBeFalse();
+    expect($transportColumn->isDisabled())->toBeTrue();
+    expect(fn() => $action->call(['data' => ['fee' => '200000', 'transport' => true]]))
+        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    expect((float) $record->fresh()->fee)->toBe(100000.0);
 });
 
-test('ApprovalHonorKeuangan fee and transport columns are disabled if already paid on rekap', function () {
+test('ApprovalHonorKeuangan rejects a stale modal when the rekap has since been paid', function () {
     $keuanganUser = User::create(['name' => 'Finance Staff 2', 'email' => 'finance2@test.com', 'password' => 'secret']);
     $keuanganUser->assignRole('KEUANGAN');
     Auth::login($keuanganUser);
@@ -517,17 +584,21 @@ test('ApprovalHonorKeuangan fee and transport columns are disabled if already pa
     ]);
     $record = $ekskur->pengajuanHonor;
     $record->update(['rekap_honor_per_orang_id' => $rekap->id]);
+    $record->update(['status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE]);
 
     $page = new ApprovalHonorKeuangan();
     $table = $page->table(new Table($page));
-    $feeColumn = $table->getColumn('fee');
-    $transportColumn = $table->getColumn('transport');
-
-    // Even though user is KEUANGAN, editing is disabled because dibayarkan > 0
-    $feeColumn->record($record);
-    $transportColumn->record($record);
-    expect($feeColumn->isDisabled())->toBeTrue()
-        ->and($transportColumn->isDisabled())->toBeTrue();
+    $action = $table->getAction('edit_nominal')->record($record);
+    expect($action->isVisible())->toBeFalse();
+    expect($table->getColumn('transport')->record($record)->isDisabled())->toBeTrue();
+    $rekap->update(['dibayarkan' => 0]);
+    $record->unsetRelation('rekapHonorPerOrang');
+    expect($action->isVisible())->toBeTrue();
+    $rekap->update(['dibayarkan' => 150000]);
+    expect(fn() => $action->call(['data' => ['fee' => '200000', 'transport' => true]]))
+        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    expect((float) $record->fresh()->fee)->toBe(150000.0)
+        ->and($record->fresh()->transport)->toBeFalse();
 });
 
 test('ApprovalHonorKeuangan edit_nominal action updates fee and parent honorable', function () {
@@ -562,12 +633,64 @@ test('ApprovalHonorKeuangan edit_nominal action updates fee and parent honorable
         ->and($editNominalAction->isVisible($record))->toBeTrue();
 
     // Call action with formatted string '175,000'
-    $editNominalAction->record($record)->call(['data' => ['fee' => '175,000']]);
+    $record->update(['status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT]);
+    $rekap = RekapHonorPerOrang::create([
+        'nama' => $record->nama_employee, 'bulan' => '8', 'tahun' => 2026,
+        'total_honor' => 120000, 'dibayarkan' => 0,
+    ]);
+    $record->update(['rekap_honor_per_orang_id' => $rekap->id]);
+    $schema = $editNominalAction->record($record)->getSchema(
+        \Filament\Schemas\Schema::make($page)->model($record)->statePath('mountedActions.0.data')
+    );
+    $components = collect($schema->getComponents())->keyBy(fn($component) => $component->getName());
+    expect($components['periode_honor']->getState())->toContain('2026')
+        ->and((float) $components['total_saat_ini']->getState())->toBe(120000.0)
+        ->and($components->has('transport'))->toBeTrue();
+    $editNominalAction->mount(['schema' => $schema]);
+    expect($components['transport']->getState())->toBeFalse();
+    $record->fresh()->update(['transport' => true]);
+    $editNominalAction->mount(['schema' => $schema]);
+    expect($components['transport']->getState())->toBeTrue();
+    $editNominalAction->record($record)->call(['data' => ['fee' => '175,000', 'transport' => true]]);
 
     $record->refresh();
     $ekskur->refresh();
 
     expect((float) $record->fee)->toBe(175000.0)
-        ->and((float) $record->total_amount)->toBe(175000.0)
+        ->and($record->transport)->toBeTrue()
+        ->and((float) $record->total_amount)->toBe(235000.0)
+        ->and((float) $rekap->fresh()->total_honor)->toBe(235000.0)
         ->and((float) $ekskur->fee)->toBe(175000.0);
+
+    $params = ['format' => 'per-kegiatan', 'bulan' => '8', 'status' => 'all_active'];
+    $this->get(route('honor.cetak-rekap', $params))->assertOk()
+        ->assertViewHas('grandTotalHonor', 175000.0)
+        ->assertViewHas('grandTotalTransport', 60000.0)
+        ->assertViewHas('grandTotalAll', 235000.0);
+    $this->get(route('honor.cetak-rekap', array_merge($params, ['cetak' => 'pdf'])))
+        ->assertOk()->assertHeader('content-type', 'application/pdf');
+
+    foreach (['-1', 'invalid', ''] as $invalidFee) {
+        expect(fn() => $editNominalAction->call(['data' => ['fee' => $invalidFee, 'transport' => false]]))
+            ->toThrow(\Illuminate\Validation\ValidationException::class);
+    }
+    expect((float) $record->fresh()->fee)->toBe(175000.0);
+
+    $editNominalAction->call(['data' => ['fee' => '0', 'transport' => false]]);
+    expect((float) $record->fresh()->total_amount)->toBe(0.0)
+        ->and($record->fresh()->transport)->toBeFalse()
+        ->and((float) $rekap->fresh()->total_honor)->toBe(0.0);
+
+    $keuanganUser->assignRole('KEPALA_UNIT');
+    session(['active_role' => 'KEPALA_UNIT']);
+    expect(fn() => $editNominalAction->call(['data' => ['fee' => '1', 'transport' => false]]))
+        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    session()->forget('active_role');
+    $record->update(['status_approval' => StatusApprovalProposal::DIAJUKAN]);
+    expect(fn() => $editNominalAction->call(['data' => ['fee' => '1', 'transport' => false]]))
+        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    Auth::logout();
+    expect(fn() => $editNominalAction->call(['data' => ['fee' => '1', 'transport' => false]]))
+        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    expect((float) $record->fresh()->fee)->toBe(0.0);
 });

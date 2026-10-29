@@ -261,7 +261,7 @@
                 <th class="col-unit">Unit / Divisi</th>
                 <th class="col-project">Project</th>
                 <th class="col-budget">Budget Project</th>
-                <th class="col-budget">SPP / Uang Kegiatan</th>
+                <th class="col-budget">SPP (seluruh non-BOS)</th>
                 <th class="col-budget">Dana Bos</th>
                 <th class="col-date">Mulai</th>
                 <th class="col-date">Selesai</th>
@@ -386,7 +386,7 @@
                     <td>
                         <div style="margin-bottom: 60px;">Disetujui Oleh,</div>
                         <div class="signature-name">( .................................... )</div>
-                        <div style="font-size: 8pt; margin-top: 5px;">PELAKSANA HARIAN (ED)</div>
+                        <div style="font-size: 8pt; margin-top: 5px;">EXECUTIVE DIRECTOR</div>
                     </td>
                     <td>
                         <div style="margin-bottom: 60px;">Disetujui Oleh,</div>
@@ -417,7 +417,7 @@
                     Anggaran dihitung berdasarkan laporan realisasi akhir (tabel <code>realisasi_anggaran</code>).
                 @endif
             </li>
-            <li><strong>SPP / Uang Kegiatan:</strong> Menghitung baris anggaran bersumber dana 'spp' serta baris anggaran tanpa sumber dana (null) sebagai default internal.</li>
+            <li><strong>SPP:</strong> Seluruh non-BOS, termasuk donasi dan sumber belum diisi. Total investasi sudah mencakup SPP dan BOS; jangan menambahkan total BOS sekali lagi.</li>
             <li><strong>Dana BOS:</strong> Menghitung baris anggaran bersumber dana dengan slug 'bos'.</li>
             <li><strong>Pengecualian:</strong> Project yang telah dihapus (deleted) tidak dihitung. Hanya menampilkan project kategori investasi.</li>
         </ul>

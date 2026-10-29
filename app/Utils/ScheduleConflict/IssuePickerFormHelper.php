@@ -55,8 +55,8 @@ class IssuePickerFormHelper
             ->options([
                 'all' => 'Pilih kategori',
                 'holiday' => 'Hari Libur / Cuti Bersama',
-                'foundation' => 'Tanggal Penting Foundation Board',
-                'school_hours' => 'Bentrok Jam Sekolah',
+                'foundation' => 'Agenda Yayasan',
+                'school_hours' => 'Jadwal Beririsan dengan Jam Sekolah',
                 'event' => 'Konflik Jadwal Event',
                 'activity' => 'Konflik Aktivitas',
             ])
@@ -81,7 +81,7 @@ class IssuePickerFormHelper
             }
 
             $components[] = Select::make('filter_conflict_page')
-                ->label('Pilih Event Bentrok')
+                ->label('Pilih Event Beririsan')
                 ->options($formattedOptions)
                 ->default(array_key_first($formattedOptions))
                 ->selectablePlaceholder(false)

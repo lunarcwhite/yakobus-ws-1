@@ -4,11 +4,10 @@ namespace App\Filament\Widgets\Anggaran;
 
 use App\Utils\Budget\BudgetPhaseCalculator;
 use Filament\Support\RawJs;
-use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Support\Facades\DB;
 
-class SumberDanaDonutChart extends ApexChartWidget
+class SumberDanaDonutChart extends BudgetChartWidget
 {
     use InteractsWithPageFilters;
 
@@ -23,16 +22,6 @@ class SumberDanaDonutChart extends ApexChartWidget
         return parent::__get($property);
     }
 
-    public function rendering(): void
-    {
-        $this->updateOptions();
-    }
-
-    public function updatedPageFilters(): void
-    {
-        $this->updateOptions();
-    }
-
     protected static ?string $chartId = 'sumberDanaDonutChart';
 
     protected static ?string $heading = 'Distribusi Sumber Dana';
@@ -41,7 +30,7 @@ class SumberDanaDonutChart extends ApexChartWidget
 
     protected string|int|array $columnSpan = 'half';
 
-    protected function getOptions(): array
+    protected function buildBudgetOptions(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
         $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
@@ -57,7 +46,6 @@ class SumberDanaDonutChart extends ApexChartWidget
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
         $query = \App\Models\AnggaranProgramKerja::query()
-            ->leftJoin('update_anggaran_program_kerja', 'anggaran_program_kerja.id', '=', 'update_anggaran_program_kerja.id_anggaran_program_kerja')
             ->leftJoin('sumber_danas', 'anggaran_program_kerja.id_sumber_dana', '=', 'sumber_danas.id')
             ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
             ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
@@ -70,17 +58,16 @@ class SumberDanaDonutChart extends ApexChartWidget
         }
 
         if ($strictPlanning) {
-            $query->select(DB::raw("COALESCE(sumber_danas.sumber_dana, 'Belum Ditentukan') as name"), DB::raw('SUM(COALESCE(update_anggaran_program_kerja.total_budget_line, anggaran_program_kerja.total_budget_line)) as total'));
-        } else {
-            $query->select(DB::raw("COALESCE(sumber_danas.sumber_dana, 'Belum Ditentukan') as name"), DB::raw('SUM(anggaran_program_kerja.total_budget_line) as total'));
+            $query->whereIn('anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', BudgetPhaseCalculator::approvedPlanningEventIds());
         }
+        $query->select(DB::raw("COALESCE(sumber_danas.sumber_dana, 'Belum Ditentukan') as name"), DB::raw('SUM(anggaran_program_kerja.total_budget_line) as total'));
 
         if ($onlyBos) {
             $query->where('sumber_danas.slug', '=', 'bos');
         } elseif ($excludeBos) {
             $query->where(function ($q) {
                 $q->where('sumber_danas.slug', '!=', 'bos')
-                  ->orWhereNull('anggaran_program_kerja.id_sumber_dana');
+                    ->orWhereNull('anggaran_program_kerja.id_sumber_dana');
             });
         }
         if ($onlyInvestasi) {
@@ -104,7 +91,7 @@ class SumberDanaDonutChart extends ApexChartWidget
         $data = $query->get();
 
         $labels = $data->pluck('name')->toArray();
-        $series = $data->pluck('total')->map(fn($val) => (float) $val)->toArray();
+        $series = $data->pluck('total')->map(fn ($val) => (float) $val)->toArray();
 
         if (empty($series)) {
             $labels = ['Tidak Ada Data'];
@@ -144,7 +131,7 @@ class SumberDanaDonutChart extends ApexChartWidget
                                 'show' => true,
                                 'fontSize' => '16px',
                                 'fontWeight' => 700,
-                                'formatter' => 'function(val) { return "Rp " + new Intl.NumberFormat("id-ID").format(val); }',
+                                'formatter' => 'function(val) { return "Rp " + new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(val); }',
                             ],
                             'total' => [
                                 'show' => true,
@@ -152,7 +139,7 @@ class SumberDanaDonutChart extends ApexChartWidget
                                 'color' => '#64748b',
                                 'fontSize' => '12px',
                                 'fontWeight' => 600,
-                                'formatter' => 'function(w) { return "Rp " + new Intl.NumberFormat("id-ID").format(w.globals.seriesTotals.reduce((a, b) => a + b, 0)); }',
+                                'formatter' => 'function(w) { return "Rp " + new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(w.globals.seriesTotals.reduce((a, b) => a + b, 0)); }',
                             ],
                         ],
                     ],
@@ -167,14 +154,14 @@ class SumberDanaDonutChart extends ApexChartWidget
         ];
     }
 
-    protected function extraJsOptions(): ?RawJs
+    protected function budgetExtraJsOptions(): ?RawJs
     {
         return RawJs::make(<<<'JS'
         {
             tooltip: {
                 y: {
                     formatter: function (val) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                        return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(val);
                     }
                 }
             },
@@ -184,12 +171,12 @@ class SumberDanaDonutChart extends ApexChartWidget
                         labels: {
                             value: {
                                 formatter: function(val) {
-                                    return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                                    return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(val);
                                 }
                             },
                             total: {
                                 formatter: function(w) {
-                                    return 'Rp ' + new Intl.NumberFormat('id-ID').format(w.globals.seriesTotals.reduce((a, b) => a + b, 0));
+                                    return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(w.globals.seriesTotals.reduce((a, b) => a + b, 0));
                                 }
                             }
                         }

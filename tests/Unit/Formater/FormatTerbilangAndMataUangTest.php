@@ -57,7 +57,10 @@ test('FormatAngkaJadiMataUang formats currency values accurately', function () {
     expect(FormatAngkaJadiMataUang::rupiah(100000.92))->toBe('Rp 100.000,92')
         ->and(FormatAngkaJadiMataUang::rupiah(-100000.92))->toBe('Rp -100.000,92')
         ->and(FormatAngkaJadiMataUang::rupiah(1250.5))->toBe('Rp 1.250,5')
-        ->and(FormatAngkaJadiMataUang::rupiah(1250.12345))->toBe('Rp 1.250,12345')
+        ->and(FormatAngkaJadiMataUang::rupiah(1250.12345))->toBe('Rp 1.250,12')
+        ->and(FormatAngkaJadiMataUang::rupiah(1250.12999))->toBe('Rp 1.250,13')
+        ->and(FormatAngkaJadiMataUang::rupiah(-0.00001))->toBe('Rp 0')
+        ->and(FormatAngkaJadiMataUang::rupiah(1250.12345, true, 5))->toBe('Rp 1.250,12345')
         ->and(FormatAngkaJadiMataUang::rupiah(100000))->toBe('Rp 100.000');
 });
 

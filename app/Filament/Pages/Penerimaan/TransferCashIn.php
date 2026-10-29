@@ -47,6 +47,14 @@ class TransferCashIn extends Page implements HasActions, HasTable
 
     protected static ?string $navigationLabel = 'Transfer Cash In';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public static function getNavigationBadge(): ?string
     {
         return QueryUtils::applyAccessControl(
@@ -133,6 +141,10 @@ class TransferCashIn extends Page implements HasActions, HasTable
                     ->searchable()
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.nama_kegiatan'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja'),

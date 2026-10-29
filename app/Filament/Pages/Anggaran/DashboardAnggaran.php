@@ -89,30 +89,31 @@ class DashboardAnggaran extends Page
                             Select::make('budget_filter')
                                 ->label('Filter Kategori/Tipe Budget')
                                 ->options([
-                                    'exclude_all' => 'Hanya SPP',
+                                    'exclude_all' => 'Bukan Dana BOS, Bukan Project Investasi',
                                     'exclude_bos' => 'Kecualikan dana BOS',
                                     'exclude_investasi' => 'Kecualikan Project Investasi',
                                     'show_all' => 'Tampilkan Semua',
-                                    'only_bos' => 'Hanya dana BOS',
-                                    'only_investasi' => 'Hanya Project Investasi',
+                                    'only_bos' => 'BOS / non-investasi',
+                                    'only_investasi' => 'Investasi / non-BOS',
+                                    'only_bos_investasi' => 'BOS / investasi',
                                 ])
                                 ->default('exclude_all')
                                 ->selectablePlaceholder(false)
                                 ->live(),
                             $orgSelect->live(),
                             Toggle::make('only_approved_plh')
-                                ->label('Approved PLH')
-                                ->helperText('Aktifkan untuk hanya menghitung project yang sudah di-approve PLH.')
+                                ->label('Approved Executive Director')
+                                ->helperText('Aktifkan untuk hanya menghitung project yang sudah di-approve Executive Director.')
                                 ->default(true)
                                 ->live(),
                             Toggle::make('strict_planning')
                                 ->label('Approved Planning')
-                                ->helperText('Aktifkan untuk hanya menghitung perencanaan yang sudah di-approved.')
+                                ->helperText('Aktif: hanya anggaran event dengan proposal disetujui. Nonaktif: seluruh anggaran Planning sesuai filter.')
                                 ->default(false)
                                 ->live(),
                             Toggle::make('approved_preparation')
                                 ->label('Approved Preparation')
-                                ->helperText('Aktifkan untuk hanya menghitung pencairan anggaran (persiapan) yang di-approved Finance.')
+                                ->helperText('Aktifkan untuk hanya menghitung pencairan anggaran (Preparation) yang di-approved Finance.')
                                 ->default(true)
                                 ->live(),
                             Toggle::make('approved_reporting')
@@ -126,8 +127,8 @@ class DashboardAnggaran extends Page
                                 ->default(true)
                                 ->live(),
                             Toggle::make('selisih_budget')
-                                ->label('Selisih Design vs Perencanaan')
-                                ->helperText('Hanya event dengan selisih budget design & perencanaan.')
+                                ->label('Selisih Design vs Planning')
+                                ->helperText('Hanya event dengan selisih budget Design & Planning.')
                                 ->default(false)
                                 ->live(),
                         ])
@@ -175,7 +176,8 @@ class DashboardAnggaran extends Page
             AnggaranPerBulanChart::class,
             AnggaranPerKategoriChart::class,
             SumberDanaDonutChart::class,
-            MonitoringBudget::class
+            MonitoringBudget::class,
+            \App\Filament\Widgets\Anggaran\InactiveBudgetEvents::class
         ];
     }
 }

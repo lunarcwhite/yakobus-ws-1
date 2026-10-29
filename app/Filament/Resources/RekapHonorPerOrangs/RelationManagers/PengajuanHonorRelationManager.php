@@ -61,6 +61,10 @@ class PengajuanHonorRelationManager extends RelationManager
                     ->badge()
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['kegiatan', 'unit', 'source'],
+            ))
             ->headerActions([
                 AssociateAction::make()
                     ->label('Hubungkan Pengajuan Honor')

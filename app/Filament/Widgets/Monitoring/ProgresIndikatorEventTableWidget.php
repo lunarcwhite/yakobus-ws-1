@@ -270,6 +270,16 @@ class ProgresIndikatorEventTableWidget extends TableWidget
                         return $formatDate($record->tanggal_mulai) . ' - ' . $formatDate($record->tanggal_selesai);
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                    'tanggalPelaksanaanKegiatan.nama_kegiatan',
+                ],
+                optionalColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                ],
+            ))
             ->filters([])
             ->recordActions([]);
     }

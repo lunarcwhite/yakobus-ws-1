@@ -17,6 +17,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use App\Filament\Filters\BulanSelectFilter;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
@@ -42,6 +43,14 @@ class HonorEvent extends Page implements HasActions, HasTable
     protected static ?string $pluralLabel = 'Laporan Honor';
 
     protected static ?string $title = 'Laporan Honor';
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
 
     public static function table(Table $table): Table
     {
@@ -91,6 +100,13 @@ class HonorEvent extends Page implements HasActions, HasTable
                     ->sortable(),
                 TextColumn::make('employee.nama')
                     ->label('PIC'),
+                TextColumn::make('jadwal_pelaksanaan')
+                    ->label('Tanggal Frekuensi Pelaksanaan')
+                    ->state(fn($record) => DisplayJadwalPelaksanaan::fetch($record))
+                    ->color(fn($record) => DisplayJadwalPelaksanaan::getColor($record))
+                    ->tooltip(fn($record) => DisplayJadwalPelaksanaan::getTooltip($record))
+                    ->bulleted()
+                    ->listWithLineBreaks(),
                 TextColumn::make('total_honor')
                     ->money('IDR', locale: 'id')
                     ->label('Budget Honor'),
@@ -126,6 +142,19 @@ class HonorEvent extends Page implements HasActions, HasTable
                         return max(0, $totalHonor - $terpakaiHonor - $terpakaiPencairan);
                     }),
             ])
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'nama_kegiatan',
+                    'employee.nama',
+                    'jadwal_pelaksanaan',
+                ],
+                optionalColumns: [
+                    'employee.nama',
+                    'tanggal_mulai_kegiatan',
+                    'tanggal_selesai_kegiatan',
+                ],
+            ))
             ->filters([
                 BulanSelectFilter::make('bulan_pelaksanaan')
                     ->forEventSchedule(),

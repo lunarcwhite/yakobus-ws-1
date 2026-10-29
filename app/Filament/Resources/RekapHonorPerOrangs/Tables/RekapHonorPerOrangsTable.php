@@ -4,9 +4,14 @@ namespace App\Filament\Resources\RekapHonorPerOrangs\Tables;
 
 use App\Enums\Bulan;
 use App\Models\Organization;
+use App\Models\RekapHonorPerOrang;
 use App\Utils\Formater\BulanFormatter;
 use App\Utils\Database\QueryUtils;
 use Filament\Actions\EditAction;
+use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
@@ -68,29 +73,19 @@ class RekapHonorPerOrangsTable
                 TextColumn::make('nama')
                     ->label('Nama')
                     ->searchable()
-                    ->sortable(),
-
-                TextColumn::make('unit_list')
-                    ->label('Unit')
-                    ->getStateUsing(fn($record) => $record->unit_list)
-                    ->placeholder('-')
-                    ->sortable(query: function ($query, $direction) {
-                        return $query->orderBy(
-                            Organization::select('nama_organization')
-                                ->whereColumn('organization.id', 'rekap_honor_per_orangs.id_organization'),
-                            $direction
-                        );
+                    ->sortable()
+                    ->description(function ($record) {
+                        $parts = [];
+                        $unit = $record->unit_list;
+                        if (filled($unit) && $unit !== '-') {
+                            $parts[] = $unit;
+                        }
+                        $inOut = $record->in_out;
+                        if (filled($inOut) && $inOut !== '-') {
+                            $parts[] = $inOut;
+                        }
+                        return !empty($parts) ? implode(' • ', $parts) : null;
                     }),
-
-                TextColumn::make('in_out')
-                    ->label('IN / OUT')
-                    ->badge()
-                    ->color(fn($state) => match ($state) {
-                        'IN' => 'success',
-                        'OUT' => 'info',
-                        default => 'warning',
-                    })
-                    ->alignCenter(),
 
                 TextColumn::make('total_pengajuan')
                     ->wrapHeader()
@@ -104,19 +99,10 @@ class RekapHonorPerOrangsTable
                     ->alignEnd()
                     ->sortable(),
 
-                TextInputColumn::make('dibayarkan')
+                TextColumn::make('dibayarkan')
                     ->label('Dibayarkan')
-                    ->moneyInput()
+                    ->money('IDR', locale: 'id')
                     ->alignEnd()
-                    ->disabled(fn() => !self::canManage())
-                    ->afterStateUpdated(function ($record, $state) {
-                        if (blank($state)) {
-                            $record->tanggal_dibayarkan = null;
-                        } elseif (!blank($state) && $record->tanggal_dibayarkan == null) {
-                            $record->tanggal_dibayarkan = now()->toDateString();
-                        }
-                        $record->save();
-                    })
                     ->sortable(),
 
                 TextColumn::make('status_pembayaran')
@@ -141,13 +127,15 @@ class RekapHonorPerOrangsTable
                     ->disabled(fn() => !self::canManage())
                     ->sortable(),
 
-                TextInputColumn::make('catatan')
+                TextColumn::make('catatan')
                     ->label('Catatan')
-                    ->disabled(fn() => !self::canManage())
-                    ->extraInputAttributes([
-                        'style' => 'min-width:350px',
-                    ])
+                    ->wrap()
             ])
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama', 'catatan'],
+                optionalColumns: [],
+            ))
             ->filters([
                 SelectFilter::make('nama')
                     ->label('Nama')
@@ -253,6 +241,53 @@ class RekapHonorPerOrangsTable
             ])
             ->recordActions([
                 ViewAction::make(),
+                Action::make('update_payment')
+                    ->label('Ubah Pembayaran dan Catatan')
+                    ->icon('heroicon-o-banknotes')
+                    ->visible(fn() => self::canManage())
+                    ->modalHeading(fn(RekapHonorPerOrang $record) => 'Pembayaran Honor - ' . $record->nama)
+                    ->modalSubmitActionLabel('Simpan')
+                    ->schema(fn() => [
+                        TextEntry::make('total_honor')->label('Total Honor')
+                            ->state(fn(?RekapHonorPerOrang $record) => $record?->total_honor)
+                            ->money('IDR', locale: 'id', decimalPlaces: 5),
+                        TextInput::make('dibayarkan')->label('Dibayarkan')->moneyInput()
+                            ->helperText('Tanggal terisi otomatis saat nominal berubah dan tanggal belum diisi. Mengosongkan nominal menghapus tanggal.'),
+                        Textarea::make('catatan')->label('Catatan')->rows(3),
+                    ])
+                    ->fillForm(function (RekapHonorPerOrang $record): array {
+                        abort_unless(self::canManage(), 403);
+                        $record->refresh();
+                        $current = QueryUtils::applyAccessControl(RekapHonorPerOrang::query())->findOrFail($record->getKey());
+
+                        return ['dibayarkan' => $current->dibayarkan, 'catatan' => $current->catatan];
+                    })
+                    ->action(function (RekapHonorPerOrang $record, array $data, Action $action): void {
+                        abort_unless(self::canManage(), 403);
+                        $current = QueryUtils::applyAccessControl(RekapHonorPerOrang::query())->findOrFail($record->getKey());
+                        if (array_key_exists('dibayarkan', $data) && is_string($data['dibayarkan'])) {
+                            $data['dibayarkan'] = trim(str_replace(',', '', $data['dibayarkan']));
+                            if ($data['dibayarkan'] === '') {
+                                $data['dibayarkan'] = null;
+                            }
+                        }
+                        $updates = validator($data, [
+                            'dibayarkan' => ['present', 'nullable', 'numeric'],
+                            'catatan' => ['present', 'nullable', 'string'],
+                        ])->validate();
+                        $updates['dibayarkan'] = $updates['dibayarkan'] === null ? null : round((float) $updates['dibayarkan'], 5);
+                        $oldPayment = $current->dibayarkan === null ? null : (float) $current->dibayarkan;
+                        if ($oldPayment !== $updates['dibayarkan']) {
+                            if ($updates['dibayarkan'] === null) {
+                                $updates['tanggal_dibayarkan'] = null;
+                            } elseif ($current->tanggal_dibayarkan === null) {
+                                $updates['tanggal_dibayarkan'] = now()->toDateString();
+                            }
+                        }
+                        $current->update($updates);
+                        $action->success();
+                    })
+                    ->successNotificationTitle('Pembayaran dan catatan diperbarui'),
                 EditAction::make()
                     ->visible(fn() => self::canManage()),
                 \Filament\Actions\Action::make('merge_into')

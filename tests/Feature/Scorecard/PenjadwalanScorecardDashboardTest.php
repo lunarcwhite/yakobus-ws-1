@@ -16,11 +16,13 @@ use App\Models\ProgramKerja;
 use App\Models\TahunPelajaran;
 use App\Models\User;
 use App\Utils\Scorecard\PenjadwalanScorecardDetailHelper;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
+use Mockery;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -422,6 +424,44 @@ it('has viewPenjadwalanDetail action defined on PenjadwalanStatsOverview', funct
     $component->assertActionExists('viewPenjadwalanDetail');
 });
 
+it('evaluates weekly schedule status, color, icon and tooltip consistently', function ($overlaps, $activities, $expectedState, $expectedTooltip) {
+    Carbon::setTestNow('2026-10-20 08:00:00');
+    try {
+        $role = Role::create(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+        $user = User::create(['name' => 'Admin Weekly', 'email' => 'weekly@example.com']);
+        $user->assignRole($role);
+        $this->actingAs($user);
+
+        $calendar = Mockery::mock(\App\Utils\Penjadwalan\AcademicCalendar::class);
+        $calendar->shouldReceive('getYearRange')->with(17)->andReturn(['2026-07-01', '2027-06-30']);
+        $this->app->instance(\App\Utils\Penjadwalan\AcademicCalendar::class, $calendar);
+        $calculator = Mockery::mock(\App\Utils\Penjadwalan\JpCalculator::class);
+        $calculator->shouldReceive('adaGangguanPembelajaranPerMinggu')->with(17, Mockery::type(Carbon::class), Mockery::type(Carbon::class))->andReturn($overlaps);
+        if ($overlaps) {
+            $calculator->shouldReceive('getGangguanPembelajaranPerMinggu')->with(17, Mockery::type(Carbon::class), Mockery::type(Carbon::class))->andReturn($activities);
+        }
+        $this->app->instance(\App\Utils\Penjadwalan\JpCalculator::class, $calculator);
+
+        $widget = new \App\Filament\Widgets\Penjadwalan\JpMingguanTableWidget();
+        $table = $widget->table(\Filament\Tables\Table::make($widget));
+        $column = $table->getColumn('status_gangguan');
+        $record = new Kelas();
+        $record->id = 17;
+        $column->record($record);
+        $state = $column->getState();
+        expect($state)->toBe($expectedState)
+            ->and($column->getColor($state))->toBe($overlaps ? 'danger' : 'success')
+            ->and($column->getIcon($state))->toBe($overlaps ? 'heroicon-m-x-circle' : 'heroicon-m-check-badge')
+            ->and($column->getTooltip($state))->toContain($expectedTooltip);
+    } finally {
+        Carbon::setTestNow();
+    }
+})->with([
+    'clear' => [false, [], 'Aman', 'Tidak ada irisan jadwal'],
+    'named overlap' => [true, ['Retret'], 'Jadwal Beririsan', 'Retret'],
+    'overlap explanation' => [true, [], 'Jadwal Beririsan', 'Ada irisan jadwal antara'],
+]);
+
 it('isolates multi-tenant data in PenjadwalanScorecardDetailHelper for unit restricted roles', function () {
     $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
     $org1 = Organization::create(['nama_organization' => 'Unit SD']);
@@ -454,4 +494,6 @@ it('isolates multi-tenant data in PenjadwalanScorecardDetailHelper for unit rest
     expect($data['class_breakdown'])->toHaveCount(1);
     expect($data['class_breakdown'][0]['nama_kelas'])->toBe('Kelas 1 SD');
     expect($data['class_breakdown'][0]['unit'])->toBe('Unit SD');
+    $html = view('filament.widgets.penjadwalan.penjadwalan-scorecard-detail-modal', ['data' => $data])->render();
+    expect($html)->toContain('Kelas 1 SD', 'table-readable-text')->not->toContain('Kelas 7 SMP');
 });

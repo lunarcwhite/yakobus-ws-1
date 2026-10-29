@@ -257,6 +257,15 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                     ->label('Lokasi')
                     ->placeholder('-'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'aktivitas',
+                    'daftarMateriPersiapan.materi',
+                    'PIC',
+                    'lokasi',
+                ],
+            ))
             ->groups([
                 Group::make('tanggal_rundown')
                     ->label('Tanggal')

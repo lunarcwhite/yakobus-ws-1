@@ -49,6 +49,10 @@ class TujuanStrategisResource extends Resource
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tujuan_strategis'],
+            ))
             ->filters([
                 //
             ])

@@ -40,6 +40,92 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+test('realisasi modal preserves synced-item edit permission and rechecks LPJ state', function () {
+    $previousUnguarded = Model::isUnguarded();
+    Model::reguard();
+    \Carbon\Carbon::setTestNow('2026-10-26 10:00:00');
+    try {
+        $user = User::create(['name' => 'Lock Admin', 'email' => 'budget-lock@test.com']);
+        $user->assignRole(\Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']));
+        $this->actingAs($user);
+        $owner = Model::withoutEvents(fn() => TanggalFrekuensiPelaksanaanProject::create([]));
+        $record = Model::withoutEvents(fn() => RealisasiAnggaran::create(['id_tgl_frekuensi' => $owner->id, 'id_item_anggaran' => 1, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1, 'harga_satuan' => 100]));
+        $manager = new RealisasiAnggaranRelationManager();
+        $manager->ownerRecord = $owner;
+        $action = $manager->table(Table::make($manager))->getAction('edit')->record($record)->data(['harga_satuan' => 200]);
+        $pencairan = Model::withoutEvents(fn() => \App\Models\PengajuanPencairanAnggaran::create(['id_tgl_frekuensi' => $owner->id]));
+        Model::withoutEvents(fn() => $record->fresh()->update(['id_pencairan_anggaran' => $pencairan->id]));
+        $action->callBefore();
+        $action->call();
+        $action->callAfter();
+        expect((float) $record->fresh()->harga_satuan)->toBe(200.0)
+            ->and($record->fresh()->id_pencairan_anggaran)->toBe($pencairan->id);
+        $schema = $manager->form(\Filament\Schemas\Schema::make($manager)->model($record));
+        $fields = collect($schema->getFlatComponents())->keyBy(fn($field) => $field->getName());
+        foreach (['q1_kuantitas', 'q2_frekuensi', 'q3_volume', 'harga_satuan'] as $name) {
+            expect($fields[$name]->isDisabled())->toBeFalse();
+        }
+        $action->data(['harga_satuan' => 300]);
+        Model::withoutEvents(fn() => $owner->fresh()->update(['lpj_submitted_at' => now()]));
+        expect(fn() => $action->callBefore())->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        expect((float) $record->fresh()->harga_satuan)->toBe(200.0);
+    } finally {
+        Model::unguard($previousUnguarded);
+        \Carbon\Carbon::setTestNow();
+    }
+});
+
+test('budget numeric fields use the guarded edit modal', function (string $managerClass, string $modelClass, string $ownerKey, array $numericFields, string $totalField) {
+    $previousUnguarded = Model::isUnguarded();
+    Model::reguard();
+    try {
+    $user = User::create(['name' => 'Modal Admin', 'email' => 'budget-modal@test.com']);
+    $user->assignRole(\Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']));
+    $this->actingAs($user);
+    $owner = Model::withoutEvents(fn() => TanggalFrekuensiPelaksanaanProject::create(['tanggal_mulai' => '2026-10-01', 'tanggal_selesai' => '2026-10-02']));
+    $manager = new $managerClass();
+    $manager->ownerRecord = $owner;
+    $table = $manager->table(Table::make($manager));
+    foreach ($numericFields as $field) {
+        expect($table->getColumn($field))->toBeInstanceOf(\Filament\Tables\Columns\TextColumn::class);
+    }
+    $values = array_combine($numericFields, [2, 3, 4, 125.5]);
+    $initialValues = array_combine($numericFields, [1, 1, 1, 100]);
+    $record = Model::withoutEvents(fn() => $modelClass::create([$ownerKey => $owner->id, 'id_item_anggaran' => 1] + $initialValues));
+    $originalForm = $manager->form(\Filament\Schemas\Schema::make($manager)->model($record));
+    $priceInput = collect($originalForm->getFlatComponents())->first(fn($field) => $field->getName() === 'harga_satuan');
+    $priceForm = \Filament\Schemas\Schema::make($manager)->model($record)
+        ->statePath('mountedActions.0.data')->components([$priceInput]);
+    $priceForm->fill(['harga_satuan' => 'invalid nominal']);
+    expect(fn() => $priceForm->getState())->toThrow(\Illuminate\Validation\ValidationException::class);
+    $priceForm->fill(['harga_satuan' => '1,250.12345']);
+    expect((float) $priceForm->getState()['harga_satuan'])->toBe(1250.12345);
+    $action = $table->getAction('edit')->record($record)->data($values);
+    $action->callBefore();
+    $action->call();
+    $action->callAfter();
+    foreach ($numericFields as $field) {
+        expect((float) $record->fresh()->{$field})->toBe((float) $values[$field]);
+    }
+    expect((float) $record->fresh()->{$totalField})->toBe(3012.0);
+    if ($modelClass === RealisasiAnggaran::class) {
+        expect(LinimasaEventFrekuensi::where('id_tgl_frekuensi', $owner->id)->where('kegiatan', 'Submit LPJ Event')->value('status'))->toBe(1);
+    }
+    $otherOwner = Model::withoutEvents(fn() => TanggalFrekuensiPelaksanaanProject::create([]));
+    $foreign = Model::withoutEvents(fn() => $modelClass::create([$ownerKey => $otherOwner->id, 'id_item_anggaran' => 1] + $values));
+    $action->record($foreign);
+    expect(fn() => $action->callBefore())->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    Auth::logout();
+    $action->record($record);
+    expect(fn() => $action->callBefore())->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    } finally {
+        Model::unguard($previousUnguarded);
+    }
+})->with([
+    'realisasi' => [RealisasiAnggaranRelationManager::class, RealisasiAnggaran::class, 'id_tgl_frekuensi', ['q1_kuantitas', 'q2_frekuensi', 'q3_volume', 'harga_satuan'], 'total'],
+    'penggunaan' => [PenggunaanAnggaranRelationManager::class, \App\Models\PenggunaanAnggaran::class, 'id_tanggal_frekuensi_pelaksanaan_project', ['kuantitas', 'frekuensi', 'volume', 'harga_satuan'], 'jumlah'],
+]);
+
 beforeEach(function () {
     Model::unguard();
 
@@ -49,9 +135,9 @@ beforeEach(function () {
     Schema::dropIfExists('balasan_catatan_realisasis');
     Schema::dropIfExists('catatan_realisasis');
     Schema::dropIfExists('realisasi_anggarans');
-    Schema::dropIfExists('linimasa_event_frekuensi');
+    Schema::dropIfExists('linimasa_event_frekuensis');
     Schema::dropIfExists('linimasa_program_kerjas');
-    Schema::dropIfExists('approval_lpjs');
+    Schema::dropIfExists('approval_lpj');
     Schema::dropIfExists('tanggal_frekuensi_pelaksanaan_projects');
     Schema::dropIfExists('tanggal_pelaksanaan_kegiatan');
     Schema::dropIfExists('employee');
@@ -93,7 +179,7 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    Schema::create('approval_lpjs', function (Blueprint $table) {
+    Schema::create('approval_lpj', function (Blueprint $table) {
         $table->id();
         $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
         $table->integer('status_approved')->default(0);
@@ -108,7 +194,7 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    Schema::create('linimasa_event_frekuensi', function (Blueprint $table) {
+    Schema::create('linimasa_event_frekuensis', function (Blueprint $table) {
         $table->id();
         $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
         $table->unsignedBigInteger('id_employee')->nullable();
@@ -128,6 +214,7 @@ beforeEach(function () {
         $table->id();
         $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
         $table->unsignedBigInteger('id_item_anggaran')->nullable();
+        $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
         $table->text('keterangan')->nullable();
         $table->integer('q1_kuantitas')->default(1);
         $table->integer('q2_frekuensi')->default(1);
@@ -177,6 +264,10 @@ beforeEach(function () {
         $table->id();
         $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
         $table->unsignedBigInteger('id_item_anggaran')->nullable();
+        $table->double('kuantitas')->nullable();
+        $table->double('frekuensi')->default(1);
+        $table->double('volume')->nullable();
+        $table->decimal('harga_satuan', 18, 5)->nullable();
         $table->decimal('jumlah', 15, 2)->default(0);
         $table->timestamps();
     });

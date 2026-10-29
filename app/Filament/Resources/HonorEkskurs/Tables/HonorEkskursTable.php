@@ -103,6 +103,10 @@ class HonorEkskursTable
                     ->badge()
                     ->sortable(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['guru_pendukung_api', 'ekstrakurikuler'],
+            ))
             ->filters([
                 BulanSelectFilter::make(),
                 OrganizationSelectFilter::make('unit')

@@ -203,6 +203,10 @@ class MonitoringTanggalPelaksanaan extends Page implements HasTable
                 IconColumn::make('is_active')
                     ->boolean()
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan'],
+            ))
             ->recordActions([
                 DeleteAction::make(),
                 Action::make('ubah_status')

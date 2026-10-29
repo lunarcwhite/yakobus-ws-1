@@ -154,6 +154,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('submit_event_kepala_unit')
                 ->button()
                 ->label('Approve dan Ajukan event')
@@ -426,7 +427,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                 })
                 ->closeModalByClickingAway(false),
             Action::make('EskalasiKeED')
-                ->label('Eskalasi ke Pelaksana Harian (ED)')
+                ->label('Eskalasi ke Executive Director')
                 ->icon('heroicon-o-arrow-up-circle')
                 ->visible(function ($record) {
                     return auth()->user()->hasRole(['KEUANGAN'])
@@ -444,7 +445,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body('Proposal berhasil dieskalasikan ke Pelaksana Harian (ED).')
+                        ->body('Proposal berhasil dieskalasikan ke Executive Director.')
                         ->warning()
                         ->send();
                     $record->refresh();
@@ -491,7 +492,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body('Proposal direject oleh Pelaksana Harian (ED) (PIC & Kepala Unit dinotifikasi).')
+                        ->body('Proposal direject oleh Executive Director (PIC & Kepala Unit dinotifikasi).')
                         ->warning()
                         ->send();
                     $record->refresh();
@@ -575,7 +576,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body('Proposal direject oleh Yayasan (PIC, Kepala Unit & Pelaksana Harian (ED) dinotifikasi).')
+                        ->body('Proposal direject oleh Yayasan (PIC, Kepala Unit & Executive Director dinotifikasi).')
                         ->warning()
                         ->send();
                     $record->refresh();
@@ -841,7 +842,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
 
         // Status
         $data = $isDataFound ? 'Terdata' : 'Belum terdata';
-        $icon = $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-x-mark';
+        $icon = $isDataFound ? 'heroicon-s-check-badge' : 'heroicon-s-information-circle';
         $statColor = $isDataFound ? 'info' : 'primary';
 
         return [
@@ -931,7 +932,7 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                             'Daftar SDM Non Panitia' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar SDM non panitia')->exists(),
                             'Daftar Kebutuhan' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar kebutuhan')->exists(),
                             'Rundown event' => $record->linimasaProgramKerja()->where('kegiatan', 'Membuat daftar rundown')->exists(),
-                            'Jadwal Bentrok' => true,
+                            'Jadwal Beririsan' => true,
                         ];
 
                         $visibleTabs = [];

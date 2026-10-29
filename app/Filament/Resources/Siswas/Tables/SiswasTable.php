@@ -46,6 +46,11 @@ class SiswasTable
                 TextColumn::make('tahunPelajaran.tahun_pelajaran')
                     ->label('Tahun Pelajaran'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_lengkap', 'nama_rombongan_belajar', 'organization.nama_organization', 'kelas.nama_kelas', 'branchKelas.employee.nama'],
+                optionalColumns: ['jenis_kelamin', 'branchKelas.employee.nama'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make()
                     ->pendidikanOnly(),

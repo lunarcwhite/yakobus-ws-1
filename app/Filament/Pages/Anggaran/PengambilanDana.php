@@ -88,6 +88,13 @@ class PengambilanDana extends Page implements HasTable
         ];
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $query = PengajuanPencairanAnggaran::query()
@@ -226,6 +233,11 @@ class PengambilanDana extends Page implements HasTable
                         default => 'gray',
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan'],
+                optionalColumns: ['rincianItemPencairanAnggaran'],
+            ))
             ->filters([
                 SelectFilter::make('id_group_cek')
                     ->relationship('groupCek', 'no_cek')

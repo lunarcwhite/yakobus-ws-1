@@ -226,6 +226,37 @@ class LpjDetailPelaksanaanModalTest extends TestCase
         $this->assertArrayHasKey('rundown', $content->getData()['data']);
     }
 
+    public function test_recap_views_preserve_counts_and_full_role_names(): void
+    {
+        $db = \Illuminate\Support\Facades\DB::class;
+        $role = 'Koordinator Pendampingan Kegiatan Pengembangan Kompetensi Peserta Didik Lintas Unit';
+        $db::table('peran_panitias')->insert(['id' => 1, 'peran_panitia' => $role]);
+        $db::table('panitia_event_frekuensi_persiapans')->insert(['id' => 1, 'id_tgl_frekuensi' => 30, 'id_peran_panitia' => 1]);
+        $db::table('aktor_panitia_frekuensi_persiapans')->insert([
+            ['id_panitia_frekuensi_persiapan' => 1, 'kehadiran' => 1],
+            ['id_panitia_frekuensi_persiapan' => 1, 'kehadiran' => 0],
+        ]);
+        $db::table('daftar_sdm_event_frekuensi_persiapans')->insert(['id' => 1, 'id_tgl_frekuensi' => 30, 'peran' => $role]);
+        $db::table('aktor_sdm_event_frekuensi_persiapans')->insert(['id_daftar_sdm_frekuensi_persiapan' => 1, 'kehadiran' => 1]);
+        $db::table('rundown_tanggal_frekuensi_persiapans')->insert(['id' => 1, 'id_tgl_frekuensi' => 30, 'tanggal' => '2026-10-23']);
+        $db::table('rundown_event_frekuensi_persiapans')->insert(['id_tanggal_rundown_persiapan' => 1, 'materi_tersampaikan' => 1]);
+        $frequency = (new TanggalFrekuensiPelaksanaanProject)->setRawAttributes(['id' => 30]);
+        foreach (['kehadiran-panitia-rekap' => 2, 'kehadiran-sdm-rekap' => 1, 'realisasi-rundown-rekap' => 1] as $view => $target) {
+            $html = view('filament.components.'.$view, ['getRecord' => fn () => $frequency])->render();
+            $this->assertStringContainsString('table-readable-headings', $html);
+            $dom = new \DOMDocument;
+            @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+            $xpath = new \DOMXPath($dom);
+            $cells = $xpath->query('//tbody/tr/td');
+            $this->assertSame((string) $target, trim($cells->item(1)->textContent));
+            $this->assertSame('1', trim($cells->item(2)->textContent));
+            if ($view !== 'realisasi-rundown-rekap') {
+                $this->assertSame($role, trim($cells->item(0)->textContent));
+                $this->assertStringContainsString('table-readable-text', $cells->item(0)->getAttribute('class'));
+            }
+        }
+    }
+
     public function test_rekap_pelaksanaan_section_registers_header_action(): void
     {
         Model::withoutEvents(function () use (&$freq) {

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Cetak;
 
 use App\Http\Controllers\Controller;
+use App\Services\Budget\RekapBudgetSummary;
+use App\Services\Budget\RekapBudgetDetails;
+use App\Utils\Budget\BudgetAmount;
 
 use App\Enums\StatusApproval;
 use App\Models\Organization;
@@ -28,7 +31,8 @@ class CetakProgramKerjaController extends Controller
     {
         $user = Auth::user();
         $tahunAjarans = TahunPelajaran::all();
-        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
+        abort_unless($user, 403);
+        if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
         } else {
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
@@ -40,7 +44,7 @@ class CetakProgramKerjaController extends Controller
         $resolvedOrgId = \App\Utils\Budget\BudgetPhaseCalculator::resolveOrganizationId($rawOrg);
         $filterOrganization = $resolvedOrgId ? (string) $resolvedOrgId : ($rawOrg === 'all' || blank($rawOrg) ? 'all' : (string) $rawOrg);
         if ($filterOrganization !== 'all' && ! $organizations->contains('id', (int) $filterOrganization)) {
-            $filterOrganization = $organizations->first()?->id ? (string) $organizations->first()->id : 'all';
+            abort(403, 'Unit yang dipilih tidak tersedia atau tidak dapat diakses.');
         }
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $defaultTahunAjaran = \App\Models\TahunPelajaran::currentId() ? (string) \App\Models\TahunPelajaran::currentId() : ($latestTahunPelajaran?->id ? (string) $latestTahunPelajaran->id : 'all');
@@ -61,11 +65,22 @@ class CetakProgramKerjaController extends Controller
         $approvedReporting = $request->boolean('approved_reporting', true);
         $onlyBudgeted = $request->has('only_budgeted')
             ? $request->boolean('only_budgeted')
-            : false;
+            : true;
+        $selisihBudget = $request->boolean('selisih_budget', false);
 
         $filterBudgetFilter = $request->input('budget_filter', 'exclude_all');
         $filterInvestasi = $request->input('investasi', 'all');
-        $filterBudgetPhase = $request->input('budget_phase', 'all');
+        $filterBudgetPhase = $request->input('budget_phase', 'planning');
+        $detailLevel = $request->input('detail_level', 'project');
+        abort_unless(is_string($detailLevel) && array_key_exists($detailLevel, RekapBudgetDetails::LEVELS), 422, 'Tingkat rincian tidak didukung.');
+        abort_unless(
+            is_string($filterBudgetPhase) && in_array($filterBudgetPhase, ['design', 'planning', 'preparation', 'reporting', 'realisasi', 'all'], true),
+            422,
+            'Fase Budget tidak didukung. Pilih Design, Planning, Preparation, atau Reporting.'
+        );
+        if ($filterBudgetPhase === 'all') {
+            $filterBudgetPhase = 'planning'; // Legacy "all" has always calculated current Planning.
+        }
 
         $exclusions = \App\Utils\Budget\BudgetPhaseCalculator::determineExclusions($filterBudgetFilter);
         if ($filterInvestasi === 'non-investasi') {
@@ -82,8 +97,17 @@ class CetakProgramKerjaController extends Controller
                 'aktor.employee',
                 'aktor.darci',
                 'anggaranProgramKerja',
-                'tanggalPelaksanaanKegiatan' => function ($q) {
+                'tanggalPelaksanaanKegiatan' => function ($q) use ($excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi, $selisihBudget, $strictPlanning) {
                     $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                    \App\Utils\Database\QueryUtils::applyAccessControl($q, 'programKerja');
+                    \App\Utils\Budget\BudgetPhaseCalculator::applyFilters($q, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
+                    if ($selisihBudget) {
+                        $design = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
+                        $planning = \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
+                        $q->whereRaw("({$design->toSql()}) != ({$planning->toSql()})", [
+                            ...$design->getBindings(), ...$planning->getBindings(),
+                        ]);
+                    }
                 },
             ]);
 
@@ -115,6 +139,14 @@ class CetakProgramKerjaController extends Controller
             ->orderBy('program_kerja.nama_program_kerja', 'asc')
             ->get();
 
+        if ($selisihBudget) {
+            $programKerjas = $programKerjas->filter(fn ($project) => $project->tanggalPelaksanaanKegiatan->isNotEmpty())->values();
+        }
+
+        $eventBudgets = app(RekapBudgetSummary::class)->load(
+            $programKerjas->flatMap(fn ($pk) => $pk->tanggalPelaksanaanKegiatan->pluck('id'))->unique()->all(),
+            $filterBudgetPhase, $excludeBos, $onlyBos, $strictPlanning, $approvedPreparation, $approvedReporting
+        );
         // Ambil honor ekskur per project dengan resolusi bentrok transport yang sinkron dengan scorecard
         $ekskurHonorFilters = [
             'tahun_pelajaran' => $filterTahunAjaran !== 'all' ? $filterTahunAjaran : null,
@@ -125,41 +157,22 @@ class CetakProgramKerjaController extends Controller
             'only_investasi' => $onlyInvestasi,
         ];
         $ekskurHonorsByProker = \App\Utils\Budget\BudgetStat::getHonorEkskurBudgetPerProgramKerja($ekskurHonorFilters);
+        $ekskurPreparationByProker = \App\Utils\Budget\BudgetStat::getHonorEkskurBudgetPerProgramKerja(array_replace($ekskurHonorFilters, ['approved_reporting' => false]));
+        if ($filterBudgetPhase === 'preparation') {
+            $ekskurHonorsByProker = $ekskurPreparationByProker;
+        }
 
         foreach ($programKerjas as $programKerja) {
-            $totalBudget = 0;
-            $valSpp = 0;
-            $valBos = 0;
-
-            foreach ($programKerja->tanggalPelaksanaanKegiatan as $event) {
-                if ($filterBudgetPhase === 'design') {
-                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, true, false);
-                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, false, true);
-                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, $excludeBos, $onlyBos);
-                } elseif ($filterBudgetPhase === 'preparation') {
-                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, true, false, $approvedPreparation);
-                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, false, true, $approvedPreparation);
-                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($event, $excludeBos, $onlyBos, $approvedPreparation);
-                } elseif (in_array($filterBudgetPhase, ['realisasi', 'reporting'])) {
-                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, true, false, $approvedReporting);
-                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, false, true, $approvedReporting);
-                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getRealisasiBudgetTotal($event, $excludeBos, $onlyBos, $approvedReporting);
-                } elseif ($filterBudgetPhase === 'execution') {
-                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, true, false);
-                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, false, true);
-                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getExecutionBudget($event, $excludeBos, $onlyBos);
-                } else {
-                    // planning or 'all'
-                    $evSpp = \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, true, $strictPlanning, false);
-                    $evBos = \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, false, $strictPlanning, true);
-                    $evTotal = \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($event, $excludeBos, $strictPlanning, $onlyBos);
+            $projectAmounts = $programKerja->tanggalPelaksanaanKegiatan->map(function ($event) use ($eventBudgets) {
+                $amounts = $eventBudgets->get($event->id);
+                if ($amounts === null) {
+                    throw new \DomainException('Agregat event tidak tersedia dalam cakupan rekap.');
                 }
-
-                $valSpp += $evSpp;
-                $valBos += $evBos;
-                $totalBudget += $evTotal;
-            }
-
+                return $amounts;
+            });
+            $valSpp = BudgetAmount::sum($projectAmounts->pluck('spp'));
+            $valBos = BudgetAmount::sum($projectAmounts->pluck('bos'));
+            $totalBudget = BudgetAmount::sum($projectAmounts->pluck('selected'));
             // Honor Ekskur (didanai dari SPP Yayasan untuk project ekskur dengan resolusi bentrok transport yang sinkron)
             if (in_array($filterBudgetPhase, ['preparation', 'realisasi', 'reporting'])) {
                 $ekskurHonor = (float) ($ekskurHonorsByProker->get($programKerja->id) ?? 0.0);
@@ -172,14 +185,17 @@ class CetakProgramKerjaController extends Controller
             }
 
             $programKerja->custom_total_budget = $totalBudget;
-            $programKerja->custom_val_spp = $valSpp;
-            $programKerja->custom_val_bos = $valBos;
+            $programKerja->custom_val_spp = $onlyBos ? 0.0 : $valSpp;
+            $programKerja->custom_val_bos = $excludeBos ? 0.0 : $valBos;
             $programKerja->has_custom_budget = true;
         }
 
         if ($onlyBudgeted) {
             $programKerjas = $programKerjas->filter(function ($pk) {
-                return (float) ($pk->custom_total_budget ?? 0) > 0;
+                // Keep budgeted events with zero in the selected phase: planning,
+                // cash returns and the remaining budget still depend on them.
+                return $pk->tanggalPelaksanaanKegiatan->isNotEmpty()
+                    || (float) $pk->custom_total_budget > 0;
             })->values();
         }
 
@@ -194,10 +210,7 @@ class CetakProgramKerjaController extends Controller
 
         // Hitung rekonsiliasi kas & honor terpusat unit (Bina Prestasi & Pendalaman Materi)
         // Filter event IDs sesuai sumber dana aktif agar konsisten dengan Scorecard Dashboard Anggaran
-        $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-            ->whereIn('id_program_kerja', $programKerjas->pluck('id'));
-        \App\Utils\Budget\BudgetPhaseCalculator::applyFilters($eventQuery, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
-        $allEventIds = $eventQuery->pluck('id')->toArray();
+        $allEventIds = $programKerjas->flatMap(fn ($project) => $project->tanggalPelaksanaanKegiatan->pluck('id'))->unique()->values()->all();
 
         $cashInStats = \App\Utils\Budget\BudgetPhaseCalculator::getTotalCashInForEvents($allEventIds);
         $defisitStats = \App\Utils\Budget\BudgetPhaseCalculator::getTotalDefisitForEvents($allEventIds);
@@ -212,12 +225,13 @@ class CetakProgramKerjaController extends Controller
             'only_investasi' => $onlyInvestasi,
             'approved_reporting' => $approvedReporting,
         ];
-        $extraHonorPhases = \App\Utils\Budget\BudgetStat::getBinaPrestasiAndPendalamanMateriBudgetPhases($extraHonorFilters);
-        $unitHonors = (float) $extraHonorPhases->sum('persiapan');
+        // Honor rutin non-event tidak termasuk cakupan perbandingan Design/Planning event.
+        $extraHonorPhases = $selisihBudget ? collect() : \App\Utils\Budget\BudgetStat::getBinaPrestasiAndPendalamanMateriBudgetPhases($extraHonorFilters);
+        $unitHonors = (float) $extraHonorPhases->sum(in_array($filterBudgetPhase, ['reporting', 'realisasi'], true) ? 'pelaporan' : 'persiapan');
 
-        $subTotalSemuaProject = (float) $programKerjas->sum('custom_total_budget');
-        $totalSppSemuaProject = (float) $programKerjas->sum('custom_val_spp');
-        $totalBosSemuaProject = (float) $programKerjas->sum('custom_val_bos');
+        $subTotalSemuaProject = BudgetAmount::sum($programKerjas->pluck('custom_total_budget'));
+        $totalSppSemuaProject = BudgetAmount::sum($programKerjas->pluck('custom_val_spp'));
+        $totalBosSemuaProject = BudgetAmount::sum($programKerjas->pluck('custom_val_bos'));
 
         // Hitung total alokasi planning dan persiapan gross untuk sinkronisasi rekonsiliasi kas & sisa budget (Scorecard)
         if ($filterBudgetPhase === 'planning' || $filterBudgetPhase === 'all') {
@@ -226,7 +240,7 @@ class CetakProgramKerjaController extends Controller
             $totalPlanningSemuaProject = 0.0;
             foreach ($programKerjas as $pk) {
                 foreach ($pk->tanggalPelaksanaanKegiatan as $ev) {
-                    $totalPlanningSemuaProject += \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudget($ev, $excludeBos, $strictPlanning, $onlyBos);
+                    $totalPlanningSemuaProject += $eventBudgets->get($ev->id)['planning'];
                 }
             }
         }
@@ -237,20 +251,67 @@ class CetakProgramKerjaController extends Controller
             $totalPersiapanProker = 0.0;
             foreach ($programKerjas as $pk) {
                 foreach ($pk->tanggalPelaksanaanKegiatan as $ev) {
-                    $totalPersiapanProker += \App\Utils\Budget\BudgetPhaseCalculator::getPersiapanBudgetTotal($ev, $excludeBos, $onlyBos, $approvedPreparation);
+                    $totalPersiapanProker += $eventBudgets->get($ev->id)['preparation'];
                 }
                 if (!$onlyBos && !$onlyInvestasi) {
-                    $totalPersiapanProker += (float) ($ekskurHonorsByProker->get($pk->id) ?? 0.0);
+                    $totalPersiapanProker += (float) ($ekskurPreparationByProker->get($pk->id) ?? 0.0);
                 }
             }
         }
 
-        $totalPersiapanGross = $totalPersiapanProker + $unitHonors;
+        $totalPersiapanGross = $totalPersiapanProker + (float) $extraHonorPhases->sum('persiapan');
         $danaKeluarBersih = max(0.0, $totalPersiapanGross - $totalCashIn + $totalDefisit);
         $sisaBudgetTersedia = max(0.0, $totalPlanningSemuaProject - $danaKeluarBersih);
 
+        $allocationLines = \App\Utils\Budget\BudgetStat::getAllocationPhases([
+            'program_kerja_ids' => $programKerjas->pluck('id')->all(),
+            'tahun_pelajaran' => $filterTahunAjaran,
+            'strict_planning' => $strictPlanning,
+            ...$exclusions,
+        ]);
+        $reconciliation = \App\Utils\Budget\BudgetReconciliation::fromLines(
+            $selisihBudget ? $allocationLines->whereIn('event_id', $allEventIds) : $allocationLines
+        );
+
+        $phaseBreakdown = null;
+        if (in_array($filterBudgetPhase, ['preparation', 'reporting', 'realisasi'], true)) {
+            $keys = $filterBudgetPhase === 'preparation' ? ['cash', 'non_cash', 'event_honor'] : ['lpj', 'event_honor'];
+            $phaseBreakdown = [];
+            foreach ($keys as $key) {
+                $phaseBreakdown[$key] = BudgetAmount::sum(collect($allEventIds)->map(fn ($id) => $eventBudgets->get($id)['components'][$key]));
+            }
+            $phaseBreakdown['ekskur'] = (!$onlyBos && !$onlyInvestasi)
+                ? BudgetAmount::sum($programKerjas->map(fn ($pk) => (float) $ekskurHonorsByProker->get($pk->id, 0.0))) : 0.0;
+            $phaseBreakdown['central_honor'] = $unitHonors;
+            $phaseBreakdown['total'] = BudgetAmount::sum([$subTotalSemuaProject, $unitHonors]);
+        }
+        $recapDetails = null;
+        if ($detailLevel !== 'project') {
+            $operationalPhase = in_array($filterBudgetPhase, ['preparation', 'reporting', 'realisasi'], true);
+            $recapDetails = app(RekapBudgetDetails::class)->build(
+                $programKerjas, $eventBudgets, $filterBudgetPhase, $detailLevel, $excludeBos, $onlyBos,
+                $approvedPreparation, $approvedReporting,
+                $operationalPhase && !$onlyBos && !$onlyInvestasi ? $ekskurHonorsByProker : collect(),
+                $operationalPhase ? $extraHonorPhases : collect()
+            );
+            $expectedDetailTotal = $operationalPhase ? $phaseBreakdown['total'] : $subTotalSemuaProject;
+            if (abs($recapDetails['total'] - $expectedDetailTotal) >= 0.0001) {
+                throw new \DomainException('Grand total rincian tidak cocok dengan ringkasan project.');
+            }
+        }
         // Data yang dikirim ke view PDF, Excel, dan Preview Web
         $viewData = [
+            'detailLevel' => $detailLevel,
+            'recapDetails' => $recapDetails,
+            'phaseBreakdown' => $phaseBreakdown,
+            'selectedBudgetSourceLabel' => ($onlyBos ? 'BOS' : ($excludeBos ? 'Non-BOS' : 'Semua sumber')).' / '.($onlyInvestasi ? 'Investasi' : ($excludeInvestasi ? 'Non-investasi' : 'Semua kategori')),
+            'recordedDisbursements' => $filterBudgetPhase === 'preparation' ? \App\Utils\Budget\BudgetPhaseCalculator::getRecordedDisbursements(
+                \App\Models\TanggalPelaksanaanKegiatan::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                    ->whereIn('id', $programKerjas->flatMap(fn ($pk) => $pk->tanggalPelaksanaanKegiatan->pluck('id'))->unique()->all()),
+                $excludeBos,
+                $onlyBos
+            ) : null,
+            'budgetReconciliation' => $reconciliation,
             'programKerjas' => $programKerjas,
             'organization' => $organizations,
             'organizations' => $organizations,
@@ -260,7 +321,14 @@ class CetakProgramKerjaController extends Controller
             'filterBudgetPhase' => $filterBudgetPhase,
             'filterTahunAjaran' => $filterTahunAjaran,
             'filterBudgetFilter' => $filterBudgetFilter,
+            'strictPlanning' => $strictPlanning,
+            'approvedPreparation' => $approvedPreparation,
+            'approvedReporting' => $approvedReporting,
+            'selisihBudget' => $selisihBudget,
             'filterOrganization' => $filterOrganization,
+            'selectedOrganizationLabel' => $filterOrganization === 'all'
+                ? 'Seluruh Unit'
+                : $organizations->firstWhere('id', (int) $filterOrganization)?->nama_organization,
             'filterStatus' => $filterStatus,
             'filterInvestasi' => $filterInvestasi,
             'filterOnlyBudgeted' => $onlyBudgeted ? '1' : '0',
@@ -291,7 +359,8 @@ class CetakProgramKerjaController extends Controller
 
         // Jika parameter cetak=excel, generate Excel
         if ($request->has('cetak') && $request->cetak == 'excel') {
-            return Excel::download(new RekapProgramKerjaExport($viewData), 'Rekap_Program_Kerja_' . date('Y-m-d') . '.xlsx');
+            $export = $detailLevel === 'project' ? new RekapProgramKerjaExport($viewData) : new \App\Exports\RekapProgramKerjaWorkbook($viewData);
+            return Excel::download($export, 'Rekap_Program_Kerja_' . date('Y-m-d') . '.xlsx');
         }
 
         // Tampilkan halaman view dengan filter dan preview
@@ -305,6 +374,7 @@ class CetakProgramKerjaController extends Controller
     public function cetakRekapLatarBelakang(Request $request)
     {
         $user = Auth::user();
+        abort_unless($user, 403);
         $tahunAjarans = TahunPelajaran::all();
         if ($user->hasRole(['PLH', 'SUPER_ADMIN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
             $organizations = Organization::yangDitampilkan()->get();
@@ -315,9 +385,13 @@ class CetakProgramKerjaController extends Controller
 
         // Ambil nilai filter dari request (tanpa filterInvestasi & filterBudgetPhase)
         $filterOrganization = $request->input('organization', 'all');
-        if ($filterOrganization !== 'all' && ! $organizations->contains('id', (int) $filterOrganization)) {
-            $filterOrganization = $organizations->first()?->id ? (string) $organizations->first()->id : 'all';
-        }
+        abort_unless(
+            $filterOrganization === 'all' || (is_scalar($filterOrganization)
+                && preg_match('/^[1-9][0-9]*$/D', (string) $filterOrganization)
+                && $organizations->contains('id', (int) $filterOrganization)),
+            403,
+            'Unit yang dipilih tidak tersedia atau tidak dapat diakses.'
+        );
         $latestTahunPelajaran = TahunPelajaran::orderBy('id', 'desc')->first();
         $filterTahunAjaran = $request->input('tahun_ajaran', $latestTahunPelajaran?->id ?? 'all');
         $filterStatus = $request->input('status_approval', StatusApproval::DIAPPROVE_PLH->value);

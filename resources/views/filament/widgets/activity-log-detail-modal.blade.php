@@ -331,7 +331,7 @@ $categoryName = $record->log_name ? \Illuminate\Support\Str::headline($record->l
             Rincian Perubahan Data
         </div>
         <div class="activity-table-wrapper">
-            <table class="activity-diff-table">
+            <table class="activity-diff-table table-readable-headings">
                 <thead>
                     <tr>
 
@@ -351,12 +351,12 @@ $categoryName = $record->log_name ? \Illuminate\Support\Str::headline($record->l
                     $newVal = $attributes[$key] ?? null;
                     @endphp
                     <tr>
-                        <td class="activity-field-name">
+                        <td class="table-readable-text activity-field-name">
                             {{ $key }}
                         </td>
 
                         @if($isUpdate)
-                        <td class="activity-old-val">
+                        <td class="table-readable-text activity-old-val">
                             @if(is_array($oldVal))
                             <pre class="activity-pre-json">{{ json_encode($oldVal, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
                             @else
@@ -365,7 +365,7 @@ $categoryName = $record->log_name ? \Illuminate\Support\Str::headline($record->l
                         </td>
                         @endif
 
-                        <td class="{{ $isUpdate ? 'activity-new-val' : 'activity-single-val' }}">
+                        <td class="table-readable-text {{ $isUpdate ? 'activity-new-val' : 'activity-single-val' }}">
                             @if(is_array($newVal))
                             <pre class="activity-pre-json">{{ json_encode($newVal, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
                             @else

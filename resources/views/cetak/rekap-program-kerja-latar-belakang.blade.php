@@ -282,12 +282,7 @@
                     <div class="form-group">
                         <label for="organization">Unit / Divisi</label>
                         <select name="organization" id="organization">
-                            @if (Auth::user()->hasRole(['UNIT', 'KEPALA_UNIT']))
-                            <option value="{{ Auth::user()->id_organization }}" selected>
-                                {{ $organizations->first()->nama_organization }}
-                            </option>
-                            @else
-                            <option value="all" {{ $filterOrganization == 'all' ? 'selected' : '' }}>Semua Unit/division
+                            <option value="all" {{ $filterOrganization == 'all' ? 'selected' : '' }}>Semua Unit/Divisi yang Dapat Diakses
                             </option>
                             @foreach ($organizations as $org)
                             <option value="{{ $org->id }}"
@@ -295,7 +290,6 @@
                                 {{ $org->nama_organization }}
                             </option>
                             @endforeach
-                            @endif
                         </select>
                     </div>
 

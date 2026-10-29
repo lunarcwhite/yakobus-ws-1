@@ -278,6 +278,15 @@ class TanggalPelaksanaanKegiatansTable
                 //     ->badge()
                 //     ->label('Status approval'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kegiatan', 'jadwal_pelaksanaan'],
+                optionalColumns: [
+                    'tanggal_mulai_kegiatan',
+                    'tanggal_selesai_kegiatan',
+                    'frekuensi',
+                ],
+            ))
             ->recordActions([
                 DeleteAction::make()
                     ->visible(auth()->user()->hasRole('SUPER_ADMIN')),

@@ -332,8 +332,8 @@ class EventFrekuensiConflictChecker
             foreach ($conflicts['foundation'] as $c) {
                 $flatConflicts[] = [
                     'kategori' => 'foundation',
-                    'event_name' => $c['name'] ?? 'Hari Pondasi',
-                    'project_name' => '[Hari Pondasi]',
+                    'event_name' => $c['name'] ?? 'Agenda Yayasan',
+                    'project_name' => '[Agenda Yayasan]',
                     'unit' => '-',
                     'pic' => '-',
                     'tanggal' => $c['date'] ?? '-',
@@ -824,7 +824,7 @@ class EventFrekuensiConflictChecker
             'activity' => ['label' => 'Aktivitas', 'accent' => '#0f766e'],
             'school_hours' => ['label' => 'Jam Sekolah', 'accent' => '#7c3aed'],
             'holiday' => ['label' => 'Hari Libur', 'accent' => '#dc2626'],
-            'foundation' => ['label' => 'Hari Pondasi', 'accent' => '#ea580c'],
+            'foundation' => ['label' => 'Agenda Yayasan', 'accent' => '#ea580c'],
         ];
 
         // Hitung total item konflik
@@ -887,7 +887,7 @@ class EventFrekuensiConflictChecker
 
                     $html .= "<div style=\"{$labelStyle}\">{$eventName}</div>";
                     $html .= "<div style=\"{$textStyle}\"><b>Program Kerja:</b> {$projectName}</div>";
-                    $html .= "<div style=\"{$textStyle}\"><b>Bentrok untuk peserta:</b> <span style=\"color:#dc2626;font-weight:600;\">{$jenjangLine}</span></div>";
+                    $html .= "<div style=\"{$textStyle}\"><b>Jadwal beririsan untuk peserta:</b> <span style=\"color:#dc2626;font-weight:600;\">{$jenjangLine}</span></div>";
 
                     $html .= "<ul style=\"{$dateListStyle}\">";
                     foreach ($visibleDates as $date) {
@@ -915,7 +915,7 @@ class EventFrekuensiConflictChecker
 
                     $html .= "<div style=\"{$labelStyle}\">{$actName}</div>";
                     $html .= "<div style=\"{$textStyle}\"><b>Unit:</b> {$unitName}</div>";
-                    $html .= "<div style=\"{$textStyle}\"><b>Bentrok untuk peserta:</b> <span style=\"color:#dc2626;font-weight:600;\">{$jenjangLine}</span></div>";
+                    $html .= "<div style=\"{$textStyle}\"><b>Jadwal beririsan untuk peserta:</b> <span style=\"color:#dc2626;font-weight:600;\">{$jenjangLine}</span></div>";
 
                     $html .= "<ul style=\"{$dateListStyle}\">";
                     foreach ($visibleDates as $date) {
@@ -944,7 +944,7 @@ class EventFrekuensiConflictChecker
                     $visibleTimes = array_slice($allTimes, 0, $maxVisibleTimes);
 
                     $html .= "<div style=\"{$labelStyle}\">Jam Belajar Mengajar — {$jenjangName}</div>";
-                    $html .= "<div style=\"{$textStyle}\"><b>Waktu Bentrok:</b></div>";
+                    $html .= "<div style=\"{$textStyle}\"><b>Waktu Beririsan:</b></div>";
 
                     $html .= "<ul style=\"{$dateListStyle}\">";
                     foreach ($visibleTimes as $time) {

@@ -33,6 +33,14 @@ class ApprovalLpj extends Page implements HasActions, HasTable
 
     public ?string $activeTab = '';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public function mount()
     {
         $user = auth()->user();
@@ -342,6 +350,11 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                         return 'gray';
                     })
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan', 'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalFrekuensi.employee.nama'],
+                optionalColumns: ['tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja', 'tanggalFrekuensi.employee.nama'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make()
                     ->forRelationship('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja', 'id_organization'),

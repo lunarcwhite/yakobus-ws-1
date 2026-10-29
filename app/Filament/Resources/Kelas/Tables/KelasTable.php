@@ -17,13 +17,16 @@ class KelasTable
             ->columns([
                 TextColumn::make('nama_kelas')
                     ->searchable(),
-                TextColumn::make('jumlah_peserta_didik'),
+                TextColumn::make('jumlah_peserta_didik')
+                    ->extraAttributes(['class' => 'table-readable-measure'], merge: true),
                 TextColumn::make('jumlah_jp_per_minggu')
                     ->label('Jumlah JP per minggu')
+                    ->extraAttributes(['class' => 'table-readable-measure'], merge: true)
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('durasi_per_jp')
                     ->label('Durasi per JP (menit)')
+                    ->extraAttributes(['class' => 'table-readable-measure'], merge: true)
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('created_at')
@@ -35,6 +38,10 @@ class KelasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_kelas'],
+            ))
             ->filters([
                 //
             ])

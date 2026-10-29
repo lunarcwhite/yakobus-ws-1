@@ -262,6 +262,14 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
                 IconColumn::make('status')->boolean(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'kegiatan',
+                    'output',
+                    'employee.nama',
+                ],
+            ))
             ->filters([
                 //
             ])

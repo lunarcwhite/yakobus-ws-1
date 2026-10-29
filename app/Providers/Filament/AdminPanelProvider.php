@@ -104,6 +104,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::HEAD_END,
                 fn(): string => Blade::render('@include(\'filament.components.date-input-theme\')')
             )
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn(): string => view('filament.components.table-actions-theme')->render()
+                    . view('filament.components.table-readability-theme')->render()
+            )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')
                     ->url(fn() => route('go.penjadwalan'))
@@ -125,7 +130,10 @@ class AdminPanelProvider extends PanelProvider
                     })
                     ->sort(99),
                 NavigationItem::make('Cetak Rekap Latar Belakang')
-                    ->visible(fn() => auth()->check() && !auth()->user()->hasActiveRole(['PIC']))
+                    ->visible(fn() => auth()->user()?->hasRole([
+                        'SUPER_ADMIN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN', 'KEPALA_UNIT',
+                        'UNIT', 'MANAJEMEN', 'PURCHASING', 'PIC_EVENT', 'PIC_LINIMASA',
+                    ]) ?? false)
                     ->url(fn() => route('program-kerja.cetak-rekap-latar-belakang'))
                     ->openUrlInNewTab(true)
                     ->icon('heroicon-o-document-text')

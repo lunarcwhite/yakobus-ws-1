@@ -49,7 +49,7 @@ class AjukanKePlh extends Page implements HasTable
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $title = 'Ajukan project ke Pelaksana Harian (ED)';
+    protected static ?string $title = 'Ajukan project ke Executive Director';
     protected string $view = 'filament.pages.program-kerja.ajukan-ke-plh';
 
     public static function getNavigationBadge(): ?string
@@ -91,21 +91,7 @@ class AjukanKePlh extends Page implements HasTable
             );
 
         return $table
-            ->description(fn() => new HtmlString(
-                FormatAngkaJadiMataUang::rupiahHtml(
-                    amount: BudgetStat::getGrandTotal([
-                        'organization_id' => $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                            ? null
-                            : $user->organizationId(),
-                    ]),
-                    label: $user->hasRole(['PLH', 'SUPER_ADMIN'])
-                        ? 'Total Budget Seluruh Unit'
-                        : 'Total Budget ' . ($user->unitName() ?? 'Unit'),
-                )
-                    . "<div style='margin-top:6px;'>"
-                    . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '')
-                    . "</div>"
-            ))
+            ->description(fn ($livewire) => \App\Utils\Budget\BudgetReconciliation::tableSummary($livewire->getFilteredTableQuery()))
             ->query($baseQuery)
             ->headerActions([
                 CekRenstraAction::make($user),
@@ -122,7 +108,7 @@ class AjukanKePlh extends Page implements HasTable
                     ->searchable(),
 
                 TextColumn::make('anggaran_project')
-                    ->label('Budget project')
+                    ->label('Planning (semua sumber)')
                     ->default(0)
                     ->money('IDR')
                     ->state(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record->id))
@@ -220,6 +206,10 @@ class AjukanKePlh extends Page implements HasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_program_kerja'],
+            ))
             ->filters([
                 OrganizationSelectFilter::make(),
             ])
@@ -243,7 +233,7 @@ class AjukanKePlh extends Page implements HasTable
                     ->color('primary')
                     ->visible(fn(ProgramKerja $record) => $user->hasRole('KEPALA_UNIT') && $record->status_approval === StatusApproval::DIAPPROVE_KEPALA_UNIT)
                     ->requiresConfirmation()
-                    ->modalHeading('Ajukan project ke Pelaksana Harian (ED)?')
+                    ->modalHeading('Ajukan project ke Executive Director?')
                     ->action(function (ProgramKerja $record) {
                         app(ProgramKerjaStatusUpdater::class)->update(
                             record: $record,
@@ -252,7 +242,7 @@ class AjukanKePlh extends Page implements HasTable
                             actor: auth()->user(),
                         );
 
-                        Notification::make()->title('Project diajukan ke Pelaksana Harian (ED)')->success()->send();
+                        Notification::make()->title('Project diajukan ke Executive Director')->success()->send();
                     })
                     ->successRedirectUrl(ApprovalProgramKerjaResource::getUrl('index')),
             ])
@@ -264,7 +254,7 @@ class AjukanKePlh extends Page implements HasTable
                         ->color('warning')
                         ->visible(fn() => $user->hasRole('KEPALA_UNIT'))
                         ->requiresConfirmation()
-                        ->modalHeading('Ajukan project ke Pelaksana Harian (ED)?')
+                        ->modalHeading('Ajukan project ke Executive Director?')
                         ->action(function (Collection $records) {
                             $updatedCount = 0;
                             $updater = app(ProgramKerjaStatusUpdater::class);
@@ -290,8 +280,8 @@ class AjukanKePlh extends Page implements HasTable
                             Notification::make()
                                 ->title(
                                     $updatedCount > 0
-                                        ? "{$updatedCount} Project diajukan ke Pelaksana Harian (ED)"
-                                        : 'Tidak ada project yang diajukan ke Pelaksana Harian (ED)'
+                                        ? "{$updatedCount} Project diajukan ke Executive Director"
+                                        : 'Tidak ada project yang diajukan ke Executive Director'
                                 )
                                 ->{$updatedCount > 0 ? 'success' : 'warning'}()
                                 ->send();

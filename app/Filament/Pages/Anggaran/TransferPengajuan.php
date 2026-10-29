@@ -60,6 +60,13 @@ class TransferPengajuan extends Page implements HasActions, HasTable
         return 'Total pengajuan transfer yang diapprove';
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $query = PengajuanPencairanAnggaran::with([
@@ -87,7 +94,7 @@ class TransferPengajuan extends Page implements HasActions, HasTable
             ->defaultGroup('tanggal_dibutuhkan')
             ->columns([
                 TextColumn::make('tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization')
-                    ->label('Unit/division')
+                    ->label('Unit')
                     ->alignCenter()
                     ->searchable()
                     ->sortable(),
@@ -113,17 +120,35 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
-                    ->label('Informasi Transfer')
+                    ->label('Info Transfer')
                     ->alignCenter()
-                    ->description(function ($record) {
+                    ->formatStateUsing(function ($state, $record) {
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
-                        if (!$transfer)
-                            return null;
+                        if (!$transfer) {
+                            return $state ?? 'Cash';
+                        }
                         $noRekening = $transfer->no_rekening;
                         if (is_numeric($noRekening) && stripos((string) $noRekening, 'e') !== false) {
                             $noRekening = sprintf('%.0f', (float) $noRekening);
                         }
-                        return new HtmlString("{$noRekening} <br/> {$transfer->atas_nama} ");
+                        $bank = $transfer->nama_bank ?: $state;
+                        if ($bank && $noRekening) {
+                            return "{$bank} - {$noRekening}";
+                        }
+                        return $bank ?: ($noRekening ?: 'Cash');
+                    })
+                    ->description(function ($record) {
+                        $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
+                        if (!$transfer) {
+                            return null;
+                        }
+                        $atasNama = trim((string) ($transfer->atas_nama ?? ''));
+                        if ($atasNama === '') {
+                            return null;
+                        }
+                        return (stripos($atasNama, 'a.n') === 0 || stripos($atasNama, 'an.') === 0)
+                            ? $atasNama
+                            : "a.n. {$atasNama}";
                     })
                     ->default('Cash'),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.pengajuanAnggaranTransfer.bank_sumber')
@@ -148,6 +173,22 @@ class TransferPengajuan extends Page implements HasActions, HasTable
                     ->alignEnd()
                     ->label('Jumlah yang diperlukan'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.organization.nama_organization',
+                    'tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                    'tanggalPelaksanaanKegiatan.nama_kegiatan',
+                    'tanggalPelaksanaanKegiatan.employee.nama',
+                    'ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank',
+                    'keterangan_kebutuhan_anggaran',
+                ],
+                optionalColumns: [
+                    'tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                    'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran.nama_kategori_item_anggaran',
+                    'keterangan_kebutuhan_anggaran',
+                ],
+            ))
             ->filters([
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),

@@ -1,172 +1,52 @@
 <div class="contextual-panduan-modal">
-  <style>
-    .contextual-panduan-modal {
-      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      color: #1e293b;
-    }
+    <style>
+        .contextual-panduan-modal {
+            --cpm-bg: #f8fafc; --cpm-text: #1e293b; --cpm-muted: #475569;
+            --cpm-border: #cbd5e1; --cpm-link: #1d4ed8;
+            color: var(--cpm-text); display: flex; flex-direction: column;
+            gap: 16px; font-size: 14px; line-height: 1.75; overflow-wrap: anywhere;
+        }
+        .dark .contextual-panduan-modal {
+            --cpm-bg: #18181b; --cpm-text: #f1f5f9; --cpm-muted: #cbd5e1;
+            --cpm-border: #475569; --cpm-link: #93c5fd;
+        }
+        .contextual-panduan-modal h1 { display: none; }
+        .contextual-panduan-modal h2 { font-size: 17px; font-weight: 700; margin: 24px 0 10px; }
+        .contextual-panduan-modal h3 { font-weight: 700; margin: 16px 0 8px; }
+        .contextual-panduan-modal p { margin: 10px 0; }
+        .contextual-panduan-modal ol { list-style: decimal; padding-left: 24px; }
+        .contextual-panduan-modal ul { list-style: disc; padding-left: 24px; }
+        .contextual-panduan-modal li { margin: 8px 0; }
+        .contextual-panduan-modal a { color: var(--cpm-link); text-decoration: underline; }
+        .contextual-panduan-modal a:focus-visible { outline: 2px solid var(--cpm-link); outline-offset: 3px; }
+        .contextual-panduan-modal .cpm-footer {
+            background: var(--cpm-bg); border: 1px solid var(--cpm-border);
+            padding: 16px; border-radius: 10px; color: var(--cpm-muted);
+        }
+        .contextual-panduan-modal .cpm-metadata { font-size: 13px; color: var(--cpm-muted); }
+        .contextual-panduan-modal .panduan-role-guidance { margin-bottom: 0; }
+        .contextual-panduan-modal .panduan-role-guidance h2 { margin-top: 0; }
+    </style>
 
-    .dark .contextual-panduan-modal {
-      color: #f1f5f9;
-    }
+    @include('filament.components.panduan.role-guidance', ['guidance' => $guidance])
 
-    .cpm-roles-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      margin-bottom: 4px;
-    }
-
-    .cpm-role-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: #eff6ff;
-      color: #1d4ed8;
-      border: 1px solid #bfdbfe;
-    }
-
-    .dark .cpm-role-pill {
-      background: rgba(30, 58, 138, 0.4);
-      color: #93c5fd;
-      border-color: rgba(59, 130, 246, 0.4);
-    }
-
-    .cpm-takeaways-card {
-      background: #fffbeb;
-      border: 1px solid #fef3c7;
-      border-left: 4px solid #f59e0b;
-      border-radius: 8px;
-      padding: 16px;
-    }
-
-    .dark .cpm-takeaways-card {
-      background: rgba(120, 53, 15, 0.15);
-      border-color: rgba(245, 158, 11, 0.3);
-      border-left-color: #f59e0b;
-    }
-
-    .cpm-takeaways-heading {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: #92400e;
-      margin: 0 0 10px 0;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .dark .cpm-takeaways-heading {
-      color: #fde68a;
-    }
-
-    .cpm-takeaways-list {
-      margin: 0;
-      padding-left: 20px;
-      font-size: 13px;
-      line-height: 1.6;
-      color: #334155;
-    }
-
-    .dark .cpm-takeaways-list {
-      color: #e2e8f0;
-    }
-
-    .cpm-takeaways-list li {
-      margin-bottom: 6px;
-    }
-
-    .cpm-takeaways-list li:last-child {
-      margin-bottom: 0;
-    }
-
-    .cpm-cta-card {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      align-items: flex-start;
-    }
-
-    .dark .cpm-cta-card {
-      background: #18181b;
-      border-color: #27272a;
-    }
-
-    .cpm-cta-text {
-      font-size: 12.5px;
-      color: #64748b;
-      margin: 0;
-      line-height: 1.5;
-    }
-
-    .dark .cpm-cta-text {
-      color: #a1a1aa;
-    }
-
-    .cpm-cta-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 6px;
-      background: #f59e0b;
-      color: #ffffff !important;
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none !important;
-      transition: all 0.15s;
-    }
-
-    .cpm-cta-btn:hover {
-      background: #d97706;
-      transform: translateY(-1px);
-    }
-  </style>
-
-  @if($topic)
-    <div class="cpm-roles-row">
-      <span style="font-size: 11px; font-weight: 600; color: #64748b;">Peran Terkait:</span>
-      @foreach($topic['roles'] as $role)
-        <span class="cpm-role-pill">{{ $role }}</span>
-      @endforeach
-    </div>
-
-    @if(!empty($topic['quick_takeaways']))
-      <div class="cpm-takeaways-card">
-        <div class="cpm-takeaways-heading">
-          <span>💡</span>
-          <span>Aturan Utama &amp; Tahapan Alur</span>
+    @if(($topic['audience'] ?? null) === 'operasional')
+        <div class="cpm-body">{!! $article['html'] !!}</div>
+        <p class="cpm-metadata">Ditinjau {{ $topic['verified_at'] }} · {{ $topic['owner'] }}</p>
+    @elseif(!empty($topic['quick_takeaways']))
+        <div>
+            <h2>Aturan utama dan tahapan alur</h2>
+            <ul>
+                @foreach($topic['quick_takeaways'] as $point)
+                    <li>{{ $point }}</li>
+                @endforeach
+            </ul>
         </div>
-        <ul class="cpm-takeaways-list">
-          @foreach($topic['quick_takeaways'] as $point)
-            <li>{{ $point }}</li>
-          @endforeach
-        </ul>
-      </div>
     @endif
 
-    <div class="cpm-cta-card">
-      <p class="cpm-cta-text">
-        Butuh informasi lengkap tentang alur approval, diagram state machine, atau integrasi antar modul?
-      </p>
-      <a
-        href="{{ url('/admin/panduan-sistem?topic=' . $topicKey) }}"
-        target="_blank"
-        class="cpm-cta-btn"
-      >
-        <span>📖</span>
-        <span>Buka Panduan Lengkap di Pusat Bantuan ↗</span>
-      </a>
+    <div class="cpm-footer">
+        <p>Anda dapat menutup panduan untuk melanjutkan pekerjaan di halaman ini.</p>
+        <a href="{{ \App\Filament\Pages\Panduan\PanduanSistem::getUrl(['topic' => $topicKey], panel: 'admin') }}"
+           target="_blank" rel="noopener">Buka di Pusat Panduan (tab baru)</a>
     </div>
-  @else
-    <p style="font-size: 13px; color: #64748b;">Informasi panduan untuk modul ini sedang disiapkan.</p>
-  @endif
 </div>

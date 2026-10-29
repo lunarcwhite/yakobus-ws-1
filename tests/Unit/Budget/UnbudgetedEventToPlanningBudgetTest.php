@@ -20,6 +20,12 @@ use Tests\TestCase;
 uses(TestCase::class);
 
 beforeEach(function () {
+    Schema::create('approval_proposal', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->boolean('status_approved')->default(0);
+    });
     Model::unguard();
 
     if (!Schema::hasTable('bidang')) {
@@ -257,7 +263,13 @@ test('event unbudgeted in Design phase always has Design Budget 0.0 even after b
 
     $event->load('programKerja', 'anggaranProgramKerja', 'updateAnggaranProgramKerja');
 
-    // 3. Verifikasi: Budget Desain HARUS SELALU 0.0 (tidak fallback ke anggaran_program_kerja)
+    expect(BudgetPhaseCalculator::getPlanningBudget($event, strictPlanning: true))->toBe(0.0);
+    \Illuminate\Support\Facades\DB::table('approval_proposal')->insert([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
+    // 3. Design remains zero; approved Planning uses the current budget.
     expect(BudgetPhaseCalculator::getDesignBudget($event))->toBe(0.0)
         ->and(BudgetPhaseCalculator::getPlanningBudget($event, strictPlanning: true))->toBe(750000.0)
         ->and(BudgetPhaseCalculator::getPlanningBudget($event, strictPlanning: false))->toBe(750000.0);
@@ -413,6 +425,11 @@ test('BudgetPhaseCalculator SQL subqueries accurately return 0.0 for design budg
         'input_phase' => 'Planning',
     ]);
 
+    \Illuminate\Support\Facades\DB::table('approval_proposal')->insert([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+    ]);
     $result = TanggalPelaksanaanKegiatan::where('id', $event->id)
         ->select('id')
         ->selectSub(BudgetPhaseCalculator::getDesignBudgetSubquery(), 'design_budget')

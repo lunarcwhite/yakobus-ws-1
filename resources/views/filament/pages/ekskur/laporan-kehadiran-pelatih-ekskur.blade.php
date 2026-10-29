@@ -179,7 +179,7 @@
                                 <th class="center">Total Pertemuan</th>
                                 <th class="right">Fee / Pertemuan</th>
                                 <th class="right" style="padding-right:20px;">Total Fee</th>
-                                <th class="center">Absensi</th>
+                                <th class="table-action-heading">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -192,9 +192,9 @@
                                 <tr>
                                     <td style="padding-left:20px;color:#9ca3af;font-size:11px;">{{ $row['no'] ?? $loop->iteration }}</td>
                                     <td><span class="lkp-badge-unit">{{ $row['unit'] ?? '-' }}</span></td>
-                                    <td style="font-weight:600;white-space:nowrap;">{{ $row['ekstrakurikuler'] ?? '-' }}</td>
-                                    <td style="white-space:nowrap;font-size:11.5px;color:#6b7280;">{{ $row['nama_kelas'] ?? '-' }}</td>
-                                    <td style="white-space:nowrap;">{{ $row['guru_aktor_pendukung'] ?? '-' }}</td>
+                                    <td class="table-readable-text" style="font-weight:600;">{{ $row['ekstrakurikuler'] ?? '-' }}</td>
+                                    <td class="table-readable-text" style="font-size:11.5px;color:#6b7280;">{{ $row['nama_kelas'] ?? '-' }}</td>
+                                    <td class="table-readable-text" style="">{{ $row['guru_aktor_pendukung'] ?? '-' }}</td>
 
                                     @foreach (range(1, 7) as $p)
                                         @php
@@ -236,14 +236,14 @@
                                             <span class="lkp-p-empty">—</span>
                                         @endif
                                     </td>
-                                    <td style="text-align:center;">
+                                    <td class="table-action-cell">
                                         @if (!empty($row['link_absensi']))
-                                            <a href="{{ $row['link_absensi'] }}" target="_blank" class="lkp-link">
+                                            <x-table-row-actions><a href="{{ $row['link_absensi'] }}" target="_blank" class="lkp-link">
                                                 <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
                                                 </svg>
                                                 Lihat
-                                            </a>
+                                            </a></x-table-row-actions>
                                         @else
                                             <span class="lkp-p-empty">—</span>
                                         @endif

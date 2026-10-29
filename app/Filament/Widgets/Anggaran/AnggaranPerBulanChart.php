@@ -5,15 +5,12 @@ namespace App\Filament\Widgets\Anggaran;
 use App\Models\Organization;
 use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
-use App\Utils\Budget\BudgetStat;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
-use Illuminate\Support\Facades\Auth;
-use Leandrocfe\FilamentApexCharts\Widgets\ApexChartWidget;
 use Filament\Support\RawJs;
-
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
+use Illuminate\Support\Facades\Auth;
 
-class AnggaranPerBulanChart extends ApexChartWidget
+class AnggaranPerBulanChart extends BudgetChartWidget
 {
     use HasPageShield;
     use InteractsWithPageFilters;
@@ -29,18 +26,10 @@ class AnggaranPerBulanChart extends ApexChartWidget
         return parent::__get($property);
     }
 
-    public function rendering(): void
-    {
-        $this->updateOptions();
-    }
-
-    public function updatedPageFilters(): void
-    {
-        $this->updateOptions();
-    }
-
     protected static ?string $chartId = 'anggaranPerBulanChart';
+
     protected static ?string $heading = 'Budget Perbulan Overview';
+
     protected static ?int $sort = 3;
 
     protected string|int|array $columnSpan = 'full';
@@ -53,6 +42,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
     protected function getExclusions(): array
     {
         $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
+
         return BudgetPhaseCalculator::determineExclusions($currentFilter);
     }
 
@@ -66,7 +56,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
         $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
         $exclusions = $this->getExclusions();
 
-        $phases = BudgetStat::getBudgetPhasesPerMonth([
+        $phases = $this->budgetPhases('month', [
             'organization_id' => $orgId,
             'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
             'status_approval' => $statusApproval,
@@ -81,7 +71,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
 
         $total = $strictPlanning ? $phases->sum('desain') : $phases->sum('perencanaan');
 
-        return "Budget Overview : " . FormatAngkaJadiMataUang::rupiah($total);
+        return 'Budget Overview : '.FormatAngkaJadiMataUang::rupiah($total);
     }
 
     protected function getSubheading(): ?string
@@ -89,14 +79,15 @@ class AnggaranPerBulanChart extends ApexChartWidget
         $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
 
         if (blank($orgId)) {
-            return "Distribusi budget unit/division per bulan";
+            return 'Distribusi budget unit/division per bulan';
         }
 
         $org = Organization::find($orgId);
-        return "Unit/division: " . ($org?->nama_organization ?? 'Seluruh unit');
+
+        return 'Unit/division: '.($org?->nama_organization ?? 'Seluruh unit');
     }
 
-    protected function getOptions(): array
+    protected function buildBudgetOptions(): array
     {
         $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
         $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
@@ -106,7 +97,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
         $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
         $exclusions = $this->getExclusions();
 
-        $distribusiBulan = BudgetStat::getBudgetPhasesPerMonth([
+        $distribusiBulan = $this->budgetPhases('month', [
             'organization_id' => $orgId,
             'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
             'status_approval' => $statusApproval,
@@ -150,19 +141,19 @@ class AnggaranPerBulanChart extends ApexChartWidget
             'series' => [
                 [
                     'name' => 'Fase Design',
-                    'data' => $distribusiBulan->map(fn($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
+                    'data' => $distribusiBulan->map(fn ($item) => ['x' => $item['name'], 'y' => $item['desain']])->toArray(),
                 ],
                 [
                     'name' => 'Fase Planning',
-                    'data' => $distribusiBulan->map(fn($item) => ['x' => $item['name'], 'y' => $item['perencanaan']])->toArray(),
+                    'data' => $distribusiBulan->map(fn ($item) => ['x' => $item['name'], 'y' => $item['perencanaan']])->toArray(),
                 ],
                 [
                     'name' => 'Fase Preparation',
-                    'data' => $distribusiBulan->map(fn($item) => ['x' => $item['name'], 'y' => $item['persiapan']])->toArray(),
+                    'data' => $distribusiBulan->map(fn ($item) => ['x' => $item['name'], 'y' => $item['persiapan']])->toArray(),
                 ],
                 [
                     'name' => 'Fase Reporting',
-                    'data' => $distribusiBulan->map(fn($item) => ['x' => $item['name'], 'y' => $item['pelaporan']])->toArray(),
+                    'data' => $distribusiBulan->map(fn ($item) => ['x' => $item['name'], 'y' => $item['pelaporan']])->toArray(),
                 ],
             ],
             'colors' => ['#6366f1', '#f59e0b', '#10b981', '#ec4899'], // Indigo, Amber, Emerald, Pink
@@ -193,14 +184,14 @@ class AnggaranPerBulanChart extends ApexChartWidget
         ];
     }
 
-    protected function extraJsOptions(): ?RawJs
+    protected function budgetExtraJsOptions(): ?RawJs
     {
         return RawJs::make(<<<'JS'
         {
             yaxis: {
                 labels: {
                     formatter: function (val) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(val);
+                        return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(val);
                     }
                 }
             },
@@ -218,7 +209,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
                     if (typeof pl === 'object' && pl !== null) { pl = pl.y || 0; }
 
                     var formatRupiah = function(num) {
-                        return 'Rp ' + new Intl.NumberFormat('id-ID').format(num);
+                        return 'Rp ' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(num);
                     };
 
                     var isDark = document.querySelector('html').classList.contains('dark');
@@ -240,7 +231,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
                             <div style='display: flex; align-items: center; justify-content: space-between;'>
                                 <div style='display: flex; align-items: center; gap: 8px;'>
                                     <span style='width: 8px; height: 8px; border-radius: 50%; display: inline-block; background-color: #6366f1;'></span>
-                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Desain</span>
+                                    <span style='font-size: 12px; font-weight: 600; color: ${labelColor};'>Design</span>
                                 </div>
                                 <span style='font-size: 12px; font-family: monospace; font-weight: 700; color: ${valueColor};'>${formatRupiah(ds)}</span>
                             </div>
@@ -275,7 +266,7 @@ class AnggaranPerBulanChart extends ApexChartWidget
 
     protected function getFooter(): \Illuminate\Support\HtmlString
     {
-        return new \Illuminate\Support\HtmlString("
+        return new \Illuminate\Support\HtmlString('
             <style>
                 #anggaranPerBulanChart .apexcharts-tooltip {
                     background: transparent !important;
@@ -283,6 +274,6 @@ class AnggaranPerBulanChart extends ApexChartWidget
                     box-shadow: none !important;
                 }
             </style>
-        ");
+        ');
     }
 }

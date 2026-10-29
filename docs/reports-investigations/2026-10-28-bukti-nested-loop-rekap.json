@@ -1,0 +1,74 @@
+[
+    {
+        "phase": "design",
+        "level": "event",
+        "unit": 1,
+        "total": 135025000,
+        "html_child_rows": 30,
+        "excel_nested_rows": 30,
+        "flat_leaf_sum": 135025000
+    },
+    {
+        "phase": "design",
+        "level": "frequency",
+        "unit": 1,
+        "total": 135025000,
+        "html_child_rows": 30,
+        "excel_nested_rows": 30,
+        "flat_leaf_sum": 135025000
+    },
+    {
+        "phase": "planning",
+        "level": "event",
+        "unit": 1,
+        "total": 140385000,
+        "html_child_rows": 30,
+        "excel_nested_rows": 30,
+        "flat_leaf_sum": 140385000
+    },
+    {
+        "phase": "planning",
+        "level": "frequency",
+        "unit": 1,
+        "total": 140385000,
+        "html_child_rows": 30,
+        "excel_nested_rows": 30,
+        "flat_leaf_sum": 140385000
+    },
+    {
+        "phase": "preparation",
+        "level": "event",
+        "unit": 1,
+        "total": 35132500,
+        "html_child_rows": 31,
+        "excel_nested_rows": 31,
+        "flat_leaf_sum": 35132500
+    },
+    {
+        "phase": "preparation",
+        "level": "frequency",
+        "unit": 1,
+        "total": 35132500,
+        "html_child_rows": 98,
+        "excel_nested_rows": 98,
+        "flat_leaf_sum": 35132500
+    },
+    {
+        "phase": "reporting",
+        "level": "event",
+        "unit": 1,
+        "total": 17197596,
+        "html_child_rows": 31,
+        "excel_nested_rows": 31,
+        "flat_leaf_sum": 17197596
+    },
+    {
+        "phase": "reporting",
+        "level": "frequency",
+        "unit": 1,
+        "total": 17197596,
+        "html_child_rows": 101,
+        "excel_nested_rows": 101,
+        "flat_leaf_sum": 17197596
+    }
+]

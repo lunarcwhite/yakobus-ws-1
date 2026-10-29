@@ -116,6 +116,10 @@ class RoleResource extends Resource
                     ->label(__('filament-shield::filament-shield.column.updated_at'))
                     ->dateTime(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['name', 'guard_name', 'team.name'],
+            ))
             ->filters([
                 //
             ])

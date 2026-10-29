@@ -158,7 +158,7 @@ class EventScheduleConflictHelper
 
     public static function jadwalBentrokTab(): Tab
     {
-        return Tab::make('Jadwal Bentrok')
+        return Tab::make('Jadwal Beririsan')
             ->badge(function ($record) {
                 if (!$record) return null;
 
@@ -177,66 +177,66 @@ class EventScheduleConflictHelper
                             Tab::make('Event')
                                 ->badge($grouped->get('event')?->count() ?: null)
                                 ->schema([
-                                    Section::make('Bentrok dengan Event Lain')
+                                    Section::make('Jadwal Beririsan dengan Event Lain')
                                         ->description('Daftar event lain yang memiliki jadwal beririsan.')
                                         ->schema([
                                             RepeatableEntry::make('bentrok_event_items')
                                                 ->hiddenLabel()
                                                 ->state(fn() => $grouped->get('event')?->values()->all() ?? [])
                                                 ->schema(self::getBentrokSchema('event'))
-                                                ->placeholder('Tidak ada bentrok kategori Event.')
+                                                ->placeholder('Tidak ada jadwal beririsan pada kategori Event.')
                                         ])
                                 ]),
                             Tab::make('Aktivitas')
                                 ->badge($grouped->get('activity')?->count() ?: null)
                                 ->schema([
-                                    Section::make('Bentrok dengan Aktivitas')
+                                    Section::make('Jadwal Beririsan dengan Aktivitas')
                                         ->description('Daftar aktivitas unit yang memiliki jadwal beririsan.')
                                         ->schema([
                                             RepeatableEntry::make('bentrok_activity_items')
                                                 ->hiddenLabel()
                                                 ->state(fn() => $grouped->get('activity')?->values()->all() ?? [])
                                                 ->schema(self::getBentrokSchema('activity'))
-                                                ->placeholder('Tidak ada bentrok kategori Aktivitas.')
+                                                ->placeholder('Tidak ada jadwal beririsan pada kategori Aktivitas.')
                                         ])
                                 ]),
                             Tab::make('Hari Libur')
                                 ->badge($grouped->get('holiday')?->count() ?: null)
                                 ->schema([
-                                    Section::make('Bentrok dengan Hari Libur')
+                                    Section::make('Jadwal Beririsan dengan Hari Libur')
                                         ->description('Jadwal beririsan dengan hari libur nasional atau kalender sekolah.')
                                         ->schema([
                                             RepeatableEntry::make('bentrok_holiday_items')
                                                 ->hiddenLabel()
                                                 ->state(fn() => $grouped->get('holiday')?->values()->all() ?? [])
                                                 ->schema(self::getBentrokSchema('holiday'))
-                                                ->placeholder('Tidak ada bentrok kategori Hari Libur.')
+                                                ->placeholder('Tidak ada jadwal beririsan pada kategori Hari Libur.')
                                         ])
                                 ]),
-                            Tab::make('Hari Pondasi')
+                            Tab::make('Agenda Yayasan')
                                 ->badge($grouped->get('foundation')?->count() ?: null)
                                 ->schema([
-                                    Section::make('Bentrok dengan Hari Pondasi')
-                                        ->description('Jadwal beririsan dengan agenda penting Yayasan/Pondasi.')
+                                    Section::make('Jadwal Beririsan dengan Agenda Yayasan')
+                                        ->description('Jadwal beririsan dengan agenda penting Yayasan.')
                                         ->schema([
                                             RepeatableEntry::make('bentrok_foundation_items')
                                                 ->hiddenLabel()
                                                 ->state(fn() => $grouped->get('foundation')?->values()->all() ?? [])
                                                 ->schema(self::getBentrokSchema('foundation'))
-                                                ->placeholder('Tidak ada bentrok kategori Hari Pondasi.')
+                                                ->placeholder('Tidak ada jadwal beririsan pada kategori Agenda Yayasan.')
                                         ])
                                 ]),
                             Tab::make('Jam Sekolah')
                                 ->badge($grouped->get('school_hours')?->count() ?: null)
                                 ->schema([
-                                    Section::make('Bentrok dengan Jam Sekolah')
+                                    Section::make('Jadwal Beririsan dengan Jam Sekolah')
                                         ->description('Jadwal beririsan dengan jam belajar mengajar aktif siswa.')
                                         ->schema([
                                             RepeatableEntry::make('bentrok_school_hours_items')
                                                 ->hiddenLabel()
                                                 ->state(fn() => $grouped->get('school_hours')?->values()->all() ?? [])
                                                 ->schema(self::getBentrokSchema('school_hours'))
-                                                ->placeholder('Tidak ada bentrok kategori Jam Sekolah.')
+                                                ->placeholder('Tidak ada jadwal beririsan pada kategori Jam Sekolah.')
                                         ])
                                 ]),
                         ];
@@ -251,7 +251,7 @@ class EventScheduleConflictHelper
             return [
                 Grid::make(2)->schema([
                     TextEntry::make('event_name')
-                        ->label($kategori === 'holiday' ? 'Nama Hari Libur' : 'Nama Agenda Pondasi')
+                        ->label($kategori === 'holiday' ? 'Nama Hari Libur' : 'Nama Agenda Yayasan')
                         ->weight('bold')
                         ->color('danger')
                         ->columnSpan(1),
@@ -273,7 +273,7 @@ class EventScheduleConflictHelper
                         ->color('warning')
                         ->columnSpan(1),
                     TextEntry::make('tanggal')
-                        ->label('Waktu Bentrok KBM Aktif')
+                        ->label('Waktu KBM Aktif yang Beririsan')
                         ->icon('heroicon-o-clock')
                         ->html()
                         ->columnSpan(1),
@@ -320,11 +320,11 @@ class EventScheduleConflictHelper
                     ->icon('heroicon-o-user')
                     ->visible(fn() => $kategori === 'event'),
                 TextEntry::make('clash_count')
-                    ->label('Jumlah Bentrok')
-                    ->formatStateUsing(fn($state) => "{$state}x bentrok pada frekuensi ini")
+                    ->label('Jumlah Irisan Jadwal')
+                    ->formatStateUsing(fn($state) => "{$state}x beririsan pada frekuensi ini")
                     ->color('danger'),
                 TextEntry::make('peserta')
-                    ->label('Peserta Bentrok')
+                    ->label('Peserta dengan Jadwal Beririsan')
                     ->icon('heroicon-o-users')
                     ->color('danger'),
             ]),

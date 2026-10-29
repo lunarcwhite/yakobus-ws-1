@@ -247,7 +247,6 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
                 TextColumn::make('tugas')
                     ->label('Tugas')
                     ->wrap()
-                    ->limit(50)
                     ->tooltip(function (TextColumn $column): ?string {
                         $state = $column->getState();
                         if (strlen($state) <= 50) {
@@ -295,6 +294,19 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
                         default => 'gray',
                     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                    'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.nama_kegiatan',
+                    'peranPanitia.peran_panitia',
+                    'tugas',
+                    'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.employee.nama',
+                ],
+                optionalColumns: [
+                    'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja.nama_program_kerja',
+                ],
+            ))
             ->filters([
             ])
             ->recordActions([

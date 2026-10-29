@@ -2,8 +2,8 @@
 
 namespace App\Filament\Widgets\Anggaran;
 
-use App\Utils\Budget\BudgetStat;
 use App\Utils\Budget\BudgetPhaseCalculator;
+use App\Utils\Budget\BudgetStat;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use App\Utils\Scorecard\BudgetScorecardDetailHelper;
 use Filament\Actions\Action;
@@ -11,30 +11,50 @@ use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Filament\Widgets\Concerns\InteractsWithPageFilters;
 
 class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
 {
-    use InteractsWithPageFilters;
-    use InteractsWithActions;
+    use InteractsWithActions {
+        mountAction as private mountBudgetAction;
+    }
     use InteractsWithForms;
+    use InteractsWithPageFilters;
 
     protected ?string $pollingInterval = null;
 
     protected string $view = 'filament.widgets.anggaran.budget-stats-overview';
 
+    public function content(\Filament\Schemas\Schema $schema): \Filament\Schemas\Schema
+    {
+        // Action resolution discovers schemas, but only a full card render needs stats.
+        return $schema->components(fn () => [$this->getSectionContentComponent()]);
+    }
+
+    public function mountAction(string $name, array $arguments = [], array $context = []): mixed
+    {
+        $result = $this->mountBudgetAction($name, $arguments, $context);
+        if ($name === 'viewBudgetDetail' && $this->getMountedAction() !== null) {
+            // Filament dehydrates the mounted action as an action-modals partial.
+            $this->skipRender();
+        }
+
+        return $result;
+    }
+
     public function viewBudgetDetailAction(): Action
     {
         return Action::make('viewBudgetDetail')
-            ->modalHeading(fn(array $arguments) => $arguments['heading'] ?? 'Rincian Scorecard Budget')
+            ->modalHeading(fn (array $arguments) => $arguments['heading'] ?? 'Rincian Scorecard Budget')
             ->modalWidth('4xl')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
             ->modalContent(function (array $arguments) {
                 $key = $arguments['key'] ?? '';
                 $data = BudgetScorecardDetailHelper::getDetailData($key, $this->filters);
+
                 return view('filament.widgets.anggaran.budget-scorecard-detail-modal', [
                     'key' => $key,
                     'data' => $data,
@@ -86,7 +106,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         $totalPersiapan = (float) $phases->sum('persiapan');
         $totalPelaporan = (float) $phases->sum('pelaporan');
 
-        // Calculate CashIn & Defisit for filtered events
+        // Calculate Cash In & Defisit for filtered events
         $eventQuery = \App\Models\TanggalPelaksanaanKegiatan::query()
             ->leftJoin('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
             ->whereNull('program_kerja.deleted_at');
@@ -108,6 +128,9 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         BudgetPhaseCalculator::applyFilters($eventQuery, $exclusions['exclude_bos'], $exclusions['exclude_investasi'], $onlyBudgeted, $exclusions['only_bos'] ?? false, $exclusions['only_investasi'] ?? false);
 
         $eventIds = $eventQuery->pluck('tanggal_pelaksanaan_kegiatan.id')->toArray();
+        $payments = BudgetPhaseCalculator::getRecordedDisbursements($eventQuery, $exclusions['exclude_bos'], $exclusions['only_bos'] ?? false);
+        $cashTaken = FormatAngkaJadiMataUang::rupiah($payments['cash_taken']);
+        $transferRecorded = FormatAngkaJadiMataUang::rupiah($payments['transfer_recorded']);
         $cashInStats = BudgetPhaseCalculator::getTotalCashInForEvents($eventIds);
         $defisitStats = BudgetPhaseCalculator::getTotalDefisitForEvents($eventIds);
 
@@ -119,7 +142,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         $defisitCashText = FormatAngkaJadiMataUang::rupiah($defisitStats['cash']);
         $defisitTransferText = FormatAngkaJadiMataUang::rupiah($defisitStats['transfer']);
 
-        // Net Disbursed = Persiapan Gross - Cash In + Defisit
+        // Net Disbursed = Preparation Gross - Cash In + Defisit
         $danaKeluarBersih = max(0.0, $totalPersiapan - $totalCashIn + $totalDefisit);
         $sisa = max(0.0, $totalRencana - $danaKeluarBersih);
 
@@ -133,34 +156,34 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                 ]),
 
             Stat::make('Total Rencana Budget (Planning)', FormatAngkaJadiMataUang::rupiah($totalRencana))
-                ->description('Total alokasi budget dikunci')
+                ->description(($strictPlanning ? 'Planning dari proposal disetujui (Approved Planning aktif)' : 'Planning terkini sesuai filter aktif').' · Event nonaktif tidak dihitung')
                 ->color('primary')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'planning', heading: 'Rincian Total Rencana Budget (Planning)' })",
                     'title' => 'Klik untuk melihat rincian alokasi budget planning dan sisa plafon',
                 ]),
 
-            Stat::make('Total Dana Dicairkan (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
-                ->description('Total pencairan dana disetujui')
+            Stat::make('Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)', FormatAngkaJadiMataUang::rupiah($totalPersiapan))
+                ->description("Cash diambil: {$cashTaken} | Sudah ditransfer: {$transferRecorded} (catatan Finance; non-honor)")
                 ->color('warning')
                 ->extraAttributes([
-                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'preparation', heading: 'Rincian Total Dana Dicairkan (Preparation)' })",
-                    'title' => 'Klik untuk melihat rincian pencairan operasional & honorarium',
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'preparation', heading: 'Rincian Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)' })",
+                    'title' => 'Total = Cash diambil + pengajuan non-Cash sesuai filter approval + pengajuan honor selain ditolak Finance. Pembayaran hanya operasional Approved Finance; honor belum membuktikan pembayaran.',
                 ]),
 
             Stat::make('Total Honor dan Realisasi Budget (Reporting)', FormatAngkaJadiMataUang::rupiah($totalPelaporan))
-                ->description('Total honor dan realisasi budget')
+                ->description('Pengajuan honor dan realisasi LPJ sesuai filter aktif')
                 ->color('success')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'reporting', heading: 'Rincian Total Honor & Realisasi Budget (Reporting)' })",
-                    'title' => 'Klik untuk melihat rincian realisasi LPJ disetujui dan kepatuhan pencairan',
+                    'title' => 'Klik untuk melihat sumber Reporting dan rasio nominal Reporting terhadap Preparation',
                 ]),
 
-            Stat::make('Total Pengembalian (CashIn)', FormatAngkaJadiMataUang::rupiah($totalCashIn))
+            Stat::make('Total Cash In', FormatAngkaJadiMataUang::rupiah($totalCashIn))
                 ->description("Cash: {$cashInCashText} | Transfer: {$cashInTransferText}")
                 ->color('success')
                 ->extraAttributes([
-                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'cash_in', heading: 'Rincian Total Pengembalian (CashIn)' })",
+                    'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'cash_in', heading: 'Rincian Total Cash In' })",
                     'title' => 'Klik untuk melihat daftar transaksi pengembalian dana (Cash In)',
                 ]),
 
@@ -173,7 +196,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                 ]),
 
             Stat::make('Sisa Budget Tersedia', FormatAngkaJadiMataUang::rupiah($sisa))
-                ->description('Sisa alokasi planning setelah Cash In & Defisit')
+                ->description('Planning dikurangi Preparation bersih; minimum nol, bukan saldo kas')
                 ->color($sisa > 0 ? 'warning' : 'danger')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'sisa', heading: 'Rincian Rekonsiliasi & Sisa Budget Tersedia' })",
@@ -182,4 +205,3 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         ];
     }
 }
-

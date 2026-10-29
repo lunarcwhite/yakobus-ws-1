@@ -759,7 +759,7 @@ class EvaluasiKuartalHelper
                     } elseif ($diff > 0) {
                         $type = 'increased';
                         $statusLabel = 'Menambah Anggaran ⚠️';
-                        $statusColor = 'danger';
+                        $statusColor = 'warning';
                         $auditReason = 'Anggaran perencanaan meningkat Rp ' . number_format($diff, 0, ',', '.') . " (+{$diffPct}%). Memerlukan justifikasi penambahan dana." . $proposalWarning;
                         $cntTambah++;
                     } else {

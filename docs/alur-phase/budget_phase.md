@@ -1,10 +1,41 @@
 # Dokumentasi Budget Phase — Dashboard Anggaran
 
+## Fase pada cetak rekap project (28 Oktober 2026)
+
+Filter Fase Budget di `/program-kerja/cetak-rekap` hanya menyediakan **Design, Planning, Preparation, dan Reporting**. Endpoint HTML, PDF dan Excel menolak `budget_phase=execution` serta nilai fase tidak dikenal dengan HTTP 422; parameter tidak dialihkan diam-diam ke fase lain. Alias lama `realisasi` tetap berarti Reporting dan `all` tetap mengikuti Planning sesuai kontrak sebelumnya. Tanpa parameter fase, default tetap Planning.
+
+Metrik budget Execution sudah dihentikan pada kanal rekap ini. Helper Execution internal dan fase operasional Pelaksanaan beserta tugas serta gate menuju LPJ tetap dipertahankan. Rincian audit dan perbaikan: [opsi Execution cetak rekap](../reports-investigations/2026-10-28-investigasi-opsi-execution-cetak-rekap.md).
+
+## Rincian Monitoring Budget sesuai filter (27 Oktober 2026)
+
+Keempat kolom fase pada Monitoring Budget membuka rincian melalui `EventBudgetDetailsHelper::getMonitoringDetailsAction()`. Filter dibaca saat modal dievaluasi, bukan disalin ketika tabel dibuat. `MonitoringBudgetDetails` memeriksa ulang akses event, unit, tahun, approval project dan filter sumber/tipe; total rincian diperiksa terhadap ekspresi subquery kolom yang sama.
+
+- **Design:** snapshot dipilih per kelompok BOS/non-BOS; kelompok tanpa snapshot memakai pos Design aktif sesuai kontrak yang berlaku. Pos snapshot yang telah dihapus dari Planning tetap tercakup. Rincian per item RAB tingkat event.
+- **Planning:** RAB terkini, event aktif dan syarat proposal ketika Approved Planning aktif. Rincian per item RAB tingkat event, bukan alokasi tanggal buatan.
+- **Preparation:** Cash proporsional pengambilan + nominal rincian non-Cash + pengajuan honor selain ditolak Finance. Approved Preparation hanya membatasi pencairan operasional. Transaksi ber-FK frekuensi dikelompokkan per tanggal; pengajuan tanpa FK frekuensi tetap pada kelompok tingkat event/lintas periode. Honor hanya dihitung sekali pada bulan administratif pengajuan.
+- **Reporting:** realisasi dan pengajuan honor mengikuti Approved Reporting serta sumber dana. Rincian per frekuensi menampilkan status LPJ; honor bulanan tampil terpisah karena tidak memiliki FK frekuensi.
+
+Total utama modal adalah **total fase sesuai filter**, sama dengan angka yang diklik. Cash In/Defisit tampil sebagai rekonsiliasi terpisah dengan cakupan seluruh sumber dana event dan tidak mengubah total fase tersebut. Tautan lampiran nota tetap tersedia.
+
+Modal memiliki keluaran PDF dan Excel melalui route `budget.event.details.export`. Keduanya memakai builder/dataset yang sama dengan modal dan membawa filter lengkap. Endpoint terautentikasi memeriksa ulang akses terhadap event; ID URL bukan bukti otorisasi. PDF memakai tabel/blok dan warna cetak eksplisit; Excel mempertahankan nominal numerik. Rekap project, cetak dokumen resmi dan dashboard Preparation terpisah tetap mengikuti kontraknya sendiri.
+
+Helper lama masih digunakan oleh Approval Event, Approval Proposal, Approval LPJ, dan riwayat Design pada Relation Manager anggaran. Kontrak helper tanpa konteks filter tidak diubah secara global. Temuan dan batas verifikasi dicatat dalam [laporan perbaikan modal Monitoring Budget](../reports-investigations/2026-10-27-perbaikan-modal-monitoring-budget-empat-fase.md).
+
+## Planning berjalan dan riwayat event nonaktif (27 Oktober 2026)
+
+Planning berjalan mengecualikan event berstatus Non Active untuk seluruh role, termasuk role lintas unit. Aturan berlaku pada kalkulator fase, agregasi dashboard, kolom Planning project serta rekap PDF/Excel. Nilai anggaran tersimpan dan snapshot Design tetap dipertahankan. Approved Planning tetap mengikuti persetujuan proposal; approval project adalah filter yang berbeda.
+
+Ringkasan menampilkan catatan terpisah di bawah tiga kartu agar kartu Design, Planning dan Approved Planning tetap ringkas. Catatan menyebut jumlah event nonaktif, nominal di luar Planning dan total sebelum pengecualian. Perbandingan antarhalaman harus menggunakan tahun, unit, approval project/proposal serta sumber dana/investasi yang sama.
+
+Widget terakhir Dashboard Anggaran adalah **Event Nonaktif — Riwayat Anggaran**, setelah Monitoring Budget. Dataset mengikuti cakupan rekonsiliasi dashboard dan hanya memuat event dengan nominal Planning nonaktif tersimpan. Kolom utama: event/ID, project/unit, nominal dan aksi Rincian Anggaran; status menjadi kolom pilihan. Pagination tidak mengubah total. Modal menampilkan ID baris anggaran, item/keterangan, sumber dana dan nominal untuk penelusuran. Aksi memeriksa ulang cakupan akses server. PDF dan Excel rekap mencantumkan riwayat nonaktif secara terpisah dari Planning berjalan.
+
 > **Dibuat:** 2026-07-17
-> **Terakhir diperbarui:** 2026-07-30 (Sembunyikan fase Pelaksanaan/Execution dari Dashboard Anggaran)
+> **Terakhir diperbarui:** 2026-10-22 (Pemisahan pengajuan Preparation dan pembayaran operasional tercatat)
 > **Cakupan:** [BudgetPhaseCalculator.php](../../app/Utils/Budget/BudgetPhaseCalculator.php), [BudgetStat.php](../../app/Utils/Budget/BudgetStat.php), [EventBudgetDetailsHelper.php](../../app/Utils/Event/EventBudgetDetailsHelper.php), dan widget di [DashboardAnggaran.php](../../app/Filament/Pages/Anggaran/DashboardAnggaran.php)
 
 ---
+
+> **Dashboard Preparation terpisah (2026-10-27):** kontrak baru seluruh pengajuan dan penerimaan dijelaskan di [Dashboard Preparation](dashboard_preparation.md). Definisi dashboard lama pada dokumen ini tetap berlaku selama pemisahan bertahap.
 
 ## 1. Overview: 5 Fase Budget
 
@@ -19,8 +50,8 @@ Desain ──► Perencanaan ──► Persiapan ──► Pelaksanaan ──►
 |---|------|----------------|-------------------|-------------|
 | 1 | **Desain** | Design | `update_anggaran_program_kerja` (backup) → fallback `anggaran_program_kerja` | `total_budget_line` |
 | 2 | **Perencanaan** | Planning | `anggaran_program_kerja` (data aktif) | `total_budget_line` |
-| 3 | **Persiapan** | Preparation | `rincian_item_pencairan_anggarans` + `pengajuan_pencairan_anggarans` (`DIAPPROVE_FINANCE`; Cash hanya yang diambil) + `pengajuan_honor` (Non-Ekskur & Ekskur `DIAPPROVE_FINANCE`) | `jumlah_pengajuan` (Cash: proporsional diambil) + `total_amount` honor |
-| — | **Honor** | Honor | `pengajuan_honor` (hanya `DIAPPROVE_FINANCE`; Non-Ekskur via Event, Ekskur via `ProgramKerja` & `ProkerIsEkskur`) | `total_amount` (masuk Persiapan & Pelaporan sekaligus) |
+| 3 | **Persiapan** | Preparation | Pencairan sesuai filter Approved Preparation (Cash proporsional pengambilan) + `pengajuan_honors` Non-Ekskur, Ekskur, Bina Prestasi dan Pendalaman Materi selain `DIREJECT_FINANCE` | `jumlah_pengajuan` (Cash proporsional) + `total_amount` honor |
+| — | **Honor** | Honor | `pengajuan_honors`: Preparation mencakup seluruh pengajuan selain ditolak Finance; Reporting hanya Approved Finance saat Approved Reporting aktif, selain ditolak saat filter itu nonaktif | Basis nominal tetap total pengajuan, bukan realisasi nota; besar Preparation dan Reporting dapat berbeda |
 | 4 | ~~**Pelaksanaan**~~ | ~~Execution~~ | `penggunaan_anggaran` via `tanggal_frekuensi_pelaksanaan_projects` (sudah tidak ditampilkan di Dashboard, digantikan Realisasi di LPJ) | `jumlah` |
 | 5 | **Pelaporan** | Reporting | `realisasi_anggaran` via `tanggal_frekuensi_pelaksanaan_projects` + `pengajuan_honor` (Non-Ekskur & Ekskur `DIAPPROVE_FINANCE`) | `total` + `total_amount` honor |
 
@@ -66,19 +97,51 @@ Semua method menerima parameter `$excludeBos` (default: `true`) dan `$onlyBos` (
 
 ### 2.2 `getDesignBudget($event, $excludeBos, $onlyBos)`
 
-**Aturan:** Cek apakah ada backup (`update_anggaran_program_kerja`) untuk event ini.
-- **Jika ada backup:** SUM `total_budget_line` dari `update_anggaran_program_kerja` (dengan filter BOS)
-- **Jika tidak ada backup:** SUM `total_budget_line` dari `anggaran_program_kerja` (dengan filter BOS)
+**Aturan:** Cek snapshot (`update_anggaran_program_kerja`) per event dan kelompok sumber **BOS/non-BOS**.
+- **Jika ada snapshot untuk kelompok sumber tersebut:** SUM `total_budget_line` snapshot, termasuk pos yang dihapus saat Planning. Kategori dan sumber mengikuti snapshot asli.
+- **Jika kelompok sumber tersebut belum disnapshot:** SUM pos Design aktif (`input_phase` bukan `Planning`, termasuk null) pada kelompok sumber tersebut.
+- **Semua sumber:** Design non-BOS + Design BOS. Snapshot non-BOS tidak boleh menyembunyikan Design BOS yang belum disnapshot, atau sebaliknya. Calculator PHP, subquery SQL, BudgetStat dan BudgetItemCounter memakai aturan yang sama.
 
 **Digunakan oleh:** Widget yang perlu mengetahui "original design budget" sebelum diubah di fase perencanaan.
+
+### 2.2.1 Rekonsiliasi sumber dan kategori project
+
+SPP berarti **seluruh non-BOS**, termasuk donasi/sumber lain dan sumber yang belum diisi. Investasi adalah kategori project, bukan sumber dana. `BudgetReconciliation` membagi Design dan Planning menjadi empat bagian yang tidak beririsan:
+
+| Kategori project | SPP / non-BOS | BOS |
+|---|---:|---:|
+| Non-investasi | A | B |
+| Investasi | C | D |
+
+Total = A + B + C + D. Total sumber BOS = B + D; total investasi = C + D. Keduanya tidak boleh dijumlahkan lagi menjadi grand total karena D akan terhitung dua kali. Link kategori investasi yang duplikat tidak menggandakan nominal: kategorisasi memakai keberadaan relasi, bukan join yang melipatgandakan baris anggaran.
+
+Ringkasan RKT, Budget Project dan antrean approval menampilkan Design serta Planning dari project pada hasil filter/pencarian tabel. Ringkasan dashboard, modal dan rekap mengikuti filter masing-masing. Bandingkan fase, tahun, unit, status approval project dan sumber/kategori yang sama; antrean approval dengan subset project berbeda tidak harus memiliki total yang sama dengan semua project approved pada dashboard.
+
+`only_bos` tetap berarti B dan `only_investasi` tetap berarti C, kini dilabeli eksplisit. Pilihan `only_bos_investasi` menampilkan D; `show_all` memuat A–D. Cetak rekap normal dan investasi menamai fase bawaan sebagai Planning; alias URL lama `budget_phase=all` dinormalisasi ke Planning karena sebelumnya juga menghitung anggaran aktif. Cetak detail Project memakai Planning semua sumber dan diberi label demikian.
+
+Excel menyimpan angka numerik asli; format tampilan maksimal dua desimal. Jika penjumlahan empat sel yang ditampilkan berbeda dari pembulatan total, browser/PDF menampilkan selisih pembulatan. Ini keterangan tampilan, bukan transaksi tambahan atau perubahan nominal tersimpan.
 
 ### 2.3 `getPlanningBudget($event, $excludeBos, $strictPlanning, $onlyBos)`
 
 **Aturan:** Selalu dari `anggaran_program_kerja` (tabel aktif).
 - **Jika `strictPlanning=false`:** SUM semua `total_budget_line`
-- **Jika `strictPlanning=true`:** Hanya hitung jika backup exists; return `0.0` jika tidak ada backup (artinya event belum transition dari Desain ke Perencanaan)
+- **Jika `strictPlanning=true` (Approved Planning aktif):** SUM anggaran aktif hanya untuk event dengan proposal pada status final `StatusApprovalProposal::readyForPersiapan()`: `DIAPPROVE_FINANCE`, `DIAPPROVE_KEPALA_UNIT`, atau `DIAPPROVE_UNIT`, sesuai jalur approval yang sudah berlaku. Proposal belum ada, masih diajukan/dieskalasi, atau ditolak tidak berkontribusi pada Planning. Snapshot Design dan approval project bukan pengganti approval proposal. Status Executive Director pada jalur eskalasi belum termasuk status siap Persiapan; tidak menambah status baru secara sepihak.
+- Toggle nonaktif tetap menghitung seluruh Planning sesuai filter, tanpa syarat proposal. Filter tahun, unit, approval project dan sumber dana tetap berlaku terpisah. Aturan yang sama dipakai kartu, grafik fase/bulanan/kategori/sumber dana, monitoring, rincian dan rekap web/PDF/Excel. Toggle hanya menyaring nominal Planning; Design, Preparation dan Reporting tetap mengikuti aturan masing-masing. Event tanpa proposal approved dapat tetap tampil pada monitoring dengan Planning nol untuk mempertahankan informasi fase lain.
 
 **Digunakan oleh:** Widget monitoring yang perlu membedakan "planning yang sudah di-approve" vs "semua planning".
+
+**Kontrak rekonsiliasi (20 Oktober 2026):** total RKT memakai **Design** untuk project hasil filter tabel (SPP, non-investasi). Honor scorecard, rincian, chart dan rekap mengacu pada **total pengajuan honor**, termasuk komponen tambahan, sesuai filter persetujuan honor. Preparation mempertahankan filter approval pencairan yang independen dari filter approval honor/Reporting. Detail angka menyediakan seluruh event dan tambahan honor pembentuk total. Nominal tampil maksimal dua desimal; data tersimpan dan nilai numerik Excel tetap presisi. Lihat [laporan perbaikan](../reports-investigations/2026-10-20-perbaikan-sinkronisasi-angka-anggaran.md).
+
+**Keputusan 21 Oktober 2026 menggantikan kesamaan cakupan honor antar fase:** Preparation memuat semua pengajuan honor selain ditolak Finance, termasuk yang menunggu persetujuan. Reporting mengikuti Approved Reporting; default hanya Approved Finance. Toggle Approved Preparation hanya mengatur pencairan operasional. Aturan ini berlaku pada kartu, sumber rincian, chart, monitoring, serta rekap web/PDF/Excel. Helper operasional LPJ/plafon yang menghitung honor approved tidak diubah.
+
+**Label dan rasio:** Serapan Pencairan = Preparation / Planning × 100%; Serapan LPJ pada monitoring = Reporting / Planning × 100% (Reporting mencakup pengajuan honor). Rasio Reporting / Preparation membandingkan nominal, bukan jumlah LPJ selesai. Hasil di atas 100% berarti pembilang melebihi penyebut. Sisa dashboard = maksimum nol dari Planning dikurangi maksimum nol dari (Preparation − Cash In + Defisit), bukan saldo kas. Sisa alokasi di rincian Planning/per kategori belum memasukkan Cash In/Defisit.
+
+**Pemisahan pengajuan dan pembayaran (22 Oktober 2026):** Kartu memakai judul **Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)**. Total fase tetap mengikuti aturan di atas, sehingga bukan total pembayaran selesai. Dua informasi tambahan menggunakan `BudgetPhaseCalculator::getRecordedDisbursements()` dan tampil konsisten pada kartu, modal, rekap web, PDF dan Excel:
+
+- **Cash Sudah Diambil (Non-Honor):** rincian item operasional Approved Finance dikalikan proporsi jumlah pengambilan terhadap total pencairan.
+- **Sudah Ditransfer (Catatan Finance, Non-Honor):** rincian item Transfer PIC/Langsung Approved Finance dengan catatan `pengajuan_anggaran_transfer.tanggal_pembayaran` terisi melalui `transfer_pencairan_anggaran`. Sesuai keputusan pengguna, unggah bukti transfer tidak diwajibkan untuk metrik ini. Ini catatan administratif Finance, bukan verifikasi mutasi bank.
+
+Kedua angka membawa cakupan event/unit/tahun/approval project/sumber dana yang sama. Toggle Approved Preparation hanya mengubah total fase; angka pembayaran tetap mensyaratkan Approved Finance. Pengajuan honor tidak dihitung sebagai pembayaran dan tidak dijumlahkan kembali dengan total Preparation.
 
 ### 2.4 `getExecutionBudget($event, $excludeBos, $onlyBos)`
 
@@ -107,11 +170,11 @@ Digunakan di Filament Table / widget untuk efisiensi (single query dengan `addSe
 | Method | Mengembalikan |
 |--------|--------------|
 | `getDesignBudgetSubquery($excludeBos, $onlyBos)` | Subquery dengan CASE: backup exists → SUM backup, else SUM aktif |
-| `getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos)` | Jika strict: CASE backup exists → SUM aktif, else 0. Jika tidak: langsung SUM aktif |
+| `getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos)` | Jika strict: SUM aktif untuk event dengan proposal disetujui (readyForPersiapan). Jika tidak: SUM aktif tanpa syarat proposal |
 | `getExecutionBudgetSubquery($excludeBos, $onlyBos)` | SUM `jumlah` dari `penggunaan_anggaran` via frekuensi |
 | `getRealisasiBudgetSubquery($excludeBos, $onlyBos)` | SUM `total` dari `realisasi_anggaran` via frekuensi |
 | `getPersiapanBudget($event, $excludeBos, $onlyBos)` / `getPersiapanBudgetSubquery()` | SUM `jumlah_pengajuan` dari `rincian_item_pencairan_anggarans` JOIN `pengajuan_pencairan_anggarans` WHERE `status_approval = DIAPPROVE_FINANCE` (Untuk `jenis_pencairan_anggaran = 'Cash'`, hanya menghitung proporsi yang sudah diambil via `pengajuan_anggaran_diambil`) |
-| `getHonorBudget($event, $excludeBos, $onlyBos)` / `getHonorBudgetSubquery()` | SUM `total_amount` dari `pengajuan_honor` WHERE `status_approval = DIAPPROVE_FINANCE` |
+| `getHonorBudget($event, $excludeBos, $onlyBos, $approvedOnly)` / `getHonorBudgetSubquery()` | SUM `pengajuan_honors.total_amount`; default Approved Finance. Dashboard Preparation mengirim `false` untuk seluruh pengajuan selain ditolak Finance; Reporting mengikuti filter Approved Reporting. |
 | `getCashInBudget($event)` / `getCashInBudgetSubquery()` | SUM `jumlah_yang_dikembalikan` dari `cash_ins` via `tanggal_frekuensi_pelaksanaan_projects` |
 | `getTotalCashInForEvents(array $eventIds)` | Menghitung array total `CashIn` beserta pecahan `cash` & `transfer` untuk daftar event ID |
 | `getDefisitBudget($event)` / `getDefisitBudgetSubquery()` | SUM `jumlah_defisit` dari `defisits` via `tanggal_frekuensi_pelaksanaan_projects` |
@@ -147,7 +210,7 @@ Menyediakan modal aksi Filament untuk melihat rincian item anggaran di setiap fa
 |---------------|---------------|------|-------------------------|
 | `getDesignBudgetDetailsAction()` | Detail Anggaran Awal (Desain) Event | Desain | `update_anggaran_program_kerja` (fallback `anggaran_program_kerja`) |
 | `getBudgetDetailsAction()` | Detail Anggaran Event | Perencanaan | `anggaran_program_kerja` (menampilkan badge perubahan vs Desain) |
-| `getPreparationBudgetDetailsAction()` | Detail Anggaran Persiapan Event | Persiapan | `rincian_item_pencairan_anggarans` (`DIAPPROVE_FINANCE`; Cash hanya yang diambil) + `rincian_honor` (`DIAPPROVE_FINANCE`) + `cash_ins` (Rincian & Total Pengembalian Dana CashIn) |
+| `getPreparationBudgetDetailsAction()` | Detail Anggaran Persiapan Event | Persiapan | `rincian_item_pencairan_anggarans` (`DIAPPROVE_FINANCE`; Cash hanya yang diambil) + `rincian_honor` dengan pengajuan selain ditolak Finance + `cash_ins` (Rincian & Total Pengembalian Dana CashIn) |
 | `getExecutionBudgetDetailsAction()` | Detail Anggaran Pelaksanaan Event | Pelaksanaan | `penggunaan_anggarans` via `tanggal_frekuensi_pelaksanaan_projects` |
 | `getReportingBudgetDetailsAction()` | Detail Anggaran Pelaporan Event | Pelaporan | `realisasi_anggarans` (lengkap dengan link attachment Nota, badge Auto Sync Transfer vs Manual, seksi rincian CashIn, seksi rincian Defisit LPJ, dan kartu ringkasan Net Disbursed vs Realisasi) + `rincian_honor` (`DIAPPROVE_FINANCE`) |
 
@@ -363,6 +426,14 @@ DashboardAnggaran.filtersForm()
 
 ---
 
+### 6.1 Filter Cetak Rekap Program Kerja
+
+Halaman `/program-kerja/cetak-rekap` menyediakan pilihan terlihat untuk `strict_planning` (default nonaktif), `approved_preparation` dan `approved_reporting` (default aktif). Dropdown Status Approval tetap menjadi padanan Approved Executive Director; status eksplisit mengendalikan query project. `only_budgeted` kini default aktif seperti dashboard, dan dapat dinonaktifkan untuk menyertakan project tanpa anggaran.
+
+Filter `selisih_budget` (default nonaktif) memilih event dengan nominal Design berbeda dari Planning menggunakan subquery yang sama dengan Monitoring Budget. Perbandingan mengikuti sumber dana terpilih dan Approved Planning; project tanpa event yang cocok dikeluarkan. Nilai rekap setiap project, arus kas, pembayaran operasional dan rekonsiliasi sumber hanya memakai event terpilih. Honor ekskur tetap dihitung pada level project terpilih sesuai kontrak sumbernya; honor rutin non-event tidak termasuk cakupan filter selisih. Perilaku ini dijelaskan pada form dan keluaran PDF/Excel.
+
+Semua kontrol berada dalam form GET yang sama. Tombol PDF dan Excel menyusun parameter dari form tersebut; preview, PDF dan Excel menerima dataset controller yang sama. Pengaturan approval tetap mengikuti aturan bisnis setiap fase: Approved Preparation hanya mengatur operasional; honor Preparation mencakup pengajuan selain ditolak Finance. Filter selisih pada dashboard berlaku untuk Monitoring Budget, bukan otomatis seluruh kartu/grafik dashboard.
+
 ## 7. Rekomendasi Perbaikan
 
 ### Prioritas 1 — Bug Data Correctness ✅
@@ -458,4 +529,43 @@ Sistem menyediakan aksi khusus:
 | Status | Count | Items |
 |--------|-------|-------|
 | ✅ Fixed | 9 | Semua 9 issue dan modul penyisipan pasca-approval selesai |
+
+## 10. Rekap lintas menu dan rincian komponen (28 Oktober 2026)
+
+Rekap Program Kerja memakai [RekapBudgetSummary](../../app/Services/Budget/RekapBudgetSummary.php) untuk mengambil agregat fase seluruh event terpilih dalam satu query. ID event berasal dari query project yang sudah menerapkan tahun, unit/ACL, status, sumber dana, investasi, hanya beranggaran dan selisih Design/Planning. Service tetap memeriksa ACL. Agregat disimpan di Collection lokal request, di luar atribut model; perubahan data pada pemanggilan berikutnya selalu dibaca ulang.
+
+| Fase | Komponen total yang dijelaskan di rekap HTML/PDF/Excel |
+| --- | --- |
+| Preparation | Cash mengikuti proporsi pengambilan + rincian pengajuan non-Cash + honor event selain ditolak Finance + honor ekskur hasil resolusi transport + honor terpusat |
+| Reporting | Realisasi nota LPJ menurut approval frekuensi + honor event menurut approval pengajuan honor + honor ekskur hasil resolusi transport + honor terpusat |
+
+Approved Preparation hanya membatasi status operasional. Approved Reporting membatasi realisasi pada status LPJ 1/8/12 serta honor Approved Finance. Pengajuan non-Cash belum tentu dibayar; metrik transfer tercatat tetap memerlukan tanggal pembayaran Finance. Cash In/Defisit berada pada rekonsiliasi terpisah dan tidak mengubah komponen bruto.
+
+`BudgetAmount::sum` memakai penjumlahan terkompensasi untuk mempertahankan pecahan sumber saat akumulasi. Pembulatan tetap dilakukan oleh formatter saat penyajian akhir, bukan pada setiap transaksi. Subtotal rekap HTML/PDF/Excel menggunakan hasil controller yang sama; modal empat fase menggunakan helper penjumlahan yang sama.
+
+Kompatibilitas: helper scalar lama dan perilaku default subquery Monitoring/Approval tidak diganti. Batch cetak mempertahankan kontrak lama seluruh sumber yang dapat mencakup pengajuan/honor tanpa tautan RAB; filter sumber hanya menghitung baris yang dapat dipetakan ke sumber itu. Tidak ada penetapan sumber pengganti. Kasus ini diuji eksplisit; audit database lokal tidak menemukannya pada dataset yang diperiksa.
+
+Rincian modal merangkum komponen menurut jenis transaksi sebelum rincian per frekuensi. Ringkasan, rincian, filter serta ekspor modal berasal dari payload service yang sama. Format tabel dan kontrak total Design/Planning tetap berlaku.
+
+## 11. Tingkat rincian cetak rekap: Project, Event, Tanggal Frekuensi
+
+Parameter `detail_level` menerima `project` (awal), `event`, atau `frequency`; pilihan lain ditolak HTTP 422. Pilihan ini mengubah penyajian, bukan filter record. **Project → Event → Tanggal Frekuensi dirender dengan nested loop dalam satu tabel Project**, bukan tabel rincian tambahan. Anak ditempatkan tepat setelah induknya; tingkat Event berhenti pada subtotal Event, tingkat Frekuensi menambahkan subtotal cakupan dan referensi transaksi. Seluruh filter tahun/unit/status/sumber/investasi/approval/hanya beranggaran/selisih tetap berlaku sampai PDF dan Excel.
+
+[RekapBudgetDetails](../../app/Services/Budget/RekapBudgetDetails.php) membentuk hierarki dari project/event yang sudah terfilter, memeriksa ACL dan mencocokkan subtotal event, project serta grand total dengan agregat rekap. Query transaksi dilakukan batch dari sumber yang sama dengan kalkulasi fase. Ketidaksesuaian FK frekuensi terhadap event atau nominal yang tidak dapat dihitung ditolak, tanpa menebak tanggal/sumber.
+
+| Cakupan | Penyajian |
+| --- | --- |
+| Design/Planning | RAB tingkat event; tidak dibagi atau dikalikan dengan jumlah frekuensi |
+| Preparation | Rincian pencairan menurut FK frekuensi, Cash mengikuti proporsi pengambilan; referensi pengajuan/rincian dan status |
+| Reporting | Realisasi nota menurut frekuensi dan filter approval; referensi realisasi serta status LPJ |
+| Pengajuan tanpa FK frekuensi | Bagian tingkat event / belum terkait frekuensi |
+| Honor event bulanan | Bagian honor tingkat event menurut bulan/tahun pengajuan; tidak diduplikasi ke jadwal |
+| Honor ekskur | Bagian tingkat project sesuai hasil resolusi transport yang sudah berlaku |
+| Honor terpusat | Bagian non-event di luar project, menurut periode hasil kalkulasi |
+
+Format jadwal frekuensi memakai `DisplayJadwalPelaksanaan::getDetailState`, dengan relasi tanggal dan BiWeekly dimuat sekaligus. Makna jadwal single/multi-tanggal tetap mengikuti pedoman tanggal. Baris anak memakai partial bersama [rekap-project-detail-rows](../../resources/views/budget/rekap-project-detail-rows.blade.php) pada HTML, PDF dan sheet utama Excel. Nominal anak sejajar kolom Budget; pembagian BOS/non-BOS tetap pada baris Project (tidak ditebak dari nominal anak). Baris rincian memuat ID project/event agar konteks tetap jelas di halaman lanjutan. Honor ekskur berada di bawah project terkait; honor terpusat berada di luar seluruh project dalam tabel yang sama. Subtotal bertingkat bukan transaksi tambahan; footer tetap memakai agregat sumber, bukan penjumlahan baris tampilan.
+
+Excel Project tetap satu sheet **Ringkasan Project**. Pilihan Event/Frekuensi memakai [RekapProgramKerjaWorkbook](../../app/Exports/RekapProgramKerjaWorkbook.php): sheet pertama mengikuti nested loop tabel Project, nominal anak pada kolom D numerik dengan indentasi/outline dan induk di atas anak. Sheet kedua tetap berisi transaksi/agregat dasar tanpa subtotal antara agar dapat dijumlahkan tanpa penggandaan; nominal H numerik, kolom identitas/referensi teks. Teks berawalan `=` pada ringkasan juga disimpan sebagai teks literal. Lihat [laporan pembaruan nested loop](../reports-investigations/2026-10-28-perbaikan-nested-loop-rekap-project.md).
+
+Filter keberadaan RAB/snapshot kini melepas scope tahun aktif pada relasi anggaran: tahun diputuskan oleh event/project terpilih. Ini memperbaiki rekap tahun historis pada cakupan yang diuji; ACL tetap diterapkan terpisah dan tidak diubah.
 

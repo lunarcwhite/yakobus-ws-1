@@ -331,7 +331,7 @@
                 <span class="psc-badge info">{{ count($classBreakdown) }} Kelas</span>
             </div>
             <div class="psc-table-wrapper">
-                <table class="psc-table">
+                <table class="psc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Nama Kelas</th>
@@ -356,7 +356,7 @@
                             @elseif($type === 'jp_demand')
                                 <th style="text-align: right;">Supply JP</th>
                                 <th style="text-align: right;">Demand JP</th>
-                                <th style="text-align: right;">Bentrok JP</th>
+                                <th style="text-align: right;">JP Beririsan</th>
                                 <th style="text-align: center;">Status</th>
                             @elseif($type === 'jp_balance')
                                 <th style="text-align: right;">Supply JP</th>
@@ -370,8 +370,8 @@
                     <tbody>
                         @foreach($classBreakdown as $row)
                             <tr>
-                                <td style="font-weight: 700;">{{ $row['nama_kelas'] }}</td>
-                                <td style="color: var(--psc-text-muted);">{{ $row['unit'] }}</td>
+                                <td class="table-readable-text" style="font-weight: 700;">{{ $row['nama_kelas'] }}</td>
+                                <td class="table-readable-text" style="color: var(--psc-text-muted);">{{ $row['unit'] }}</td>
                                 @if($type === 'hari_efektif')
                                     <td>{{ $row['periode_range'] }}</td>
                                     <td style="text-align: center;">{{ $row['hari_kalender'] }}</td>
@@ -421,7 +421,7 @@
                 <span class="psc-badge gray">{{ count($holidays) }} Hari Libur</span>
             </div>
             <div class="psc-table-wrapper">
-                <table class="psc-table">
+                <table class="psc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Nama Hari Libur</th>
@@ -432,7 +432,7 @@
                     <tbody>
                         @foreach($holidays as $h)
                             <tr>
-                                <td style="font-weight: 600;">{{ $h['nama'] }}</td>
+                                <td class="table-readable-text" style="font-weight: 600;">{{ $h['nama'] }}</td>
                                 <td>
                                     <span class="psc-badge {{ $h['badge_type'] }}">{{ $h['jenis'] }}</span>
                                 </td>
@@ -453,7 +453,7 @@
                 <span class="psc-badge warning">Top Demand</span>
             </div>
             <div class="psc-table-wrapper">
-                <table class="psc-table">
+                <table class="psc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Nama Event</th>
@@ -467,15 +467,15 @@
                     <tbody>
                         @foreach($topEvents as $ev)
                             <tr>
-                                <td style="font-weight: 700;">{{ $ev['nama_kegiatan'] }}</td>
-                                <td>
+                                <td class="table-readable-text" style="font-weight: 700;">{{ $ev['nama_kegiatan'] }}</td>
+                                <td class="table-readable-text">
                                     <div style="font-weight: 600;">{{ $ev['program_kerja'] }}</div>
                                     <div style="font-size: 0.75rem; color: var(--psc-text-muted);">{{ $ev['unit'] }}</div>
                                 </td>
                                 <td>
                                     <span class="psc-badge primary">{{ $ev['prioritas'] }}</span>
                                 </td>
-                                <td>{{ $ev['target_kelas'] }}</td>
+                                <td class="table-readable-text">{{ $ev['target_kelas'] }}</td>
                                 <td>{{ $ev['jadwal_display'] }}</td>
                                 <td style="text-align: right; font-weight: 700; color: var(--psc-warning);">{{ $ev['demand_jp'] }}</td>
                             </tr>
@@ -494,7 +494,7 @@
                 <span class="psc-badge info">P1 s/d P4</span>
             </div>
             <div class="psc-table-wrapper">
-                <table class="psc-table">
+                <table class="psc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Prioritas</th>
@@ -509,7 +509,7 @@
                                 <td>
                                     <span class="psc-badge {{ $pRow['color'] }}">{{ $pRow['priority'] }}</span>
                                 </td>
-                                <td style="font-weight: 600;">{{ $pRow['name'] }}</td>
+                                <td class="table-readable-text" style="font-weight: 600;">{{ $pRow['name'] }}</td>
                                 <td style="text-align: center; font-weight: 700;">{{ $pRow['count'] }}</td>
                                 <td style="text-align: right;">
                                     <div style="font-weight: 600;">{{ $pRow['percentage'] }}</div>
@@ -532,7 +532,7 @@
                 <span>Daftar Kegiatan Aktif Terjadwal</span>
             </div>
             <div class="psc-table-wrapper">
-                <table class="psc-table">
+                <table class="psc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Nama Kegiatan</th>
@@ -544,8 +544,8 @@
                     <tbody>
                         @foreach($recentEvents as $rEv)
                             <tr>
-                                <td style="font-weight: 700;">{{ $rEv['nama_kegiatan'] }}</td>
-                                <td>
+                                <td class="table-readable-text" style="font-weight: 700;">{{ $rEv['nama_kegiatan'] }}</td>
+                                <td class="table-readable-text">
                                     <div style="font-weight: 600;">{{ $rEv['program_kerja'] }}</div>
                                     <div style="font-size: 0.75rem; color: var(--psc-text-muted);">{{ $rEv['unit'] }}</div>
                                 </td>
@@ -569,7 +569,7 @@
                 <span class="psc-badge danger">{{ count($conflictPairs) }} Pasangan Konflik</span>
             </div>
             <div class="psc-table-wrapper">
-                <table class="psc-table">
+                <table class="psc-table table-readable-headings">
                     <thead>
                         <tr>
                             <th>Unit Pertama</th>
@@ -581,8 +581,8 @@
                     <tbody>
                         @foreach($conflictPairs as $cPair)
                             <tr>
-                                <td style="font-weight: 700;">{{ $cPair['unit_a'] }}</td>
-                                <td style="font-weight: 700;">{{ $cPair['unit_b'] }}</td>
+                                <td class="table-readable-text" style="font-weight: 700;">{{ $cPair['unit_a'] }}</td>
+                                <td class="table-readable-text" style="font-weight: 700;">{{ $cPair['unit_b'] }}</td>
                                 <td style="text-align: center;">
                                     <span class="psc-badge {{ $cPair['badge'] }}">{{ $cPair['severity'] }}</span>
                                 </td>

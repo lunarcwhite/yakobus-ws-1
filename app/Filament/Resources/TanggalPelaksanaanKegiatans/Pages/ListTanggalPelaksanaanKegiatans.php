@@ -20,6 +20,7 @@ class ListTanggalPelaksanaanKegiatans extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             Action::make('create_project_manajemen')
                 ->label('Input Project')
                 ->icon('heroicon-m-plus-circle')

@@ -176,7 +176,7 @@ class PenjadwalanStatsOverview extends BaseWidget implements HasActions, HasForm
                 ]),
 
             Stat::make('Demand JP Kegiatan', number_format($totalDemandJp, 1, ',', '.') . ' JP')
-                ->description('Kebutuhan P1 + bentrok P2–P4')
+                ->description('Kebutuhan P1 + beririsan P2–P4')
                 ->color($totalDemandJp > $totalSupplyJp ? 'danger' : 'warning')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewPenjadwalanDetail', { key: 'jp_demand', heading: 'Rincian Kebutuhan Waktu (Demand JP)' })",
@@ -203,7 +203,7 @@ class PenjadwalanStatsOverview extends BaseWidget implements HasActions, HasForm
                 ->description($displayConflicts > 0 ? 'Tabrakan jadwal terdeteksi' : 'Seluruh jadwal aman')
                 ->color($displayConflicts > 0 ? 'danger' : 'success')
                 ->extraAttributes([
-                    'x-on:click' => "\$wire.mountAction('viewPenjadwalanDetail', { key: 'jadwal_bentrok', heading: 'Analisis Deteksi Konflik & Bentrok Jadwal' })",
+                    'x-on:click' => "\$wire.mountAction('viewPenjadwalanDetail', { key: 'jadwal_bentrok', heading: 'Analisis Jadwal Beririsan' })",
                     'title'     => 'Klik untuk melihat analisis deteksi tabrakan waktu lintas unit',
                 ]),
         ];

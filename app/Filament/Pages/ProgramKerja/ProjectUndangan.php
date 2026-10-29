@@ -70,6 +70,13 @@ class ProjectUndangan extends Page implements HasActions, HasTable
                     ->label('PIC'),
 
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'nama_program_kerja',
+                    'aktor.employee.nama',
+                ],
+            ))
             ->recordActions([
                 Action::make('Lihat Project')
                     ->button()

@@ -493,7 +493,7 @@ style="display: none;"
                     </svg>
                 </div>
                 <div>
-                    <h3 class="banner-title">Monitoring Event Aktif</h3>
+                    <h3 class="banner-title">Pemantauan Event Berjalan</h3>
                     <p class="banner-subtitle">Berikut adalah daftar 3 event terdekat Anda yang perlu dipantau.</p>
                 </div>
             </div>

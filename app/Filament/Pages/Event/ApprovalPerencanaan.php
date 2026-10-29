@@ -38,6 +38,14 @@ class ApprovalPerencanaan extends Page implements HasTable
 
     public ?string $activeTab = 'Submitted';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public function updatedActiveTab()
     {
         $this->resetTable();
@@ -107,6 +115,10 @@ class ApprovalPerencanaan extends Page implements HasTable
                     ->label('Status')
                     ->badge(),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama'],
+            ))
             ->recordUrl(fn(TanggalFrekuensiPelaksanaanProject $record) => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $record]))
             ->recordActions([
                 Action::make('approve')

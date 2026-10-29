@@ -145,6 +145,10 @@ class ListFrekuensiPersiapan extends Page implements HasTable
                 //         return 'gray';
                 //     }),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'],
+            ))
             ->recordActions([
                 ViewAction::make()
                     ->visible(

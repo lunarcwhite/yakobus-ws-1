@@ -6,7 +6,9 @@ Dokumen ini berisi pedoman, standar arsitektur, dan instruksi wajib untuk AI Age
 
 ## 1. Aturan Wajib Pengujian (Testing-First Policy)
 
-Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode di dalam `app/`, AI **WAJIB** mematuhi langkah-langkah berikut:
+Untuk perubahan perilaku aplikasi (termasuk `app/`, route, konfigurasi runtime, migration, Blade, atau ekspor), AI **WAJIB** menjalankan baseline, targeted test, dan full suite di bawah serta memverifikasi kanal hilir yang terdampak. Perubahan test saja wajib menjalankan test terkait dan full suite.
+
+Untuk perubahan murni dokumentasi tanpa perubahan perilaku aplikasi, lakukan review isi, pemeriksaan tautan yang ditambah/diubah, dan `git diff --check`; lint contoh kode jika ada. Suite aplikasi tidak wajib, tetapi contoh yang belum diuji runtime harus dinyatakan belum terverifikasi. Audit/analisis tanpa perubahan file tidak memerlukan commit.
 
 ### A. Pre-Check (Pengecekan Awal Sebelum Mengubah Kode)
 1. **Identifikasi Test Terkait**: Sebelum menyentuh file di `app/`, cari test yang relevan di folder `tests/Unit/` atau `tests/Feature/`:
@@ -25,6 +27,7 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    ```bash
    php artisan test <path-to-test-file>
    ```
+   - Jika baseline gagal atau lingkungan/dependensi tidak tersedia, catat perintah, kegagalan, dan keterbatasan sebelum melanjutkan. Pekerjaan yang tidak bergantung pada blocker boleh diteruskan; jangan menyatakan test lulus, mengubah assert agar kegagalan hilang, atau memperbaiki modul lain di luar cakupan tanpa otorisasi.
 
 ### B. Modifikasi & Penambahan Fitur Baru
 1. **Fitur Baru (New Feature)**:
@@ -36,11 +39,12 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    - **DILARANG** hanya menguji Model Eloquent atau Helper secara terisolasi.
    - **WAJIB** menyertakan test case yang mengeksekusi closure tersebut secara nyata (baik via invokasi closure langsung maupun `Livewire::test(...)`) guna memastikan tidak terjadi error SQL runtime tersembunyi (seperti kolom tidak ditemukan) saat closure dievaluasi Filament di antarmuka pengguna.
 4. **Verifikasi Wajib Foreign Key & Kolom Fisik Database**:
-   - Setiap kali menulis atau mengubah query (`where`, `whereHas`, `orWhere`, `join`, dll.), **WAJIB** memverifikasi nama kolom dan foreign key langsung dari file migration atau `$fillable` model terkait.
+   - Setiap kali menulis atau mengubah query (`where`, `whereHas`, `orWhere`, `join`, dll.), **WAJIB** memverifikasi tabel, nama kolom, dan foreign key dari migration/schema yang berlaku, termasuk migration lanjutan yang mengubah, mengganti nama, atau menghapus kolom. Ikuti SOP Bagian 10.4.
+   - `$fillable`, cast, accessor, dan definisi relasi model hanya referensi pendukung; semuanya **bukan bukti** bahwa kolom fisik tersedia. `$fillable` mengatur mass assignment, bukan definisi schema: kolom dapat ada tanpa tercantum di `$fillable`, dan atribut di `$fillable` belum tentu ada di database.
    - **DILARANG KERAS** menebak atau mengasumsikan nama foreign key tanpa pengecekan fisik.
 5. **Verifikasi Null Safety pada Rantai Relasi & Autentikasi**:
    - Selalu asumsikan relasi berpotensi bernilai `null` (data belum diisi, nullable foreign key, atau soft-deleted).
-   - Seluruh pemanggilan `auth()->user()`, `employee`, dan nested Eloquent relation (`$record->relation?->nested`) **WAJIB** dikawal oleh operator nullsafe (`?->`) dan null coalescing (`??`) untuk mencegah fatal error *Attempt to read property on null*.
+   - Akses pengguna dan relasi nullable **WAJIB** memakai guard eksplisit atau operator nullsafe (`?->`). Null coalescing (`??`) hanya digunakan untuk nilai opsional sesuai kontrak; data wajib yang hilang harus ditolak sesuai Bagian 11 dan 13.
 6. **Larangan Keras Fallback Diam-diam (Strict Zero-Fallback Policy)**:
    - **DILARANG KERAS** menambahkan fallback sepihak (default dummy value, auto-fallback ke first record, swallow exception / empty catch, return true/false sembarangan) saat data atau parameter tidak ditemukan.
    - Jika suatu kondisi khusus memang membutuhkan fallback, AI **WAJIB meminta persetujuan eksplisit dari pengguna terlebih dahulu** sebelum menerapkan fallback tersebut (lihat Bagian 13).
@@ -57,11 +61,13 @@ Setiap kali melakukan pekerjaan yang melibatkan penambahan atau modifikasi kode 
    ```bash
    php artisan test
    ```
-3. **Standar Keberhasilan**: Pekerjaan dinyatakan selesai **HANYA JIKA**:
+3. **Standar Keberhasilan Perubahan Aplikasi/Test**: Pekerjaan dinyatakan selesai **HANYA JIKA**:
    - Seluruh test berstatus **100% PASS (0 Failure, 0 Error)**.
    - Telah diverifikasi bahwa perubahan berdampak konsisten dari hulu ke seluruh kanal hilir (termasuk cetak PDF & ekspor Excel jika fitur memiliki opsi cetak/ekspor).
+   - Jika test terhalang lingkungan atau baseline tetap gagal, laporkan hasil parsial dan blocker; jangan mengklaim pekerjaan aplikasi telah terverifikasi penuh. Untuk docs-only, gunakan pemeriksaan dokumentasi pada pembukaan Bagian 1.
 4. **Kewajiban Langsung Commit (Auto-Commit Policy)**:
-   - Setiap kali AI Agent selesai mengerjakan suatu task, fitur baru, perbaikan bug, atau refactoring, dan seluruh pengujian telah berstatus **100% PASS**:
+   - Untuk perubahan aplikasi/test, auto-commit dilakukan setelah seluruh pengujian wajib **100% PASS**. Jika baseline gagal atau pengujian terhalang, commit parsial hanya dilakukan atas instruksi eksplisit pengguna dan harus menyebut keterbatasannya.
+   - Untuk docs-only, auto-commit dilakukan setelah pemeriksaan dokumentasi yang relevan lulus; contoh yang belum diuji runtime wajib ditandai. Tidak perlu menjalankan suite aplikasi hanya untuk memenuhi syarat commit dokumentasi.
    - AI **WAJIB LANGSUNG MELAKUKAN COMMIT** ke Git repository tanpa perlu menunggu instruksi tambahan dari user (seperti *"commitkan"*).
    - Periksa `git status` dan `git diff` terlebih dahulu untuk memastikan hanya file kerja yang relevan yang di-stage (`git add <file-terkait>`).
    - Gunakan format conventional commit yang deskriptif (contoh: `feat(...)`, `fix(...)`, `refactor(...)`, `test(...)`).
@@ -129,11 +135,112 @@ Setiap pembuatan atau modifikasi antarmuka visual kustom di dalam `resources/vie
    - **WAJIB** menggunakan Vanilla CSS terstruktur (melalui tag `<style>` ter-scope atau inline CSS) untuk seluruh styling komponen tampilan kustom.
    - **DILARANG** bergantung semata-mata pada class utilitas framework CSS eksternal (seperti Tailwind CSS utility classes) untuk layout modal dan custom widget agar tidak terjadi benturan styling saat upgrade panel Filament.
 2. **Arsitektur CSS Variables & Kompatibilitas Tema (Light & Dark Mode)**:
-   - Gunakan CSS Custom Properties (`--nama-variabel`) untuk mengelola warna background, teks, border, dan badge.
-   - Selalu sediakan selector `.dark` agar tampilan secara otomatis dan konsisten mendukung Dark Mode bawaan Filament.
+   - Untuk UI browser, gunakan CSS Custom Properties (`--nama-variabel`) untuk warna background, teks, border, dan badge; sediakan selector `.dark` agar konsisten dengan tema Filament.
 3. **Standar Desain & Estetika Visual**:
-   - Tata letak responsif menggunakan CSS Grid (`display: grid`) atau Flexbox (`display: flex`).
+   - Untuk UI browser, gunakan tata letak responsif dengan CSS Grid (`display: grid`) atau Flexbox (`display: flex`).
    - Gunakan border halus, soft shadow, padding yang proporsional, font monospace untuk kode/JSON, serta badge status dengan kontras warna yang mudah dibaca (*accessible*).
+4. **Template Cetak/PDF**:
+   - Gunakan Vanilla CSS yang didukung renderer PDF proyek. Aturan dark mode, CSS variables, Grid/Flex, responsivitas, dan shadow untuk browser tidak diwajibkan pada dokumen cetak.
+   - Gunakan warna cetak eksplisit dan layout yang kompatibel dengan renderer (misalnya tabel atau block). Periksa ukuran kertas, margin, pemisahan halaman, header/footer, dan keterbacaan melalui PDF hasil render, bukan hanya preview HTML.
+   - Jika Blade digunakan untuk browser sekaligus PDF, pisahkan aturan styling kedua kanal secara eksplisit agar tema browser tidak mengubah hasil cetak.
+
+### A. Standar Tombol Aksi Tabel (Kanan, Terkelompok & Sticky)
+
+Aturan ini berlaku untuk aksi **per baris record** pada tabel browser: Filament Resource, Page, Relation Manager, Table Widget, tabel Blade kustom dan tabel di dalam modal.
+
+1. **Posisi & Pengelompokan Wajib**:
+   - Seluruh aksi per baris **WAJIB** berada di ujung kanan. Hitung aksi yang terlihat pada masing-masing record (termasuk anak grup): satu aksi tampil langsung sebagai tombol dengan label aslinya; dua atau lebih aksi dikelompokkan dalam satu dropdown **“Aksi”**. Aksi disabled tetap dihitung; pertahankan kondisi hidden/visible grup induk. Jangan menaruh aksi di kiri atau menampilkan beberapa tombol berjajar di luar menu.
+   - Kolom aksi beserta header-nya **WAJIB tetap terlihat saat scroll horizontal** (`position: sticky; right: 0`). Tabel yang memakai layout kartu menempatkan menu setelah konten dengan perataan kanan.
+   - Tabel tanpa aksi atau record yang seluruh aksinya tersembunyi tidak boleh menampilkan tombol Aksi kosong. Jika tidak ada aksi terlihat pada seluruh record halaman aktif, hilangkan juga header dan seluruh sel kolom Aksi. Jika setidaknya satu record memiliki aksi terlihat, pertahankan kolom beserta sel kosong baris lainnya agar sejajar; aksi disabled tetap dihitung sebagai terlihat. Evaluasi ulang setelah perubahan role, filter/pencarian dan pagination; jangan memuat halaman lain atau melewati deferred loading untuk pemeriksaan ini.
+2. **Gunakan Implementasi Terpusat**:
+   - Untuk Filament, gunakan factory `Filament\Tables\Table::make(...)` atau instance `$table` yang diberikan framework. Binding pada [AppServiceProvider](app/Providers/AppServiceProvider.php) mengarah ke [App\Filament\Tables\Table](app/Filament/Tables/Table.php), yang mengatur menu, posisi `AfterCells`, perataan kanan dan cache menu. **DILARANG** melewatinya dengan `new Filament\Tables\Table(...)` pada kode aplikasi atau membuat pengaturan posisi kiri tersendiri.
+   - Untuk tabel Blade kustom, gunakan [komponen `<x-table-row-actions>`](resources/views/components/table-row-actions.blade.php) di sel paling kanan; beri class `table-action-cell` pada `<td>` dan `table-action-heading` pada `<th>`. Komponen ini menampilkan aksi tunggal langsung dan mengelompokkan beberapa kontrol per baris seperti Detail dan Absensi, dengan mempertahankan kondisi ketersediaan masing-masing aksi.
+   - Gunakan [table-actions-theme](resources/views/filament/components/table-actions-theme.blade.php) yang dimuat oleh [AdminPanelProvider](app/Providers/Filament/AdminPanelProvider.php); jangan menduplikasi aturan sticky/tema per halaman atau mengubah file `vendor/`.
+3. **Menu Tidak Boleh Terpotong atau Tertutup**:
+   - Untuk ActionGroup tabel Filament, gunakan dropdown `bottom-end` dengan teleport bawaan. Untuk tabel Blade kustom, gunakan native popover pada komponen terpusat: menu dirender di **top layer** browser, diposisikan dari `getBoundingClientRect()` tombol dengan perataan kanan dan penyesuaian batas viewport. Opsi `teleport` dropdown Filament yang terpasang hanya mengatur posisi `fixed`, bukan memindahkan DOM; ini tidak cukup untuk mengatasi containing block modal.
+   - Pertahankan menu kustom dalam DOM modal agar focus trap tetap bekerja. Hanya satu menu boleh terbuka, tutup saat scroll kontainer/resize/modal ditutup/pemilihan aksi, dan dukung Escape yang menutup menu serta mengembalikan fokus ke tombol tanpa menutup modal induk. Jangan menambahkan fallback untuk browser tanpa Popover API secara diam-diam.
+   - Sel sticky harus memiliki background solid sesuai tema, border/pemisah dan lapisan yang benar. Menu terbuka harus tampil di atas sel sticky baris lain; pertahankan penanganan fokus/menu terbuka pada CSS terpusat.
+   - Tetap dukung tema terang/gelap, scroll horizontal dan area sempit. Jangan memaksa seluruh kolom muat dengan mengecilkan teks atau menyembunyikan informasi penting tanpa keputusan pengguna.
+4. **Pertahankan Perilaku & Otorisasi**:
+   - Pengelompokan hanya mengubah presentasi. Pertahankan nama action, handler asli, record yang dituju, URL, tab baru, konfirmasi, `visible()`, `disabled()`, tooltip, serta otorisasi server sesuai Bagian 8.C.4.
+   - Pada tombol Blade, pertahankan `onclick`, atribut `data-*` dan kondisi link; tutup dropdown setelah pemilihan aksi tanpa menghalangi handler atau navigasinya.
+   - Tombol tambah/header, bulk action, tombol form, kontrol input sel serta link navigasi pada isi data mengikuti fungsi masing-masing; jangan memasukkannya ke menu record secara otomatis. Aturan ini tidak mengubah layout cetak/PDF/Excel; CSS sticky hanya untuk media `screen`.
+5. **Verifikasi Wajib**:
+   - Gunakan [TableActionsPresentationTest](tests/Feature/Tables/TableActionsPresentationTest.php) dan [HonorReportTableActionsTest](tests/Feature/Tables/HonorReportTableActionsTest.php) sebagai rujukan regresi. Cari action melalui `getAction($name)` atau `getFlatActions()` ketika menguji handler/aturan bisnis; jangan mengasumsikan elemen `getRecordActions()`/`getActions()` selalu berupa action tunggal, karena dapat berupa `ActionGroup`.
+   - Uji render menu per record, kondisi aksi nyata, record/URL tujuan dan handler yang relevan. Untuk perubahan presentasi terpusat, verifikasi browser pada tabel lebar, scroll horizontal, tema terang/gelap, area sempit, baris pertama/terakhir dan tabel dalam modal; pastikan menu tidak tertutup baris lain.
+   - Tetap jalankan baseline, targeted test dan full suite sesuai Bagian 1 serta telusuri kanal hilir sesuai Bagian 14. Rincian implementasi: [laporan Pola 5](docs/reports-investigations/2026-10-21-perbaikan-pola-5-aksi-tabel-kanan.md).
+
+---
+
+### B. Standar Pengelompokan Tombol Header Tabel
+
+Aturan ini berlaku untuk tombol **header tabel browser** pada Filament Resource, Page, Relation Manager, Table Widget dan tabel Blade kustom. Header bagian form/schema/infolist serta header halaman yang terpisah dari tabel tidak otomatis termasuk dalam aturan ini.
+
+1. **Kelompokkan Berdasarkan Fungsi**:
+   - **WAJIB** menginventarisasi aksi header sebelum mengubah pengelompokan dan menentukan anggota kelompok secara eksplisit pada masing-masing tabel. **DILARANG** mengelompokkan otomatis berdasarkan tebakan nama action atau memasukkan seluruh tombol ke satu menu tanpa mempertimbangkan fungsi.
+   - Dua atau lebih aksi pendukung yang sejenis **WAJIB** dikelompokkan dalam dropdown berlabel jelas, misalnya **Pemeliharaan** (perbaikan/sinkronisasi/reset), **Ekspor / Cetak**, **Tarik Data**, **Pengisian Massal**, atau **Bukti Kehadiran**.
+   - Tombol utama seperti Tambah/Input dan Validasi tetap terlihat langsung sesuai fungsi tabel. Aksi tunggal tidak perlu dibungkus dropdown; kombinasi Tambah, Validasi dan Cetak yang berbeda fungsi tidak wajib dijadikan satu kelompok.
+   - **Pengecualian linimasa:** tombol header pada tabel Linimasa Perencanaan Event dan Linimasa per Frekuensi **WAJIB tampil langsung**, termasuk Pulihkan Linimasa Default, Tarik data linimasa event, Generate Linimasa Default Fase Persiapan/Pelaksanaan, dan Sinkronkan Status dari Perencanaan. **DILARANG** memasukkannya ke dropdown Pemeliharaan atau kelompok lain. Pertahankan kondisi fase, hak akses, konfirmasi dan handler aslinya; tampil langsung tidak berarti memaksa aksi yang tidak tersedia menjadi terlihat. Tombol Tambah linimasa tetap langsung terlihat sesuai kondisi aslinya.
+   - Contoh: tiga aksi perbaikan/sinkronisasi pada Program Kerja masuk **Pemeliharaan**, sedangkan **Export PDF** tetap terlihat langsung. Jika terdapat beberapa format keluaran seperti Excel dan PDF, keduanya dapat masuk **Ekspor / Cetak**.
+2. **Gunakan Komponen Terpusat**:
+   - Untuk header tabel Filament, **WAJIB** menggunakan [HeaderActionGroup](app/Filament/Tables/HeaderActionGroup.php) melalui `HeaderActionGroup::make($label, $actions)` di dalam `headerActions()`. Factory ini memusatkan tampilan tombol, item dropdown, posisi `bottom-end` dan teleport bawaan Filament.
+   - Jangan mengubah seluruh header melalui override global yang mengabaikan konteks setiap tabel, menduplikasi konfigurasi dropdown per halaman, atau mengubah file `vendor/`.
+   - Untuk tabel Blade kustom, gunakan komponen header bersama dengan Vanilla CSS sesuai Bagian 5 jika membutuhkan pengelompokan. Komponen aksi per baris pada Bagian 5.A tetap khusus record; jangan memakainya untuk menggantikan semantik header.
+3. **Pertahankan Perilaku, Akses & Ketersediaan**:
+   - Pengelompokan hanya mengubah presentasi. Pertahankan instance dan nama action, handler, schema/form modal, konfirmasi, callback, URL beserta seluruh parameter filter, tab baru, `visible()`, `hidden()`, `disabled()`, tooltip, serta otorisasi server sesuai Bagian 8.C.4.
+   - Jangan menampilkan dropdown kosong ketika seluruh aksi di dalamnya tersembunyi. Pertahankan evaluasi kondisi masing-masing aksi; visibilitas menu bukan pengganti otorisasi server.
+   - Menu wajib terbaca dan dapat dioperasikan pada tema terang/gelap dan layar sempit, tidak terpotong kontainer, serta tetap mendukung fokus keyboard. Teleport Filament tidak otomatis menyelesaikan containing block modal; verifikasi tabel di dalam modal jika terdampak.
+4. **Verifikasi & Regresi Wajib**:
+   - Gunakan [HeaderActionsPresentationTest](tests/Feature/Tables/HeaderActionsPresentationTest.php) sebagai rujukan. Uji render, menu tersembunyi, kondisi disabled, konfirmasi, registrasi aksi, handler asli, serta URL/parameter dan tab baru yang relevan. Eksekusi closure reaktif yang terdampak sesuai Bagian 1.B.3.
+   - Cari aksi melalui `getAction($name)` atau `getFlatActions()` ketika menguji perilaku. **DILARANG** mengasumsikan setiap elemen `getHeaderActions()` adalah action tunggal atau memanggil `getName()` pada elemen yang mungkin berupa `ActionGroup`. Pertahankan assertion bisnis dan akses ketika menyesuaikan pencarian aksi pada test.
+   - Jalankan baseline, targeted test dan full suite sesuai Bagian 1. Periksa browser pada tema terang/gelap, layar sempit dan konteks modal yang terdampak; nyatakan keterbatasan jika hanya fixture yang dapat diperiksa.
+   - Telusuri kanal hilir sesuai Bagian 14, termasuk pengujian output cetak/ekspor yang terdampak. Pengelompokan tidak boleh mengubah filter, query, parameter atau isi dokumen. Rincian inventaris dan implementasi: [laporan pengelompokan header tabel](docs/reports-investigations/2026-10-22-pengelompokan-header-tabel.md).
+
+---
+
+### C. Standar Keterbacaan & Lebar Tabel (Berlaku Seluruh Repositori)
+
+**Keputusan pengguna yang berlaku seterusnya:** kurangi kebutuhan scroll horizontal untuk pekerjaan utama tanpa menghilangkan informasi atau mengecilkan teks. Standar ini berlaku untuk **seluruh tabel browser di repositori**, meliputi Resource, Page, Relation Manager, Table Widget, tabel Blade kustom, dashboard, serta tabel detail/modal. Penerapan dimulai dari menu role **KEUANGAN**, tetapi aturan ini **bukan khusus KEUANGAN**. Agen wajib menerapkannya saat membuat atau mengubah tabel dan meneruskan penerapan pada tabel lama sesuai cakupan tugas; pengguna tidak perlu mengulang arahan ini.
+
+1. **Inventarisasi & Tentukan Prioritas Kolom Secara Eksplisit**:
+   - Sebelum mengubah tabel, identifikasi fungsi tabel, role yang mengakses, kolom yang tersedia dan terlihat, grouping, pencarian, sorting, filter, pagination, input di dalam sel, aksi, serta kanal cetak/ekspor yang terkait. Periksa tabel induk dan tabel detail/modal/Relation Manager yang termasuk cakupan tugas.
+   - Tentukan kolom utama berdasarkan informasi yang dibutuhkan pengguna untuk mengenali record, membandingkan data dan mengambil keputusan. Identitas, nominal yang diperlukan untuk memeriksa transaksi, status/tenggat yang relevan, kontrol input dan aksi proses harus tetap mudah dijangkau. Jangan menetapkan batas jumlah kolom yang sama untuk semua tabel.
+   - Metadata audit atau rincian pendukung dapat dijadikan kolom pilihan, disusun bersama informasi yang berkaitan, atau dipindahkan ke detail yang jelas dan dapat diakses. Tentukan anggota kolom pendukung **per tabel**; **DILARANG** menebaknya otomatis dari nama kolom atau menyembunyikan informasi penting secara massal.
+   - Keputusan umum ini sudah mengizinkan perapian presentasi dan penetapan kolom pendukung yang beralasan. Gunakan konteks tugas dan keputusan yang sudah terdokumentasi; jangan meminta persetujuan ulang untuk aturan yang sama. Jika perubahan akan menghilangkan informasi penting, mengubah alur bisnis atau menghadirkan pilihan yang belum diputuskan, selesaikan inventaris dan usulan konkret dahulu lalu klarifikasi bagian tersebut.
+2. **Gunakan Implementasi Keterbacaan Terpusat**:
+   - Untuk tabel Filament, **WAJIB** memakai [TableReadability](app/Filament/Tables/TableReadability.php) melalui `TableReadability::apply($table, textColumns: [...], optionalColumns: [...])`, **setelah kolom terdaftar**, misalnya melalui `tap()` sesudah `columns()`. Gunakan instance tabel dari framework/factory sesuai Bagian 5.A; jangan membuat binding global yang mengubah pilihan kolom semua tabel tanpa inventaris.
+   - `textColumns` berisi nama terdaftar dari **TextColumn** yang perlu membungkus teks lengkap. `optionalColumns` berisi nama kolom pendukung yang tetap tersedia di pemilih kolom bawaan Filament dan tersembunyi pada konfigurasi awal. Kedua daftar boleh kosong; jangan mengarang nama atribut/kolom. Profil tidak valid wajib diperbaiki, bukan ditutupi fallback.
+   - Helper membungkus header seluruh kolom yang terdaftar. Jangan memasukkan kolom uang, tanggal, badge atau kontrol input ke `textColumns` secara otomatis; pertahankan format yang diperlukan pengguna dan tentukan kebutuhannya secara eksplisit.
+   - Helper mengatur ulang konfigurasi `toggleable()` pada anggota `optionalColumns`. **Jangan menimpa kondisi toggleable berbasis role/izin atau aturan ketersediaan yang sudah ada**; pertahankan aturan tersebut pada konfigurasi kolom dan gunakan helper tanpa memasukkannya ke daftar opsional bila diperlukan. Pilihan kolom bukan pengganti otorisasi.
+   - Gunakan [table-readability-theme](resources/views/filament/components/table-readability-theme.blade.php) yang dimuat [AdminPanelProvider](app/Providers/Filament/AdminPanelProvider.php). Untuk header tabel Blade kustom yang perlu membungkus teks, beri class `table-readable-headings` pada `<table>`. Untuk teks panjang pada sel Blade kustom, gunakan class `table-readable-text` dan hapus aturan `nowrap` yang bertentangan pada sel tersebut. Jangan menimpa class atau atribut sel aksi. Perluasan CSS bersama harus ter-scope, mengikuti Vanilla CSS dan kompatibilitas tema pada Bagian 5, serta tidak mengubah file `vendor/`.
+3. **Teks Tetap Utuh & Scroll Tetap Terkendali**:
+   - Bungkus nama kegiatan/project, nama orang, deskripsi dan judul panjang ke beberapa baris sesuai kebutuhan. Pertahankan nilai lengkap; **DILARANG** mengatasi lebar tabel dengan mengecilkan font, memotong informasi penting memakai elipsis, atau menjadikan tooltip satu-satunya tempat membaca informasi penting.
+   - Jangan memaksa semua kolom masuk ke layar dengan mengorbankan keterbacaan. Scroll horizontal tetap diperbolehkan untuk perbandingan lengkap atau layar sangat sempit, tetapi batasi di kontainer tabel agar halaman tidak ikut melebar. Jumlah baris/pagination dan jumlah kolom adalah masalah berbeda; mengurangi baris tidak otomatis menyelesaikan tabel yang lebar.
+   - Posisi, pengelompokan, sticky dan perilaku menu aksi tetap mengikuti Bagian 5.A–5.B. Perapian lebar tidak boleh memotong menu atau membuat aksi tertutup baris lain.
+4. **Matriks Banyak Indikator: Sediakan Pilihan Kelompok**:
+   - Untuk matriks dengan beberapa kelompok indikator, pertimbangkan pilihan kelompok yang jelas dengan opsi **Semua indikator**; pertahankan kolom identitas dan keselarasan header, sel data, total serta colspan pada tampilan kosong. Semua kelompok harus tetap dapat diakses; jangan menghapus indikator dari dataset demi mempersempit layar.
+   - Keputusan yang sudah diterapkan pada [matriks Evaluasi Kuartal](resources/views/filament/pages/evaluasi-kuartal/dashboard-evaluasi-kuartal.blade.php): role aktif KEUANGAN mulai dari **Kepatuhan LPJ**, role lainnya mulai dari **Semua indikator**. Satu kelompok menampilkan enam kolom dan tampilan lengkap 18 kolom. Jangan menggeneralisasi pilihan awal ini ke dashboard lain tanpa menilai fungsi tabelnya.
+5. **Pertahankan Perilaku, Preferensi & Semua Kanal Hilir**:
+   - Perubahan keterbacaan hanya mengubah presentasi. Pertahankan query/scoping, perhitungan dan total, format, validasi, grouping, sorting, pencarian, filter, pagination, nama/instance action, handler, URL/parameter, konfirmasi, tab baru, kondisi visible/hidden/disabled serta otorisasi server.
+   - Hormati preferensi kolom dan filter yang sudah disimpan pengguna; jangan mereset sesi atau memaksa pilihan awal baru secara sepihak. Kolom yang tersembunyi oleh otorisasi tidak boleh dapat dimunculkan lewat pemilih kolom.
+   - **Pilihan kolom/kelompok indikator layar bukan filter record.** Jangan meneruskannya sebagai filter data cetak/ekspor secara otomatis. PDF/Excel/dokumen resmi tetap mengikuti kontrak keluarannya dan seluruh filter data yang relevan; jelaskan di UI jika ekspor memuat seluruh indikator sementara layar hanya menampilkan satu kelompok. Tetap telusuri dan verifikasi kanal hilir sesuai Bagian 14.
+   - Pisahkan CSS browser dari cetak dengan media yang tepat. Jangan menerapkan ukuran/lebar/kolom tersembunyi untuk layar ke PDF atau Excel tanpa kebutuhan dokumen yang jelas.
+6. **Verifikasi Wajib & Batas Klaim Penyelesaian**:
+   - Gunakan [TableReadabilityTest](tests/Feature/Tables/TableReadabilityTest.php), [DashboardKeuanganTest](tests/Feature/Finance/DashboardKeuanganTest.php), [HonorReportTableActionsTest](tests/Feature/Tables/HonorReportTableActionsTest.php) dan [DashboardEvaluasiKuartalPageTest](tests/Feature/Evaluasi/DashboardEvaluasiKuartalPageTest.php) sebagai rujukan. Uji konfigurasi tabel asli, pemunculan kembali kolom pendukung, cakupan record/nilai, handler/URL dan otorisasi yang relevan; jangan hanya menguji keberadaan class CSS atau helper terisolasi. Closure reaktif mengikuti Bagian 1.B.3.
+   - Jalankan baseline, targeted test dan full suite sesuai Bagian 1. Periksa browser dengan teks panjang, referensi tanpa spasi, tema terang/gelap, lebar laptop dan layar sempit, pilihan kolom/kelompok, scroll horizontal, serta menu aksi baris pertama/terakhir dan modal yang terdampak. Verifikasi PDF/Excel fisik jika kanal tersebut terdampak.
+   - Laporkan mana yang diperiksa dengan data nyata, fixture browser atau hanya test server. Jangan menyebut seluruh tabel selesai atau seluruh scroll hilang hanya karena helper sudah dipasang atau test lulus. Dokumentasikan sisa cakupan dan blocker login/lingkungan secara eksplisit.
+
+Rujukan penerapan awal dan keputusan kolom KEUANGAN: [laporan keterbacaan tabel](docs/reports-investigations/2026-10-22-perbaikan-keterbacaan-tabel-keuangan.md). Laporan tersebut mencakup 30 tabel Filament, empat laporan honor dan matriks evaluasi; **bukan bukti bahwa seluruh tabel/Relation Manager di repositori sudah dimigrasikan**.
+
+Lanjutan role PIC: [laporan keterbacaan tabel PIC](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-pic.md), mencakup 39 tabel Page/widget/Relation Manager tambahan, teks tugas/materi utuh dan batas lebar minimum teks pada ponsel. Baca inventaris serta batas verifikasinya sebelum meneruskan ke role lain; jangan menduplikasi konfigurasi tabel bersama yang sudah ditangani.
+
+Lanjutan role PIC_EVENT: [laporan keterbacaan tabel PIC_EVENT](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-pic-event.md), mencakup sembilan tabel Filament dan sembilan tabel Blade tambahan pada alur persiapan, pengajuan budget, honor, daftar frekuensi dan detail pengambilan dana. Dua tanggal induk pada Persiapan Event/Penggunaan Budget arsip menjadi kolom pilihan; jadwal frekuensi dan nominal tetap utama. Pengujian 39 konfigurasi bersama diperluas untuk PIC_EVENT; daftar tersebut bukan daftar menu langsung role ini.
+
+Lanjutan role KEPALA_UNIT: [laporan keterbacaan tabel KEPALA_UNIT](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-kepala-unit.md), mencakup 13 konfigurasi Filament dan tujuh tabel Blade tambahan pada persetujuan, penjadwalan dan detail konflik/JP. Kelas pada minggu efektif dan Project pada Top Demand menjadi kolom pilihan; status, tenggat, nominal serta supply/demand JP tetap utama. Class opt-in `table-readable-measure` memberi lebar minimum 6rem pada tiga kolom ukuran Kelas yang terbukti terlalu terdesak di ponsel; jangan menerapkannya otomatis ke seluruh kolom angka. Pengujian konfigurasi bersama juga mencakup KEPALA_UNIT.
+
+Lanjutan role PLH: [laporan keterbacaan tabel PLH](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-plh.md), mencakup tujuh konfigurasi Filament dan delapan tabel Blade detail scorecard. Nama lengkap organisasi, cabang utama dan struktural MPP menjadi kolom pilihan; nominal/status utama dan seluruh sebelas kolom ekspor MPP dipertahankan. Akses bersyarat Project Pengembangan tetap mengikuti logika asal. Pengujian konfigurasi bersama juga mencakup PLH; browser memakai fixture, bukan login nyata setiap menu. PIC_LINIMASA dilewati sebagai tahap role sesuai keputusan pengguna.
+
+Lanjutan lima role MANAJEMEN, PENGURUS_YAYASAN, PURCHASING, UNIT dan YAYASAN: [laporan keterbacaan tabel lima role](docs/reports-investigations/2026-10-23-perbaikan-keterbacaan-tabel-lima-role.md), mencakup 56 konfigurasi Filament serta 13 tabel Blade tambahan. Kontak/level pegawai, rincian sesi, wali kelas/jenis kelamin siswa dan metadata pendukung tertentu menjadi kolom pilihan sesuai inventaris per tabel; query, akses dan dokumen tidak berubah. Tema evaluasi membungkus badge unit panjang, menjaga nomor minimal 3rem dan nominal terpilih minimal 8rem tanpa mengubah aturan ukuran tabel Kelas. Pengujian 39 konfigurasi bersama mencakup kelima role. Baca batas verifikasi fixture dan pengecualian menu pada laporan; jangan menganggap seluruh tabel SUPER_ADMIN atau PIC_LINIMASA telah selesai.
 
 ---
 
@@ -167,7 +274,7 @@ Aplikasi membagi seluruh frekuensi kegiatan ke dalam dua paradigma arsitektur ut
   Disebut *Single-Tanggal* karena dari sudut pandang siklus hidup program dan akuntansi yayasan, kegiatan tersebut diperlakukan sebagai **satu entitas tunggal**. Pertemuan rutin (harian/mingguan/bi-weekly) hanyalah jadwal logistik pelaksanaan, bukan pemisahan entitas anggaran.
 - **Aturan Dropdown Picker & Monitoring Table (Pencegahan Baris Duplikat)**:
   - **DILARANG** melakukan query `TanggalFrekuensiPelaksanaanProject::all()` tanpa filter grouping untuk kegiatan Single-Tanggal. Hal ini akan menyebabkan puluhan baris jadwal (misal 50 sesi pertemuan) muncul dengan nama event dan tanggal agregat yang 100% identik di dropdown atau tabel scorecard.
-  - **WAJIB** mengelompokkan ke record pertama (`LIMIT 1 via subquery ORDER BY tanggal_mulai ASC, id ASC`) sebagaimana diatur dalam Rule 6.D.
+  - **WAJIB** mengelompokkan ke record pertama (`LIMIT 1 via subquery ORDER BY tanggal_mulai ASC, id ASC`) sebagaimana diatur dalam Bagian 6.E.
 - **Aturan Budgeting & LPJ (`LpjBudgetHelper::getBudgetFilter`)**:
   ```php
   // Untuk Single-Tanggal, dana pencairan dan realisasi dicari berdasarkan parent kegiatan:
@@ -244,6 +351,15 @@ $query->where(function (Builder $q) use ($multiTanggalCases) {
 
 ---
 
+### F. Filter Rentang Kalender API (Irisan per Occurrence)
+
+- Daftar API kalender **WAJIB** memilih occurrence yang beririsan dengan rentang request secara inklusif: bila `start_date` tersedia, `tanggal_selesai >= start_date`; bila `end_date` tersedia, `tanggal_mulai <= end_date`. Jika keduanya tersedia, kedua kondisi berlaku. Jangan hanya memfilter tanggal mulai di dalam rentang.
+- Evaluasi tanggal pada masing-masing occurrence, bukan rentang agregat induk. Event 28 Oktober–3 November tetap tampil pada kalender November; payload mempertahankan tanggal asli tanpa dipotong ke batas request.
+- Tanpa batas tanggal, pertahankan perilaku daftar yang berlaku. Tanggal null tidak boleh diganti dengan hari ini atau tanggal buatan; pada filter batas awal saja, tanggal mulai tetap wajib tersedia agar tidak terjadi `Carbon::parse(null)`.
+- Pertahankan ACL unit/PIC, filter peserta, role dan tahun. Terapkan konsisten pada kedua endpoint daftar serta invalidasi/versi cache terkait; uji batas inklusif, lintas bulan, satu batas, tanggal null dan isolasi akses. Rincian: [laporan rentang kalender](docs/reports-investigations/2026-10-21-perbaikan-pola-4-rentang-kalender.md).
+
+---
+
 ## 7. Standar Scorecard Dashboard & Drill-down Modal
 
 Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman utama Dashboard:
@@ -251,13 +367,26 @@ Aplikasi menerapkan sistem metrik eksekutif dan operasional terpadu pada halaman
 1. **Sentralisasi Logika Kalkulasi & Detail**:
    - Nilai metrik kartu dihitung via [`ScorecardCalculator::getScorecardStats()`](app/Utils/Scorecard/ScorecardCalculator.php) dengan caching TTL terkontrol via `CacheStd`.
    - Data rincian modal dihitung secara live via [`ScorecardDetailHelper::getDetailData($key)`](app/Utils/Scorecard/ScorecardDetailHelper.php).
-2. **Aturan Serapan Budget (Pencairan vs Perencanaan)**:
-   - Sesuai `docs/alur-phase/budget_phase.md`, fase **Pelaksanaan (Execution)** telah di-deprecate.
-   - Metrik Serapan Budget mengukur persentase **Dana Dicairkan (Fase Persiapan / Disbursed)** terhadap **Total Alokasi (Fase Perencanaan / Planning)**:
-     $$\text{Serapan Budget} = \frac{\text{Total Persiapan (Pencairan Disetujui + Honor Disetujui)}}{\text{Total Perencanaan}} \times 100\%$$
+2. **Preparation, Pembayaran & Serapan Budget**:
+   - Ikuti [aturan fase anggaran](docs/alur-phase/budget_phase.md). Metrik anggaran **Pelaksanaan (Execution)** tidak ditampilkan di Dashboard Anggaran; fase operasional Pelaksanaan beserta tugas dan gate menuju LPJ tetap berlaku.
+   - Preparation memakai basis campuran: Cash mengikuti proporsi pengambilan, non-Cash mengikuti rincian pengajuan sesuai filter Approved Preparation, dan honor mencakup seluruh pengajuan selain `DIREJECT_FINANCE`, termasuk yang masih menunggu persetujuan. Toggle Approved Preparation hanya mengatur pencairan operasional; Reporting/honor mengikuti aturan fase masing-masing. **DILARANG** menyebut total Preparation sebagai seluruh dana sudah dibayar atau seluruh honor disetujui.
+   - Gunakan judul **Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)**. Serapan Pencairan tetap **Preparation / Planning × 100%**; rasio tersebut membandingkan nominal fase, bukan jumlah transaksi/LPJ selesai. Penanganan penyebut nol mengikuti kontrak helper yang berlaku, tanpa fallback baru.
+   - Informasi pembayaran operasional dipisahkan melalui `BudgetPhaseCalculator::getRecordedDisbursements()`: **Cash Sudah Diambil (Non-Honor)** memakai proporsi pengambilan atas rincian Approved Finance; **Sudah Ditransfer (Catatan Finance, Non-Honor)** memakai rincian Transfer PIC/Langsung Approved Finance dengan tanggal pembayaran Finance terisi. Bukti transfer tidak diwajibkan untuk metrik tersebut; catatan Finance bukan verifikasi mutasi bank.
+   - Angka pembayaran mengikuti cakupan event/unit/tahun/approval project/sumber dana yang sama, tetap mensyaratkan Approved Finance terlepas dari toggle Approved Preparation, tidak mencakup honor, dan tidak dijumlahkan kembali ke total Preparation atau mengubah serapan/rekonsiliasi. Pertahankan paritas kartu, modal, rekap web, PDF dan Excel. Rincian: [laporan Preparation dan pembayaran](docs/reports-investigations/2026-10-22-investigasi-judul-scorecard-preparation.md).
 3. **Interaktivitas Modal Drill-Down**:
    - Seluruh kartu stat scorecard menggunakan `x-on:click="$wire.mountAction('viewScorecardDetail', { key: '...', heading: '...' })"` untuk membuka modal analitis tanpa benturan expression Livewire 3.
    - Setiap modal menyertakan KPI summary cards, breakdown tabel per kategori/item, badge status, jadwal pelaksanaan berbasis frekuensi, serta tombol CTA link ke Resource terkait.
+4. **Approved Planning Berbasis Proposal**:
+   - Saat `strict_planning` aktif, nominal Planning hanya berasal dari event dengan proposal berstatus final `StatusApprovalProposal::readyForPersiapan()` melalui `BudgetPhaseCalculator::approvedPlanningEventIds()`. Approval project atau snapshot Design bukan pengganti approval proposal; jangan memperluas daftar status secara sepihak.
+   - Saat toggle nonaktif, seluruh Planning sesuai filter dihitung tanpa syarat proposal. Toggle hanya menyaring nominal Planning, bukan Design/Preparation/Reporting atau menghilangkan event yang masih diperlukan fase lain. Pertahankan filter tahun, unit, approval project dan sumber dana pada kartu, grafik, monitoring, modal dan rekap web/PDF/Excel. Uji perpindahan nonaktif → aktif → nonaktif serta proposal kosong/pending/rejected. Rincian: [laporan Approved Planning](docs/reports-investigations/2026-10-21-perbaikan-approved-planning-proposal.md).
+5. **Pemisahan Design/Planning & Rekonsiliasi Sumber**:
+   - Design memakai snapshot `update_anggaran_program_kerja` per event dan kelompok **BOS/non-BOS**, termasuk pos yang sudah dihapus dari Planning; kategori/sumber mengikuti snapshot asli. Jika kelompok sumber tersebut belum memiliki snapshot, gunakan pos Design aktif (`input_phase` bukan Planning, termasuk null) sesuai kontrak bisnis yang sudah disetujui. Ini aturan sumber yang berlaku, bukan izin menambahkan fallback baru. Planning selalu berasal dari anggaran aktif `anggaran_program_kerja`.
+   - SPP berarti seluruh non-BOS, termasuk sumber yang belum diisi. Total memakai empat sel yang tidak beririsan: **investasi/non-investasi × BOS/non-BOS**. BOS pada project investasi dihitung satu kali; duplikasi relasi kategori tidak boleh menggandakan nominal. Jangan menggabungkan dataset snapshot ke baris aktif sehingga mengubah sumber Design atau menggandakan Planning.
+   - Ringkasan header/footer wajib mengikuti query tabel setelah filter, pencarian, tahun dan akses diterapkan. Jelaskan fase dan cakupan angka; jangan menyamakan total berlabel Design dengan Planning. Pertahankan presisi nominal tersimpan dan angka numerik Excel; pembulatan tampilan maksimal dua desimal dan selisih pembulatan bukan transaksi tambahan. Rincian: [laporan keselarasan budget](docs/reports-investigations/2026-10-21-perbaikan-keselarasan-budget-lintas-halaman.md).
+6. **Kalkulasi Grafik & Status Loading Dashboard**:
+   - Gunakan satu hasil kalkulasi yang sama untuk judul dan series/options dalam lifecycle widget. Hasil wajib diperbarui pada request/refresh atau perubahan konteks filter, role, unit dan tahun yang relevan; jangan menambahkan cache lintas request untuk menyembunyikan biaya query tanpa analisis dan invalidasi yang jelas.
+   - Status loading wajib melacak request aktif serta kesiapan grafik; penyelesaian request lama tidak boleh mengakhiri indikator request yang lebih baru. Tampilkan kegagalan/retry secara jelas, jangan menelan error, dan bersihkan listener saat navigasi. Pertahankan aksesibilitas (`aria-busy`, reduced motion, timer tidak diumumkan berulang) serta tema terang/gelap dan layar sempit.
+   - Loading selesai hanya menyatakan pekerjaan aktif selesai, bukan seluruh widget lazy di luar viewport sudah dimuat. Bedakan pengukuran fixture/jumlah query dari waktu halaman terautentikasi; jangan mengklaim perbaikan waktu produksi dari benchmark fixture. Uji lifecycle Livewire, pembaruan data/filter serta JavaScript untuk request bersamaan, event grafik, kegagalan/retry dan cleanup. Rincian: [laporan loading dashboard](docs/reports-investigations/2026-10-21-perbaikan-pola-6-loading-dashboard-budget.md).
 
 ---
 
@@ -292,10 +421,16 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
    - **DILARANG KERAS** menggunakan fallback longgar seperti `return true;` di akhir method jika menu tersebut dirancang khusus untuk role tertentu (misal: hanya Kepala Unit).
 2. **Visibilitas Tombol Aksi (`Action::visible`, Table Actions, Form Actions)**:
    - Gunakan `->visible(fn() => $user->hasRole('NAMA_ROLE'))`.
+   - `visible()`, `disabled()`, dan menu navigasi hanya mengatur antarmuka; semuanya **bukan pengganti otorisasi server**.
    - **DILARANG** melakukan query manual ke tabel `model_has_roles` atau memanggil `$user->roles()` langsung untuk mengecek visibilitas tombol di antarmuka pengguna, karena akan merusak pengalaman pengguna saat beralih peran.
 3. **Keamanan Mode "Semua Peran (Gabungan)"**:
    - Pastikan setiap tombol dan menu yang dibuat tetap aman dan tidak saling bentrok saat pengguna berada dalam mode gabungan (ketika seluruh peran yang dimiliki aktif bersamaan).
    - Seluruh mutasi status wajib dikawal oleh state machine (contoh: [`ProgramKerjaStatusUpdater`](app/Services/ProgramKerjaStatusUpdater.php)) dan pengecekan organisasi (`id_organization`).
+4. **Otorisasi Ulang pada Handler Mutasi**:
+   - Setiap handler mutasi (Filament/Livewire action, endpoint, bulk action, dan operasi ekspor yang mengubah data) **WAJIB** memeriksa pengguna terautentikasi, peran aktif, akses organisasi, serta izin operasi/status record sebelum menulis data atau menjadwalkan efek samping. Gunakan policy/gate/service otorisasi terpusat yang sesuai; jangan hanya mengandalkan kondisi saat tombol dirender.
+   - Ambil record dari server melalui scope akses yang berlaku. ID record, unit, status, dan parameter dari properti publik Livewire atau request bukan bukti otorisasi. Untuk bulk action, validasi setiap record; jangan mengotorisasi seluruh batch hanya dari record pertama.
+   - Jika pengguna tidak berhak, hentikan aksi dengan respons penolakan otorisasi yang eksplisit (misalnya `AuthorizationException`/HTTP 403), tanpa mutasi data atau pengiriman job/notifikasi bisnis. Perubahan status tetap harus mengikuti state machine pada saat eksekusi.
+   - Tambahkan test pemanggilan handler secara langsung atau request Livewire/HTTP yang melewati visibilitas UI: pengguna tanpa hak, lintas unit, perubahan peran aktif, dan status record tidak sah wajib ditolak tanpa perubahan data atau efek samping; sertakan skenario pengguna berhak yang berhasil.
 
 ### D. Pencegahan Admin Lockout, Sesi Impersonasi & Audit Trail
 1. **Anti-Lockout Impersonasi**:
@@ -315,13 +450,17 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
 - **Framework**: Menggunakan **Pest PHP** dan **PHPUnit**.
 - **Database Testing**: Menggunakan koneksi default SQLite In-Memory (`:memory:`).
 - **Schema & Unguard**:
-  - Gunakan `Model::unguard();` pada `beforeEach()` saat setup test database.
+  - Gunakan factory atau atribut yang diizinkan model untuk fixture jika memungkinkan. Jangan mewajibkan `Model::unguard()` secara global pada `beforeEach()`.
+  - Jika fixture memang membutuhkan bypass mass assignment, batasi dengan `Model::unguarded(function () { /* pembuatan fixture */ });`. Callback tersebut memulihkan state sebelumnya, termasuk jika terjadi exception. Eksekusi kode aplikasi yang sedang diuji harus berada di luar callback agar proteksi mass assignment tetap diuji.
+  - Untuk setup lama yang harus mengubah state secara manual, simpan `Model::isUnguarded()` sebelum perubahan dan pulihkan dengan `Model::unguard($stateSebelumnya)` dalam `finally`/teardown yang tetap berjalan ketika test gagal. Jangan selalu memanggil `reguard()` tanpa mengetahui state awal, dan jangan menelan exception dari fixture.
   - Untuk Unit Test yang membutuhkan model query mandiri, inisialisasi schema yang dibutuhkan via `Schema::create` di `beforeEach()`.
   - Jika menguji model kegiatan/event dengan relasi jadwal, sertakan inisialisasi tabel `tanggal_frekuensi_pelaksanaan_projects` dan `bi_weekly_dates`.
   - **Integritas Skema Test vs Skema Fisik Produksi (Anti-Kolom Fiktif)**:
     - **DILARANG KERAS** menambahkan kolom fiktif atau menebak atribut tambahan pada `Schema::create` di file test yang sebenarnya tidak ada di file migration MySQL produksi (contoh keliru: mendefinisikan `id_tanggal_frekuensi_pelaksanaan_project` pada mock `realisasi_anggarans`).
     - Penambahan kolom buatan pada SQLite in-memory akan menyebabkan test lolos secara semu (*false positive*) dan menyamarkan bug fatal *SQL 1054 Unknown column* saat dijalankan di server produksi.
-    - Seluruh definisi kolom skema test **WAJIB 100% identik** dengan skema tabel database produksi.
+    - Skema test wajib menjaga nama tabel/kolom, key relasi, nullability, serta makna tipe dan constraint yang relevan dengan perilaku yang diuji sesuai migration/schema yang berlaku. Fixture minimal boleh hanya membuat tabel/kolom yang dibutuhkan, tetapi tidak boleh menambah kolom fiktif atau menghilangkan constraint yang menentukan hasil test.
+    - SQLite dan MySQL tidak diwajibkan memakai DDL identik. Setiap adaptasi tipe/constraint atau fitur engine harus didokumentasikan pada setup test beserta batas verifikasinya; jangan menganggap SQLite membuktikan kesetaraan perilaku MySQL.
+    - Untuk perubahan yang bergantung pada fitur khusus MySQL (misalnya collation, JSON SQL, locking, atau fungsi SQL khusus), wajib verifikasi pada database MySQL test yang terisolasi, bukan database produksi. Jika lingkungan itu tidak tersedia, laporkan blocker dan jangan mengklaim kompatibilitas MySQL telah teruji.
 - **Model Events & Activity Log**:
   - Gunakan `Model::withoutEvents(...)` jika model memicu observer audit log (`activity_log`) yang tidak relevan dengan unit test yang sedang diuji.
 - **Waktu & Carbon**:
@@ -334,17 +473,17 @@ Setiap kali mendaftarkan peran baru ke dalam sistem (via seeder atau migrasi):
 Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) saat melakukan optimasi performa query:
 
 1. **Aturan Eloquent Accessor vs Kolom Database Fisik**:
-   - **DILARANG KERAS** memanggil `pluck()`, `select()`, `where()`, atau `orderBy()` pada Query Builder (`Model::query()`) menggunakan nama atribut yang merupakan **virtual attribute / Eloquent Accessor** (seperti `Attribute::get()` atau `get...Attribute()`).
+   - **DILARANG KERAS** memakai nama atribut virtual yang tidak memiliki kolom fisik pada operasi SQL seperti `select()`, `where()`, `orderBy()`, atau `pluck()` yang diteruskan ke SQL tanpa ekspresi/alias SQL yang sah. Keberadaan accessor sendiri tidak berarti atribut tersebut virtual: accessor juga dapat mentransformasi kolom fisik yang memang ada.
    - Query Builder mengeksekusi langsung perintah SQL ke database (`SELECT nama_kolom FROM ...`). Jika nama atribut tersebut bukan kolom fisik di tabel database, database (terutama MySQL) akan melempar fatal error *Unknown column in field list*.
-   - Evaluasi nilai *Accessor* untuk `pluck()` **WAJIB** dilakukan pada level Collection di memori:
+   - Query terhadap kolom fisik tetap sah walaupun model memiliki accessor dengan nama yang sama. Filter/sort SQL bekerja pada nilai database, bukan hasil transformasi accessor PHP. Jika membutuhkan hasil accessor, muat model dan evaluasi pada Collection; jangan mengandalkan perilaku `pluck()` Eloquent sebagai bukti bahwa SQL dapat mengakses atribut virtual.
      ```php
-     // SALAH (memicu error SQL jika 'outputKunci' adalah accessor):
+     // SALAH jika outputKunci murni accessor tanpa kolom fisik/ekspresi SQL:
      Model::where(...)->pluck('outputKunci', 'id')->toArray();
 
      // BENAR (evaluasi aman via Collection setelah data model dimuat):
      Model::where(...)->get()->pluck('outputKunci', 'id')->toArray();
      ```
-   - Sebelum menyederhanakan suatu query dengan membuang `->get()`, AI **WAJIB** memeriksa file migration atau skema model Eloquent untuk memastikan apakah kolom tersebut benar-benar ada di tabel fisik.
+   - Sebelum menyederhanakan suatu query dengan membuang `->get()`, AI **WAJIB** memeriksa migration/schema yang berlaku untuk memastikan kolom fisik tersedia, serta model untuk membedakan kolom dari accessor. Definisi model saja tidak membuktikan keberadaan kolom; ikuti SOP Bagian 10.4.
 
 2. **Standar Event Listener pada Relation Manager (`$listeners`)**:
    - Ketika Relation Manager perlu me-refresh tampilannya saat event dari luar di-*dispatch* (contoh: `'proposalCreated'`), gunakan aksi bawaan resmi Livewire:
@@ -368,9 +507,10 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
        - Pada tabel `nota_realisasi_anggarans`, `penggunaan_anggarans`, `cash_ins`, `defisits`: kolom fisiknya adalah **`id_tanggal_frekuensi_pelaksanaan_project`**.
      - Kesalahan penulisan nama FK di query (`whereHas('realisasiAnggaran', fn($q) => $q->where('id_tanggal_frekuensi_pelaksanaan_project', ...))`) akan langsung melempar fatal exception `1054 Unknown column in 'where clause'`.
    - **Prosedur Tetap (SOP) Sebelum Menulis Query Baru atau Memodifikasi Kode**:
-     1. **Cek `$fillable` dan Relasi Model**: Buka model target (misal: [`RealisasiAnggaran.php`](app/Models/RealisasiAnggaran.php)) untuk melihat nama kolom foreign key yang didefinisikan pada relasi `belongsTo()` atau array `$fillable`.
-     2. **Cek File Migration Fisik Database**: Selalu cari migrasi tabel terkait di `database/migrations/` guna memvalidasi nama kolom riil yang dieksekusi di database MySQL.
-     3. **Review Query pada Closure Reaktif**: Seluruh query di dalam badge tab, dropdown options, conditional visibility, dan action form/table wajib menggunakan nama kolom fisik yang telah terverifikasi.
+     1. **Identifikasi Tabel dan Relasi pada Model**: Buka model target (misal: [`RealisasiAnggaran.php`](app/Models/RealisasiAnggaran.php)) untuk memeriksa nama tabel, koneksi, key relasi, cast, dan accessor. Gunakan `$fillable` sebagai petunjuk atribut mass assignment, bukan daftar kolom fisik.
+     2. **Validasi dari Migration/Schema yang Berlaku**: Telusuri `database/migrations/` dan schema dump jika tersedia, termasuk perubahan lanjutan terhadap tabel/kolom. Konfirmasi nama kolom serta key yang dipakai query terhadap definisi schema tersebut. Bedakan kolom foreign key dari constraint foreign key; keberadaan kolom tidak otomatis membuktikan constraint ada.
+     3. **Tangani Schema yang Tidak Dapat Dibuktikan atau Berbeda**: Jika tabel berasal dari sistem eksternal, riwayat migration tidak lengkap, atau ada indikasi schema drift, lakukan inspeksi schema secara read-only pada koneksi yang relevan jika akses tersedia dan diizinkan. Jangan mengklaim migration membuktikan kondisi database yang sedang berjalan; jika bukti belum tersedia, laporkan keterbatasannya dan jangan menebak nama kolom atau mengubah schema untuk membuat asumsi lolos.
+     4. **Review Query pada Closure Reaktif**: Seluruh query di dalam badge tab, dropdown options, conditional visibility, dan action form/table wajib menggunakan nama kolom fisik yang telah terverifikasi. Catat sumber verifikasi dan jalankan test yang mengeksekusi closure terkait sesuai Bagian 1.B.3.
 
 5. **Standar Typehint Closure Filament Table Summarizer (`Summarizer::using`)**:
    - Pada closure `Summarizer::make()->using(...)` di tabel Filament, parameter `$query` yang di-*inject* oleh engine Filament adalah instans dari **`\Illuminate\Database\Query\Builder`** (base query builder), **BUKAN** `\Illuminate\Database\Eloquent\Builder`.
@@ -380,116 +520,15 @@ Untuk mencegah error SQL runtime (seperti *1054 Unknown column in field list*) s
      ```
    - **ATURAN**: Selalu gunakan typehint eksplisit **`\Illuminate\Database\Query\Builder $query`** pada method `using()` milik `Summarizer`.
 
-6. **Standar Properti Memoization/Cache pada Model Eloquent vs Kolom Fisik (Anti-Pollution Attributes)**:
-   - **Bahaya Penugasan Properti Dinamis Tanpa Deklarasi**:
-     - Jika sebuah properti PHP tidak dideklarasikan secara eksplisit di dalam class Model Eloquent, penugasan nilai dinamis (misal: `$record->cachedQuartal = $val` atau `$record->_workingDaysCount = 4`) akan ditangkap oleh magic method Eloquent `__set()`.
-     - Method `__set()` secara otomatis memasukkan properti tersebut ke dalam array internal model `$this->attributes['properti'] = $val`.
-     - Akibatnya, Eloquent menganggap properti ini sebagai kolom database riil yang telah dimodifikasi (*dirty attribute* via `$record->isDirty(...) === true`).
-     - Ketika model disimpan (melalui `$record->save()`, `$record->update()`, lifecycle hook Filament `beforeSave()`, atau callback `action()` pada tombol submit Filament), Eloquent menyertakan atribut tersebut ke dalam query SQL:
-       ```sql
-       -- Contoh kasus 1: cachedQuartal pada edit TanggalPelaksanaanKegiatan
-       UPDATE `tanggal_pelaksanaan_kegiatan` SET ..., `cachedQuartal` = ..., ... WHERE `id` = 664
-       
-       -- Contoh kasus 2: _workingDaysCount pada submit PengajuanPencairanAnggaran
-       UPDATE `pengajuan_pencairan_anggarans` SET `status_approval` = 1, `submitted_at` = ..., `_workingDaysCount` = 4 WHERE `id` = 212
-       ```
-     - Database MySQL akan melempar fatal error:
-       ```
-       SQLSTATE[42S22]: Column not found: 1054 Unknown column 'cachedQuartal' in 'field list'
-       SQLSTATE[42S22]: Column not found: 1054 Unknown column '_workingDaysCount' in 'field list'
-       ```
-     - Selain itu, pemanggilan `$record->toArray()` (misal pada `->fillForm(fn($record) => $record->toArray())` atau duplikasi data seperti `TanggalPelaksanaanKegiatanDesain::create($attributes)`) akan ikut membawa atribut non-kolom tersebut dan berpotensi merusak insert/update tabel lain.
-   - **Aturan Wajib (SOP) untuk Properti Memoization / In-Memory Cache**:
-     1. **Wajib Deklarasi Properti Eksplisit pada Model Class**:
-        Setiap kali menambahkan properti in-memory cache / memoization pada model Eloquent, **WAJIB** mendeklarasikannya sebagai properti publik eksplisit di dalam class Model target:
-        ```php
-        // Pada TanggalPelaksanaanKegiatan.php
-        class TanggalPelaksanaanKegiatan extends Model
-        {
-            public ?\Illuminate\Support\Collection $unfinishedPlanningActivitiesCache = null;
-            public mixed $cachedQuartal = null;
-            public ?bool $isPlanningSelesaiCache = null;
-            public mixed $_memoizedTanggalTerdekat = null;
-        }
-
-        // Pada PengajuanPencairanAnggaran.php
-        class PengajuanPencairanAnggaran extends Model
-        {
-            public ?int $_workingDaysCount = null;
-        }
-
-        // Pada LinimasaProgramKerja.php & LinimasaEventFrekuensi.php
-        class LinimasaProgramKerja extends Model
-        {
-            public ?int $_daysLeft = null;
-        }
-        ```
-        Dengan deklarasi properti publik ini, PHP langsung mengakses properti kelas tanpa memicu `__set()` Eloquent, sehingga properti **tidak akan pernah masuk ke `$attributes`**, tidak pernah berstatus *dirty*, tidak masuk ke `toArray()`, dan tidak akan pernah mencemari query `UPDATE`/`INSERT`.
-     2. **Penerapan Sanitasi / Defense-in-Depth pada Helper & Table Methods**:
-        Pada method atau helper yang melakukan memoization (contoh: `getQuartalForRecord()`, `getWorkingDaysCountForRecord()`, `isPlanningSelesai()`, `getTanggalTerdekat()`), selalu lakukan pembersihan defensif jika atribut tersebut sempat masuk ke `$attributes`:
-        ```php
-        if ($record->offsetExists('_workingDaysCount')) {
-            $record->offsetUnset('_workingDaysCount');
-        }
-        ```
-        Serta batasi penugasan nilai hanya jika properti tersebut telah dideklarasikan di class target:
-        ```php
-        if ($record instanceof PengajuanPencairanAnggaran || property_exists($record, '_workingDaysCount')) {
-            $record->_workingDaysCount = $count;
-        }
-        ```
-     3. **Pembersihan pada Filament Form Save Hook (`beforeSave()`) & Action Callbacks**:
-        - Jika sebuah hook Filament (seperti `beforeSave()`) memanggil helper sebelum penyimpanan record, pastikan atribut virtual dibersihkan sebelum `$record->save()` dieksekusi:
-          ```php
-          $record->offsetUnset('cachedQuartal');
-          $record->offsetUnset('isPlanningSelesaiCache');
-          $record->offsetUnset('_memoizedTanggalTerdekat');
-          ```
-        - Jika tombol aksi tabel (seperti `Action::make('submit')`) mengevaluasi memoization pada closure `disabled()` atau `tooltip()` sebelum user menekan submit, bersihkan atribut virtual sebelum memanggil `$record->update([...])`:
-          ```php
-          Action::make('submit')
-              ->disabled(fn($record) => $this->getWorkingDaysCountForRecord($record) < $batasHari)
-              ->action(function ($record, $livewire) {
-                  $record->offsetUnset('_workingDaysCount');
-                  $record->update([
-                      'submitted_at' => now(),
-                      'status_approval' => StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE,
-                  ]);
-                  ...
-              })
-          ```
-
-   - **Checklist Kewaspadaan: Cara Mengenali & Mencegah Kasus Serupa (Early Warning System)**:
-     Setiap pengembang dan AI Agent **WAJIB** mewaspadai tanda-tanda berikut saat memodifikasi model, tabel, atau helper:
-
-     > [!CAUTION]
-     > **Tanda Bahaya Utama (The Trigger Pattern)**:
-     > Kapan pun Anda menulis kode yang menugaskan nilai sementara ke objek model Eloquent dengan format:
-     > ```php
-     > $record->cachedXxx = $val;
-     > $record->_workingDaysCount = $val;
-     > $record->isXxxDone = $val;
-     > ```
-     > **ALARM BAHAYA HARUS LANGSUNG MENYALA!** Model Eloquent Laravel **TIDAK SAMA** dengan objek PHP biasa (`stdClass`). Menugaskan properti tanpa deklarasi class akan langsung memicu magic method `__set()` yang menjadikannya *dirty column* di `$record->attributes`.
-
-     1. **Karakteristik & Gejala Error yang Wajib Diwaspadai**:
-        - Terjadi error `SQLSTATE[42S22]: Column not found: 1054 Unknown column '...' in 'field list'`.
-        - Error muncul **BUKAN saat SELECT**, melainkan saat:
-          - Menekan tombol **Simpan** pada form edit (`EditRecord::save()`).
-          - Menekan tombol aksi tabel Filament yang memanggil `$record->update([...])` (misal: Submit, Approve, Reject).
-          - Eksekusi duplikasi record via `$record->toArray()` (misal: `DesainModel::create($record->toArray())`).
-        - Nama kolom yang error di SQL persis sama dengan nama variabel/properti sementara yang dibuat di helper atau closure tabel (contoh: `cachedQuartal`, `_workingDaysCount`, `_daysLeft`, `isPlanningSelesaiCache`).
-
-     2. **Penyebab Sering Lolos di Unit Test Lokal (False Positive Trap)**:
-        - Di unit test lokal, developer sering kali hanya menguji output kalkulasi helper secara terisolasi (`expect(Helper::get($record))->toBe(...)`) **tanpa menguji pemanggilan `->update()` atau `->save()` setelahnya**.
-        - Akibatnya, query SQL `UPDATE` tidak pernah dieksekusi saat test berjalan di SQLite, sehingga bug fatal ini lolos ke produksi dan baru meledak ketika pengguna nyata menekan tombol simpan/submit di MySQL.
-
-     3. **SOP 3 Langkah Cepat Pencegahan (Quick Action Checklist)**:
-        Sebelum melakukan commit pada kode yang melibatkan memoization / properti sementara di `$record`:
-        - [ ] **Langkah 1 (Model Class)**: Buka model Eloquent target, deklarasikan properti publik nyata di class model (contoh: `public mixed $cachedQuartal = null;`, `public ?int $_workingDaysCount = null;`).
-        - [ ] **Langkah 2 (Helper / Sanitasi)**: Di method helper, tambahkan sanitasi `$record->offsetUnset('namaProperti')` jika sempat masuk ke attributes.
-        - [ ] **Langkah 3 (Action Callback)**: Di callback action Filament, tambahkan `$record->offsetUnset('namaProperti')` sebelum memanggil `$record->update([...])`.
-        - [ ] **Langkah 4 (Unit Test)**: Selalu sertakan test case yang memanggil `$record->update([...])` setelah helper dievaluasi untuk memastikan `expect($record->getAttributes())->not->toHaveKey('namaProperti')`.
+6. **Memoization Model Eloquent**:
+   - **WAJIB membaca dan menerapkan** [rincian memoization](docs/alur-phase/pedoman-agent-contoh-teknis.md#memoization-eloquent) sebelum menambah cache/properti sementara pada model.
+   - Deklarasikan properti cache secara eksplisit agar tidak masuk ke atribut SQL; jangan menugaskan properti dinamis yang dianggap kolom oleh Eloquent.
+   - Terapkan sanitasi helper dan hook/action penyimpanan sesuai rincian. Uji helper diikuti `save()`/`update()` dan pastikan atribut cache tidak masuk ke `getAttributes()` atau payload duplikasi.
+7. **Optimasi Query & Cache Dalam Request**:
+   - Gunakan [ReadQueryContext](app/Utils/Database/ReadQueryContext.php) untuk pemakaian ulang metadata/resolusi baca yang sesuai kontraknya. Isolasi berdasarkan request, koneksi/database dan identitas PDO; pergantian request tidak boleh memakai hasil request sebelumnya. Pemeriksaan role dan override sesi tetap dievaluasi sesuai konteks aktif.
+   - Pertahankan invalidasi nilai setelah query tulis, metadata dan nilai setelah DDL, serta keduanya setelah commit/rollback. Sertakan jalur penghapusan catalog SQLite pada test bila relevan. Cache tidak boleh membuat data/schema lama tetap terbaca setelah mutasi atau perubahan koneksi.
+   - Untuk kalkulasi fase per record gunakan penyimpanan di luar atribut model seperti `WeakMap`, dengan reset ketika konteks widget berubah. Jangan menambahkan atribut SQL buatan atau melanggar aturan memoization Bagian 10.6.
+   - Saat membuka rincian modal, jangan membangun ulang statistik kartu yang tidak diperlukan. Muat dependensi sesuai metrik dan gunakan agregasi bersama/batch bila hasilnya setara; pertahankan ACL, filter, presisi dan data terbaru pada request rincian. Buktikan pengurangan query disertai paritas hasil dan pengujian invalidasi, bukan sekadar memindahkan biaya atau melemahkan assertion. Rincian: [laporan optimasi query](docs/reports-investigations/2026-10-21-perbaikan-query-dashboard-budget-dan-drilldown.md).
 
 ---
 
@@ -508,23 +547,33 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
      // SALAH (Fatal Error jika user tidak punya employee):
      if (auth()->user()->employee->id == $record->id_employee)
 
-     // BENAR (Aman):
-     if (auth()->user()?->employee?->id == $record->id_employee)
+     // BENAR: kedua ID wajib tersedia sebelum dibandingkan secara ketat.
+     $employeeId = auth()->user()?->employee?->id;
+     $ownerEmployeeId = $record?->id_employee;
+
+     if ($employeeId !== null && $ownerEmployeeId !== null && $employeeId === $ownerEmployeeId)
      ```
-   - Dalam method `isReadOnly()`, selalu periksa wewenang Super Admin terlebih dahulu dan tangani kondisi record null:
+   - Nullsafe hanya mencegah error akses properti; `null == null` bukan bukti kepemilikan. Pastikan tipe kedua ID konsisten melalui cast model sebelum perbandingan ketat.
+   - Dalam method `isReadOnly()`, tolak perubahan jika pengguna atau owner record tidak tersedia, lalu evaluasi hak Super Admin dan kepemilikan:
      ```php
      public function isReadOnly(): bool
      {
-         if (auth()->user()?->hasRole('SUPER_ADMIN')) {
-             return false;
-         }
-
+         $user = auth()->user();
          $owner = $this->getOwnerRecord();
-         if (! $owner) {
+         if ($user === null || $owner === null) {
              return true;
          }
 
-         return auth()->user()?->employee?->id !== $owner->id_employee;
+         if ($user->hasRole('SUPER_ADMIN')) {
+             return false;
+         }
+
+         $employeeId = $user?->employee?->id;
+         $ownerEmployeeId = $owner?->id_employee;
+
+         return $employeeId === null
+             || $ownerEmployeeId === null
+             || $employeeId !== $ownerEmployeeId;
      }
      ```
 
@@ -549,35 +598,58 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
    - **WAJIB** menginisialisasi seluruh parameter view opsional di blok `@php` paling atas menggunakan null coalescing (`$var ?? null`) atau `isset()` sebelum digunakan di logika percabangan.
 
 ### C. Operasi Matematika, Keuangan & Agregasi Query
-1. **Null Coalescing Defaulting**:
-   - Hindari kalkulasi langsung pada properti model yang dapat bernilai `null` dari database.
-   - **DILARANG**:
+1. **Validasi Operand Sebelum Kalkulasi**:
+   - Data wajib yang `null`, kosong, atau bukan angka harus menghentikan kalkulasi dengan error eksplisit. **DILARANG** mengganti faktor yang hilang dengan `1` atau harga yang hilang dengan `0` untuk membuat kalkulasi tetap berjalan.
+   - Nilai `0` yang diisi secara sah berbeda dari data yang hilang. Validitas nol, nilai negatif, rentang, dan presisi mengikuti aturan bisnis masing-masing kolom; jangan memakai `empty()` untuk menentukan apakah nominal tersedia.
+   - Contoh berikut memvalidasi ketersediaan dan bentuk numerik operand; validasi rentang dan presisi tetap wajib sesuai modul:
      ```php
-     $total = $model->q1_kuantitas * $model->q2_frekuensi * $model->harga_satuan;
-     ```
-   - **WAJIB**:
-     ```php
-     $q1 = (float) ($model->q1_kuantitas ?? 1);
-     $q2 = (float) ($model->q2_frekuensi ?? 1);
-     $q3 = (float) ($model->q3_volume ?? 1);
-     $harga = (float) ($model->harga_satuan ?? 0);
-     $total = ($q1 * $q2 * $q3) * $harga;
+     foreach (['q1_kuantitas', 'q2_frekuensi', 'q3_volume', 'harga_satuan'] as $field) {
+         $value = $model?->getAttribute($field);
+
+         if ($value === null || ! is_numeric($value)) {
+             throw new \DomainException("Operand anggaran tidak lengkap atau tidak numerik: {$field}");
+         }
+     }
+
+     // Setelah validasi, gunakan mekanisme kalkulasi dan presisi resmi modul.
      ```
 2. **Agregasi Database Query**:
-   - Method agregasi Eloquent/Query Builder (`sum`, `avg`, `value`) dapat mengembalikan `null` jika baris data kosong.
-   - **WAJIB**: `(float) ($query->sum('total') ?? 0)` atau `(float) $query->sum('total')` (casting ke float/int secara otomatis mengubah `null` menjadi `0`).
+   - Jangan menyamakan `sum()`, `avg()`, dan `value()`: jumlah himpunan kosong dapat bernilai nol sesuai kontrak agregasi, sedangkan rata-rata tanpa data atau pencarian nilai yang tidak ditemukan tidak otomatis berarti nol.
+   - **DILARANG** memakai `?? 0` atau casting numerik untuk menyembunyikan nilai wajib yang hilang. `SUM` juga dapat mengabaikan operand `NULL`; hasil total saja tidak membuktikan bahwa seluruh data lengkap.
+   - Pastikan kelengkapan data wajib dan scope query sebelum agregasi. Pertahankan status tidak tersedia atau hentikan proses jika kontrak mewajibkan data ada.
+3. **Default Domain dan Nilai Tampilan Opsional**:
+   - Default yang sudah ditetapkan secara eksplisit dalam aturan bisnis dan dokumentasi modul boleh digunakan pada tahap yang ditentukan oleh kontrak tersebut. Ketentuan ini bukan izin menetapkan default baru atau memperbaiki data historis dengan tebakan.
+   - Placeholder untuk data tampilan opsional (misalnya `'-'`) tidak boleh dipakai sebagai nilai perhitungan atau disimpan sebagai pengganti data wajib.
+   - Default/fallback baru yang mengubah makna data tetap mengikuti prosedur persetujuan Bagian 13.C.
 
 ### D. Penanganan Backed Enum (`tryFrom` vs `from`)
-1. **Dilarang Menggunakan `from()` pada Input yang Berpotensi Null**:
-   - `Enum::from($val)` akan melempar unhandled `ValueError` jika `$val` bernilai `null` atau integer/string yang tidak ada di daftar case Enum.
-   - **WAJIB**: Gunakan `Enum::tryFrom($val)` atau cek tipe terlebih dahulu:
+1. **Validasi Tipe dan Domain Sebelum Resolusi Enum**:
+   - `from()` melempar `ValueError` untuk backing value yang tidak terdaftar; tipe input yang tidak sesuai juga dapat memicu `TypeError`. `tryFrom()` bukan pengganti validasi tipe dan tidak menjadikan input `null` aman secara otomatis.
+   - **DILARANG** melakukan casting `(int)` pada status mentah sebelum validasi: `null`, string kosong, teks nonnumerik, boolean, atau pecahan dapat berubah menjadi nilai status lain yang sah.
+   - Contoh untuk `StatusApprovalProposal` (backed enum integer): terima instance enum yang tepat, integer case yang sah, atau string persis representasi desimal case tersebut (misalnya `'0'`). Nilai lain wajib ditolak; tidak ada trimming, pembulatan, atau default status:
      ```php
-     $status = $record->status_approval instanceof StatusApprovalProposal
-         ? $record->status_approval
-         : StatusApprovalProposal::tryFrom((int) $record->status_approval);
+     // Import di tingkat file: use App\Enums\StatusApprovalProposal;
+     $rawStatus = $record?->status_approval;
+     $status = null;
 
-     if ($status?->isApproved()) { ... }
+     if ($rawStatus instanceof StatusApprovalProposal) {
+         $status = $rawStatus;
+     } elseif (is_int($rawStatus)) {
+         $status = StatusApprovalProposal::tryFrom($rawStatus);
+     } elseif (is_string($rawStatus)) {
+         foreach (StatusApprovalProposal::cases() as $case) {
+             if ($rawStatus === (string) $case->value) {
+                 $status = $case;
+                 break;
+             }
+         }
+     }
+
+     if ($status === null) {
+         throw new \DomainException('Status approval wajib tersedia dan sesuai enum.');
+     }
      ```
+   - Contoh ini untuk status wajib. Jika suatu field memang nullable menurut kontrak bisnis, tangani `null` secara eksplisit sebagai belum diisi; jangan mengubahnya menjadi case `0`. Enum dengan backing string harus divalidasi terhadap nilai string case-nya tanpa casting integer.
 
 ### E. Form & Table Context pada Filament (CreateAction vs EditAction)
 1. **Guard pada Komponen yang Menggunakan `$record`**:
@@ -592,158 +664,29 @@ Untuk mencegah runtime error PHP (*Attempt to read property on null*, *Call to a
 
 ## 12. Standar Preservasi Filter Tabel Filament (Anti-Filter Reset Policy)
 
-Untuk mencegah hilangnya filter tabel yang sedang aktif digunakan pengguna (seperti filter Bulan, Unit, Tipe/Sumber, Status Transport, dsb.) saat berpindah tab status atau saat sistem selesai menarik/menyegarkan data di latar belakang, seluruh halaman tabel Filament kustom **WAJIB** mematuhi aturan berikut:
+**WAJIB membaca dan menerapkan** [pola dan contoh lengkap](docs/alur-phase/pedoman-agent-contoh-teknis.md#12-standar-preservasi-filter-tabel-filament-anti-filter-reset-policy) saat mengubah tab, refresh tabel, impor, atau background sync. Ketentuan rincinya tetap wajib; aturan inti:
 
-### A. Bahaya Pemanggilan `resetTable()` Bawaan Filament
-Trait bawaan Filament `Filament\Tables\Concerns\InteractsWithTable` mendefinisikan method `resetTable()` sebagai berikut:
-```php
-public function resetTable(): void
-{
-    $this->bootedInteractsWithTable();
+### A. Refresh Tanpa Menghapus Filter
+- Jangan memakai `resetTable()` hanya untuk refresh record atau perpindahan tab.
+- Guard manipulasi tabel dengan `isset($this->table)`; bersihkan seleksi, reset pagination jika relevan, dan flush cache record tanpa menghapus filter.
 
-    $this->resetTableFiltersForm(); // <-- DESTRUKTIF: Mereset seluruh formulir filter pengguna ke default/kosong
+### B. Perpindahan Tab dan Sinkronisasi
+- Berlaku untuk pergantian tab, completion background sync, dan impor/bulk action.
+- Gunakan closure query untuk tab dinamis. Tolak tab tidak valid meski properti Livewire dimodifikasi langsung; jangan bypass filter status.
 
-    $this->resetPage();
+### C. Pola Implementasi
+- Saat konfigurasi tabel perlu di-boot ulang, simpan dan pulihkan filter serta isi form filternya sesuai contoh lengkap.
+- Gunakan handler `selectTab()` dan `wire:key` per tab sesuai pola dokumen pendukung. Setelah sync, refresh data dengan filter tetap utuh.
 
-    $this->flushCachedTableRecords();
-}
-```
-> [!CAUTION]
-> **DILARANG KERAS** memanggil `$this->resetTable()` jika tujuan Anda hanya menyegarkan baris data tabel (*refresh table*) atau berpindah tab tampilan! Pemanggilan `resetTable()` akan menghapus seluruh isian filter pencarian dan dropdown pengguna di properti `$this->tableFilters`.
+### D. Lifecycle Tabel
+- Test guard sebelum boot tidak menggantikan test dengan tabel aktif.
 
-### B. Skenario yang Sering Menjadi Korban Bug
-1. **Perpindahan Tab Status (`updatedActiveTab()`)**:
-   Pengguna sedang memfilter data (misal: Unit SMA dan Bulan September), lalu mengklik tab *Approved* atau *Belum Ter-Rekap*. Jika `updatedActiveTab()` memanggil `resetTable()`, seluruh filter yang dipilih pengguna mendadak terhapus.
-2. **Pasca-Sinkronisasi & Background Job (`checkSyncStatus()`)**:
-   Ketika background job penarikan data (seperti WS-2 fix-data/sync) selesai dan polling Livewire (`wire:poll`) mengevaluasi `checkSyncStatus()`, memanggil `resetTable()` akan menghapus filter tepat di hadapan pengguna yang sedang menunggu data dimuat.
-3. **Pasca-Impor Data / Bulk Action**:
-   Setelah eksekusi penarikan atau perubahan data massal, data tabel perlu di-*refresh* tanpa mengorbankan filter yang sedang aktif.
+### E. Persistensi Sesi
+- Gunakan `persistFiltersInSession()` bila filter harus bertahan saat refresh browser atau navigasi kembali.
 
-### C. Pola Baku: Filter-Safe Table Refresh & Dynamic Tab Switching
-
-Untuk menjamin data tabel ter-load dengan benar sekaligus menjaga filter pengguna tetap utuh, terapkan tiga pilar arsitektur berikut:
-
-1. **Wajib Menggunakan Closure pada `$table->query(...)` untuk Tab Dinamis**:
-   - **DILARANG** mengoper objek Eloquent Builder statis langsung ke `$table->query($query)` jika kondisi query bergantung pada properti Livewire dinamis seperti `$this->activeTab`.
-   - **Penyebab**: Pada siklus hidup Livewire, metode `table()` dievaluasi saat *booting* sebelum Livewire memperbarui nilai properti publik `$activeTab`. Jika menggunakan objek Builder statis, query akan terkunci secara permanen pada nilai tab sebelumnya.
-   - **WAJIB**: Bungkus pembentukan query di dalam Closure agar selalu dievaluasi dinamis setiap kali Filament mengambil record:
-     ```php
-     public function table(Table $table): Table
-     {
-         return $table
-             ->query(function () {
-                 $query = PengajuanHonor::query()->with(['honorable']);
-
-                 match ($this->activeTab) {
-                     'Pending' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
-                     'Approved' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNotNull('rekap_honor_per_orang_id'),
-                     'Belum Ter-Rekap' => $query->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE)->whereNull('rekap_honor_per_orang_id'),
-                     'Rejected' => $query->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
-                     default => null,
-                 };
-
-                 return $query;
-             })
-             ->striped()
-             ...;
-     }
-     ```
-
-2. **Pola Standar Perpindahan Tab (`updatedActiveTab` & `selectTab`)**:
-   Saat berpindah tab, re-boot tabel agar seluruh konfigurasi aksi/kolom terbarui, namun **simpan dan pulihkan kembali filter pengguna**:
-   ```php
-   public function updatedActiveTab(): void
-   {
-       $activeFilters = $this->tableFilters ?? [];
-
-       if (isset($this->table)) {
-           // 1. Re-boot struktur tabel untuk tab baru
-           $this->bootedInteractsWithTable();
-
-           // 2. Pulihkan filter aktif agar tidak terhapus
-           if (!empty($activeFilters)) {
-               $this->tableFilters = $activeFilters;
-               $this->getTableFiltersForm()->fill($activeFilters);
-           }
-
-           // 3. Bersihkan seleksi centang, kembalikan ke halaman 1, dan flush cache baris
-           $this->deselectAllTableRecords();
-           $this->resetPage();
-           $this->flushCachedTableRecords();
-       }
-   }
-
-   public function selectTab(string $tab): void
-   {
-       $this->activeTab = $tab;
-       $this->updatedActiveTab();
-   }
-   ```
-
-3. **Pencegahan DOM Morphing Artifacts di Blade (`wire:key`)**:
-   Pada file Blade, selalu gunakan `wire:click="selectTab('{{ $tabKey }}')"` dan bungkus tabel dengan `wire:key` yang terikat ke `$activeTab`:
-   ```blade
-   <x-filament::tabs class="mb-4">
-       @foreach ($this->getTabs() as $tabKey => $tab)
-       <x-filament::tabs.item
-           :active="$activeTab === $tabKey"
-           wire:click="selectTab('{{ $tabKey }}')"
-           :icon="$tab->getIcon()"
-           :badge="$tab->getBadge()">
-           {{ $tabKey }}
-       </x-filament::tabs.item>
-       @endforeach
-   </x-filament::tabs>
-
-   {{-- Render Tabel dengan key terisolasi per tab --}}
-   <div wire:key="approval-honor-table-{{ $activeTab }}">
-       {{ $this->table }}
-   </div>
-   ```
-   *Manfaat:* Livewire 3 akan me-mount tabel secara bersih saat berpindah tab tanpa terjebak artefak diffing DOM (seperti baris lama yang tertinggal atau status collapse grouping yang rusak).
-
-4. **Pola Standar Pasca-Sinkronisasi / Impor Data (`checkSyncStatus` / `importData`)**:
-   Ketika data baru selesai diproses di latar belakang, muat ulang data database dengan filter pengguna yang tetap utuh:
-   ```php
-   if (isset($this->table)) {
-       $this->deselectAllTableRecords();
-       $this->flushCachedTableRecords();
-   }
-   ```
-
-### D. Wajib Guard `isset($this->table)`
-Properti `$table` pada trait `InteractsWithTable` dideklarasikan sebagai *typed property* (`protected Table $table`).
-- Jika method tabel seperti `deselectAllTableRecords()`, `resetPage()`, atau `flushCachedTableRecords()` dipanggil sebelum Livewire mem-boot tabel (misalnya saat pengujian unit test yang hanya menginisialisasi `$page = new ApprovalHonorKeuangan()`), PHP akan melempar fatal error:
-  `Typed property ...::$table must not be accessed before initialization`.
-- **WAJIB**: Selalu bungkus manipulasi tabel dengan pengecekan `if (isset($this->table))` agar aman dieksekusi di seluruh siklus hidup Livewire maupun Unit Test.
-
-### E. Opsi Persistensi Filter ke Sesi Browser (`persistFiltersInSession`)
-Jika suatu tabel mengharuskan filter pengguna tetap tersimpan bahkan ketika pengguna me-refresh browser (F5) atau bernavigasi ke menu lain lalu kembali:
-```php
-return $table
-    ->persistFiltersInSession()
-    ->filters([ ... ]);
-```
-
-### F. Aturan Wajib Pengujian (Unit Test Requirement)
-Setiap halaman yang mengelola tab atau background sync **WAJIB** memiliki test case yang menguji bahwa filter tidak hilang:
-```php
-test('halaman preserves active table filters on tab change and sync completion', function () {
-    $page = new NamaHalaman();
-    $page->tableFilters = [
-        'bulan' => ['value' => '8'],
-        'unit' => ['value' => 'SMA'],
-    ];
-
-    $page->activeTab = 'Approved';
-    $page->updatedActiveTab();
-
-    expect($page->tableFilters)->toBe([
-        'bulan' => ['value' => '8'],
-        'unit' => ['value' => 'SMA'],
-    ]);
-});
-```
+### F. Pengujian Wajib
+- Boot tabel secara eksplisit atau gunakan Livewire; uji filter, perubahan query tab, dan handler penyelesaian sync jika halaman memilikinya.
+- Uji tab kosong/tidak dikenal serta fixture record cocok/tidak cocok untuk membuktikan hasil query/render, bukan hanya state filter. Ikuti prasyarat dan batas contoh pada dokumen pendukung.
 
 ---
 
@@ -753,10 +696,12 @@ Aplikasi ini mengelola data finansial, anggaran sekolah, dan administrasi operas
 
 ### A. Definisi & Larangan Mutlak (Zero Silent Fallback)
 1. **DILARANG KERAS** menuliskan logika fallback sepihak, default palsu (*pseudo-defaults*), atau penanganan bisu (*silent suppression*) saat suatu data, model, relasi, parameter, atau konfigurasi bernilai `null`, kosong, atau tidak valid.
+   - Bedakan fallback yang menutupi data wajib hilang dari default domain yang sudah terdokumentasi, hasil agregasi himpunan kosong yang sah, dan placeholder tampilan opsional (Bagian 11.C). Ketiganya hanya boleh mengikuti kontrak yang sudah ditetapkan; tidak boleh mengubah data hilang menjadi data finansial yang tampak valid.
 2. **Bentuk-Bentuk Fallback yang Dilarang Keras**:
    - **First Record Fallback**: Mengambil sembarang record pertama jika record target tidak ditemukan (contoh: `Organization::first()`, `TahunPelajaran::first()`, atau `$user->organizations->first()`). Jika unit/organisasi pengguna tidak ada, sistem tidak boleh menebak atau memilihkan unit secara acak.
    - **Silent Filter Bypass**: Menghilangkan filter atau menjalankan query tanpa batas jika parameter filter yang dikirim kosong atau tidak dikenali, tanpa memberitahu pengguna.
-   - **Permissive Gate / Loose Return**: Mengembalikan `return true;` atau `return false;` di akhir policy/gate saat pengecekan otorisasi gagal mengevaluasi kondisi.
+   - **Permissive Gate / Loose Return**: Mengizinkan operasi (`return true` atau respons allow) ketika syarat otorisasi belum terpenuhi atau tidak dapat dibuktikan. **Penolakan akses** (`return false`/respons deny pada policy, atau `return true` pada `isReadOnly()`) adalah perilaku fail-closed yang sah, bukan fallback terlarang. Makna nilai balik harus mengikuti kontrak method.
+   - **Menyamarkan Kegagalan Teknis sebagai Penolakan Biasa**: Error query, konfigurasi, atau layanan otorisasi tidak boleh ditelan lalu diubah menjadi hasil bisnis biasa. Tetap tolak operasi dan propagasikan atau laporkan error melalui mekanisme exception/logging yang berlaku; jangan menganggap penolakan akses saja membuktikan evaluasi izin berhasil.
    - **Dummy Value Defaulting**: Memasukkan nominal `0`, status default semu, atau ID dummy untuk menutupi foreign key/relasi yang hilang atau kalkulasi yang gagal.
    - **Silent Exception Swallowing**: Membungkus blok kode dengan `try { ... } catch (\Throwable $e) {}` kosong yang menelan error tanpa melempar exception atau mencatat log kesalahan.
 
@@ -766,6 +711,7 @@ Aplikasi ini mengelola data finansial, anggaran sekolah, dan administrasi operas
 - **Ilusi Keamanan (*False Confidence*)**: Pengembang dan pengguna merasa fitur telah selesai dan aman, padahal sistem bekerja di atas data fiktif atau data unit lain.
 
 ### C. Prosedur Wajib: Persetujuan Pengguna Sebelum Menerapkan Fallback
+Penolakan akses sesuai kontrak policy/gate tidak memerlukan persetujuan fallback. Prosedur berikut berlaku untuk mekanisme pengganti yang mengubah makna data atau melanjutkan proses saat data wajib tidak tersedia.
 Jika dalam situasi yang sangat spesifik dan mendesak AI Agent atau pengembang menilai bahwa mekanisme fallback **benar-benar dibutuhkan** (misalnya: penanganan data historis warisan/legacy yang belum memiliki foreign key lengkap, atau masa transisi migrasi data):
 1. **Dilarang Mengambil Keputusan Sendiri**: AI **WAJIB BERHENTI** dan meminta persetujuan eksplisit dari pengguna terlebih dahulu sebelum menuliskan kode fallback tersebut.
 2. **Format Pengajuan Persetujuan Fallback**:

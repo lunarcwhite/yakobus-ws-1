@@ -130,6 +130,10 @@ class ListFrekuensiPenggunaanAnggaran extends Page implements HasTable
                     })
                     ->tooltip(fn(Model $record) => $record->getSubmitBlockReason() ?? 'Semua kegiatan di fase persiapan selesai.'),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['tanggalPelaksanaanKegiatan.nama_kegiatan', 'employee.nama', 'jadwal_pelaksanaan'],
+            ))
             ->recordActions([
                 ViewAction::make()
                     ->visible(

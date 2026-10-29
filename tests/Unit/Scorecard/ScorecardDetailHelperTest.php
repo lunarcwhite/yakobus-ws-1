@@ -453,7 +453,7 @@ it('returns correct structure for approval_ed key', function () {
     $data = ScorecardDetailHelper::getDetailData('approval_ed');
 
     expect($data['key'])->toBe('approval_ed');
-    expect($data['title'])->toContain('Approval Pelaksana Harian');
+    expect($data['title'])->toContain('Approval Executive Director');
     expect($data['items'])->toHaveCount(1);
     expect($data['items'][0]['nama'])->toBe('Proker Math Club');
     expect($data['items'][0]['unit'])->toBe('Unit SMP');
@@ -482,7 +482,7 @@ it('returns correct structure for budget_pelaksanaan key', function () {
     $data = ScorecardDetailHelper::getDetailData('budget_pelaksanaan');
 
     expect($data['key'])->toBe('budget_pelaksanaan');
-    expect($data['title'])->toContain('Rincian Serapan Budget');
+    expect($data['title'])->toContain('Rincian Serapan Pencairan');
     expect($data['summary'])->toBeArray();
     expect($data['categories'])->toBeArray();
     expect($data['cta_url'])->not->toBeNull();

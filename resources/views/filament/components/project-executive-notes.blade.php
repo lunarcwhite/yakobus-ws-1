@@ -29,7 +29,7 @@
                         letter-spacing: 0.5px;
                         color: #b91c1c;
                     ">
-                    Catatan Pelaksana Harian (ED)
+                    Catatan Executive Director
                 </span>
                 <span style="
                         font-size: 11px;

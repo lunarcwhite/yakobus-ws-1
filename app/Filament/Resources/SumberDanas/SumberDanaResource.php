@@ -53,6 +53,10 @@ class SumberDanaResource extends Resource
                     ->searchable(),
                 TextColumn::make('slug')
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['sumber_dana', 'slug'],
+            ))
             ->filters([
                 //
             ])

@@ -44,6 +44,14 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
 
     protected static ?string $navigationLabel = 'Perencanaan Project';
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
+            ...parent::getHeaderActions(),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $user = Auth::user();
@@ -104,6 +112,10 @@ class PerencanaanProgramKerja extends Page implements HasActions, HasTable
                     ->label('Status perencanaan'),
 
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_program_kerja', 'organization.nama_organization', 'aktor.employee.nama', 'status_perencanaan'],
+            ))
             ->recordActions([
                 Action::make('Lihat Perencanaan Project')
                     ->button()

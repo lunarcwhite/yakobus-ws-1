@@ -21,6 +21,57 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+test('payment modal isolates records and preserves payment date lifecycle', function () {
+    $previousUnguarded = Model::isUnguarded();
+    Model::reguard();
+    \Illuminate\Support\Carbon::setTestNow('2026-10-26 10:00:00');
+    try {
+        $user = User::create(['name' => 'Finance Modal', 'email' => 'payment-modal@test.com', 'password' => 'secret']);
+        $user->assignRole('KEUANGAN');
+        Auth::login($user);
+        $first = RekapHonorPerOrang::create(['bulan' => 8, 'nama' => 'FIRST', 'total_honor' => 500000, 'dibayarkan' => 0, 'catatan' => 'first']);
+        $second = RekapHonorPerOrang::create(['bulan' => 8, 'nama' => 'SECOND', 'total_honor' => 750000, 'dibayarkan' => 0, 'catatan' => 'second']);
+        $page = new ListRekapHonorPerOrangs();
+        $table = RekapHonorPerOrangsTable::configure(Table::make($page));
+        $action = $table->getAction('update_payment')->record($first);
+        $schema = $action->getSchema(\Filament\Schemas\Schema::make($page)->model($first)->statePath('mountedActions.0.data'));
+        $action->mount(['schema' => $schema]);
+        expect($page->mountedActions[0]['data']['catatan'])->toBe('first');
+        $action->record($second);
+        $secondSchema = $action->getSchema(\Filament\Schemas\Schema::make($page)->model($second)->statePath('mountedActions.0.data'));
+        $action->mount(['schema' => $secondSchema]);
+        expect($page->mountedActions[0]['data']['catatan'])->toBe('second');
+        $action->call(['data' => ['dibayarkan' => '125,000.12345', 'catatan' => 'paid second']]);
+        expect((float) $second->fresh()->dibayarkan)->toBe(125000.12345)
+            ->and($second->fresh()->catatan)->toBe('paid second')
+            ->and($first->fresh()->catatan)->toBe('first')
+            ->and($second->fresh()->tanggal_dibayarkan->toDateString())->toBe('2026-10-26')
+            ->and((float) $first->fresh()->dibayarkan)->toBe(0.0);
+        $second->refresh()->update(['tanggal_dibayarkan' => '2026-10-01']);
+        $action->call(['data' => ['dibayarkan' => '150000', 'catatan' => 'changed']]);
+        expect($second->fresh()->tanggal_dibayarkan->toDateString())->toBe('2026-10-01');
+        $action->call(['data' => ['dibayarkan' => '', 'catatan' => null]]);
+        expect($second->fresh()->dibayarkan)->toBeNull()->and($second->fresh()->tanggal_dibayarkan)->toBeNull();
+        $action->record($first)->call(['data' => ['dibayarkan' => '0', 'catatan' => 'note only']]);
+        expect($first->fresh()->tanggal_dibayarkan)->toBeNull();
+        $action->record($second);
+        expect(fn() => $action->call(['data' => ['dibayarkan' => 'not money', 'catatan' => null]]))
+            ->toThrow(\Illuminate\Validation\ValidationException::class);
+        Auth::logout();
+        expect(fn() => $action->call(['data' => ['dibayarkan' => '1', 'catatan' => null]]))
+            ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $user->assignRole('KEPALA_UNIT');
+        Auth::login($user);
+        session(['active_role' => 'KEPALA_UNIT']);
+        expect(fn() => $action->call(['data' => ['dibayarkan' => '1', 'catatan' => null]]))
+            ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+    } finally {
+        Model::unguard($previousUnguarded);
+        session()->forget('active_role');
+        \Illuminate\Support\Carbon::setTestNow();
+    }
+});
+
 beforeEach(function () {
     Model::unguard();
 
@@ -202,7 +253,7 @@ test('RekapHonorPerOrangsTable::canManage evaluates roles correctly', function (
     expect(RekapHonorPerOrangsTable::canManage())->toBeTrue();
 });
 
-test('RekapHonorPerOrangsTable editable columns are disabled for non-keuangan users and enabled for keuangan/super_admin', function () {
+test('RekapHonorPerOrangsTable uses a guarded payment modal while the date remains inline', function () {
     $page = new ListRekapHonorPerOrangs();
     $table = RekapHonorPerOrangsTable::configure(Table::make($page));
 
@@ -219,9 +270,10 @@ test('RekapHonorPerOrangsTable editable columns are disabled for non-keuangan us
     $tanggalCol = $columns->get('tanggal_dibayarkan');
     $catatanCol = $columns->get('catatan');
 
-    expect($dibayarkanCol)->toBeInstanceOf(TextInputColumn::class)
+    expect($dibayarkanCol)->toBeInstanceOf(\Filament\Tables\Columns\TextColumn::class)
         ->and($tanggalCol)->toBeInstanceOf(TextInputColumn::class)
-        ->and($catatanCol)->toBeInstanceOf(TextInputColumn::class);
+        ->and($catatanCol)->toBeInstanceOf(\Filament\Tables\Columns\TextColumn::class);
+    $paymentAction = $table->getAction('update_payment')->record($record);
 
     // 1. Unauthenticated -> disabled
     Auth::logout();
@@ -229,9 +281,8 @@ test('RekapHonorPerOrangsTable editable columns are disabled for non-keuangan us
     $tanggalCol->record($record);
     $catatanCol->record($record);
 
-    expect($dibayarkanCol->isDisabled())->toBeTrue()
-        ->and($tanggalCol->isDisabled())->toBeTrue()
-        ->and($catatanCol->isDisabled())->toBeTrue();
+    expect($paymentAction->isVisible())->toBeFalse()
+        ->and($tanggalCol->isDisabled())->toBeTrue();
 
     // 2. Non-Keuangan user (KEPALA_UNIT) -> disabled
     $userNonKeuangan = User::create([
@@ -242,9 +293,8 @@ test('RekapHonorPerOrangsTable editable columns are disabled for non-keuangan us
     $userNonKeuangan->assignRole('KEPALA_UNIT');
     Auth::login($userNonKeuangan);
 
-    expect($dibayarkanCol->isDisabled())->toBeTrue()
-        ->and($tanggalCol->isDisabled())->toBeTrue()
-        ->and($catatanCol->isDisabled())->toBeTrue();
+    expect($paymentAction->isVisible())->toBeFalse()
+        ->and($tanggalCol->isDisabled())->toBeTrue();
 
     // 3. Keuangan user -> enabled (not disabled)
     $userKeuangan = User::create([
@@ -255,9 +305,8 @@ test('RekapHonorPerOrangsTable editable columns are disabled for non-keuangan us
     $userKeuangan->assignRole('KEUANGAN');
     Auth::login($userKeuangan);
 
-    expect($dibayarkanCol->isDisabled())->toBeFalse()
-        ->and($tanggalCol->isDisabled())->toBeFalse()
-        ->and($catatanCol->isDisabled())->toBeFalse();
+    expect($paymentAction->isVisible())->toBeTrue()
+        ->and($tanggalCol->isDisabled())->toBeFalse();
 
     // 4. Super Admin -> enabled (not disabled)
     $userAdmin = User::create([
@@ -268,9 +317,8 @@ test('RekapHonorPerOrangsTable editable columns are disabled for non-keuangan us
     $userAdmin->assignRole('SUPER_ADMIN');
     Auth::login($userAdmin);
 
-    expect($dibayarkanCol->isDisabled())->toBeFalse()
-        ->and($tanggalCol->isDisabled())->toBeFalse()
-        ->and($catatanCol->isDisabled())->toBeFalse();
+    expect($paymentAction->isVisible())->toBeTrue()
+        ->and($tanggalCol->isDisabled())->toBeFalse();
 });
 
 test('RekapHonorPerOrangsTable record actions protect EditAction and merge_into while keeping ViewAction accessible', function () {
@@ -283,7 +331,8 @@ test('RekapHonorPerOrangsTable record actions protect EditAction and merge_into 
         'total_honor' => 500000,
     ]);
 
-    $actions = collect($table->getActions())->keyBy(fn($act) => $act->getName());
+    $table->getRecordActions();
+    $actions = collect($table->getFlatActions())->keyBy(fn($act) => $act->getName());
 
     $viewAction = $actions->get('view');
     $editAction = $actions->get('edit');
@@ -454,9 +503,10 @@ test('non-keuangan user with direct update permission is still read-only on tabl
     $columns = collect($table->getColumns())->keyBy(fn($col) => $col->getName());
     $dibayarkanCol = $columns->get('dibayarkan');
     $dibayarkanCol->record($record);
-    expect($dibayarkanCol->isDisabled())->toBeTrue();
+    expect($table->getAction('update_payment')->record($record)->isVisible())->toBeFalse();
 
-    $actions = collect($table->getActions())->keyBy(fn($act) => $act->getName());
+    $table->getRecordActions();
+    $actions = collect($table->getFlatActions())->keyBy(fn($act) => $act->getName());
     $editAction = $actions->get('edit');
     $editAction->record($record);
     expect($editAction->isVisible())->toBeFalse();

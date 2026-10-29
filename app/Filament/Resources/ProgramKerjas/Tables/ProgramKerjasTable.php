@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ProgramKerjas\Tables;
 
+use App\Filament\Tables\HeaderActionGroup;
 use App\Enums\StatusApproval;
 use App\Enums\StatusInputProject;
 use App\Filament\Actions\AjukanProgramKerjaAction;
@@ -141,31 +142,8 @@ class ProgramKerjasTable
                     }),
             ])
             ->striped()
-            ->description(function () use ($user) {
-                $orgId = $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
-                    ? null
-                    : $user->organizationId();
-
-                $version = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
-                $cacheKey = \App\Utils\Cache\CacheStd::key('program_kerja_table_grand_total', $orgId ?? 'all', $version);
-
-                $grandTotal = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($orgId) {
-                    return BudgetStat::getGrandTotalOwnerUnit([
-                        'organization_id' => $orgId,
-                    ]);
-                }, 15);
-
-                return new HtmlString(
-                    FormatAngkaJadiMataUang::rupiahHtml(
-                        amount: $grandTotal,
-                        label: $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN'])
-                            ? 'Total Budget Seluruh Unit'
-                            : 'Total Budget ' . ($user->unitName() ?? 'Project'),
-                    )
-                        . (! $user->hasRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN']) && $user->organizationId()
-                            ? "<div style='margin-top:6px;'>" . (PlafonBadgeHelper::make($user->organizationId())?->toHtml() ?? '') . '</div>'
-                            : '')
-                );
+            ->description(function ($livewire) use ($user) {
+                return \App\Utils\Budget\BudgetReconciliation::tableSummary($livewire->getFilteredTableQuery());
             })
 
             ->modifyQueryUsing(function (Builder $query) use ($user) {
@@ -237,6 +215,7 @@ class ProgramKerjasTable
                     ->limitList(3)
                     ->expandableLimitedList()
                     ->label($pic)
+                    ->toggleable()
                     ->hidden(function () use ($user) {
                         if ($user->hasRole(['PIC', 'PLH'])) {
                             return true;
@@ -245,7 +224,7 @@ class ProgramKerjasTable
                     ->searchable(),
                 TextColumn::make('anggaran_project')
                     ->getStateUsing(fn(ProgramKerja $record) => DisplayBudgetProjectHelper::make($record))
-                    ->label('Budget')
+                    ->label('Planning (semua sumber)')
                     ->default(0),
                 TextColumn::make('status_approval')
                     ->label('Status approval')
@@ -271,130 +250,137 @@ class ProgramKerjasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: ['nama_program_kerja', 'aktor.employee.nama'],
+                optionalColumns: ['kelengkapan_data', 'status_input_project'],
+            ))
             ->headerActions([
                 ExecutiveDirectorNotesAction::make('header'),
-                Action::make('fixBrokenOccurrences')
-                    ->label('Perbaiki Frekuensi Jadwal Rusak')
-                    ->icon('heroicon-o-wrench-screwdriver')
-                    ->color('danger')
-                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN')) // Restrict to SUPER_ADMIN
-                    ->requiresConfirmation()
-                    ->modalHeading('Perbaiki Semua Duplikat Jadwal?')
-                    ->modalDescription('Aksi ini akan menghapus semua jadwal harian/mingguan yang duplikat atau rusak, lalu membuatnya ulang dengan bersih dari data master. Lanjutkan?')
-                    ->modalSubmitActionLabel('Ya, Perbaiki Sekarang')
-                    ->action(function () {
-                        // Prevent PHP from timing out during the Livewire request
-                        set_time_limit(0);
+                HeaderActionGroup::make('Pemeliharaan', [
+                    Action::make('fixBrokenOccurrences')
+                        ->label('Perbaiki Frekuensi Jadwal Rusak')
+                        ->icon('heroicon-o-wrench-screwdriver')
+                        ->color('danger')
+                        ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN')) // Restrict to SUPER_ADMIN
+                        ->requiresConfirmation()
+                        ->modalHeading('Perbaiki Semua Duplikat Jadwal?')
+                        ->modalDescription('Aksi ini akan menghapus semua jadwal harian/mingguan yang duplikat atau rusak, lalu membuatnya ulang dengan bersih dari data master. Lanjutkan?')
+                        ->modalSubmitActionLabel('Ya, Perbaiki Sekarang')
+                        ->action(function () {
+                            // Prevent PHP from timing out during the Livewire request
+                            set_time_limit(0);
 
-                        $totalProcessed = 0;
+                            $totalProcessed = 0;
 
-                        // Process in chunks of 50 to keep RAM usage low
-                        TanggalPelaksanaanKegiatan::chunkById(50, function ($kegiatans) use (&$totalProcessed) {
-                            foreach ($kegiatans as $kegiatan) {
-                                DB::transaction(function () use ($kegiatan) {
-                                    // 1. Wipe old/duplicate dates safely
-                                    TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatan->id)
-                                        ->forceDelete();
+                            // Process in chunks of 50 to keep RAM usage low
+                            TanggalPelaksanaanKegiatan::chunkById(50, function ($kegiatans) use (&$totalProcessed) {
+                                foreach ($kegiatans as $kegiatan) {
+                                    DB::transaction(function () use ($kegiatan) {
+                                        // 1. Wipe old/duplicate dates safely
+                                        TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatan->id)
+                                            ->forceDelete();
 
-                                    // 2. Generate clean dates
-                                    OccuranceDatesProjectJob::dispatch($kegiatan);
-                                });
+                                        // 2. Generate clean dates
+                                        OccuranceDatesProjectJob::dispatch($kegiatan);
+                                    });
 
-                                $totalProcessed++;
-                            }
-                        });
-
-                        Notification::make()
-                            ->success()
-                            ->title('Perbaikan Selesai!')
-                            ->body("Berhasil membersihkan dan membuat ulang jadwal untuk {$totalProcessed} kegiatan.")
-                            ->send();
-                    }),
-                Action::make('syncStatusInputProject')
-                    ->label('Sync Status Input Project')
-                    ->icon('heroicon-o-arrow-path')
-                    ->color('warning')
-                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
-                    ->requiresConfirmation()
-                    ->modalHeading('Sync Status Input Project?')
-                    ->modalDescription('Aksi ini akan menyelaraskan status input project (Utama / Tambahan) berdasarkan tanggal pembuatan project (created_at) dibandingkan dengan tanggal kunci design phase dari unit masing-masing. Lanjutkan?')
-                    ->action(function () {
-                        $organizations = Organization::all();
-                        $totalUpdated = 0;
-
-                        foreach ($organizations as $org) {
-                            if ($org->tanggal_kunci_design_phase) {
-                                // Set Tambahan if created_at > tanggal_kunci_design_phase
-                                $updatedTambahan = ProgramKerja::where('id_organization', $org->id)
-                                    ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
-                                    ->where('created_at', '>', $org->tanggal_kunci_design_phase)
-                                    ->update(['status_input_project' => StatusInputProject::Tambahan->value]);
-
-                                // Set Utama if created_at <= tanggal_kunci_design_phase
-                                $updatedUtama = ProgramKerja::where('id_organization', $org->id)
-                                    ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
-                                    ->where('created_at', '<=', $org->tanggal_kunci_design_phase)
-                                    ->update(['status_input_project' => StatusInputProject::Utama->value]);
-
-                                $totalUpdated += $updatedTambahan + $updatedUtama;
-                            } else {
-                                // Set Utama if tanggal_kunci_design_phase is null
-                                $updated = ProgramKerja::where('id_organization', $org->id)
-                                    ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
-                                    ->update(['status_input_project' => StatusInputProject::Utama->value]);
-
-                                $totalUpdated += $updated;
-                            }
-                        }
-
-                        // Also handle case where id_organization is null
-                        $updatedNull = ProgramKerja::whereNull('id_organization')
-                            ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
-                            ->update(['status_input_project' => StatusInputProject::Utama->value]);
-
-                        $totalUpdated += $updatedNull;
-
-                        Notification::make()
-                            ->success()
-                            ->title('Sync Selesai!')
-                            ->body("Berhasil menyinkronkan status input project untuk {$totalUpdated} project.")
-                            ->send();
-                    }),
-                Action::make('syncAnggaranOrganization')
-                    ->label('Sync Budget Organisasi')
-                    ->icon('heroicon-o-arrow-path')
-                    ->color('success')
-                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
-                    ->requiresConfirmation()
-                    ->modalHeading('Sync Budget Organisasi?')
-                    ->modalDescription('Aksi ini akan menyinkronkan anggaran_organization pada setiap unit/organization berdasarkan total Budget Project yang dibuat sebelum atau sama dengan tanggal kunci design phase. Lanjutkan?')
-                    ->action(function () {
-                        $organizations = Organization::all();
-                        $totalUpdated = 0;
-
-                        foreach ($organizations as $org) {
-                            if ($org->tanggal_kunci_design_phase) {
-                                $events = TanggalPelaksanaanKegiatan::whereHas('programKerja', function ($q) use ($org) {
-                                    $q->where('id_organization', $org->id)
-                                        ->where('created_at', '<=', $org->tanggal_kunci_design_phase);
-                                })->get();
-
-                                $sum = 0.0;
-                                foreach ($events as $event) {
-                                    $sum += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, true);
+                                    $totalProcessed++;
                                 }
+                            });
 
-                                $org->update(['anggaran_organization' => $sum]);
-                                $totalUpdated++;
+                            Notification::make()
+                                ->success()
+                                ->title('Perbaikan Selesai!')
+                                ->body("Berhasil membersihkan dan membuat ulang jadwal untuk {$totalProcessed} kegiatan.")
+                                ->send();
+                        }),
+                    Action::make('syncStatusInputProject')
+                        ->label('Sync Status Input Project')
+                        ->icon('heroicon-o-arrow-path')
+                        ->color('warning')
+                        ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Sync Status Input Project?')
+                        ->modalDescription('Aksi ini akan menyelaraskan status input project (Utama / Tambahan) berdasarkan tanggal pembuatan project (created_at) dibandingkan dengan tanggal kunci design phase dari unit masing-masing. Lanjutkan?')
+                        ->action(function () {
+                            $organizations = Organization::all();
+                            $totalUpdated = 0;
+
+                            foreach ($organizations as $org) {
+                                if ($org->tanggal_kunci_design_phase) {
+                                    // Set Tambahan if created_at > tanggal_kunci_design_phase
+                                    $updatedTambahan = ProgramKerja::where('id_organization', $org->id)
+                                        ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
+                                        ->where('created_at', '>', $org->tanggal_kunci_design_phase)
+                                        ->update(['status_input_project' => StatusInputProject::Tambahan->value]);
+
+                                    // Set Utama if created_at <= tanggal_kunci_design_phase
+                                    $updatedUtama = ProgramKerja::where('id_organization', $org->id)
+                                        ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
+                                        ->where('created_at', '<=', $org->tanggal_kunci_design_phase)
+                                        ->update(['status_input_project' => StatusInputProject::Utama->value]);
+
+                                    $totalUpdated += $updatedTambahan + $updatedUtama;
+                                } else {
+                                    // Set Utama if tanggal_kunci_design_phase is null
+                                    $updated = ProgramKerja::where('id_organization', $org->id)
+                                        ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
+                                        ->update(['status_input_project' => StatusInputProject::Utama->value]);
+
+                                    $totalUpdated += $updated;
+                                }
                             }
-                        }
 
-                        Notification::make()
-                            ->success()
-                            ->title('Sync Selesai!')
-                            ->body("Berhasil menyinkronkan anggaran untuk {$totalUpdated} organisasi.")
-                            ->send();
-                    }),
+                            // Also handle case where id_organization is null
+                            $updatedNull = ProgramKerja::whereNull('id_organization')
+                                ->where('status_input_project', '!=', StatusInputProject::DiInputExecutiveDirector->value)
+                                ->update(['status_input_project' => StatusInputProject::Utama->value]);
+
+                            $totalUpdated += $updatedNull;
+
+                            Notification::make()
+                                ->success()
+                                ->title('Sync Selesai!')
+                                ->body("Berhasil menyinkronkan status input project untuk {$totalUpdated} project.")
+                                ->send();
+                        }),
+                    Action::make('syncAnggaranOrganization')
+                        ->label('Sync Budget Organisasi')
+                        ->icon('heroicon-o-arrow-path')
+                        ->color('success')
+                        ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
+                        ->requiresConfirmation()
+                        ->modalHeading('Sync Budget Organisasi?')
+                        ->modalDescription('Aksi ini akan menyinkronkan anggaran_organization pada setiap unit/organization berdasarkan total Budget Project yang dibuat sebelum atau sama dengan tanggal kunci design phase. Lanjutkan?')
+                        ->action(function () {
+                            $organizations = Organization::all();
+                            $totalUpdated = 0;
+
+                            foreach ($organizations as $org) {
+                                if ($org->tanggal_kunci_design_phase) {
+                                    $events = TanggalPelaksanaanKegiatan::whereHas('programKerja', function ($q) use ($org) {
+                                        $q->where('id_organization', $org->id)
+                                            ->where('created_at', '<=', $org->tanggal_kunci_design_phase);
+                                    })->get();
+
+                                    $sum = 0.0;
+                                    foreach ($events as $event) {
+                                        $sum += \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudget($event, true);
+                                    }
+
+                                    $org->update(['anggaran_organization' => $sum]);
+                                    $totalUpdated++;
+                                }
+                            }
+
+                            Notification::make()
+                                ->success()
+                                ->title('Sync Selesai!')
+                                ->body("Berhasil menyinkronkan anggaran untuk {$totalUpdated} organisasi.")
+                                ->send();
+                        }),
+                ]),
                 Action::make('export_all_pdf')
                     ->label('Export PDF')
                     ->icon('heroicon-o-document-arrow-down')
@@ -581,7 +567,7 @@ class ProgramKerjasTable
                         ->color('info')
                         ->visible(fn() => auth()->user()?->hasRole(['UNIT', 'PIC']))
                         ->requiresConfirmation()
-                        ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Pelaksana Harian (ED)?')
+                        ->modalHeading('Ajukan kembali Project yang sebelumnya direject oleh Executive Director?')
                         ->action(function (Collection $records) {
                             $user = auth()->user();
                             if (! $user) {
@@ -604,7 +590,7 @@ class ProgramKerjasTable
                             $isFastTrack = in_array($orgName, ['GA1', 'GA2']);
 
                             $targetStatus = $isFastTrack ? StatusApproval::DIAJUKAN_KE_PLH : StatusApproval::DIAJUKAN;
-                            $targetPhase = $isFastTrack ? 'Diajukan Langsung ke Pelaksana Harian (ED)' : 'Diajukan';
+                            $targetPhase = $isFastTrack ? 'Diajukan Langsung ke Executive Director' : 'Diajukan';
 
                             // Minta array data yang komplit (termasuk timestamp, SLA, dan role) dari Updater
                             $updatePayload = $updater->payload(

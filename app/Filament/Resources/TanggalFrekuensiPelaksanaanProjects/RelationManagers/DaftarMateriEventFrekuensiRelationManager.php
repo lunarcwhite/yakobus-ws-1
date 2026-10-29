@@ -125,12 +125,10 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
             ])
             ->columns([
                 TextColumn::make('materi')
-                    ->label('Materi')
-                    ->limit(50),
+                    ->label('Materi'),
                 TextColumn::make('deskripsi')
                     ->label('Deskripsi')
                     ->multiLineFormat()
-                    ->limit(50)
                     ->placeholder('-'),
                 TextColumn::make('attachment')
                     ->formatStateUsing(function ($state) {
@@ -141,6 +139,13 @@ class DaftarMateriEventFrekuensiRelationManager extends RelationManager
                         return "Materi sudah di unggah";
                     })
             ])
+            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+                $table,
+                textColumns: [
+                    'materi',
+                    'deskripsi',
+                ],
+            ))
             ->filters([
                 //
             ])

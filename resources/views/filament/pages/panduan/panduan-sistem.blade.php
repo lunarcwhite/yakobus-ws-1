@@ -311,10 +311,8 @@
       font-size: 11.5px;
       color: var(--ps-text-muted);
       line-height: 1.4;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      display: block;
+      overflow-wrap: anywhere;
     }
 
     .panduan-topic-roles {
@@ -670,6 +668,9 @@
       font-weight: 700;
       color: var(--ps-primary-text);
     }
+
+    .panduan-topic-item { width: 100%; text-align: left; font: inherit; }
+    .panduan-topic-item:focus-visible { outline: 2px solid var(--ps-primary); outline-offset: 3px; }
   </style>
 
   <div class="panduan-wrapper">
@@ -682,7 +683,7 @@
             <span>Pusat Panduan &amp; Bantuan Sistem</span>
           </h1>
           <p>
-            Panduan resmi operasional alur 5 fase kegiatan, siklus anggaran &amp; pencairan, format frekuensi jadwal, dan tata kelola hak akses sistem Yakobus.
+            Temukan langkah kerja sesuai halaman dan peran Anda. Panduan halaman mencakup Perencanaan, pencairan, LPJ, Cash In, Defisit dan Honor; referensi alur lengkap tetap tersedia.
           </p>
         </div>
         <div>
@@ -704,7 +705,8 @@
             type="text"
             wire:model.live.debounce.250ms="search"
             class="panduan-search-input"
-            placeholder="Cari kata kunci (contoh: pencairan, anggaran tambahan, LPJ, defisit, honor, single-tanggal)..."
+            aria-label="Cari panduan" maxlength="250"
+            placeholder="Cari tugas atau kendala, misalnya Submit, nomor cek, invoice..."
           />
           @if(!empty($search))
             <button type="button" wire:click="$set('search', '')" class="panduan-clear-search" title="Hapus teks pencarian">✕</button>
@@ -728,7 +730,7 @@
         <!-- Role Filter Pills -->
         <div class="panduan-pills-row">
           <span class="panduan-pill-label">Peran Target:</span>
-          @foreach(['all' => 'Semua Peran', 'PIC' => 'PIC / Pengusul', 'KEPALA_UNIT' => 'Kepala Unit', 'KEUANGAN' => 'Keuangan', 'DIREKTUR' => 'Direktur / PLH', 'SUPER_ADMIN' => 'Super Admin'] as $rKey => $rLabel)
+          @foreach(\App\Filament\Pages\Panduan\PanduanSistem::roleLabels() as $rKey => $rLabel)
             <button
               type="button"
               wire:click="setRole('{{ $rKey }}')"
@@ -751,28 +753,30 @@
         </div>
 
         @forelse($this->topics as $tKey => $topic)
-          <div
+          <button
+            type="button"
+            aria-pressed="{{ $activeTopicKey === $tKey ? 'true' : 'false' }}"
             wire:click="selectTopic('{{ $tKey }}')"
             class="panduan-topic-item {{ $activeTopicKey === $tKey ? 'active' : '' }}"
           >
-            <div class="panduan-topic-item-header">
+            <span class="panduan-topic-item-header">
               <span class="panduan-topic-badge">{{ $topic['badge'] ?? 'Umum' }}</span>
               <span style="font-size: 11px; color: var(--ps-text-subtle);">
                 @if($activeTopicKey === $tKey)
                   ▶ Sedang Dibaca
                 @endif
               </span>
-            </div>
+            </span>
 
-            <h3 class="panduan-topic-title">{{ $topic['title'] }}</h3>
-            <p class="panduan-topic-snippet">{{ $topic['summary'] }}</p>
+            <span class="panduan-topic-title">{{ $topic['title'] }}</span>
+            <span class="panduan-topic-snippet">{{ $topic['summary'] }}</span>
 
-            <div class="panduan-topic-roles">
+            <span class="panduan-topic-roles">
               @foreach($topic['roles'] as $rTag)
                 <span class="panduan-role-tag">{{ $rTag }}</span>
               @endforeach
-            </div>
-          </div>
+            </span>
+          </button>
         @empty
           <div style="padding: 24px; text-align: center; color: var(--ps-text-muted); background: var(--ps-card-bg); border: 1px dashed var(--ps-card-border); border-radius: 8px;">
             <p style="font-weight: 600; margin-bottom: 6px;">Tidak ada topik yang cocok</p>
@@ -806,11 +810,16 @@
                 <span>Waktu baca: {{ $this->article['reading_time'] }} ({{ number_format($this->article['word_count']) }} kata)</span>
               </span>
               <span class="panduan-stat-item">
-                <span>📄</span>
-                <span>Sumber: docs/alur-phase/{{ $this->article['file'] }}</span>
+                @if(($this->article['audience'] ?? null) === 'operasional')
+                    Ditinjau {{ $this->article['verified_at'] }} · {{ $this->article['owner'] }}
+                @else
+                    Referensi alur dan implementasi sistem
+                @endif
               </span>
             </div>
           </div>
+
+          @include('filament.components.panduan.role-guidance', ['guidance' => $this->roleGuidance])
 
           <!-- Quick Takeaways Callout -->
           @if(!empty($this->article['quick_takeaways']))
@@ -896,7 +905,7 @@
         mermaid.initialize({
           startOnLoad: false,
           theme: isDark ? 'dark' : 'default',
-          securityLevel: 'loose',
+          securityLevel: 'strict',
           fontFamily: 'Inter, system-ui, sans-serif'
         });
 

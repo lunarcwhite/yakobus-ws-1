@@ -23,6 +23,7 @@ class EditRekapHonorPerOrang extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Utils\Help\ContextualHelpAction::forPage(static::class),
             DeleteAction::make(),
         ];
     }
