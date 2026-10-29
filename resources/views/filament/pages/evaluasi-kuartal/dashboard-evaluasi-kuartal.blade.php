@@ -155,25 +155,6 @@
                     <span>Dihitung dari event yang sudah submit pelaksanaan</span>
                 </div>
 
-                <!-- TIGA MINI-METRIK SEJAJAR -->
-                <div class="kpi-mini-grid">
-                    <div class="mini-metric-item" title="Tingkat kehadiran peserta pada kegiatan">
-                        <span class="mini-metric-label">Kehadiran Peserta</span>
-                        <span class="mini-metric-num text-success">{{ $summary['outputs']['pct_kehadiran'] }}%</span>
-                        <span class="mini-metric-sub">{{ number_format($summary['outputs']['total_hadir_peserta']) }}/{{ number_format($summary['outputs']['total_target_peserta']) }} Hadir</span>
-                    </div>
-                    <div class="mini-metric-item" title="Output tersubmit tanpa dokumen luaran (upload file attachment)">
-                        <span class="mini-metric-label">Tanpa Dokumen Luaran</span>
-                        <span class="mini-metric-num {{ $summary['outputs']['unattached_outputs'] > 0 ? 'text-danger' : 'text-success' }}">{{ $summary['outputs']['pct_unattached'] }}%</span>
-                        <span class="mini-metric-sub">{{ $summary['outputs']['unattached_outputs'] }}/{{ $summary['outputs']['total_lpj_outputs'] }} Output</span>
-                    </div>
-                    <div class="mini-metric-item" title="Output kunci yang dihapus dari perencanaan event">
-                        <span class="mini-metric-label">Output Dihapus</span>
-                        <span class="mini-metric-num {{ $summary['outputs']['deleted_count'] > 0 ? 'text-danger' : 'text-muted' }}">{{ $summary['outputs']['pct_deleted'] }}%</span>
-                        <span class="mini-metric-sub">{{ $summary['outputs']['deleted_count'] }} Terhapus (Log)</span>
-                    </div>
-                </div>
-
                 <div class="kpi-context-hint">
                     dari <strong>{{ $summary['outputs']['submitted_events_count'] ?? 0 }} Event</strong> telah submit pelaksanaan (dari {{ $summary['total_events'] }} event terdaftar)
                 </div>
@@ -655,50 +636,6 @@
             color: #64748b;
         }
 
-        /* 3 Mini Metrics Sejajar */
-        .kpi-mini-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 0.35rem;
-            background: rgba(0, 0, 0, 0.02);
-            border: 1px solid var(--border-color, #e2e8f0);
-            border-radius: 0.65rem;
-            padding: 0.6rem 0.4rem;
-            margin-bottom: 0.25rem;
-        }
-        .dark .kpi-mini-grid {
-            background: rgba(255, 255, 255, 0.03);
-            border-color: #334155;
-        }
-        .mini-metric-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-align: center;
-            gap: 0.15rem;
-        }
-        .mini-metric-label {
-            font-size: 0.68rem;
-            font-weight: 600;
-            color: #64748b;
-            line-height: 1.2;
-        }
-        .dark .mini-metric-label {
-            color: #94a3b8;
-        }
-        .mini-metric-num {
-            font-size: 1.2rem;
-            font-weight: 800;
-            line-height: 1.2;
-        }
-        .mini-metric-sub {
-            font-size: 0.65rem;
-            color: #64748b;
-            line-height: 1.2;
-        }
-        .dark .mini-metric-sub {
-            color: #94a3b8;
-        }
         .kpi-context-hint {
             font-size: 0.725rem;
             color: #64748b;

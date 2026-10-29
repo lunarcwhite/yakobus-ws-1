@@ -73,6 +73,17 @@ class TanggalPelaksanaanKegiatan extends Model
         return $this->belongsTo(StatusWarnaKegiatan::class, 'id_status_warna_kegiatan', 'id');
     }
 
+    /** Only classified blocking/routine events may be published to the authenticated calendar API. */
+    public function scopeForSchedulingApi(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereHas('statusWarnaKegiatan', function ($statusQuery) {
+            $statusQuery->whereIn('status', [
+                'MERAH - Blocking',
+                'BIRU - Routine / Embedded / Academic Replacement',
+            ]);
+        });
+    }
+
     public function programKerja()
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');

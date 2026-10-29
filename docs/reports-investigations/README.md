@@ -46,6 +46,10 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 ## 4. Daftar Laporan Investigasi
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
+|---|---|---|---|
+| 2026-10-29 | [Integrasi feat/penjadwalan ke dev](2026-10-29-investigasi-merge-dev-penjadwalan.md) | Resolusi konflik cache/indeks dan integrasi filter warna dengan ACL/tanggal | Selesai / Terverifikasi (1.973 test lulus) |
+| 2026-10-29 | [Ekspor status warna event](2026-10-29-investigasi-export-status-warna-event.md) | Pengisian warna melalui XLSX dan import berdasarkan ID event | Selesai / Terverifikasi (1.059 test lulus) |
+| 2026-10-29 | [Investigasi status warna API penjadwalan](2026-10-29-investigasi-status-warna-api-penjadwalan.md) | Hanya event merah/biru pada API kalender terautentikasi | Selesai / Terverifikasi (1.055 test lulus) |
 | 2026-10-28 | [Perluasan panduan workflow](2026-10-28-perluasan-panduan-workflow.md) | Tambahan 33 halaman / 31 artikel Perencanaan, LPJ, Cash In, Defisit dan Honor; indeks review 39 halaman | Full 1.964 test / 12.662 assertion lulus; targeted 211 / 2.259; siap review pengguna |
 | 2026-10-28 | [Pilot panduan pencairan](2026-10-28-implementasi-pilot-panduan-pencairan.md) | Enam halaman, panel bantuan sesuai peran, petunjuk operasional, URL dan pencarian isi | Full suite 1.897 test / 11.447 assertion lulus; targeted 39 / 409; browser terhalang alat |
 | 2026-10-28 | [Kajian panduan per halaman](2026-10-28-laporan-audit-panduan-kontekstual.md) | Fondasi PanduanSistem, bantuan sesuai halaman/peran, konten operasional dan tahapan penerapan | Kajian kode selesai; 9 test / 151 assertion lulus; usulan belum diimplementasikan |

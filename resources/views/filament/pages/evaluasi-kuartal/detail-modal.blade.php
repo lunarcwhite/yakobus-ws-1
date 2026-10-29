@@ -748,7 +748,9 @@
                                 <div class="item-sub">{{ $item['target_info'] }}</div>
                                 <div class="audit-reason-box">💡 {{ $item['audit_reason'] }}</div>
                                 <div style="margin-top: 4px;">
-                                    @if(!empty($item['is_lpj_submitted']))
+                                    @if($item['type'] === 'dihapus')
+                                        <span class="badge-status badge-danger" style="font-size: 0.68rem;">🗑️ Output Dihapus dari Perencanaan</span>
+                                    @elseif(!empty($item['is_lpj_submitted']))
                                         <span class="badge-status badge-success" style="font-size: 0.68rem;">✓ Sudah Submit LPJ</span>
                                     @else
                                         <span class="badge-status badge-warning" style="font-size: 0.68rem;">⏳ Belum Submit LPJ</span>
