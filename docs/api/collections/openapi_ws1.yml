@@ -43,7 +43,15 @@ tags:
   description: Endpoint publik tanpa login untuk membaca kalender akademik, libur,
     dan aktivitas.
 - name: Penjadwalan Terproteksi (Sanctum)
-  description: Endpoint interaktif penjadwalan pembelajaran dengan token Sanctum.
+  description: >-
+    Endpoint interaktif penjadwalan pembelajaran dengan token Sanctum.
+    GET /api/project-activities, /api/units/{unit_name}/projects, /api/activities,
+    /api/units/{unit_name}/activities beserta detail event dan /api/activities/conflicted/count
+    hanya mengambil event dengan status MERAH - Blocking atau
+    BIRU - Routine / Embedded / Academic Replacement pada TanggalPelaksanaanKegiatan.
+    Kuning, abu-abu, status null, dan aktivitas tanpa relasi kegiatan dikecualikan.
+    Parameter filter tidak dapat melewati pembatasan ini; detail event yang dikecualikan
+    mengembalikan 404. API publik, API anggaran, dan master /api/status-warna tidak berubah.
 - name: Jam Pelajaran (JP)
   description: Endpoint kalkulasi jam pelajaran (supply, demand, pembelajaran, status
     minggu).
@@ -2212,7 +2220,7 @@ paths:
       - name: status_warna
         in: query
         required: false
-        description: Filter berdasarkan kata kunci status warna (merah, biru, kuning, abu-abu). Mendukung nilai jamak dipisah koma (contoh "merah,biru")
+        description: Filter berdasarkan kata kunci status warna, mendukung nilai jamak dipisah koma (contoh "merah,biru"). Hanya merah dan biru yang dapat dikembalikan; kuning dan abu-abu selalu dikecualikan.
         schema:
           type: string
           example: merah
@@ -2226,7 +2234,7 @@ paths:
       - name: show_abu_abu
         in: query
         required: false
-        description: Toggle menampilkan atau menyembunyikan event berstatus ABU-ABU (False Conflict)
+        description: Parameter kompatibilitas lama. Event ABU-ABU selalu dikecualikan, termasuk ketika parameter ini bernilai true.
         schema:
           type: boolean
           example: false

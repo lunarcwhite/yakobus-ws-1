@@ -492,7 +492,7 @@ class PenjadwalanProjectApiStatusWarnaTest extends TestCase
         $response->assertStatus(200);
 
         $data = $response->json('data');
-        $this->assertCount(3, $data);
+        $this->assertCount(2, $data);
 
         // Check status_warna payload on occurrence
         $merahItem = collect($data)->firstWhere('nama', 'Misa Jumat Pertama');
@@ -540,6 +540,159 @@ class PenjadwalanProjectApiStatusWarnaTest extends TestCase
         $resOne->assertStatus(200)
             ->assertJsonPath('data.id_status_warna_kegiatan', $this->merah->id)
             ->assertJsonPath('data.status_warna.kode_hex', $this->merah->kode_hex);
+    }
+
+    public function test_authenticated_project_calendar_only_publishes_red_and_blue(): void
+    {
+        $proker = ProgramKerja::create([
+            'id_organization' => $this->org->id,
+            'id_tahun_pelajaran' => $this->tahunPelajaran->id,
+            'nama_program_kerja' => 'Calendar publication',
+        ]);
+
+        $occurrences = [];
+        foreach ([$this->merah, $this->biru, $this->kuning, $this->abu, null] as $index => $status) {
+            $event = Model::withoutEvents(fn () => TanggalPelaksanaanKegiatan::create([
+                'id_program_kerja' => $proker->id,
+                'id_status_warna_kegiatan' => $status?->id,
+                'nama_kegiatan' => 'Calendar ' . $index,
+                'tanggal_mulai_kegiatan' => '2026-09-07',
+                'tanggal_selesai_kegiatan' => '2026-09-07',
+                'frekuensi' => 0,
+                'is_active' => true,
+            ]));
+            $occurrences[] = Model::withoutEvents(fn () => TanggalFrekuensiPelaksanaanProject::create([
+                'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+                'tanggal_mulai' => '2026-09-07',
+                'tanggal_selesai' => '2026-09-07',
+                'is_active' => true,
+            ]));
+        }
+
+        $this->actingAs($this->user);
+        foreach (['/api/project-activities', '/api/units/SD/projects'] as $path) {
+            foreach (['', '?show_abu_abu=true&show_nonactive=1', '?status_warna=merah,biru,kuning,abu-abu'] as $params) {
+                $response = $this->getJson($path . $params)->assertOk()->assertJsonCount(2, 'data');
+                $this->assertEqualsCanonicalizing(
+                    [$this->merah->id, $this->biru->id],
+                    array_column($response->json('data'), 'id_status_warna_kegiatan'),
+                );
+            }
+            foreach ([$this->kuning, $this->abu] as $blocked) {
+                $this->getJson($path . '?id_status_warna_kegiatan=' . $blocked->id)
+                    ->assertOk()->assertJsonCount(0, 'data');
+            }
+        }
+        foreach ($occurrences as $index => $occurrence) {
+            $this->getJson('/api/project-activities/' . $occurrence->id)
+                ->assertStatus($index < 2 ? 200 : 404);
+        }
+
+        // The rule is explicit to the calendar API, not a global model scope.
+        $this->assertSame(5, TanggalPelaksanaanKegiatan::count());
+        $this->assertSame(2, TanggalPelaksanaanKegiatan::forSchedulingApi()->count());
+    }
+
+    public function test_authenticated_conflict_count_applies_calendar_color_filter(): void
+    {
+        $proker = ProgramKerja::create([
+            'id_organization' => $this->org->id,
+            'id_tahun_pelajaran' => $this->tahunPelajaran->id,
+        ]);
+        foreach ([$this->merah, $this->biru, $this->kuning, $this->abu, null] as $status) {
+            Model::withoutEvents(fn () => TanggalPelaksanaanKegiatan::create([
+                'id_program_kerja' => $proker->id,
+                'id_status_warna_kegiatan' => $status?->id,
+            ]));
+        }
+        Model::withoutEvents(fn () => Organization::create([
+            'nama_organization' => 'SMP',
+            'is_active' => true,
+        ]));
+
+        // Run the actual controller-injected closure against SQLite, isolating conflict expansion.
+        $engine = \Mockery::mock(\App\Utils\ScheduleConflict\ConflictMatrixEngine::class)->makePartial();
+        $engine->shouldReceive('buildConflictsBetween')->once()->andReturnUsing(function () use ($engine) {
+            $query = TanggalPelaksanaanKegiatan::query();
+            ($engine->eventQueryModifier)($query);
+            $this->assertEqualsCanonicalizing(
+                [$this->merah->id, $this->biru->id],
+                $query->pluck('id_status_warna_kegiatan')->all(),
+            );
+            return [];
+        });
+        $this->app->instance(\App\Utils\ScheduleConflict\ConflictMatrixEngine::class, $engine);
+        $this->actingAs($this->user)->getJson('/api/activities/conflicted/count')
+            ->assertOk()->assertJsonPath('data.total_conflicts', 0);
+    }
+
+    public function test_authenticated_activity_calendar_filters_lists_units_and_details(): void
+    {
+        // Execute the real table migrations rather than inventing columns for API fixtures.
+        foreach ([
+            '2025_12_05_105053_create_aktivitas_organisasis_table.php',
+            '2026_02_13_103422_create_sasaran_peserta_events_table.php',
+            '2026_02_18_115515_create_bi_weekly_dates_events_table.php',
+            '2026_02_25_094259_create_tanggal_frekuensi_penjadwalan_events_table.php',
+        ] as $migration) {
+            (require database_path('migrations/' . $migration))->up();
+        }
+        // Verified in 2026_05_15_115420_add_is_active_to_penjadwalan_tables.php.
+        Schema::table('tanggal_frekuensi_penjadwalan_events', function (Blueprint $table) {
+            $table->boolean('is_active')->default(true);
+        });
+        $proker = ProgramKerja::create([
+            'id_organization' => $this->org->id,
+            'id_tahun_pelajaran' => $this->tahunPelajaran->id,
+        ]);
+        $occurrences = [];
+        foreach ([$this->merah, $this->biru, $this->kuning, $this->abu, null] as $index => $status) {
+            $event = Model::withoutEvents(fn () => TanggalPelaksanaanKegiatan::create([
+                'id_program_kerja' => $proker->id,
+                'id_status_warna_kegiatan' => $status?->id,
+                'nama_kegiatan' => 'Activity ' . $index,
+            ]));
+            $activity = Model::withoutEvents(fn () => \App\Models\PenjadwalanAktivitas::create([
+                'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+                'created_by' => $this->org->id,
+                'nama' => 'Activity ' . $index,
+                'tanggal_mulai' => '2026-09-07',
+                'tanggal_selesai' => '2026-09-07',
+                'frekuensi' => 2,
+                'is_active' => true,
+            ]));
+            $occurrences[] = Model::withoutEvents(fn () => \App\Models\TanggalFrekuensiPenjadwalanEvent::create([
+                'id_penjadwalan_aktivitas' => $activity->id,
+                'tanggal_mulai' => '2026-09-07',
+                'tanggal_selesai' => '2026-09-07',
+                'is_active' => true,
+            ]));
+        }
+        $this->actingAs($this->user);
+        foreach (['/api/activities', '/api/units/SD/activities'] as $path) {
+            $response = $this->getJson($path)->assertOk();
+            $this->assertCount(2, $response->json('data'), $path);
+            $this->assertEqualsCanonicalizing(['Activity 0', 'Activity 1'], array_column($response->json('data'), 'nama'));
+        }
+        foreach ([$this->kuning, $this->abu] as $blocked) {
+            $this->getJson('/api/activities?id_status_warna_kegiatan=' . $blocked->id)
+                ->assertOk()->assertJsonCount(0, 'data');
+        }
+        foreach ($occurrences as $index => $occurrence) {
+            $this->getJson('/api/activities/' . $occurrence->id)->assertStatus($index < 2 ? 200 : 404);
+        }
+        // The public calendar is explicitly outside this change's scope.
+        $this->getJson('/api/public/activities')->assertOk()->assertJsonCount(5, 'data');
+
+        // A color change must invalidate already warmed authenticated activity caches.
+        $parent = $occurrences[0]->penjadwalanAktivitas?->tanggalPelaksanaanKegiatan;
+        $this->assertNotNull($parent);
+        $parent->update(['id_status_warna_kegiatan' => $this->kuning->id]);
+        foreach (['/api/activities', '/api/units/SD/activities'] as $path) {
+            $this->getJson($path)->assertOk()->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.nama', 'Activity 1');
+        }
+        $this->getJson('/api/activities/' . $occurrences[0]->id)->assertNotFound();
     }
 
     public function test_project_hr_and_schedule_endpoints_return_status_warna(): void

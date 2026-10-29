@@ -121,6 +121,8 @@ class PenjadwalanGlobalApiController extends Controller
         ) {
 
             /** FILTER YEAR (range overlap, FIXED) */
+            $query->forSchedulingApi();
+
             if ($year) {
                 $query->where(function ($q) use ($year) {
                     $q->whereYear('tanggal_mulai_kegiatan', '<=', $year)
