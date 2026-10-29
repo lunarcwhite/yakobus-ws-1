@@ -76,7 +76,7 @@ it('preserves page header actions and hides an unavailable supporting menu', fun
     expect($calls)->toBe(1);
 });
 
-it('registers explicit groups on real pages without moving primary process actions', function (string $class, array $groups, array $direct) {
+it('registers explicit category groups and preserves direct actions on real pages', function (string $class, array $groups, array $direct) {
     $user = Mockery::mock(\App\Models\User::class)->makePartial();
     $user->shouldReceive('hasRole')->andReturn(true);
     Auth::shouldReceive('user')->andReturn($user);
@@ -96,6 +96,19 @@ it('registers explicit groups on real pages without moving primary process actio
         expect($actualDirect)->toContain($name);
     }
     // The actual Filament page lifecycle must still register grouped handlers by name.
+    if (in_array($class, [
+        \App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ViewPengajuanPencairanAnggaran::class,
+        \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan::class,
+    ], true)) {
+        $model = $class::getResource()::getModel();
+        $page->record = new $model;
+    }
+    if ($class === \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan::class) {
+        (require database_path('migrations/2026_02_25_131209_create_tanggal_frekuensi_pelaksanaan_projects_table.php'))->up();
+        $page->record->setRelation('sasaranPeserta', new \Illuminate\Database\Eloquent\Collection);
+        $page->record->setRelation('biWeeklyDates', new \Illuminate\Database\Eloquent\Collection);
+        $page->record->setRelation('programKerja', null);
+    }
     $page->cacheInteractsWithHeaderActions();
     foreach ($groups as $names) {
         foreach ($names as $name) {
@@ -105,8 +118,9 @@ it('registers explicit groups on real pages without moving primary process actio
 })->with([
     'frequency planning' => [
         \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject::class,
-        ['Perencanaan' => ['loadAllEventData', 'ubah_tanggal', 'ubah_panitia', 'ubah_materi', 'ubah_sdm', 'ubah_kebutuhan', 'ubah_rundown']],
-        ['lihat_event', 'status_indicator', 'submit_perencanaan', 'approve_perencanaan', 'reject_perencanaan'],
+        ['Perencanaan' => ['loadAllEventData', 'ubah_tanggal', 'ubah_panitia', 'ubah_materi', 'ubah_sdm', 'ubah_kebutuhan', 'ubah_rundown'],
+            'Persetujuan' => ['approve_perencanaan', 'reject_perencanaan']],
+        ['lihat_event', 'status_indicator', 'submit_perencanaan'],
     ],
     'event monitoring after scheduling merge' => [
         \App\Filament\Pages\Event\MonitoringEvent::class,
@@ -122,15 +136,39 @@ it('registers explicit groups on real pages without moving primary process actio
     'deficit' => [\App\Filament\Resources\Defisits\Pages\ViewDefisit::class,
         ['Cetak' => ['cetak', 'cetak_bkk']], ['edit', 'view_lpj']],
     'project report' => [\App\Filament\Resources\ProgramKerjas\Pages\ViewProjectReport::class,
-        ['Ekspor / Cetak' => ['cetak_project_report', 'export_csv_project_report']],
-        ['status_approval_indicator', 'submit_project_report', 'approve_project_report', 'reject_project_report']],
+        ['Ekspor / Cetak' => ['cetak_project_report', 'export_csv_project_report'],
+            'Persetujuan' => ['approve_project_report', 'reject_project_report']],
+        ['status_approval_indicator', 'submit_project_report']],
     'involvement monitoring' => [\App\Filament\Pages\MonitoringKeterlibatan\DashboardMonitoring::class,
         ['Ekspor / Cetak' => ['cetak_kalender_keterlibatan', 'export_sebaran_fase']], []],
     'student data' => [\App\Filament\Resources\Siswas\Pages\ListSiswas::class,
         ['Kelola Data Siswa' => ['import', 'syncBranchKelas']], ['create']],
     'report administration' => [\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj::class,
-        ['Administrasi LPJ' => ['cancel_submit_lpj', 'ubah_status_lpj_super_admin']],
-        ['submit_lpj', 'approve_lpj', 'reject_lpj', 'status_lpj_indicator', 'back', 'go_to_pelaksanaan']],
+        ['Navigasi' => ['go_to_pelaksanaan', 'back'],
+            'Administrasi LPJ' => ['cancel_submit_lpj', 'ubah_status_lpj_super_admin'],
+            'Persetujuan' => ['approve_lpj', 'reject_lpj']],
+        ['submit_lpj', 'status_lpj_indicator']],
+    'honor approval' => [\App\Filament\Resources\HonorNonEkskurs\Pages\ViewHonorNonEkskur::class,
+        ['Persetujuan' => ['approve', 'reject']], ['lihat_event']],
+    'disbursement approval' => [\App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ViewPengajuanPencairanAnggaran::class,
+        ['Persetujuan' => ['approve', 'reject']], []],
+    'project approval' => [\App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja::class,
+        ['Persetujuan' => ['Reject project', 'approveProgramKU', 'approveProgramPlh', 'rejectProgramPlh']],
+        ['ajukanProgram', 'executive_director_notes', 'edit', 'lihat_perencanaan']],
+    'management project approval' => [\App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewProjectManajemen::class,
+        ['Persetujuan' => ['ApproveKeuangan', 'reject_event_keuangan']],
+        ['kembali', 'edit', 'resubmitProposal', 'statusProposal']],
+    'event categories' => [\App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan::class,
+        ['Persetujuan' => ['submit_event_kepala_unit', 'reject_event', 'submit_event_unit', 'ApproveKeuangan', 'RejectED', 'ApproveYayasan', 'RejectYayasan', 'reject_event_keuangan'],
+            'Eskalasi' => ['EskalasiKeED', 'EskalasiKeYayasan'],
+            'Pengajuan' => ['submit_event', 'resubmit_event']],
+        ['tambah_catatan', 'kembalikan_ke_perencanaan_super_admin', 'lihat_project', 'disubmit']],
+    'class management' => [\App\Filament\Resources\Kelas\Pages\ViewKelas::class,
+        ['Kelola Data' => ['edit', 'delete']], []],
+    'implementation navigation' => [\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPelaksanaan::class,
+        ['Navigasi' => ['go_to_persiapan', 'go_to_lpj', 'back']], ['submit_pelaksanaan']],
+    'preparation navigation' => [\App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiapan::class,
+        ['Navigasi' => ['go_to_pelaksanaan', 'back']], ['submit_persiapan']],
 ]);
 
 it('retains the original student import access and sync confirmation inside the group', function (string $role) {
@@ -162,7 +200,7 @@ it('preserves distinct LPJ admin availability and hides the group for other role
     $page = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj;
     $page->record = $record;
     $page->cacheInteractsWithHeaderActions();
-    $group = collect($page->getCachedHeaderActions())->first(fn ($action) => $action instanceof ActionGroup);
+    $group = collect($page->getCachedHeaderActions())->first(fn ($action) => $action instanceof ActionGroup && $action->getLabel() === 'Administrasi LPJ');
     $group->record($record);
     $cancel = $page->getAction('cancel_submit_lpj')->record($record);
     $status = $page->getAction('ubah_status_lpj_super_admin')->record($record);

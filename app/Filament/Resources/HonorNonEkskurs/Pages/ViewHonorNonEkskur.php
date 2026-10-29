@@ -25,57 +25,59 @@ class ViewHonorNonEkskur extends ViewRecord
                     }
                     return url()->previous();
                 }),
-            Action::make('approve')
-                ->label('Approve')
-                ->icon('heroicon-m-check-circle')
-                ->color('success')
-                ->requiresConfirmation()
-                ->modalHeading('Approve Laporan Honor')
-                ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
-                ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                ->action(function ($record) {
-                    $record->update([
-                        'approved_at' => now(),
-                        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
-                        'rejected_at' => null,
-                    ]);
+            \App\Filament\Actions\PageHeaderActionGroup::make('Persetujuan', [
+                Action::make('approve')
+                    ->label('Approve')
+                    ->icon('heroicon-m-check-circle')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Approve Laporan Honor')
+                    ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->action(function ($record) {
+                        $record->update([
+                            'approved_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+                            'rejected_at' => null,
+                        ]);
 
-                    Notification::make()
-                        ->title('Laporan Honor Berhasil Diapprove')
-                        ->success()
-                        ->send();
-                }),
-            Action::make('reject')
-                ->label('Reject')
-                ->icon('heroicon-m-x-circle')
-                ->color('danger')
-                ->requiresConfirmation()
-                ->modalHeading('Reject Laporan Honor')
-                ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
-                ->schema([
-                    Textarea::make('catatan')
-                        ->label('Alasan Reject')
-                        ->placeholder('Tuliskan alasan penolakan...')
-                        ->rows(3)
-                        ->required(),
-                ])
-                ->action(function ($record, array $data) {
-                    $record->update([
-                        'rejected_at' => now(),
-                        'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
-                        'approved_at' => null,
-                    ]);
+                        Notification::make()
+                            ->title('Laporan Honor Berhasil Diapprove')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('reject')
+                    ->label('Reject')
+                    ->icon('heroicon-m-x-circle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reject Laporan Honor')
+                    ->visible(fn($record) => $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->schema([
+                        Textarea::make('catatan')
+                            ->label('Alasan Reject')
+                            ->placeholder('Tuliskan alasan penolakan...')
+                            ->rows(3)
+                            ->required(),
+                    ])
+                    ->action(function ($record, array $data) {
+                        $record->update([
+                            'rejected_at' => now(),
+                            'status_approval' => StatusApprovalPencairanAnggaran::DIREJECT_FINANCE,
+                            'approved_at' => null,
+                        ]);
 
-                    $record->catatanRincianHonor()->create([
-                        'catatan' => $data['catatan'],
-                        'created_by' => auth()->id(),
-                    ]);
+                        $record->catatanRincianHonor()->create([
+                            'catatan' => $data['catatan'],
+                            'created_by' => auth()->id(),
+                        ]);
 
-                    Notification::make()
-                        ->title('Laporan Honor Telah Direject')
-                        ->danger()
-                        ->send();
-                }),
+                        Notification::make()
+                            ->title('Laporan Honor Telah Direject')
+                            ->danger()
+                            ->send();
+                    }),
+            ]),
         ];
     }
 }

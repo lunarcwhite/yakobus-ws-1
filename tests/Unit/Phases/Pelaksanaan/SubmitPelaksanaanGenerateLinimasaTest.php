@@ -188,7 +188,9 @@ function createTestPageAndRecord(?string $submittedAt = null): array
         }
         public function getActionsForTest(): array
         {
-            return $this->getHeaderActions();
+            return collect($this->getHeaderActions())
+                ->flatMap(fn ($action) => $action instanceof \Filament\Actions\ActionGroup ? array_values($action->getFlatActions()) : [$action])
+                ->all();
         }
         public function dispatch($event, ...$params)
         {

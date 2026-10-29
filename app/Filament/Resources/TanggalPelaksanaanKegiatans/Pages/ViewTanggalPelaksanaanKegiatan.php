@@ -155,122 +155,385 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
     {
         return [
             \App\Utils\Help\ContextualHelpAction::forPage(static::class),
-            Action::make('submit_event_kepala_unit')
-                ->button()
-                ->label('Approve dan Ajukan event')
-                ->color('info')
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole('KEPALA_UNIT') &&
-                        $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN;
-                })
-                ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
-                ->tooltip('Approve dan ajukan event ke Finance & Operation')
-                ->requiresConfirmation()
-                ->modalWidth('3xl')
-                ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
-                ->schema(function ($record) {
-                    $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
+            \App\Filament\Actions\PageHeaderActionGroup::make('Persetujuan', [
+                Action::make('submit_event_kepala_unit')
+                    ->button()
+                    ->label('Approve dan Ajukan event')
+                    ->color('info')
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole('KEPALA_UNIT') &&
+                            $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN;
+                    })
+                    ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Approve dan ajukan event ke Finance & Operation')
+                    ->requiresConfirmation()
+                    ->modalWidth('3xl')
+                    ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
+                    ->schema(function ($record) {
+                        $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
 
-                    $hasConflict = false;
-                    foreach ($conflicts as $cat => $items) {
-                        if (!empty($items)) {
-                            $hasConflict = true;
-                            break;
+                        $hasConflict = false;
+                        foreach ($conflicts as $cat => $items) {
+                            if (!empty($items)) {
+                                $hasConflict = true;
+                                break;
+                            }
                         }
-                    }
 
-                    if (!$hasConflict) {
-                        return [];
-                    }
+                        if (!$hasConflict) {
+                            return [];
+                        }
 
-                    return [
-                        Select::make('filter_kategori')
-                            ->label('Filter Kategori Konflik')
-                            ->options([
-                                'all' => 'Semua Kategori',
-                                'event' => 'Event',
-                                'activity' => 'Aktivitas',
-                                'school_hours' => 'Jam Sekolah',
-                                'holiday' => 'Hari Libur',
-                                'foundation' => 'Hari Yayasan',
-                            ])
-                            ->default('all')
-                            ->live(),
-                        TextEntry::make('conflict_detail')
-                            ->hiddenLabel()
-                            ->state(function (Get $get) use ($conflicts) {
-                                return new HtmlString(
-                                    \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
-                                        $conflicts,
-                                        $get('filter_kategori') ?? 'all'
-                                    )
-                                );
-                            }),
-                    ];
-                })
-                ->action(function ($record) {
-                    $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
-                    if (!$record->anggaranProgramKerja()->exists()) {
-                        $status = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
-                        EventPlanningHelper::copyDataToFirstFrekuensi($record);
-                    }
-                    $data = [
-                        'status_approved' => $status,
-                        'stamp_diapprove_kepala_unit' => now()
-                    ];
+                        return [
+                            Select::make('filter_kategori')
+                                ->label('Filter Kategori Konflik')
+                                ->options([
+                                    'all' => 'Semua Kategori',
+                                    'event' => 'Event',
+                                    'activity' => 'Aktivitas',
+                                    'school_hours' => 'Jam Sekolah',
+                                    'holiday' => 'Hari Libur',
+                                    'foundation' => 'Hari Yayasan',
+                                ])
+                                ->default('all')
+                                ->live(),
+                            TextEntry::make('conflict_detail')
+                                ->hiddenLabel()
+                                ->state(function (Get $get) use ($conflicts) {
+                                    return new HtmlString(
+                                        \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                            $conflicts,
+                                            $get('filter_kategori') ?? 'all'
+                                        )
+                                    );
+                                }),
+                        ];
+                    })
+                    ->action(function ($record) {
+                        $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE;
+                        if (!$record->anggaranProgramKerja()->exists()) {
+                            $status = StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT;
+                            EventPlanningHelper::copyDataToFirstFrekuensi($record);
+                        }
+                        $data = [
+                            'status_approved' => $status,
+                            'stamp_diapprove_kepala_unit' => now()
+                        ];
 
-                    // Buat data approval
-                    $record->approvalProposal()->update($data);
+                        // Buat data approval
+                        $record->approvalProposal()->update($data);
 
-                    // Kirim notifikasi sukses
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Proposal berhasil diajukan ke Finance & Operation.')
-                        ->success()
-                        ->send();
-                    $record->refresh();
-                }),
-            Action::make('reject_event')
-                ->label('Reject event')
-                ->color('danger')
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole('KEPALA_UNIT') &&
-                        $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN;
-                })
-                ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
-                ->tooltip('Reject event')
-                ->requiresConfirmation()
-                ->modalDescription('Reject event dan berikan catatan')
-                ->schema([
-                    \Filament\Forms\Components\Textarea::make('catatan')
-                        ->label('Catatan Reject')
-                        ->required(),
-                ])
-                ->action(function (array $data, $record) {
-                    $status = [
-                        'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                    ];
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil diajukan ke Finance & Operation.')
+                            ->success()
+                            ->send();
+                        $record->refresh();
+                    }),
+                Action::make('reject_event')
+                    ->label('Reject event')
+                    ->color('danger')
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole('KEPALA_UNIT') &&
+                            $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN;
+                    })
+                    ->icon('heroicon-o-x-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Reject event')
+                    ->requiresConfirmation()
+                    ->modalDescription('Reject event dan berikan catatan')
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Reject')
+                            ->required(),
+                    ])
+                    ->action(function (array $data, $record) {
+                        $status = [
+                            'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                        ];
 
-                    // Buat data approval
-                    if ($record->approvalProposal) {
-                        $record->approvalProposal->update($status);
+                        // Buat data approval
+                        if ($record->approvalProposal) {
+                            $record->approvalProposal->update($status);
 
-                        // Simpan catatan reject
-                        $record->approvalProposal->revisiEvent()->create([
-                            'keterangan_revisi' => $data['catatan'],
-                            'id_user' => auth()->id(),
-                            'status_revisi' => 0,
+                            // Simpan catatan reject
+                            $record->approvalProposal->revisiEvent()->create([
+                                'keterangan_revisi' => $data['catatan'],
+                                'id_user' => auth()->id(),
+                                'status_revisi' => 0,
+                            ]);
+                        }
+
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Event telah di reject dengan catatan')
+                            ->warning()
+                            ->send();
+                        $record->refresh();
+                    }),
+
+                Action::make('submit_event_unit')
+                    ->label('Approve dan Ajukan event (Eskalasi)')
+                    ->color('info')
+                    ->button()
+                    ->requiresConfirmation()
+                    ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Approve dan ajukan event ke Finance & Operation')
+                    ->modalWidth('3xl')
+                    ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
+                    ->schema(function ($record) {
+                        $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
+
+                        $hasConflict = false;
+                        foreach ($conflicts as $cat => $items) {
+                            if (!empty($items)) {
+                                $hasConflict = true;
+                                break;
+                            }
+                        }
+
+                        if (!$hasConflict) {
+                            return [];
+                        }
+
+                        return [
+                            Select::make('filter_kategori')
+                                ->label('Filter Kategori Konflik')
+                                ->options([
+                                    'all' => 'Semua Kategori',
+                                    'event' => 'Event',
+                                    'activity' => 'Aktivitas',
+                                    'school_hours' => 'Jam Sekolah',
+                                    'holiday' => 'Hari Libur',
+                                    'foundation' => 'Hari Yayasan',
+                                ])
+                                ->default('all')
+                                ->live(),
+                            TextEntry::make('conflict_detail')
+                                ->hiddenLabel()
+                                ->state(function (Get $get) use ($conflicts) {
+                                    return new HtmlString(
+                                        \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                            $conflicts,
+                                            $get('filter_kategori') ?? 'all'
+                                        )
+                                    );
+                                }),
+                        ];
+                    })
+                    ->visible(function ($record) {
+                        // 1. Cek Role: Hanya user dengan role 'UNIT' (Deputy Head) yang bisa melihat
+                        if (!auth()->user()?->hasRole('UNIT')) {
+                            return false;
+                        }
+
+                        // 2. Cek Status: Hanya muncul jika proposal ada dan statusnya masih DIAJUKAN
+                        // (Mencegah tombol muncul di proposal yang sudah direject atau diapprove atau jika belum ada proposal)
+                        if ($record->approvalProposal?->status_approved !== StatusApprovalProposal::DIAJUKAN) {
+                            return false;
+                        }
+
+                        // 3. Cek SLA 5 Hari Kerja: Tombol HANYA muncul jika sudah terlewat batas waktu
+                        $stampDiajukan = $record->approvalProposal?->stamp_diajukan_ke_kepala_unit;
+                        if (empty($stampDiajukan)) {
+                            return false; // Jaga-jaga jika stamp kosong
+                        }
+
+                        $holidayDates = ApprovalDeadlineHelper::getHolidayDates();
+                        $deadline = ApprovalDeadlineHelper::calculateDeadline($stampDiajukan, 5, $holidayDates);
+
+                        // Mengembalikan nilai true (muncul) HANYA jika waktu sekarang melewati deadline
+                        return now()->isAfter($deadline);
+                    })
+                    ->action(function ($record) {
+                        $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT;
+                        if (!$record->anggaranProgramKerja()->exists()) {
+                            $status = StatusApprovalProposal::DIAPPROVE_UNIT;
+                            EventPlanningHelper::copyDataToFirstFrekuensi($record);
+                        }
+                        $data = [
+                            'status_approved' => $status,
+                            'stamp_diapprove_kepala_unit' => now(),
+                            'stamp_waktu_under_review' => now(),
+                        ];
+
+                        // Buat data approval
+                        $record->approvalProposal()->update($data);
+
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Eskalasi Berhasil!')
+                            ->body('Proposal telah diambil alih dan berhasil diajukan ke Finance & Operation.')
+                            ->success()
+                            ->send();
+                        $record->refresh();
+                    }),
+                Action::make('ApproveKeuangan')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['KEUANGAN'])
+                            && $record->approvalProposal?->status_approved?->isPendingFinance()
+                            && !\App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($record->programKerja?->id_organization)['exceeds'];
+                    })
+                    ->button()
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Approve event budget')
+                    ->action(function ($record) {
+                        $record->approvalProposal()->update([
+                            'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                            'stamp_waktu_approved' => now(),
                         ]);
-                    }
 
-                    // Kirim notifikasi sukses
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Event telah di reject dengan catatan')
-                        ->warning()
-                        ->send();
-                    $record->refresh();
-                }),
+                        // Salin data ke frekuensi pertama setelah di approve finance
+                        EventPlanningHelper::copyDataToFirstFrekuensi($record);
+
+                        Notification::make()
+                            ->title('Event berhasil diapprove')
+                            ->success()
+                            ->send();
+                        $record->refresh();
+                    })
+                    ->closeModalByClickingAway(false),
+                Action::make('RejectED')
+                    ->label('Reject event')
+                    ->color('danger')
+                    ->button()
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['PLH'])
+                            && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR;
+                    })
+                    ->icon('heroicon-o-information-circle')
+                    ->tooltip('Reject event')
+                    ->requiresConfirmation()
+                    ->modalDescription('Reject event')
+                    ->action(function ($record) {
+                        $record->approvalProposal()->update([
+                            'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+                        ]);
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Proposal direject oleh Executive Director (PIC & Kepala Unit dinotifikasi).')
+                            ->warning()
+                            ->send();
+                        $record->refresh();
+                    }),
+                Action::make('ApproveYayasan')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check-circle')
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['YAYASAN'])
+                            && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_YAYASAN;
+                    })
+                    ->button()
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Approve Proposal Event (Yayasan)')
+                    ->modalDescription(function ($record) {
+                        $totalBudget = (float) $record->anggaranProgramKerja()->sum('total_budget_line');
+                        $org = $record->programKerja?->organization;
+                        $baseline = $org ? (float) $org->anggaran_organization : 0.0;
+                        if ($baseline <= 0 && $org) {
+                            $baseline = \App\Utils\Budget\UnitBudgetCalculationHelper::getDesignTotalBudget($org->id);
+                        }
+                        $newBaseline = $baseline + $totalBudget;
+                        return new HtmlString(
+                            '<div style="font-family: inherit; font-size: 14px; line-height: 1.5; text-align: left;">' .
+                                '<p style="font-weight: 500; margin-bottom: 12px; color: currentColor;">Menyetujui proposal ini akan meningkatkan Baseline Anggaran Unit/Divisi:</p>' .
+                                '<table style="width: 100%; border-collapse: collapse; text-align: left; margin-top: 8px; margin-bottom: 8px;">' .
+                                '<tbody>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama Event:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->nama_kegiatan) . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama PIC:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->employee->nama) . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama Project:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->programKerja?->nama_program_kerja) . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Unit / Division:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($org?->nama_organization) . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Budget Event:</td><td style="padding: 6px 0; font-weight: 600; color: #38a169;">Rp ' . number_format($totalBudget, 0, ',', '.') . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Baseline Saat Ini:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">Rp ' . number_format($baseline, 0, ',', '.') . '</td></tr>' .
+                                '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Baseline Baru (Setelah Approve):</td><td style="padding: 6px 0; font-weight: 600; color: #3182ce;">Rp ' . number_format($newBaseline, 0, ',', '.') . '</td></tr>'
+                        );
+                    })
+                    ->action(function ($record) {
+                        $totalBudget = (float) $record->anggaranProgramKerja()->sum('total_budget_line');
+                        $org = $record->programKerja?->organization;
+
+                        \Illuminate\Support\Facades\DB::transaction(function () use ($record, $org, $totalBudget) {
+                            if ($org) {
+                                $org->triggered_by_event = $record;
+                                $org->anggaran_organization += $totalBudget;
+                                $org->save();
+                            }
+
+                            $record->approvalProposal()->update([
+                                'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                                'stamp_waktu_approved' => now(),
+                            ]);
+
+                            EventPlanningHelper::copyDataToFirstFrekuensi($record);
+                        });
+
+                        Notification::make()
+                            ->title('Event berhasil diapprove')
+                            ->body('Proposal berhasil diapprove oleh Yayasan dan baseline unit dinaikkan.')
+                            ->success()
+                            ->send();
+                        $record->refresh();
+                    })
+                    ->closeModalByClickingAway(false),
+                Action::make('RejectYayasan')
+                    ->label('Reject event')
+                    ->color('danger')
+                    ->button()
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['YAYASAN'])
+                            && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_YAYASAN;
+                    })
+                    ->icon('heroicon-o-information-circle')
+                    ->tooltip('Reject event')
+                    ->requiresConfirmation()
+                    ->modalDescription('Reject event')
+                    ->action(function ($record) {
+                        $record->approvalProposal()->update([
+                            'status_approved' => StatusApprovalProposal::DIREJECT_YAYASAN,
+                        ]);
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Proposal direject oleh Yayasan (PIC, Kepala Unit & Executive Director dinotifikasi).')
+                            ->warning()
+                            ->send();
+                        $record->refresh();
+                    }),
+                Action::make('reject_event_keuangan')
+                    ->label('Reject event')
+                    ->color('danger')
+                    ->button()
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['KEUANGAN'])
+                            && $record->approvalProposal?->status_approved?->isPendingFinance();
+                    })
+                    ->icon('heroicon-o-information-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Reject event')
+                    ->requiresConfirmation()
+                    ->modalDescription('Reject event')
+                    ->action(function ($record) {
+                        $data = [
+                            'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                        ];
+
+                        // Buat data approval
+                        $record->approvalProposal()->update($data);
+
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Event telah di reject')
+                            ->warning()
+                            ->send();
+                        $record->refresh();
+                    }),
+            ]),
 
             Action::make('tambah_catatan')
                 ->label('Tambah Catatan')
@@ -301,314 +564,55 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                         $record->refresh();
                     }
                 }),
-
-            Action::make('submit_event_unit')
-                ->label('Approve dan Ajukan event (Eskalasi)')
-                ->color('info')
-                ->button()
-                ->requiresConfirmation()
-                ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
-                ->tooltip('Approve dan ajukan event ke Finance & Operation')
-                ->modalWidth('3xl')
-                ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
-                ->schema(function ($record) {
-                    $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
-
-                    $hasConflict = false;
-                    foreach ($conflicts as $cat => $items) {
-                        if (!empty($items)) {
-                            $hasConflict = true;
-                            break;
-                        }
-                    }
-
-                    if (!$hasConflict) {
-                        return [];
-                    }
-
-                    return [
-                        Select::make('filter_kategori')
-                            ->label('Filter Kategori Konflik')
-                            ->options([
-                                'all' => 'Semua Kategori',
-                                'event' => 'Event',
-                                'activity' => 'Aktivitas',
-                                'school_hours' => 'Jam Sekolah',
-                                'holiday' => 'Hari Libur',
-                                'foundation' => 'Hari Yayasan',
-                            ])
-                            ->default('all')
-                            ->live(),
-                        TextEntry::make('conflict_detail')
-                            ->hiddenLabel()
-                            ->state(function (Get $get) use ($conflicts) {
-                                return new HtmlString(
-                                    \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
-                                        $conflicts,
-                                        $get('filter_kategori') ?? 'all'
-                                    )
-                                );
-                            }),
-                    ];
-                })
-                ->visible(function ($record) {
-                    // 1. Cek Role: Hanya user dengan role 'UNIT' (Deputy Head) yang bisa melihat
-                    if (!auth()->user()?->hasRole('UNIT')) {
-                        return false;
-                    }
-
-                    // 2. Cek Status: Hanya muncul jika proposal ada dan statusnya masih DIAJUKAN
-                    // (Mencegah tombol muncul di proposal yang sudah direject atau diapprove atau jika belum ada proposal)
-                    if ($record->approvalProposal?->status_approved !== StatusApprovalProposal::DIAJUKAN) {
-                        return false;
-                    }
-
-                    // 3. Cek SLA 5 Hari Kerja: Tombol HANYA muncul jika sudah terlewat batas waktu
-                    $stampDiajukan = $record->approvalProposal?->stamp_diajukan_ke_kepala_unit;
-                    if (empty($stampDiajukan)) {
-                        return false; // Jaga-jaga jika stamp kosong
-                    }
-
-                    $holidayDates = ApprovalDeadlineHelper::getHolidayDates();
-                    $deadline = ApprovalDeadlineHelper::calculateDeadline($stampDiajukan, 5, $holidayDates);
-
-                    // Mengembalikan nilai true (muncul) HANYA jika waktu sekarang melewati deadline
-                    return now()->isAfter($deadline);
-                })
-                ->action(function ($record) {
-                    $status = StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT;
-                    if (!$record->anggaranProgramKerja()->exists()) {
-                        $status = StatusApprovalProposal::DIAPPROVE_UNIT;
-                        EventPlanningHelper::copyDataToFirstFrekuensi($record);
-                    }
-                    $data = [
-                        'status_approved' => $status,
-                        'stamp_diapprove_kepala_unit' => now(),
-                        'stamp_waktu_under_review' => now(),
-                    ];
-
-                    // Buat data approval
-                    $record->approvalProposal()->update($data);
-
-                    // Kirim notifikasi sukses
-                    Notification::make()
-                        ->title('Eskalasi Berhasil!')
-                        ->body('Proposal telah diambil alih dan berhasil diajukan ke Finance & Operation.')
-                        ->success()
-                        ->send();
-                    $record->refresh();
-                }),
-            Action::make('ApproveKeuangan')
-                ->label('Approve')
-                ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['KEUANGAN'])
-                        && $record->approvalProposal?->status_approved?->isPendingFinance()
-                        && !\App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($record->programKerja?->id_organization)['exceeds'];
-                })
-                ->button()
-                ->color('info')
-                ->requiresConfirmation()
-                ->modalHeading('Approve event budget')
-                ->action(function ($record) {
-                    $record->approvalProposal()->update([
-                        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                        'stamp_waktu_approved' => now(),
-                    ]);
-
-                    // Salin data ke frekuensi pertama setelah di approve finance
-                    EventPlanningHelper::copyDataToFirstFrekuensi($record);
-
-                    Notification::make()
-                        ->title('Event berhasil diapprove')
-                        ->success()
-                        ->send();
-                    $record->refresh();
-                })
-                ->closeModalByClickingAway(false),
-            Action::make('EskalasiKeED')
-                ->label('Eskalasi ke Executive Director')
-                ->icon('heroicon-o-arrow-up-circle')
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['KEUANGAN'])
-                        && $record->approvalProposal?->status_approved?->isPendingFinance()
-                        && \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($record->programKerja?->id_organization)['exceeds'];
-                })
-                ->button()
-                ->color('warning')
-                ->requiresConfirmation()
-                ->action(function ($record) {
-                    $record->approvalProposal()->update([
-                        'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
-                        'stamp_waktu_under_review' => now(),
-                    ]);
-
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Proposal berhasil dieskalasikan ke Executive Director.')
-                        ->warning()
-                        ->send();
-                    $record->refresh();
-                }),
-            Action::make('EskalasiKeYayasan')
-                ->label('Eskalasi ke Yayasan')
-                ->icon('heroicon-o-arrow-up-circle')
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['PLH'])
-                        && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR;
-                })
-                ->button()
-                ->color('warning')
-                ->requiresConfirmation()
-                ->action(function ($record) {
-                    $record->approvalProposal()->update([
-                        'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_YAYASAN,
-                        'stamp_waktu_under_review' => now(),
-                    ]);
-
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Proposal berhasil dieskalasikan ke Yayasan.')
-                        ->warning()
-                        ->send();
-                    $record->refresh();
-                }),
-            Action::make('RejectED')
-                ->label('Reject event')
-                ->color('danger')
-                ->button()
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['PLH'])
-                        && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR;
-                })
-                ->icon('heroicon-o-information-circle')
-                ->tooltip('Reject event')
-                ->requiresConfirmation()
-                ->modalDescription('Reject event')
-                ->action(function ($record) {
-                    $record->approvalProposal()->update([
-                        'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
-                    ]);
-
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Proposal direject oleh Executive Director (PIC & Kepala Unit dinotifikasi).')
-                        ->warning()
-                        ->send();
-                    $record->refresh();
-                }),
-            Action::make('ApproveYayasan')
-                ->label('Approve')
-                ->icon('heroicon-o-check-circle')
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['YAYASAN'])
-                        && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_YAYASAN;
-                })
-                ->button()
-                ->color('success')
-                ->requiresConfirmation()
-                ->modalHeading('Approve Proposal Event (Yayasan)')
-                ->modalDescription(function ($record) {
-                    $totalBudget = (float) $record->anggaranProgramKerja()->sum('total_budget_line');
-                    $org = $record->programKerja?->organization;
-                    $baseline = $org ? (float) $org->anggaran_organization : 0.0;
-                    if ($baseline <= 0 && $org) {
-                        $baseline = \App\Utils\Budget\UnitBudgetCalculationHelper::getDesignTotalBudget($org->id);
-                    }
-                    $newBaseline = $baseline + $totalBudget;
-                    return new HtmlString(
-                        '<div style="font-family: inherit; font-size: 14px; line-height: 1.5; text-align: left;">' .
-                            '<p style="font-weight: 500; margin-bottom: 12px; color: currentColor;">Menyetujui proposal ini akan meningkatkan Baseline Anggaran Unit/Divisi:</p>' .
-                            '<table style="width: 100%; border-collapse: collapse; text-align: left; margin-top: 8px; margin-bottom: 8px;">' .
-                            '<tbody>' .
-                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama Event:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->nama_kegiatan) . '</td></tr>' .
-                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama PIC:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->employee->nama) . '</td></tr>' .
-                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Nama Project:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($record?->programKerja?->nama_program_kerja) . '</td></tr>' .
-                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Unit / Division:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">' . e($org?->nama_organization) . '</td></tr>' .
-                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Budget Event:</td><td style="padding: 6px 0; font-weight: 600; color: #38a169;">Rp ' . number_format($totalBudget, 0, ',', '.') . '</td></tr>' .
-                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Baseline Saat Ini:</td><td style="padding: 6px 0; font-weight: 600; color: currentColor;">Rp ' . number_format($baseline, 0, ',', '.') . '</td></tr>' .
-                            '<tr style="border-bottom: 1px solid rgba(128,128,128,0.2);"><td style="padding: 6px 0; color: #718096;">Baseline Baru (Setelah Approve):</td><td style="padding: 6px 0; font-weight: 600; color: #3182ce;">Rp ' . number_format($newBaseline, 0, ',', '.') . '</td></tr>'
-                    );
-                })
-                ->action(function ($record) {
-                    $totalBudget = (float) $record->anggaranProgramKerja()->sum('total_budget_line');
-                    $org = $record->programKerja?->organization;
-
-                    \Illuminate\Support\Facades\DB::transaction(function () use ($record, $org, $totalBudget) {
-                        if ($org) {
-                            $org->triggered_by_event = $record;
-                            $org->anggaran_organization += $totalBudget;
-                            $org->save();
-                        }
-
+            \App\Filament\Actions\PageHeaderActionGroup::make('Eskalasi', [
+                Action::make('EskalasiKeED')
+                    ->label('Eskalasi ke Executive Director')
+                    ->icon('heroicon-o-arrow-up-circle')
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['KEUANGAN'])
+                            && $record->approvalProposal?->status_approved?->isPendingFinance()
+                            && \App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($record->programKerja?->id_organization)['exceeds'];
+                    })
+                    ->button()
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->action(function ($record) {
                         $record->approvalProposal()->update([
-                            'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                            'stamp_waktu_approved' => now(),
+                            'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                            'stamp_waktu_under_review' => now(),
                         ]);
 
-                        EventPlanningHelper::copyDataToFirstFrekuensi($record);
-                    });
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil dieskalasikan ke Executive Director.')
+                            ->warning()
+                            ->send();
+                        $record->refresh();
+                    }),
+                Action::make('EskalasiKeYayasan')
+                    ->label('Eskalasi ke Yayasan')
+                    ->icon('heroicon-o-arrow-up-circle')
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['PLH'])
+                            && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR;
+                    })
+                    ->button()
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->action(function ($record) {
+                        $record->approvalProposal()->update([
+                            'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_YAYASAN,
+                            'stamp_waktu_under_review' => now(),
+                        ]);
 
-                    Notification::make()
-                        ->title('Event berhasil diapprove')
-                        ->body('Proposal berhasil diapprove oleh Yayasan dan baseline unit dinaikkan.')
-                        ->success()
-                        ->send();
-                    $record->refresh();
-                })
-                ->closeModalByClickingAway(false),
-            Action::make('RejectYayasan')
-                ->label('Reject event')
-                ->color('danger')
-                ->button()
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['YAYASAN'])
-                        && $record->approvalProposal?->status_approved === StatusApprovalProposal::DIAJUKAN_KE_YAYASAN;
-                })
-                ->icon('heroicon-o-information-circle')
-                ->tooltip('Reject event')
-                ->requiresConfirmation()
-                ->modalDescription('Reject event')
-                ->action(function ($record) {
-                    $record->approvalProposal()->update([
-                        'status_approved' => StatusApprovalProposal::DIREJECT_YAYASAN,
-                    ]);
-
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Proposal direject oleh Yayasan (PIC, Kepala Unit & Executive Director dinotifikasi).')
-                        ->warning()
-                        ->send();
-                    $record->refresh();
-                }),
-            Action::make('reject_event_keuangan')
-                ->label('Reject event')
-                ->color('danger')
-                ->button()
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['KEUANGAN'])
-                        && $record->approvalProposal?->status_approved?->isPendingFinance();
-                })
-                ->icon('heroicon-o-information-circle') // Tambahan icon agar lebih menarik
-                ->tooltip('Reject event')
-                ->requiresConfirmation()
-                ->modalDescription('Reject event')
-                ->action(function ($record) {
-                    $data = [
-                        'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
-                    ];
-
-                    // Buat data approval
-                    $record->approvalProposal()->update($data);
-
-                    // Kirim notifikasi sukses
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Event telah di reject')
-                        ->warning()
-                        ->send();
-                    $record->refresh();
-                }),
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil dieskalasikan ke Yayasan.')
+                            ->warning()
+                            ->send();
+                        $record->refresh();
+                    }),
+            ]),
             Action::make('kembalikan_ke_perencanaan_super_admin')
                 ->label('Kembalikan ke Perencanaan (Super Admin)')
                 ->icon('heroicon-o-arrow-uturn-left')
@@ -676,163 +680,165 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
                     return $record->approvalProposal()->exists();
                 })
                 ->disabled(),
+            \App\Filament\Actions\PageHeaderActionGroup::make('Pengajuan', [
 
-            Action::make('submit_event')
-                ->label('Submit proposal event')
-                ->color('info')
+                Action::make('submit_event')
+                    ->label('Submit proposal event')
+                    ->color('info')
 
-                ->visible(fn($record) => !$record->approvalProposal()->exists())
-                ->requiresConfirmation()
-                ->tooltip(function ($record) {
-                    $reason = $record->getSubmitBlockReason();
-                    return $reason ?? 'Klik untuk submit proposal';
-                })
-                ->modalWidth('3xl')
-                ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
-                ->schema(function ($record) {
-                    $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
+                    ->visible(fn($record) => !$record->approvalProposal()->exists())
+                    ->requiresConfirmation()
+                    ->tooltip(function ($record) {
+                        $reason = $record->getSubmitBlockReason();
+                        return $reason ?? 'Klik untuk submit proposal';
+                    })
+                    ->modalWidth('3xl')
+                    ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
+                    ->schema(function ($record) {
+                        $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
 
-                    $hasConflict = false;
-                    foreach ($conflicts as $cat => $items) {
-                        if (!empty($items)) {
-                            $hasConflict = true;
-                            break;
+                        $hasConflict = false;
+                        foreach ($conflicts as $cat => $items) {
+                            if (!empty($items)) {
+                                $hasConflict = true;
+                                break;
+                            }
                         }
-                    }
 
-                    if (!$hasConflict) {
-                        return [];
-                    }
-
-                    return [
-                        Select::make('filter_kategori')
-                            ->label('Filter Kategori Konflik')
-                            ->options([
-                                'all' => 'Semua Kategori',
-                                'event' => 'Event',
-                                'activity' => 'Aktivitas',
-                                'school_hours' => 'Jam Sekolah',
-                                'holiday' => 'Hari Libur',
-                                'foundation' => 'Hari Yayasan',
-                            ])
-                            ->default('all')
-                            ->live(),
-                        TextEntry::make('conflict_detail')
-                            ->hiddenLabel()
-                            ->state(function (Get $get) use ($conflicts) {
-                                return new HtmlString(
-                                    \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
-                                        $conflicts,
-                                        $get('filter_kategori') ?? 'all'
-                                    )
-                                );
-                            }),
-                    ];
-                })
-                ->disabled(fn($record) => $record->getSubmitBlockReason() !== null)
-                ->action(function ($record) {
-                    if ($record->approvalProposal()->exists()) {
-                        Notification::make()
-                            ->title('Gagal Submit')
-                            ->body('Proposal ini sudah disubmit sebelumnya.')
-                            ->warning()
-                            ->send();
-                        return;
-                    }
-
-                    $record->approvalProposal()->create([
-                        'id_program_kerja' => $record->id_program_kerja,
-                        'stamp_diajukan_ke_kepala_unit' => now(),
-                        'status_approved' => StatusApprovalProposal::DIAJUKAN,
-                    ]);
-
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Proposal berhasil disubmit.')
-                        ->success()
-                        ->send();
-                    EventPlanningHelper::copyPesertaToDateFrekuensi($record);
-                    $record->refresh();
-                })
-                ->after(function () {
-                    $this->dispatch('proposalCreated');
-                }),
-            Action::make('resubmit_event')
-                ->label('Ajukan kembali proposal event')
-                ->color('info')
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole('PIC')
-                        && $record->approvalProposal?->status_approved?->isRejected();
-                })
-                ->requiresConfirmation()
-                ->tooltip(function ($record) {
-                    $reason = $record->getSubmitBlockReason();
-                    return $reason ?? 'Klik untuk submit kembali proposal';
-                })
-                ->disabled(fn($record) => $record->getSubmitBlockReason() !== null)
-                ->modalWidth('3xl')
-                ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
-                ->schema(function ($record) {
-                    $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
-
-                    $hasConflict = false;
-                    foreach ($conflicts as $cat => $items) {
-                        if (!empty($items)) {
-                            $hasConflict = true;
-                            break;
+                        if (!$hasConflict) {
+                            return [];
                         }
-                    }
 
-                    if (!$hasConflict) {
-                        return [];
-                    }
+                        return [
+                            Select::make('filter_kategori')
+                                ->label('Filter Kategori Konflik')
+                                ->options([
+                                    'all' => 'Semua Kategori',
+                                    'event' => 'Event',
+                                    'activity' => 'Aktivitas',
+                                    'school_hours' => 'Jam Sekolah',
+                                    'holiday' => 'Hari Libur',
+                                    'foundation' => 'Hari Yayasan',
+                                ])
+                                ->default('all')
+                                ->live(),
+                            TextEntry::make('conflict_detail')
+                                ->hiddenLabel()
+                                ->state(function (Get $get) use ($conflicts) {
+                                    return new HtmlString(
+                                        \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                            $conflicts,
+                                            $get('filter_kategori') ?? 'all'
+                                        )
+                                    );
+                                }),
+                        ];
+                    })
+                    ->disabled(fn($record) => $record->getSubmitBlockReason() !== null)
+                    ->action(function ($record) {
+                        if ($record->approvalProposal()->exists()) {
+                            Notification::make()
+                                ->title('Gagal Submit')
+                                ->body('Proposal ini sudah disubmit sebelumnya.')
+                                ->warning()
+                                ->send();
+                            return;
+                        }
 
-                    return [
-                        Select::make('filter_kategori')
-                            ->label('Filter Kategori Konflik')
-                            ->options([
-                                'all' => 'Semua Kategori',
-                                'event' => 'Event',
-                                'activity' => 'Aktivitas',
-                                'school_hours' => 'Jam Sekolah',
-                                'holiday' => 'Hari Libur',
-                                'foundation' => 'Hari Yayasan',
-                            ])
-                            ->default('all')
-                            ->live(),
-                        TextEntry::make('conflict_detail')
-                            ->hiddenLabel()
-                            ->state(function (Get $get) use ($conflicts) {
-                                return new HtmlString(
-                                    \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
-                                        $conflicts,
-                                        $get('filter_kategori') ?? 'all'
-                                    )
-                                );
-                            }),
-                    ];
-                })
-                ->action(function ($record) {
-
-                    $record->approvalProposal()->update(
-                        [
+                        $record->approvalProposal()->create([
                             'id_program_kerja' => $record->id_program_kerja,
                             'stamp_diajukan_ke_kepala_unit' => now(),
                             'status_approved' => StatusApprovalProposal::DIAJUKAN,
-                        ]
-                    );
+                        ]);
 
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Proposal berhasil disubmit kembali.')
-                        ->success()
-                        ->send();
-                    EventPlanningHelper::copyPesertaToDateFrekuensi($record);
-                    $record->refresh();
-                })
-                ->after(function () {
-                    $this->dispatch('proposalCreated');
-                }),
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil disubmit.')
+                            ->success()
+                            ->send();
+                        EventPlanningHelper::copyPesertaToDateFrekuensi($record);
+                        $record->refresh();
+                    })
+                    ->after(function () {
+                        $this->dispatch('proposalCreated');
+                    }),
+                Action::make('resubmit_event')
+                    ->label('Ajukan kembali proposal event')
+                    ->color('info')
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole('PIC')
+                            && $record->approvalProposal?->status_approved?->isRejected();
+                    })
+                    ->requiresConfirmation()
+                    ->tooltip(function ($record) {
+                        $reason = $record->getSubmitBlockReason();
+                        return $reason ?? 'Klik untuk submit kembali proposal';
+                    })
+                    ->disabled(fn($record) => $record->getSubmitBlockReason() !== null)
+                    ->modalWidth('3xl')
+                    ->modalDescription(fn($record) => $this->getSubmitModalDescription($record))
+                    ->schema(function ($record) {
+                        $conflicts = \App\Utils\Event\EventScheduleConflictHelper::getRawConflicts($record);
+
+                        $hasConflict = false;
+                        foreach ($conflicts as $cat => $items) {
+                            if (!empty($items)) {
+                                $hasConflict = true;
+                                break;
+                            }
+                        }
+
+                        if (!$hasConflict) {
+                            return [];
+                        }
+
+                        return [
+                            Select::make('filter_kategori')
+                                ->label('Filter Kategori Konflik')
+                                ->options([
+                                    'all' => 'Semua Kategori',
+                                    'event' => 'Event',
+                                    'activity' => 'Aktivitas',
+                                    'school_hours' => 'Jam Sekolah',
+                                    'holiday' => 'Hari Libur',
+                                    'foundation' => 'Hari Yayasan',
+                                ])
+                                ->default('all')
+                                ->live(),
+                            TextEntry::make('conflict_detail')
+                                ->hiddenLabel()
+                                ->state(function (Get $get) use ($conflicts) {
+                                    return new HtmlString(
+                                        \App\Utils\Event\EventScheduleConflictHelper::buildHtmlMessageFiltered(
+                                            $conflicts,
+                                            $get('filter_kategori') ?? 'all'
+                                        )
+                                    );
+                                }),
+                        ];
+                    })
+                    ->action(function ($record) {
+
+                        $record->approvalProposal()->update(
+                            [
+                                'id_program_kerja' => $record->id_program_kerja,
+                                'stamp_diajukan_ke_kepala_unit' => now(),
+                                'status_approved' => StatusApprovalProposal::DIAJUKAN,
+                            ]
+                        );
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Proposal berhasil disubmit kembali.')
+                            ->success()
+                            ->send();
+                        EventPlanningHelper::copyPesertaToDateFrekuensi($record);
+                        $record->refresh();
+                    })
+                    ->after(function () {
+                        $this->dispatch('proposalCreated');
+                    }),
+            ]),
         ];
     }
 

@@ -2,7 +2,7 @@
 
 - Tanggal audit: 29 Oktober 2026.
 - Pemicu: pengguna meminta daftar tombol dan kategorinya setelah membahas Approve/Reject.
-- Status: pemetaan statis selesai; keputusan pengelompokan tambahan belum diberikan.
+- Status snapshot audit: pemetaan statis selesai sebelum keputusan grouping tambahan. Pengguna kemudian menyetujui implementasi; lihat [laporan tindak lanjut](2026-10-29-laporan-pengelompokan-header-halaman-berdasarkan-kategori.md).
 - Basis: branch `dev`, commit `0aa0f249`.
 - Cakupan: deklarasi header halaman di `app/Filament/`; bukan aksi header tabel, per baris, form, maupun modal.
 
@@ -14,7 +14,7 @@ Ditemukan 188 deklarasi `getHeaderActions()` aktif, dengan 320 kemunculan aksi d
 
 ## Kategori fungsi dan contoh tombol
 
-| No. | Kategori | Tombol yang ditemukan / contoh label | Kedudukan saat ini |
+| No. | Kategori | Tombol yang ditemukan / contoh label | Kedudukan pada snapshot sebelum implementasi |
 |---|---|---|---|
 | 1 | Persetujuan | Approve, Reject, Approve/Reject Project, Approve/Reject Perencanaan, Approve/Reject LPJ, Approve/Reject Project Report; Approve dan Ajukan event | Aksi utama tampil langsung; beberapa label menggabungkan persetujuan dan pengajuan |
 | 2 | Pengajuan dan validasi | Ajukan Project, Submit proposal event, Ajukan kembali proposal event, Resubmit Proposal, Submit Perencanaan, Submit/Submit Ulang LPJ Event, Submit/Submit Ulang Project Report, Submit Pelaksanaan Event, Validasi Data | Aksi utama sesuai fase/status |
@@ -66,7 +66,7 @@ Tidak ada record, tabel database, ID transaksi, unit, ataupun activity log yang 
 - Factory bantuan/persetujuan/pengajuan/catatan dan helper Tarik Data dirujuk untuk menafsirkan tombol yang tidak mempunyai label literal di pemanggil.
 - Hanya laporan dan indeks laporan berubah. Tidak ada perubahan handler, query, otorisasi, route, parameter atau keluaran PDF/Excel. Tidak ada pengujian runtime/browser baru atau full suite pada audit dokumentasi ini.
 - Pemeriksaan dokumen: tinjau isi, tautan lokal dan `git diff --check`.
-- Tindak lanjut menunggu pilihan kategori/halaman dari pengguna; persetujuan implementasi sebelumnya tidak diperluas otomatis untuk mengelompokkan Approve/Reject.
+- Pada saat audit ini disusun, tindak lanjut menunggu pilihan pengguna. Pengguna kemudian menyetujui grouping kategori, termasuk Approve/Reject; hasil implementasi dicatat pada [laporan tindak lanjut](2026-10-29-laporan-pengelompokan-header-halaman-berdasarkan-kategori.md). Isi inventaris di bawah tetap merupakan snapshot basis audit.
 
 ## Lampiran: inventaris sumber per halaman
 

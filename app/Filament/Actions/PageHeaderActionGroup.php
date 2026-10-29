@@ -6,7 +6,7 @@ use App\Filament\Tables\HeaderActionGroup;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 
-/** Page callers explicitly choose supporting actions; primary actions stay outside. */
+/** Page callers explicitly choose related actions for each functional category. */
 final class PageHeaderActionGroup
 {
     /** @param array<Action|ActionGroup> $actions */
