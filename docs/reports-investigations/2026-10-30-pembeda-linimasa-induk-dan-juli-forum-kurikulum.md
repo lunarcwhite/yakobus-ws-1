@@ -29,3 +29,34 @@ Pencarian activity log memakai subject model induk dan ID tugas timeline terkait
 Untuk memeriksa pelaksanaan Juli, gunakan detail frekuensi `/admin/tanggal-frekuensi-pelaksanaan-projects/19328`. Detail induk `/admin/tanggal-pelaksanaan-kegiatans/382` memuat rencana induk, sehingga tanggal periode yang dimulai Juli tidak menjadikannya data frekuensi Juli.
 
 Tidak ada perubahan aplikasi atau data bisnis. Pemeriksaan memakai Eloquent/database read-only untuk kedua tabel, tanggal aktual, timestamp dan activity log. Suite aplikasi tidak diperlukan untuk audit dokumentasi ini. Tautan lokal dan `git diff --check` diperiksa sebelum commit.
+
+## Audit lanjutan kekhawatiran efek samping rekonsiliasi
+
+Pada pemeriksaan lanjutan, ditemukan jurnal rekonsiliasi v2 **ID 584369**, waktu **30 Oktober 2026 15:11:58**, pada database lokal yang sama. Jadi penerapan sudah dijalankan di antara pemeriksaan sebelumnya dan audit ini; kondisi belum-apply pada laporan implementasi sebelumnya merupakan keadaan saat laporan tersebut dibuat.
+
+Jurnal memuat 17 `update_plan`, 5 `create_task` dan 4 `archive_task`. Agustus sekarang mempunyai 22 tugas aktif, 10 selesai dengan aktual terisi. Audit lanjutan ini sendiri hanya membaca data, tidak menjalankan apply.
+
+| Fase | Master: selesai / total | Juli: selesai / total |
+|---|---:|---:|
+| Design | 1 / 1 | 1 / 1 |
+| Planning | 4 / 4 | 4 / 4 |
+| Preparation | 1 / 8 | 11 / 11 |
+| Implementation and Monitoring | 0 / 7 | 4 / 4 |
+| Reporting and Evaluation | 0 / 4 | 2 / 2 |
+| **Total** | **6 / 24** | **22 / 22** |
+
+### Bukti integritas Juli
+
+1. Seluruh 22 record Juli pada properti `before` jurnal sama dengan `after` jurnal.
+2. Pembandingan **setiap field** dari `after` dengan record Juli saat ini menemukan **0 perbedaan**, 0 ID tambahan dan 0 record hilang. Termasuk status, aktual, URL lampiran, rencana, nama/output dan timestamp. Urutan key objek JSON diabaikan karena storage JSON dapat mengurutkan key berbeda dari urutan atribut Eloquent; nilai dan tipe field dibandingkan.
+3. Pembandingan tambahan dengan file rencana awal privat `forum-19329-2026-10-30.json`, yang dibuat sebelum penerapan, menemukan 0 perbedaan pada status, aktual, URL lampiran, nama dan `updated_at` Juli.
+4. Seluruh master masih mempunyai timestamp pembaruan paling akhir **25 Juni 2026 14:53:14**. Juli paling akhir **26 Oktober 2026 08:42:54**. Keduanya mendahului penerapan 30 Oktober.
+5. Snapshot row event induk serta dua frekuensi sebelum/sesudah jurnal juga identik. Snapshot tersebut tidak mencakup seluruh baris master linimasa, sehingga tidak dinyatakan sebagai bukti per-field master. Bukti master memakai pemeriksaan data/timestamp dan penelusuran jalur tulis.
+
+### Jalur tulis dan batas bukti
+
+Command melakukan update/archive pada `linimasa_event_frekuensis` dengan frekuensi **19329**; insert menetapkan frekuensi 19329 dari operasi yang dihitung ulang. Tidak ada operasi tulis terhadap `linimasa_program_kerjas` atau Juli 19328. Hook `LinimasaEventFrekuensi` menyesuaikan status/aktual record yang disimpan dan submission frekuensi pemilik; tidak menulis linimasa master. Guard sesudah penerapan juga memeriksa sumber Juli tetap utuh. Rekonsiliasi tidak menyalurkan status selesai Juli kembali ke master.
+
+Hasilnya: **tidak ditemukan efek samping rekonsiliasi pada status Juli/master** dalam database lokal yang diaudit. Juli terbukti tidak berubah lewat snapshot sebelum/sesudah/sekarang. Master masih mempunyai 18 tugas belum selesai; tidak ada bukti bahwa tugas master itu di-reset oleh rekonsiliasi. Riwayat sebelum pembaruan terakhir Juni tetap tidak dapat dipastikan karena pencarian log master tidak menemukan entri yang tersedia. Tujuh activity log model Juli tersedia, tetapi pencarian struktur status `attributes`/`old` tidak menemukan entri status; bukti snapshot langsung lebih kuat untuk menilai penerapan ini.
+
+Audit tidak mengakses production aktif. Artefak read-only lokal `storage/framework/testing/forum-completion-audit.json` menyimpan nilai yang diperiksa dan tidak dimasukkan Git. Tidak ada perubahan aplikasi, sehingga suite tidak dijalankan ulang; review dokumentasi, tautan dan `git diff --check` dilakukan.
