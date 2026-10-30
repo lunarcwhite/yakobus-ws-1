@@ -26,31 +26,22 @@ class ReconcileForumAugustTimeline extends Command
         {--operator= : Mode lanjutan: ID akun SUPER_ADMIN pelaksana}
         {--reason= : Mode lanjutan: alasan koreksi yang dicatat pada audit}';
 
-    protected $description = 'Rekonsiliasi terbatas linimasa Forum Kurikulum Juli 19328 ke Agustus 19329; approval dan bukti Agustus dipertahankan';
+    protected $description = 'Samakan seluruh rencana linimasa Agustus 19329 dengan Juli 19328; pertahankan approval dan arsip bukti Agustus';
 
-    private const KEY = 'forum-382-august-19329-v1';
+    private const KEY = 'forum-382-august-19329-v2';
 
     private const TARGET_IDS = [5128, 5129, 5130, 5131, 5132, 5133, 5134, 5135, 5140, 5143, 5151, 5177, 5178, 5179, 5180, 5181, 5182, 5183, 5184, 5185, 5186];
 
-    private const DATE_REPAIRS = [
-        5130 => [533, '2026-07-11', '2026-11-30'],
-        5134 => [537, '2026-06-29', '2026-08-07'],
-        5183 => [539, '2026-07-10', '2026-08-03'],
-        5184 => [540, '2026-07-10', '2026-08-03'],
-        5185 => [541, '2026-07-10', '2026-08-03'],
-        5186 => [542, '2026-07-10', '2026-08-03'],
-        5140 => [543, '2026-07-11', '2026-11-30'],
-        5177 => [555, '2026-07-10', '2026-08-03'],
-        5178 => [556, '2026-07-10', '2026-08-03'],
-        5182 => [560, '2026-07-10', '2026-08-03'],
+    private const PAIRS = [
+        5128 => 531, 5129 => 532, 5130 => 533, 5131 => 534, 5132 => 535,
+        5133 => 536, 5134 => 537, 5135 => 538, 5183 => 539, 5184 => 540,
+        5185 => 541, 5186 => 542, 5140 => 543, 5151 => 554, 5177 => 555,
+        5178 => 556, 5182 => 560,
     ];
 
-    private const MISSING_TASKS = [
-        1444 => ['Update kehadiran peserta', 'Implementation and Monitoring', 'pelaksanaan?relation=kehadiran_peserta'],
-        1445 => ['Update realisasi rundown', 'Implementation and Monitoring', 'pelaksanaan?relation=realisasi_rundown'],
-        2732 => ['Update Output Kunci', 'Implementation and Monitoring', 'pelaksanaan?relation=output_kunci'],
-        5091 => ['Submit LPJ Event', 'Reporting and Evaluation', 'lpj'],
-    ];
+    private const MISSING_IDS = [548, 1444, 1445, 2732, 5091];
+
+    private const ARCHIVE_IDS = [5143, 5179, 5180, 5181];
 
     public function handle(): int
     {
@@ -65,7 +56,7 @@ class ReconcileForumAugustTimeline extends Command
             if (! $simple) {
                 $this->require($this->option('database') === $database, 'Nama --database harus sama dengan koneksi aktif.');
             }
-            $filename = $simple ? 'forum-19329-'.hash('sha256', $database).'.json' : $this->option('plan');
+            $filename = $simple ? 'forum-19329-v2-'.hash('sha256', $database).'.json' : $this->option('plan');
             $this->require(is_string($filename) && preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9_-]*\.json\z/', $filename) === 1, 'Isi --plan dengan nama file JSON tanpa direktori.');
             $path = 'reconciliations/'.$filename;
             $disk = Storage::disk('local');
@@ -81,12 +72,12 @@ class ReconcileForumAugustTimeline extends Command
                     $this->require($disk->put($path, $json), 'Gagal menyimpan rencana; tidak ada perubahan bisnis.');
                 }
                 $this->table(['Tindakan', 'ID', 'Kegiatan', 'Rencana baru'], array_map(fn ($op) => [
-                    $op['type'], $op['id'], $op['task'], $op['data']['rencana_mulai'].' / '.$op['data']['rencana_selesai'],
+                    $op['type'], $op['id'], $op['task'], $op['type'] === 'archive_task' ? 'Arsip audit; file bukti tetap' : $op['data']['rencana_mulai'].' / '.$op['data']['rencana_selesai'],
                 ], $plan['operations']));
                 $this->line('SHA256: '.hash('sha256', $json));
                 $this->line('Rencana: '.$disk->path($path));
-                $this->info('DRY-RUN: 10 koreksi tanggal, 4 penambahan. Approved, aktual, lampiran, edit khusus Agustus dan data Persiapan tetap.');
-                $this->warn('Tugas KSP khusus Juli tidak ditambahkan; tanggal tugas operasional baru memakai hari event, bukan tanggal Juli yang mendahului pelaksanaan.');
+                $this->info('DRY-RUN: seluruh 22 tugas mengikuti rencana Juli, termasuk KSP; tanggal bergeser +28 hari.');
+                $this->line('Tugas khusus Agustus diarsipkan pada audit. Bukti/aktual pasangan yang tetap, file bukti arsip, Approved dan data Persiapan dipertahankan.');
 
                 return self::SUCCESS;
             }
@@ -133,9 +124,14 @@ class ReconcileForumAugustTimeline extends Command
                 $this->require($expected === $plan, 'Isi rencana tidak cocok dengan aturan koreksi tetap.');
 
                 foreach ($expected['operations'] as $operation) {
-                    if ($operation['type'] === 'update_dates') {
+                    if ($operation['type'] === 'update_plan') {
                         $row = Timeline::query()->where('id_tgl_frekuensi', 19329)->findOrFail($operation['id']);
                         $row->fill($operation['data'])->save();
+                    } elseif ($operation['type'] === 'archive_task') {
+                        // Archive the complete row in the mandatory journal below. Do not invoke
+                        // the model's deleted hook: it permanently deletes the attached file.
+                        $deleted = DB::table('linimasa_event_frekuensis')->where('id_tgl_frekuensi', 19329)->where('id', $operation['id'])->delete();
+                        $this->require($deleted === 1, 'Baris arsip tidak ditemukan; transaksi dibatalkan.');
                     } else {
                         Timeline::create($operation['data']);
                     }
@@ -148,6 +144,7 @@ class ReconcileForumAugustTimeline extends Command
                 $journal = $logger->event('reconciled')
                     ->withProperties(['repair_key' => self::KEY, 'plan_sha256' => $digest, 'reason' => trim($reason),
                         'execution_context' => $operator === null ? 'console_system' : 'application_user',
+                        'archived_timeline' => collect($before['timeline'])->whereIn('id', self::ARCHIVE_IDS)->values()->all(),
                         'before' => $before, 'after' => $after, 'operations' => $expected['operations'], 'approval_preserved' => true])
                     ->log('Rekonsiliasi linimasa Agustus Forum Kurikulum tanpa mengubah persetujuan Kepala Unit');
                 $this->require($journal !== null && $journal->exists, 'Jurnal audit tidak tersimpan; transaksi dibatalkan.');
@@ -204,37 +201,60 @@ class ReconcileForumAugustTimeline extends Command
         $this->require($target['pelaksanaan_submitted_at'] === null && $target['lpj_submitted_at'] === null, 'Pelaksanaan/LPJ sudah submitted; hentikan koreksi historis ini.');
         $sourceRows = collect($before['timeline'])->where('id_tgl_frekuensi', 19328)->keyBy('id');
         $targetRows = collect($before['timeline'])->where('id_tgl_frekuensi', 19329)->keyBy('id');
-        $this->require($targetRows->keys()->map(fn ($id) => (int) $id)->all() === self::TARGET_IDS, 'Komposisi linimasa Agustus berubah dari 21 baris hasil audit.');
+        $sourceIds = [...array_values(self::PAIRS), ...self::MISSING_IDS];
+        sort($sourceIds);
+        $this->require($sourceRows->keys()->map(fn ($id) => (int) $id)->all() === $sourceIds, 'Komposisi 22 tugas Juli berubah; perlu audit ulang.');
+        $pairs = self::PAIRS;
+        $missing = self::MISSING_IDS;
+        $targetIds = $targetRows->keys()->map(fn ($id) => (int) $id)->all();
+        if ($targetIds !== self::TARGET_IDS) {
+            // Explicit upgrade path for the earlier 10-date/4-task repair. Accept only
+            // its exact audited after-snapshot; never guess records from arbitrary data.
+            $previous = Activity::query()->where('log_name', 'data_reconciliation')->where('event', 'reconciled')
+                ->where('subject_type', Frequency::class)->where('subject_id', 19329)->get()
+                ->filter(fn ($entry) => $entry->properties->get('repair_key') === 'forum-382-august-19329-v1');
+            $this->require($targetRows->count() === 25 && $previous->count() === 1 && $previous->sole()->properties->get('after') === $before, 'Komposisi Agustus bukan snapshot awal atau hasil v1 yang belum berubah; perlu audit ulang.');
+            $this->require(count(array_intersect($targetIds, self::TARGET_IDS)) === 21, 'Baris asli hasil v1 tidak lengkap.');
+            foreach ([1444, 1445, 2732, 5091] as $sourceId) {
+                $matches = $targetRows->except(self::TARGET_IDS)->filter(fn ($row) => $row['kegiatan'] === $sourceRows[$sourceId]['kegiatan']);
+                $this->require($matches->count() === 1, 'Tugas hasil v1 tidak lengkap atau ambigu.');
+                $pairs[$matches->sole()['id']] = $sourceId;
+            }
+            $missing = [548];
+        }
         $operations = [];
-        foreach (self::DATE_REPAIRS as $targetId => [$sourceId, $oldStart, $oldEnd]) {
+        foreach ($pairs as $targetId => $sourceId) {
             $july = $sourceRows->get($sourceId);
             $august = $targetRows->get($targetId);
             $this->require($july !== null && $august !== null, 'Pasangan tugas koreksi tidak lengkap.');
-            foreach (['kegiatan', 'output', 'input_phase', 'id_employee', 'id_aktivitas_kunci'] as $field) {
-                $this->require($july[$field] === $august[$field], "Isi pasangan {$sourceId}/{$targetId} berubah pada {$field}.");
-            }
-            $this->require($august['rencana_mulai'] === $oldStart && $august['rencana_selesai'] === $oldEnd, "Tanggal baris {$targetId} sudah berubah; perlu review ulang.");
-            $data = [];
-            foreach (['rencana_mulai', 'rencana_selesai'] as $field) {
-                $this->require(filled($july[$field]), "Tanggal sumber {$sourceId} tidak lengkap.");
-                $data[$field] = Carbon::parse($july[$field])->addDays(28)->toDateString();
-            }
-            $operations[] = ['type' => 'update_dates', 'id' => $targetId, 'task' => $august['kegiatan'], 'data' => $data];
+            $this->require($july['id_aktivitas_kunci'] === $august['id_aktivitas_kunci'], "Identitas aktivitas pasangan {$sourceId}/{$targetId} berbeda.");
+            $operations[] = ['type' => 'update_plan', 'id' => $targetId, 'source_id' => $sourceId, 'task' => $july['kegiatan'], 'data' => $this->julyPlan($july)];
         }
-        foreach (self::MISSING_TASKS as $sourceId => [$name, $phase, $route]) {
+        foreach ($missing as $sourceId) {
             $july = $sourceRows->get($sourceId);
-            $this->require($july !== null && $july['kegiatan'] === $name && $july['input_phase'] === $phase && (int) $july['id_employee'] === 24 && $july['id_aktivitas_kunci'] === null, "Tugas standar sumber {$sourceId} tidak sesuai audit.");
-            $this->require(! $targetRows->contains(fn ($row) => trim($row['kegiatan']) === $name), "Tugas {$name} sudah ada pada tujuan.");
-            $reporting = $phase === 'Reporting and Evaluation';
-            $data = ['id_tgl_frekuensi' => 19329, 'id_aktivitas_kunci' => null, 'id_employee' => 24,
-                'kegiatan' => $name, 'output' => $july['output'], 'input_phase' => $phase,
-                'slug' => '19329/'.$route, 'rencana_mulai' => $reporting ? '2026-08-11' : '2026-08-10',
-                'rencana_selesai' => $reporting ? '2026-08-24' : '2026-08-10',
-                'status' => 0, 'aktual_selesai' => null, 'url_file' => null];
-            $operations[] = ['type' => 'create_task', 'id' => 'baru', 'task' => $name, 'data' => $data];
+            $this->require($july !== null, "Tugas Juli {$sourceId} tidak ditemukan.");
+            $data = [...$this->julyPlan($july), 'id_tgl_frekuensi' => 19329, 'status' => 0, 'aktual_selesai' => null, 'url_file' => null];
+            $operations[] = ['type' => 'create_task', 'id' => 'baru', 'source_id' => $sourceId, 'task' => $july['kegiatan'], 'data' => $data];
+        }
+        foreach (self::ARCHIVE_IDS as $id) {
+            $this->require($targetRows->has($id), 'Tugas Agustus untuk arsip tidak ditemukan.');
+            $operations[] = ['type' => 'archive_task', 'id' => $id, 'task' => $targetRows[$id]['kegiatan'], 'data' => []];
         }
 
         return ['repair_key' => self::KEY, 'database' => DB::connection()->getDatabaseName(), 'before' => $before, 'operations' => $operations];
+    }
+
+    private function julyPlan(array $row): array
+    {
+        $data = array_intersect_key($row, array_flip(['id_aktivitas_kunci', 'id_employee', 'kegiatan', 'output', 'input_phase', 'slug']));
+        foreach (['rencana_mulai', 'rencana_selesai'] as $field) {
+            $data[$field] = $row[$field] === null ? null : Carbon::parse($row[$field])->addDays(28)->toDateString();
+        }
+        if ($data['slug'] !== null) {
+            $data['slug'] = preg_replace('/^19328(?=\/|\?|$)/', '19329', $data['slug']);
+        }
+
+        return $data;
     }
 
     private function verifyAfter(array $before, array $after, array $operations): void
@@ -243,8 +263,12 @@ class ReconcileForumAugustTimeline extends Command
         $rows = collect($after['timeline'])->keyBy('id');
         foreach ($before['timeline'] as $row) {
             $current = $rows->get($row['id']);
+            if (in_array($row['id'], self::ARCHIVE_IDS, true)) {
+                $this->require($current === null, 'Tugas khusus Agustus masih aktif; transaksi dibatalkan.');
+                continue;
+            }
             $this->require($current !== null, 'Baris lama hilang; transaksi dibatalkan.');
-            $operation = collect($operations)->first(fn ($op) => $op['type'] === 'update_dates' && $op['id'] === $row['id']);
+            $operation = collect($operations)->first(fn ($op) => $op['type'] === 'update_plan' && $op['id'] === $row['id']);
             if ($operation !== null) {
                 $row = array_replace($row, $operation['data']);
                 unset($row['updated_at'], $current['updated_at']);
@@ -261,6 +285,11 @@ class ReconcileForumAugustTimeline extends Command
                 $this->require($matches->sole()[$field] === $value, 'Fields tugas tambahan tidak sesuai rencana.');
             }
         }
+        $expectedPlans = collect($before['timeline'])->where('id_tgl_frekuensi', 19328)->map(fn ($row) => $this->julyPlan($row))->sortBy(fn ($row) => $this->json($row))->values()->all();
+        $actualPlans = $rows->where('id_tgl_frekuensi', 19329)->map(fn ($row) => array_intersect_key($row, array_flip(['id_aktivitas_kunci', 'id_employee', 'kegiatan', 'output', 'input_phase', 'slug', 'rencana_mulai', 'rencana_selesai'])))->sortBy(fn ($row) => $this->json($row))->values()->all();
+        // Normalize field order before comparing complete plan multisets, including duplicates.
+        $canonical = fn ($plans) => collect($plans)->map(function ($row) { ksort($row); return $row; })->sortBy(fn ($row) => $this->json($row))->values()->all();
+        $this->require(count($actualPlans) === 22 && $canonical($actualPlans) === $canonical($expectedPlans), 'Rencana Agustus belum sama dengan seluruh Juli; transaksi dibatalkan.');
     }
 
     private function json(array $value): string

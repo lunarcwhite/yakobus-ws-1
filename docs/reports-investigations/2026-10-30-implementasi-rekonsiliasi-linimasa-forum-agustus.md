@@ -1,5 +1,7 @@
 # Rekonsiliasi terbatas linimasa Forum Kurikulum Agustus
 
+**Arsip implementasi v1:** pengguna kemudian menegaskan seluruh rencana Agustus harus mengikuti Juli. Pengecualian KSP/edit Agustus dan jadwal operasional pada laporan ini telah digantikan [rekonsiliasi penuh v2](2026-10-30-rekonsiliasi-penuh-linimasa-forum-agustus.md). Gunakan implementasi dan petunjuk v2 untuk penerapan baru.
+
 - Tanggal: 30 Oktober 2026.
 - Pemicu: penarikan Agustus dari Juli tidak mencakup rencana per frekuensi; pengguna meminta koreksi tanpa pekerjaan pembersihan PIC.
 - Event: Forum Pertemuan Bulanan dengan Tim Kurikulum Semester 1, induk 382, program 35, PIC employee 24; Juli 19328 → Agustus 19329.

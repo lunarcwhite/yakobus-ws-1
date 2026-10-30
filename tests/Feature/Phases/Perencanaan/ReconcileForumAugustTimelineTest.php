@@ -74,14 +74,34 @@ beforeEach(function () {
         }
         if ($id === 5135) $data['kegiatan'] = 'ASKA belum';
         if ($id === 5133) $data['input_phase'] = 'Design';
+        if ($id === 5143) {
+            $data['url_file'] = 'august/meeting-proof.pdf';
+            $data['aktual_selesai'] = '2026-10-26';
+            $data['status'] = 1;
+            Storage::disk('public')->put($data['url_file'], 'Original August meeting evidence');
+        }
+        foreach ([5128 => 531, 5129 => 532, 5131 => 534, 5132 => 535, 5133 => 536, 5135 => 538, 5151 => 554] as $target => $source) {
+            if ($id !== $target) continue;
+            DB::table('linimasa_event_frekuensis')->insert(array_replace($data, ['id' => $source, 'id_tgl_frekuensi' => 19328,
+                'kegiatan' => 'Rencana Juli '.$source, 'output' => 'Output Juli '.$source,
+                'rencana_mulai' => '2026-06-13', 'rencana_selesai' => '2026-07-09']));
+        }
         DB::table('linimasa_event_frekuensis')->insert($data);
     }
+    DB::table('linimasa_event_frekuensis')->insert(['id' => 548, 'id_tgl_frekuensi' => 19328, 'id_employee' => 24,
+        'id_aktivitas_kunci' => 1984, 'kegiatan' => 'Menyusun link pengumpulan KSP V2 substansi untuk tahun ajaran 2027/2028',
+        'output' => 'KSP Juli', 'input_phase' => 'Implementation and Monitoring',
+        'rencana_mulai' => '2026-07-13', 'rencana_selesai' => '2026-11-09', 'status' => 1,
+        'url_file' => 'july/ksp-proof.pdf', 'aktual_selesai' => '2026-10-26']);
     foreach ([1444 => ['Update kehadiran peserta', 'Implementation and Monitoring'],
         1445 => ['Update realisasi rundown', 'Implementation and Monitoring'],
         2732 => ['Update Output Kunci', 'Implementation and Monitoring'],
         5091 => ['Submit LPJ Event', 'Reporting and Evaluation']] as $id => [$name, $phase]) {
         DB::table('linimasa_event_frekuensis')->insert(['id' => $id, 'id_tgl_frekuensi' => 19328,
             'id_employee' => 24, 'kegiatan' => $name, 'input_phase' => $phase,
+            'rencana_mulai' => $id === 5091 ? '2026-07-14' : '2026-06-13',
+            'rencana_selesai' => $id === 5091 ? '2026-07-27' : '2026-07-06',
+            'slug' => $id === 5091 ? '19328/lpj' : '19328/pelaksanaan?relation='.([1444 => 'kehadiran_peserta', 1445 => 'realisasi_rundown', 2732 => 'output_kunci'][$id]),
             'status' => 1, 'url_file' => 'july/proof.pdf', 'aktual_selesai' => '2026-10-26', 'output' => 'Output Juli']);
     }
     DB::table('daftar_materi_event_frekuensis')->insert(['id' => 337, 'id_tgl_frekuensi' => 19329, 'materi' => 'Rencana disetujui']);
@@ -109,36 +129,54 @@ test('forum dry run leaves business records and audit untouched and refuses ambi
     expect(DB::table('linimasa_event_frekuensis')->orderBy('id')->get()->toJson())->toBe($before);
     expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(0);
     $plan = json_decode(Storage::disk('local')->get('reconciliations/review.json'), true);
-    expect($plan['operations'])->toHaveCount(14);
+    expect($plan['operations'])->toHaveCount(26);
     expect(Artisan::call('event:reconcile-forum-august', $this->args))->toBe(1);
     expect(Artisan::call('event:reconcile-forum-august', array_replace($this->args, ['--dry-run' => true, '--database' => 'other'])))->toBe(1);
     expect(Artisan::call('event:reconcile-forum-august', $this->args + ['--dry-run' => true]))->toBe(1);
 });
 
-test('forum apply preserves approval evidence source custom edits and preparation and is idempotent', function () {
+test('forum apply matches all July plans including KSP and archives August extras while preserving approval evidence source and preparation', function () {
     $hash = ($this->dryRun)();
     $parent = DB::table('tanggal_frekuensi_pelaksanaan_projects')->get()->toJson();
     $source = DB::table('linimasa_event_frekuensis')->where('id_tgl_frekuensi', 19328)->get()->toJson();
-    $protected = DB::table('linimasa_event_frekuensis')->whereIn('id', [5133, 5135, 5151, 5143, 5179, 5180, 5181])->get()->toJson();
     expect(($this->apply)($hash))->toBe(0, Artisan::output());
     expect(DB::table('tanggal_frekuensi_pelaksanaan_projects')->get()->toJson())->toBe($parent);
     expect(DB::table('linimasa_event_frekuensis')->where('id_tgl_frekuensi', 19328)->get()->toJson())->toBe($source);
-    expect(DB::table('linimasa_event_frekuensis')->whereIn('id', [5133, 5135, 5151, 5143, 5179, 5180, 5181])->get()->toJson())->toBe($protected);
-    expect(DB::table('linimasa_event_frekuensis')->where('id_tgl_frekuensi', 19329)->count())->toBe(25);
+    expect(Timeline::findOrFail(5135)->kegiatan)->toBe('Rencana Juli 538');
+    expect(Timeline::findOrFail(5151)->output)->toBe('Output Juli 554');
+    expect(DB::table('linimasa_event_frekuensis')->where('id_tgl_frekuensi', 19329)->count())->toBe(22);
     $proof = Timeline::findOrFail(5134);
     expect([$proof->rencana_mulai, $proof->rencana_selesai, $proof->url_file, $proof->aktual_selesai, $proof->status])
         ->toBe(['2026-07-11', '2026-08-06', 'august/evidence.pdf', '2026-10-26', 1]);
     Storage::disk('public')->assertExists('august/evidence.pdf');
     $new = Timeline::where('id_tgl_frekuensi', 19329)->where('kegiatan', 'Update kehadiran peserta')->sole();
     expect([$new->status, $new->url_file, $new->aktual_selesai, $new->rencana_mulai, $new->slug])
-        ->toBe([0, null, null, '2026-08-10', '19329/pelaksanaan?relation=kehadiran_peserta']);
+        ->toBe([0, null, null, '2026-07-11', '19329/pelaksanaan?relation=kehadiran_peserta']);
+    $ksp = Timeline::where('id_tgl_frekuensi', 19329)->where('id_aktivitas_kunci', 1984)->sole();
+    expect([$ksp->output, $ksp->rencana_mulai, $ksp->rencana_selesai, $ksp->status, $ksp->url_file, $ksp->aktual_selesai])
+        ->toBe(['KSP Juli', '2026-08-10', '2026-12-07', 0, null, null]);
     expect(DB::table('daftar_materi_event_frekuensi_persiapans')->where('id', 228)->value('materi'))->toBe('Persiapan disetujui');
     $journal = Activity::where('log_name', 'data_reconciliation')->sole();
     expect($journal->causer_id)->toBe($this->operator->id);
     expect($journal->properties['approval_preserved'])->toBeTrue();
+    $archived = collect($journal->properties['archived_timeline']);
+    expect($archived)->toHaveCount(4);
+    expect($archived->firstWhere('id', 5143)['url_file'])->toBe('august/meeting-proof.pdf');
+    expect($archived->firstWhere('id', 5143)['aktual_selesai'])->toBe('2026-10-26');
+    expect(Timeline::whereIn('id', [5143, 5179, 5180, 5181])->count())->toBe(0);
+    Storage::disk('public')->assertExists('august/meeting-proof.pdf');
+    $fields = ['id_aktivitas_kunci', 'id_employee', 'kegiatan', 'output', 'input_phase', 'rencana_mulai', 'rencana_selesai', 'slug'];
+    $july = Timeline::where('id_tgl_frekuensi', 19328)->get()->map(function ($row) use ($fields) {
+        $data = $row->only($fields);
+        foreach (['rencana_mulai', 'rencana_selesai'] as $date) $data[$date] = $data[$date] === null ? null : Illuminate\Support\Carbon::parse($data[$date])->addDays(28)->toDateString();
+        if ($data['slug'] !== null) $data['slug'] = str_replace('19328/', '19329/', $data['slug']);
+        return $data;
+    })->sortBy(fn ($row) => json_encode($row))->values()->all();
+    $august = Timeline::where('id_tgl_frekuensi', 19329)->get()->map(fn ($row) => $row->only($fields))->sortBy(fn ($row) => json_encode($row))->values()->all();
+    expect($august)->toBe($july);
     expect(($this->apply)($hash))->toBe(0, Artisan::output());
     expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(1);
-    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(25);
+    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(22);
 });
 
 test('forum apply rejects hash tampering drift non admin and disabled audit without modifying data', function () {
@@ -167,6 +205,8 @@ test('forum apply rolls all corrections back when mandatory audit fails', functi
     expect(Timeline::findOrFail(5130)->rencana_selesai)->toBe('2026-11-30');
     expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(21);
     Storage::disk('public')->assertExists('august/evidence.pdf');
+    expect(Timeline::findOrFail(5143)->url_file)->toBe('august/meeting-proof.pdf');
+    Storage::disk('public')->assertExists('august/meeting-proof.pdf');
 });
 
 test('forum rejects altered operations even with a matching file hash', function () {
@@ -208,8 +248,8 @@ test('forum corrected timeline is consumed by the consolidated project PDF witho
     $record->setRelation('tanggalFrekuensiPelaksanaanProject', collect([$frequency]));
     $data = ['record' => $record, 'title' => 'Laporan Project'];
     $html = view('pdf.project-report', $data)->render();
-    // One actual completion remains late: all 25 tasks, including the four additions, enter the report denominator.
-    expect($html)->toContain('0/25 (0%)', '10 Aug 2026');
+    // The archived August-only meeting no longer changes the active report denominator.
+    expect($html)->toContain('0/22 (0%)', '10 Aug 2026');
     $pdf = Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.project-report', $data)->setPaper('a4', 'landscape');
     expect($pdf->output())->toStartWith('%PDF-');
 });
@@ -221,9 +261,9 @@ test('forum two short commands use configured database and record console audit 
     $output = Artisan::output();
     expect($exit)->toBe(0, $output);
     expect($output)->toContain('Database aktif: '.DB::connection()->getDatabaseName());
-    $savedPlan = Storage::disk('local')->get('reconciliations/forum-19329-'.hash('sha256', DB::connection()->getDatabaseName()).'.json');
+    $savedPlan = Storage::disk('local')->get('reconciliations/forum-19329-v2-'.hash('sha256', DB::connection()->getDatabaseName()).'.json');
     expect(Artisan::call('event:reconcile-forum-august', ['--dry-run' => true]))->toBe(0, Artisan::output());
-    expect(Storage::disk('local')->get('reconciliations/forum-19329-'.hash('sha256', DB::connection()->getDatabaseName()).'.json'))->toBe($savedPlan);
+    expect(Storage::disk('local')->get('reconciliations/forum-19329-v2-'.hash('sha256', DB::connection()->getDatabaseName()).'.json'))->toBe($savedPlan);
     expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(21);
     expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(0);
     // Even if a user is present in the process, the CLI action must not be attributed to that user.
@@ -234,14 +274,14 @@ test('forum two short commands use configured database and record console audit 
     expect($journal->properties['execution_context'])->toBe('console_system');
     expect($journal->properties['approval_preserved'])->toBeTrue();
     expect(auth()->id())->toBe($this->operator->id);
-    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(25);
+    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(22);
     expect(Artisan::call('event:reconcile-forum-august', ['--apply' => true]))->toBe(0, Artisan::output());
     expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(1);
 });
 
 test('forum short apply rejects edited saved operations and changed live data', function () {
     expect(Artisan::call('event:reconcile-forum-august', ['--dry-run' => true]))->toBe(0);
-    $path = 'reconciliations/forum-19329-'.hash('sha256', DB::connection()->getDatabaseName()).'.json';
+    $path = 'reconciliations/forum-19329-v2-'.hash('sha256', DB::connection()->getDatabaseName()).'.json';
     $original = Storage::disk('local')->get($path);
     $plan = json_decode($original, true);
     $plan['operations'][0]['data']['rencana_selesai'] = '2027-01-01';
@@ -254,4 +294,35 @@ test('forum short apply rejects edited saved operations and changed live data', 
     expect(Artisan::output())->toContain('Data berubah sejak dry-run');
     expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(21);
     expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(0);
+});
+
+test('forum v2 upgrades only the unchanged audited v1 result and still includes every July task', function () {
+    foreach ([1444, 1445, 2732, 5091] as $id) {
+        $source = Timeline::findOrFail($id)->getAttributes();
+        unset($source['id']);
+        DB::table('linimasa_event_frekuensis')->insert(array_replace($source, ['id_tgl_frekuensi' => 19329,
+            'rencana_mulai' => '2026-08-10', 'rencana_selesai' => '2026-08-10', 'status' => 0, 'url_file' => null, 'aktual_selesai' => null]));
+    }
+    $command = app(App\Console\Commands\ReconcileForumAugustTimeline::class);
+    $after = (new ReflectionMethod($command, 'snapshot'))->invoke($command);
+    Activity::create(['log_name' => 'data_reconciliation', 'event' => 'reconciled',
+        'subject_type' => App\Models\TanggalFrekuensiPelaksanaanProject::class, 'subject_id' => 19329,
+        'description' => 'Prior v1 correction', 'properties' => ['repair_key' => 'forum-382-august-19329-v1', 'after' => $after]]);
+    DB::table('linimasa_event_frekuensis')->where('id', 5135)->update(['output' => 'Changed after v1']);
+    expect(Artisan::call('event:reconcile-forum-august', ['--dry-run' => true]))->toBe(1);
+    expect(Artisan::output())->toContain('hasil v1 yang belum berubah');
+    DB::table('linimasa_event_frekuensis')->where('id', 5135)->update(['output' => 'Output 5135']);
+    expect(Artisan::call('event:reconcile-forum-august', ['--dry-run' => true]))->toBe(0, Artisan::output());
+    expect(Artisan::call('event:reconcile-forum-august', ['--apply' => true]))->toBe(0, Artisan::output());
+    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(22);
+    expect(Timeline::where('id_tgl_frekuensi', 19329)->where('id_aktivitas_kunci', 1984)->count())->toBe(1);
+    expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(2);
+    expect(Artisan::call('event:reconcile-forum-august', ['--apply' => true]))->toBe(0, Artisan::output());
+});
+
+test('forum refuses to omit a missing July KSP task or silently accept additional source tasks', function () {
+    DB::table('linimasa_event_frekuensis')->where('id', 548)->delete();
+    expect(Artisan::call('event:reconcile-forum-august', ['--dry-run' => true]))->toBe(1);
+    expect(Artisan::output())->toContain('Komposisi 22 tugas Juli berubah');
+    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(21);
 });
