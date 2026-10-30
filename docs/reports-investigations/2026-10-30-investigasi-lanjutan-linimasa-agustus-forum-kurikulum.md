@@ -5,6 +5,8 @@
 - Status: ketidaksesuaian data lama terkonfirmasi pada database lokal; keadaan setelah approval terbaru pada aplikasi pelapor belum terverifikasi.
 - Lingkup: event 382, Juli 19328, Agustus 19329; pemeriksaan read-only.
 
+> Pembaruan: laporan ini merekam database lokal lama. Sesudah pengguna mengimpor `db_prod_30_okt`, approval Agustus terbaru berhasil dikonfirmasi. Lihat [audit snapshot production dan diff rekonsiliasi](2026-10-30-audit-snapshot-prod-linimasa-agustus-forum-kurikulum.md). Batas status Submitted di bawah tidak berlaku untuk snapshot baru tersebut.
+
 ## Ringkasan
 
 Perbaikan fitur salinan yang telah diimplementasikan tidak melakukan backfill Agustus, sesuai instruksi pengguna saat itu. Approval pada kode sekarang mempertahankan linimasa frekuensi yang sudah ada; approval tidak memilih ulang Juli dan tidak memperbaiki otomatis hasil penarikan lama. Karena itu, status Approved sendiri bukan bukti bahwa isi linimasa sudah sesuai sumber yang dimaksud.
