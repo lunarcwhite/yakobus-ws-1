@@ -134,6 +134,15 @@
         .page-break {
             page-break-after: always;
         }
+
+        .print-timestamp {
+            position: fixed;
+            bottom: -6mm;
+            right: 0;
+            font-size: 8px;
+            color: #555555;
+            text-align: right;
+        }
     </style>
 </head>
 
@@ -146,6 +155,12 @@
         $page1Items = $anggarans->take($limitPage1);
         $page2Items = $hasTwoPages ? $anggarans->slice($limitPage1) : collect();
         $grandTotal = $anggarans->sum('total_budget_line');
+
+        $proposal = $event->approvalProposal;
+        $isApprovedFinance = $proposal && $proposal->status_approved === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE;
+        $proposalStatusLabel = $proposal?->status_approved?->getLabel() ?? 'Draft';
+        $proposalHeaderTitle = 'PROPOSAL EVENT' . ($isApprovedFinance ? '' : ' (' . $proposalStatusLabel . ')');
+        $proposalHeaderTitlePage2 = 'PROPOSAL EVENT (Lanjutan)' . ($isApprovedFinance ? '' : ' (' . $proposalStatusLabel . ')');
     @endphp
 
     <!-- PAGE 1 -->
@@ -153,7 +168,7 @@
         <tr>
             <td style="padding: 6px 8px; border-top: none; border-bottom: none; border-left: none; font-weight: bold; font-size: 13px; text-align: left; line-height: 1.3;">
                 YAYASAN SANTO YAKOBUS<br>
-                PROPOSAL EVENT
+                {{ $proposalHeaderTitle }}
             </td>
             <td style="width: 200px; padding: 6px 8px; border-left: 2px solid #000; font-weight: bold; font-size: 12px; text-align: left; border-top: none; border-bottom: none; border-right: none; vertical-align: middle;">
                 1) BAGIAN KEUANGAN
@@ -387,7 +402,7 @@
             <tr>
                 <td style="padding: 6px 8px; border-top: none; border-bottom: none; border-left: none; font-weight: bold; font-size: 13px; text-align: left; line-height: 1.3;">
                     YAYASAN SANTO YAKOBUS<br>
-                    PROPOSAL EVENT (Lanjutan)
+                    {{ $proposalHeaderTitlePage2 }}
                 </td>
                 <td style="width: 200px; padding: 6px 8px; border-left: 2px solid #000; font-weight: bold; font-size: 12px; text-align: left; border-top: none; border-bottom: none; border-right: none; vertical-align: middle;">
                     1) BAGIAN KEUANGAN
@@ -479,6 +494,10 @@
             </tfoot>
         </table>
     @endif
+
+    <div class="print-timestamp">
+        Dicetak: {{ now()->translatedFormat('d/m/Y H:i:s') }}
+    </div>
 </body>
 
 </html>

@@ -1056,6 +1056,39 @@ describe('event budget PDF phase parity', function () {
         $this->get(route('submit.perencanaan.budget', [...$this->budgetParams, 'projectId' => $other->id]))->assertNotFound();
         expect(isset($this->printedBudgetData))->toBeFalse();
     });
+
+    it('renders proposal status in header box only when not approved by finance and includes small print timestamp', function () {
+        $db = \Illuminate\Support\Facades\DB::connection();
+
+        // 1. Unapproved proposal (e.g. DIAJUKAN_KE_FINANCE)
+        $proposalId = $db->table('approval_proposal')->insertGetId([
+            'id_program_kerja' => $this->budgetProject->id,
+            'id_tanggal_pelaksanaan_kegiatan' => $this->budgetEvent->id,
+            'status_approved' => \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value,
+        ]);
+        $this->budgetEvent->unsetRelation('approvalProposal');
+
+        $this->get(route('submit.perencanaan.budget', $this->budgetParams))->assertOk();
+        $htmlUnapproved = view('perencanaan-project.submit-budget', $this->printedBudgetData)->render();
+
+        expect($htmlUnapproved)->toContain('PROPOSAL EVENT (Submitted to Finance)')
+            ->and($htmlUnapproved)->toContain('print-timestamp')
+            ->and($htmlUnapproved)->toContain('Dicetak: ' . now()->format('d/m/Y'));
+
+        // 2. Approved by Finance (DIAPPROVE_FINANCE) -> status in parentheses should disappear
+        $db->table('approval_proposal')->where('id', $proposalId)->update([
+            'status_approved' => \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE->value,
+        ]);
+        $this->budgetEvent->unsetRelation('approvalProposal');
+
+        $this->get(route('submit.perencanaan.budget', $this->budgetParams))->assertOk();
+        $htmlApproved = view('perencanaan-project.submit-budget', $this->printedBudgetData)->render();
+
+        expect($htmlApproved)->toContain('PROPOSAL EVENT')
+            ->and($htmlApproved)->not->toContain('PROPOSAL EVENT (')
+            ->and($htmlApproved)->toContain('print-timestamp')
+            ->and($htmlApproved)->toContain('Dicetak: ' . now()->format('d/m/Y'));
+    });
 });
 
 it('unauthenticated guest is redirected to login when accessing cetak and export endpoints', function () {

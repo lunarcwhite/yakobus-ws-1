@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages;
 
+use App\Filament\Actions\PageHeaderActionGroup;
+
 use App\Filament\Pages\Event\ListFrekuensiLpj;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\BiWeeklyDates;
@@ -135,15 +137,30 @@ class ViewLpj extends ViewRecord
                 })
                 // ponytail: hidden — alur penggunaan budget sudah digantikan migrasi realisasi. Hapus saat model PenggunaanAnggaran benar-benar dipensiunkan.
                 ->visible(false),
+            \App\Filament\Actions\PageHeaderActionGroup::make('Navigasi', [
 
-            Action::make('go_to_pelaksanaan')
-                ->label(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'Pelaksanaan Event' : 'Pelaksanaan Event ⚠️')
-                ->color(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'success' : 'warning')
-                ->icon('heroicon-m-arrow-left')
-                ->tooltip(fn(Model $record) => $record->pelaksanaan_submitted_at !== null
-                    ? 'Kembali ke halaman pelaksanaan event'
-                    : 'Pelaksanaan event belum disubmit. Submit pelaksanaan agar bisa submit LPJ.')
-                ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
+                Action::make('go_to_pelaksanaan')
+                    ->label(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'Pelaksanaan Event' : 'Pelaksanaan Event ⚠️')
+                    ->color(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'success' : 'warning')
+                    ->icon('heroicon-m-arrow-left')
+                    ->tooltip(fn(Model $record) => $record->pelaksanaan_submitted_at !== null
+                        ? 'Kembali ke halaman pelaksanaan event'
+                        : 'Pelaksanaan event belum disubmit. Submit pelaksanaan agar bisa submit LPJ.')
+                    ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
+
+                Action::make('back')
+                    ->label('Kembali')
+                    ->color('gray')
+                    ->icon('heroicon-m-arrow-left')
+                    ->url(function (?Model $record = null): string {
+                        $record = $record ?? $this->getRecord();
+                        $user = auth()->user();
+                        if ($user && ($user->hasRole('KEPALA_UNIT') || $user->hasRole('KEUANGAN') || $user->hasRole('PLH'))) {
+                            return \App\Filament\Pages\Event\ApprovalLpj::getUrl();
+                        }
+                        return ListFrekuensiLpj::getUrl(['record' => $record?->id_tanggal_pelaksanaan_kegiatan]);
+                    }),
+            ]),
 
             Action::make('submit_lpj')
                 ->label(function (?Model $record = null) {
@@ -291,238 +308,242 @@ class ViewLpj extends ViewRecord
                     $record->load('approvalLpj');
                 }),
 
-            Action::make('cancel_submit_lpj')
-                ->label('Batalkan Submit LPJ')
-                ->color('danger')
-                ->icon('heroicon-o-x-circle')
-                ->visible(fn(Model $record) => SuperAdminLpjStatusHelper::canManageStatus() && $record->lpj_submitted_at !== null)
-                ->requiresConfirmation()
-                ->action(function (Model $record) {
-                    $result = SuperAdminLpjStatusHelper::updateStatus(
-                        $record,
-                        'draft',
-                        null,
-                        auth()->user()
-                    );
+            PageHeaderActionGroup::make('Administrasi LPJ', [
+                Action::make('cancel_submit_lpj')
+                    ->label('Batalkan Submit LPJ')
+                    ->color('danger')
+                    ->icon('heroicon-o-x-circle')
+                    ->visible(fn(Model $record) => SuperAdminLpjStatusHelper::canManageStatus() && $record->lpj_submitted_at !== null)
+                    ->requiresConfirmation()
+                    ->action(function (Model $record) {
+                        $result = SuperAdminLpjStatusHelper::updateStatus(
+                            $record,
+                            'draft',
+                            null,
+                            auth()->user()
+                        );
 
-                    Notification::make()
-                        ->title($result['success'] ? 'Berhasil!' : 'Gagal')
-                        ->body($result['message'])
-                        ->color($result['success'] ? 'warning' : 'danger')
-                        ->send();
-
-                    $this->record->refresh();
-                    $this->dispatch('lpjSubmitted');
-                }),
-
-            Action::make('ubah_status_lpj_super_admin')
-                ->label('Ubah Status LPJ (Super Admin)')
-                ->icon('heroicon-o-adjustments-horizontal')
-                ->color('warning')
-                ->visible(fn(?Model $record = null) => SuperAdminLpjStatusHelper::canManageStatus())
-                ->modalHeading('Ubah Status LPJ Event (Super Admin)')
-                ->modalDescription('Fitur khusus Super Admin untuk mengubah status persetujuan LPJ, mengembalikan ke draft/pending, atau me-reject LPJ dengan catatan.')
-                ->modalWidth('2xl')
-                ->schema([
-                    \Filament\Forms\Components\Select::make('target_status')
-                        ->label('Pilih Status Target LPJ')
-                        ->options(SuperAdminLpjStatusHelper::getStatusOptions())
-                        ->default(function (?Model $record = null) {
-                            $record = $record ?? $this->getRecord();
-                            return SuperAdminLpjStatusHelper::getCurrentStatusValue($record);
-                        })
-                        ->required()
-                        ->live(),
-                    \Filament\Forms\Components\Textarea::make('catatan')
-                        ->label('Catatan Perubahan / Alasan Reject')
-                        ->placeholder('Masukkan catatan (wajib diisi jika status reject)...')
-                        ->default(function (?Model $record = null) {
-                            $record = $record ?? $this->getRecord();
-                            return $record?->approvalLpj?->catatan;
-                        })
-                        ->rows(3)
-                        ->required(fn(Get $get) => SuperAdminLpjStatusHelper::isRejectStatus($get('target_status')))
-                        ->helperText('Catatan wajib diisi jika status yang dipilih adalah Reject.'),
-                ])
-                ->action(function (array $data, ?Model $record = null) {
-                    $record = $record ?? $this->getRecord();
-                    if (! $record) {
-                        return;
-                    }
-
-                    $result = SuperAdminLpjStatusHelper::updateStatus(
-                        $record,
-                        $data['target_status'],
-                        $data['catatan'] ?? null,
-                        auth()->user()
-                    );
-
-                    if ($result['success']) {
                         Notification::make()
-                            ->title('Berhasil!')
+                            ->title($result['success'] ? 'Berhasil!' : 'Gagal')
                             ->body($result['message'])
-                            ->success()
+                            ->color($result['success'] ? 'warning' : 'danger')
                             ->send();
-                    } else {
-                        Notification::make()
-                            ->title('Gagal Mengubah Status')
-                            ->body($result['message'])
-                            ->danger()
-                            ->send();
-                    }
 
-                    $this->record->refresh();
-                    $this->dispatch('lpjSubmitted');
-                }),
+                        $this->record->refresh();
+                        $this->dispatch('lpjSubmitted');
+                    }),
 
-            Action::make('approve_lpj')
-                ->label('Approve LPJ')
-                ->color('success')
-                ->icon('heroicon-o-check-circle')
-                ->modalWidth('3xl')
-                ->requiresConfirmation()
-                ->visible(function (Model $record) {
-                    $user = auth()->user();
-                    $approval = $record->approvalLpj;
-                    if (!$approval) {
-                        return false;
-                    }
-                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
-                        return in_array($record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization, $user->organizationIds());
-                    }
-                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
-                        return true;
-                    }
-                    if ($user->hasRole('PLH') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
-                        return true;
-                    }
-                    return false;
-                })
-                ->schema(function (Model $record) {
-                    if (auth()->user()?->hasRole('KEUANGAN')) {
-                        return \App\Filament\Components\Schema\SisaCashInSchema::make($record);
-                    }
-                    return [];
-                })
-                ->action(function (Model $record, array $data) {
-                    $user = auth()->user();
-                    $approval = $record->approvalLpj;
-                    if (!$approval) {
-                        return;
-                    }
+                Action::make('ubah_status_lpj_super_admin')
+                    ->label('Ubah Status LPJ (Super Admin)')
+                    ->icon('heroicon-o-adjustments-horizontal')
+                    ->color('warning')
+                    ->visible(fn(?Model $record = null) => SuperAdminLpjStatusHelper::canManageStatus())
+                    ->modalHeading('Ubah Status LPJ Event (Super Admin)')
+                    ->modalDescription('Fitur khusus Super Admin untuk mengubah status persetujuan LPJ, mengembalikan ke draft/pending, atau me-reject LPJ dengan catatan.')
+                    ->modalWidth('2xl')
+                    ->schema([
+                        \Filament\Forms\Components\Select::make('target_status')
+                            ->label('Pilih Status Target LPJ')
+                            ->options(SuperAdminLpjStatusHelper::getStatusOptions())
+                            ->default(function (?Model $record = null) {
+                                $record = $record ?? $this->getRecord();
+                                return SuperAdminLpjStatusHelper::getCurrentStatusValue($record);
+                            })
+                            ->required()
+                            ->live(),
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Perubahan / Alasan Reject')
+                            ->placeholder('Masukkan catatan (wajib diisi jika status reject)...')
+                            ->default(function (?Model $record = null) {
+                                $record = $record ?? $this->getRecord();
+                                return $record?->approvalLpj?->catatan;
+                            })
+                            ->rows(3)
+                            ->required(fn(Get $get) => SuperAdminLpjStatusHelper::isRejectStatus($get('target_status')))
+                            ->helperText('Catatan wajib diisi jika status yang dipilih adalah Reject.'),
+                    ])
+                    ->action(function (array $data, ?Model $record = null) {
+                        $record = $record ?? $this->getRecord();
+                        if (! $record) {
+                            return;
+                        }
 
-                    if ($user->hasRole('KEPALA_UNIT')) {
-                        $hasBudget = $record ? (\App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record) > 0) : false;
+                        $result = SuperAdminLpjStatusHelper::updateStatus(
+                            $record,
+                            $data['target_status'],
+                            $data['catatan'] ?? null,
+                            auth()->user()
+                        );
 
-                        if ($hasBudget) {
-                            $approval->update([
-                                'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
-                                'stamp_waktu_under_review' => now(),
-                                'catatan' => null,
-                            ]);
+                        if ($result['success']) {
+                            Notification::make()
+                                ->title('Berhasil!')
+                                ->body($result['message'])
+                                ->success()
+                                ->send();
                         } else {
+                            Notification::make()
+                                ->title('Gagal Mengubah Status')
+                                ->body($result['message'])
+                                ->danger()
+                                ->send();
+                        }
+
+                        $this->record->refresh();
+                        $this->dispatch('lpjSubmitted');
+                    }),
+
+            ]),
+            \App\Filament\Actions\PageHeaderActionGroup::make('Persetujuan', [
+                Action::make('approve_lpj')
+                    ->label('Approve LPJ')
+                    ->color('success')
+                    ->icon('heroicon-o-check-circle')
+                    ->modalWidth('3xl')
+                    ->requiresConfirmation()
+                    ->visible(function (Model $record) {
+                        $user = auth()->user();
+                        $approval = $record->approvalLpj;
+                        if (!$approval) {
+                            return false;
+                        }
+                        if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
+                            return in_array($record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization, $user->organizationIds());
+                        }
+                        if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            return true;
+                        }
+                        if ($user->hasRole('PLH') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
+                            return true;
+                        }
+                        return false;
+                    })
+                    ->schema(function (Model $record) {
+                        if (auth()->user()?->hasRole('KEUANGAN')) {
+                            return \App\Filament\Components\Schema\SisaCashInSchema::make($record);
+                        }
+                        return [];
+                    })
+                    ->action(function (Model $record, array $data) {
+                        $user = auth()->user();
+                        $approval = $record->approvalLpj;
+                        if (!$approval) {
+                            return;
+                        }
+
+                        if ($user->hasRole('KEPALA_UNIT')) {
+                            $hasBudget = $record ? (\App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($record) > 0) : false;
+
+                            if ($hasBudget) {
+                                $approval->update([
+                                    'status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                                    'stamp_waktu_under_review' => now(),
+                                    'catatan' => null,
+                                ]);
+                            } else {
+                                $approval->update([
+                                    'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+                                    'stamp_waktu_under_review' => now(),
+                                    'stamp_waktu_approved' => now(),
+                                    'stamp_waktu_executive_director' => now(),
+                                    'catatan' => null,
+                                ]);
+                            }
+                        } elseif ($user->hasRole('KEUANGAN')) {
+                            // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
+                            // CashIn sisa budget & sisa pencairan / Defisit diproses di sini oleh Keuangan.
+                            $approval->update([
+                                'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+                                'stamp_waktu_approved' => now(),
+                            ]);
+
+                            \App\Utils\Budget\LpjBudgetHelper::processSisaCashInOnApprove($record, $data);
+                            \App\Utils\Budget\LpjBudgetHelper::processDefisitOnApprove($record, $data);
+                        } elseif ($user->hasRole('PLH')) {
+                            // PLH approve -> terminal.
                             $approval->update([
                                 'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
-                                'stamp_waktu_under_review' => now(),
-                                'stamp_waktu_approved' => now(),
                                 'stamp_waktu_executive_director' => now(),
-                                'catatan' => null,
                             ]);
                         }
-                    } elseif ($user->hasRole('KEUANGAN')) {
-                        // KEUANGAN approve -> eskalasi ke PLH (Executive Director).
-                        // CashIn sisa budget & sisa pencairan / Defisit diproses di sini oleh Keuangan.
-                        $approval->update([
-                            'status_approved' => StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
-                            'stamp_waktu_approved' => now(),
-                        ]);
 
-                        \App\Utils\Budget\LpjBudgetHelper::processSisaCashInOnApprove($record, $data);
-                        \App\Utils\Budget\LpjBudgetHelper::processDefisitOnApprove($record, $data);
-                    } elseif ($user->hasRole('PLH')) {
-                        // PLH approve -> terminal.
-                        $approval->update([
-                            'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
-                            'stamp_waktu_executive_director' => now(),
-                        ]);
-                    }
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('LPJ berhasil diapprove.')
+                            ->success()
+                            ->send();
 
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('LPJ berhasil diapprove.')
-                        ->success()
-                        ->send();
+                        $this->record->refresh();
+                    }),
 
-                    $this->record->refresh();
-                }),
-
-            Action::make('reject_lpj')
-                ->label('Reject LPJ')
-                ->color('danger')
-                ->icon('heroicon-o-x-circle')
-                ->requiresConfirmation()
-                ->visible(function (Model $record) {
-                    $user = auth()->user();
-                    $approval = $record->approvalLpj;
-                    if (!$approval) {
+                Action::make('reject_lpj')
+                    ->label('Reject LPJ')
+                    ->color('danger')
+                    ->icon('heroicon-o-x-circle')
+                    ->requiresConfirmation()
+                    ->visible(function (Model $record) {
+                        $user = auth()->user();
+                        $approval = $record->approvalLpj;
+                        if (!$approval) {
+                            return false;
+                        }
+                        if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
+                            return in_array($record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization, $user->organizationIds());
+                        }
+                        if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+                            return true;
+                        }
+                        if ($user->hasRole('PLH') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
+                            return true;
+                        }
                         return false;
-                    }
-                    if ($user->hasRole('KEPALA_UNIT') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN) {
-                        return in_array($record->tanggalPelaksanaanKegiatan?->programKerja?->id_organization, $user->organizationIds());
-                    }
-                    if ($user->hasRole('KEUANGAN') && $approval->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
-                        return true;
-                    }
-                    if ($user->hasRole('PLH') && $approval->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
-                        return true;
-                    }
-                    return false;
-                })
-                ->schema([
-                    \Filament\Forms\Components\Textarea::make('catatan')
-                        ->label('Catatan Penolakan')
-                        ->placeholder('Masukkan catatan penolakan LPJ...')
-                        ->rows(3)
-                        ->required(),
-                ])
-                ->action(function (Model $record, array $data) {
-                    $user = auth()->user();
-                    $approval = $record->approvalLpj;
-                    if (!$approval) {
-                        return;
-                    }
+                    })
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Penolakan')
+                            ->placeholder('Masukkan catatan penolakan LPJ...')
+                            ->rows(3)
+                            ->required(),
+                    ])
+                    ->action(function (Model $record, array $data) {
+                        $user = auth()->user();
+                        $approval = $record->approvalLpj;
+                        if (!$approval) {
+                            return;
+                        }
 
-                    $catatan = $data['catatan'] ?? null;
+                        $catatan = $data['catatan'] ?? null;
 
-                    if ($user->hasRole('KEPALA_UNIT')) {
-                        $approval->update([
-                            'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
-                            'catatan' => $catatan,
-                        ]);
-                    } elseif ($user->hasRole('KEUANGAN')) {
-                        $approval->update([
-                            'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
-                            'catatan' => $catatan,
-                        ]);
-                        \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
-                        \App\Utils\Budget\LpjBudgetHelper::rollbackDefisitOnReject($record);
-                    } elseif ($user->hasRole('PLH')) {
-                        $approval->update([
-                            'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
-                            'catatan' => $catatan,
-                        ]);
-                        \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
-                        \App\Utils\Budget\LpjBudgetHelper::rollbackDefisitOnReject($record);
-                    }
+                        if ($user->hasRole('KEPALA_UNIT')) {
+                            $approval->update([
+                                'status_approved' => StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+                                'catatan' => $catatan,
+                            ]);
+                        } elseif ($user->hasRole('KEUANGAN')) {
+                            $approval->update([
+                                'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                                'catatan' => $catatan,
+                            ]);
+                            \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
+                            \App\Utils\Budget\LpjBudgetHelper::rollbackDefisitOnReject($record);
+                        } elseif ($user->hasRole('PLH')) {
+                            $approval->update([
+                                'status_approved' => StatusApprovalProposal::DIREJECT_EXECUTIVE_DIRECTOR,
+                                'catatan' => $catatan,
+                            ]);
+                            \App\Utils\Budget\LpjBudgetHelper::rollbackSisaCashInOnReject($record);
+                            \App\Utils\Budget\LpjBudgetHelper::rollbackDefisitOnReject($record);
+                        }
 
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('LPJ berhasil direject.')
-                        ->danger()
-                        ->send();
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('LPJ berhasil direject.')
+                            ->danger()
+                            ->send();
 
-                    $this->record->refresh();
-                }),
+                        $this->record->refresh();
+                    }),
+            ]),
 
             Action::make('status_lpj_indicator')
                 ->label(function (?Model $record = null) {
@@ -567,19 +588,6 @@ class ViewLpj extends ViewRecord
                     return $record?->lpj_submitted_at !== null;
                 })
                 ->disabled(),
-
-            Action::make('back')
-                ->label('Kembali')
-                ->color('gray')
-                ->icon('heroicon-m-arrow-left')
-                ->url(function (?Model $record = null): string {
-                    $record = $record ?? $this->getRecord();
-                    $user = auth()->user();
-                    if ($user && ($user->hasRole('KEPALA_UNIT') || $user->hasRole('KEUANGAN') || $user->hasRole('PLH'))) {
-                        return \App\Filament\Pages\Event\ApprovalLpj::getUrl();
-                    }
-                    return ListFrekuensiLpj::getUrl(['record' => $record?->id_tanggal_pelaksanaan_kegiatan]);
-                })
         ];
     }
 

@@ -332,7 +332,7 @@ test('view lpj header action displays the actual rejecting role and danger statu
     $method->setAccessible(true);
     $actions = $method->invoke($viewPage);
 
-    $statusAction = collect($actions)->first(fn($a) => $a->getName() === 'status_lpj_indicator');
+    $statusAction = collect($actions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn($a) => $a->getName() === 'status_lpj_indicator');
     expect($statusAction)->not->toBeNull();
     $statusAction->record($freq);
 
@@ -340,7 +340,7 @@ test('view lpj header action displays the actual rejecting role and danger statu
     expect($statusAction->getColor())->toBe('danger');
     expect($statusAction->getTooltip())->toContain('Perbaiki laporan keuangan');
 
-    $submitAction = collect($actions)->first(fn($a) => $a->getName() === 'submit_lpj');
+    $submitAction = collect($actions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn($a) => $a->getName() === 'submit_lpj');
     expect($submitAction)->not->toBeNull();
     $submitAction->record($freq);
 
@@ -444,7 +444,7 @@ test('lpj event table column displays red warning status badge when a frequency 
 
     $table->getRecordActions();
     $actions = $table->getFlatActions();
-    $lihatAction = collect($actions)->first(fn($a) => $a->getName() === 'lihat_persiapan');
+    $lihatAction = collect($actions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn($a) => $a->getName() === 'lihat_persiapan');
     expect($lihatAction)->not->toBeNull();
     $lihatAction->record($kegiatan);
 

@@ -47,6 +47,12 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-29 | [Grouping header halaman berdasarkan kategori](2026-10-29-laporan-pengelompokan-header-halaman-berdasarkan-kategori.md) | 14 grup baru pada 11 halaman: Persetujuan, Pengajuan, Eskalasi, Navigasi dan Kelola Data; linimasa tetap langsung | Selesai; 2.040 test / 13.215 assertion lulus |
+| 2026-10-29 | [Mapping kategori tombol header halaman](2026-10-29-laporan-audit-kategori-tombol-header-halaman.md) | 13 kategori fungsi, inventaris 188 deklarasi dan Approve/Reject pada delapan halaman | Pemetaan selesai; ditindaklanjuti grouping kategori |
+| 2026-10-29 | [Header Siswa dan Administrasi LPJ](2026-10-29-implementasi-header-siswa-administrasi-lpj.md) | Dua rekomendasi audit diterapkan; hak akses, proses utama dan linimasa dipertahankan | Selesai: 2.019 test/13.087 assertion lulus; browser memakai fixture grup asli |
+| 2026-10-29 | [Tinjauan seluruh header halaman](2026-10-29-audit-seluruh-header-halaman.md) | 188 deklarasi: 8 sudah terkelompok, Siswa prioritas, Administrasi LPJ opsional; tiga API lama tambahan | Audit selesai; dua rekomendasi ditindaklanjuti pada laporan implementasi |
+| 2026-10-29 | [Implementasi status minggu merah](2026-10-29-investigasi-implementasi-status-minggu-merah.md) | Demand, flag gangguan, tooltip, dan cache mingguan hanya untuk event pengganggu merah | Selesai / Terverifikasi (2.009 test lulus) |
+| 2026-10-29 | [Aturan warna status minggu](2026-10-29-investigasi-rule-warna-minggu-status.md) | Rumus oranye/hijau, sumber event, dan cakupan perubahan merah saja | Analisis selesai / Belum mengubah aplikasi |
 | 2026-10-29 | [Pengelompokan header halaman](2026-10-29-pengelompokan-header-halaman.md) | Delapan halaman, kelompok aksi pendukung dan header responsif; preservasi merge penjadwalan/salin rencana | 1.988 test/12.900 assertion lulus; browser desktop/ponsel memakai fixture |
 | 2026-10-29 | [Selisih Design dan PDF Live-in](2026-10-29-investigasi-selisih-design-pdf-live-in.md) | Sumber snapshot PDF disamakan dengan modal; event 70 menjadi Rp181.099.500 | Selesai; targeted 21 / full 1.988 test lulus; PDF lokal terverifikasi |
 | 2026-10-29 | [Integrasi feat/penjadwalan ke dev](2026-10-29-investigasi-merge-dev-penjadwalan.md) | Resolusi konflik cache/indeks dan integrasi filter warna dengan ACL/tanggal | Selesai / Terverifikasi (1.973 test lulus) |

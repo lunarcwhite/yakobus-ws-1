@@ -226,64 +226,66 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                     $record = $record ?? $this->getRecord();
                     return ($record->status_perencanaan === null || $record->status_perencanaan === \App\Enums\StatusPerencanaan::REJECTED) && $record->isRecurringPerencanaanEligible();
                 }),
+            \App\Filament\Actions\PageHeaderActionGroup::make('Persetujuan', [
 
-            Action::make('approve_perencanaan')
-                ->label('Approve Perencanaan')
-                ->color('success')
-                ->icon('heroicon-m-check-circle')
-                ->requiresConfirmation()
-                ->action(function (?Model $record = null) {
-                    $record = $record ?? $this->getRecord();
-                    \Illuminate\Support\Facades\DB::transaction(function () use ($record) {
-                        EventPlanningHelper::copyPlanningToPreparation(
-                            $record,
-                            preserveExistingTimeline: $record->linimasaProgramKerja()->exists(),
-                        );
+                Action::make('approve_perencanaan')
+                    ->label('Approve Perencanaan')
+                    ->color('success')
+                    ->icon('heroicon-m-check-circle')
+                    ->requiresConfirmation()
+                    ->action(function (?Model $record = null) {
+                        $record = $record ?? $this->getRecord();
+                        \Illuminate\Support\Facades\DB::transaction(function () use ($record) {
+                            EventPlanningHelper::copyPlanningToPreparation(
+                                $record,
+                                preserveExistingTimeline: $record->linimasaProgramKerja()->exists(),
+                            );
+                            $record->update([
+                                'status_perencanaan' => \App\Enums\StatusPerencanaan::APPROVED,
+                            ]);
+                        });
+
+                        \Filament\Notifications\Notification::make()
+                            ->title('Perencanaan berhasil di-approve dan data persiapan telah disiapkan')
+                            ->success()
+                            ->send();
+                    })
+                    ->visible(function (?Model $record = null) {
+                        $record = $record ?? $this->getRecord();
+                        return auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible();
+                    }),
+
+                Action::make('reject_perencanaan')
+                    ->label('Reject Perencanaan')
+                    ->color('danger')
+                    ->icon('heroicon-m-x-circle')
+                    ->form([
+                        \Filament\Forms\Components\Textarea::make('keterangan_revisi')
+                            ->label('Catatan Revisi')
+                            ->required(),
+                    ])
+                    ->modalHeading('Reject Perencanaan?')
+                    ->action(function (?Model $record = null, array $data = []) {
+                        $record = $record ?? $this->getRecord();
                         $record->update([
-                            'status_perencanaan' => \App\Enums\StatusPerencanaan::APPROVED,
+                            'status_perencanaan' => \App\Enums\StatusPerencanaan::REJECTED,
                         ]);
-                    });
 
-                    \Filament\Notifications\Notification::make()
-                        ->title('Perencanaan berhasil di-approve dan data persiapan telah disiapkan')
-                        ->success()
-                        ->send();
-                })
-                ->visible(function (?Model $record = null) {
-                    $record = $record ?? $this->getRecord();
-                    return auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible();
-                }),
+                        $record->revisiPerencanaan()->create([
+                            'keterangan_revisi' => $data['keterangan_revisi'],
+                            'id_user' => auth()->id(),
+                        ]);
 
-            Action::make('reject_perencanaan')
-                ->label('Reject Perencanaan')
-                ->color('danger')
-                ->icon('heroicon-m-x-circle')
-                ->form([
-                    \Filament\Forms\Components\Textarea::make('keterangan_revisi')
-                        ->label('Catatan Revisi')
-                        ->required(),
-                ])
-                ->modalHeading('Reject Perencanaan?')
-                ->action(function (?Model $record = null, array $data = []) {
-                    $record = $record ?? $this->getRecord();
-                    $record->update([
-                        'status_perencanaan' => \App\Enums\StatusPerencanaan::REJECTED,
-                    ]);
-
-                    $record->revisiPerencanaan()->create([
-                        'keterangan_revisi' => $data['keterangan_revisi'],
-                        'id_user' => auth()->id(),
-                    ]);
-
-                    \Filament\Notifications\Notification::make()
-                        ->title('Perencanaan berhasil di-reject dengan catatan')
-                        ->danger()
-                        ->send();
-                })
-                ->visible(function (?Model $record = null) {
-                    $record = $record ?? $this->getRecord();
-                    return auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible();
-                }),
+                        \Filament\Notifications\Notification::make()
+                            ->title('Perencanaan berhasil di-reject dengan catatan')
+                            ->danger()
+                            ->send();
+                    })
+                    ->visible(function (?Model $record = null) {
+                        $record = $record ?? $this->getRecord();
+                        return auth()->user()->hasRole('KEPALA_UNIT') && $record->status_perencanaan === \App\Enums\StatusPerencanaan::SUBMITTED && $record->isRecurringPerencanaanEligible();
+                    }),
+            ]),
         ];
     }
 

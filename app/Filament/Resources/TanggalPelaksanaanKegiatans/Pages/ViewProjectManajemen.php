@@ -101,62 +101,64 @@ class ViewProjectManajemen extends ViewRecord
                     return 'heroicon-o-clock';
                 })
                 ->disabled(),
-            Action::make('ApproveKeuangan')
-                ->label('Approve')
-                ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['KEUANGAN'])
-                        && $record->approvalProposal?->status_approved?->isPendingFinance()
-                        && !\App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($record->programKerja?->id_organization)['exceeds'];
-                })
-                ->button()
-                ->color('info')
-                ->requiresConfirmation()
-                ->modalHeading('Approve event budget')
-                ->action(function ($record) {
-                    $record->approvalProposal()->update([
-                        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
-                        'stamp_waktu_approved' => now(),
-                    ]);
+            \App\Filament\Actions\PageHeaderActionGroup::make('Persetujuan', [
+                Action::make('ApproveKeuangan')
+                    ->label('Approve')
+                    ->icon('heroicon-o-check-circle') // Tambahan icon agar lebih menarik
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['KEUANGAN'])
+                            && $record->approvalProposal?->status_approved?->isPendingFinance()
+                            && !\App\Utils\Budget\UnitBudgetCalculationHelper::checkExceedsLimit($record->programKerja?->id_organization)['exceeds'];
+                    })
+                    ->button()
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Approve event budget')
+                    ->action(function ($record) {
+                        $record->approvalProposal()->update([
+                            'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+                            'stamp_waktu_approved' => now(),
+                        ]);
 
-                    // Salin data ke frekuensi pertama setelah di approve finance
-                    EventPlanningHelper::copyDataToFirstFrekuensi($record);
+                        // Salin data ke frekuensi pertama setelah di approve finance
+                        EventPlanningHelper::copyDataToFirstFrekuensi($record);
 
-                    Notification::make()
-                        ->title('Event berhasil diapprove')
-                        ->success()
-                        ->send();
-                    $record->refresh();
-                })
-                ->closeModalByClickingAway(false),
-            Action::make('reject_event_keuangan')
-                ->label('Reject event')
-                ->color('danger')
-                ->button()
-                ->visible(function ($record) {
-                    return auth()->user()->hasRole(['KEUANGAN'])
-                        && $record->approvalProposal?->status_approved?->isPendingFinance();
-                })
-                ->icon('heroicon-o-information-circle') // Tambahan icon agar lebih menarik
-                ->tooltip('Reject event')
-                ->requiresConfirmation()
-                ->modalDescription('Reject event')
-                ->action(function ($record) {
-                    $data = [
-                        'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
-                    ];
+                        Notification::make()
+                            ->title('Event berhasil diapprove')
+                            ->success()
+                            ->send();
+                        $record->refresh();
+                    })
+                    ->closeModalByClickingAway(false),
+                Action::make('reject_event_keuangan')
+                    ->label('Reject event')
+                    ->color('danger')
+                    ->button()
+                    ->visible(function ($record) {
+                        return auth()->user()->hasRole(['KEUANGAN'])
+                            && $record->approvalProposal?->status_approved?->isPendingFinance();
+                    })
+                    ->icon('heroicon-o-information-circle') // Tambahan icon agar lebih menarik
+                    ->tooltip('Reject event')
+                    ->requiresConfirmation()
+                    ->modalDescription('Reject event')
+                    ->action(function ($record) {
+                        $data = [
+                            'status_approved' => StatusApprovalProposal::DIREJECT_FINANCE,
+                        ];
 
-                    // Buat data approval
-                    $record->approvalProposal()->update($data);
+                        // Buat data approval
+                        $record->approvalProposal()->update($data);
 
-                    // Kirim notifikasi sukses
-                    Notification::make()
-                        ->title('Berhasil!')
-                        ->body('Event telah di reject')
-                        ->warning()
-                        ->send();
-                    $record->refresh();
-                }),
+                        // Kirim notifikasi sukses
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Event telah di reject')
+                            ->warning()
+                            ->send();
+                        $record->refresh();
+                    }),
+            ]),
         ];
     }
 

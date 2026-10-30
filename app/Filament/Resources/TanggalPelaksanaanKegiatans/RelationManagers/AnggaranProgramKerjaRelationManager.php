@@ -655,6 +655,15 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
             ])
             ->defaultPaginationPageOption(50)
             ->headerActions([
+                Action::make('cetak_proposal')
+                    ->label('Cetak Proposal')
+                    ->icon('heroicon-o-printer')
+                    ->color('primary')
+                    ->url(fn() => route('submit.perencanaan.budget', [
+                        'projectId' => $this->ownerRecord->id_program_kerja,
+                        'eventId' => $this->ownerRecord->id,
+                    ]))
+                    ->openUrlInNewTab(),
                 Action::make('view_design_budget_details_header')
                     ->label('Detail Budget Design')
                     ->icon('heroicon-m-eye')
@@ -663,7 +672,7 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
                     ->modalWidth('7xl')
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
-                    ->schema(fn() => \App\Utils\Event\EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($this->ownerRecord)),
+                    ->schema(fn() => \App\Utils\Event\EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($this->ownerRecord, showPrint: false)),
                 CreateAction::make()
                     ->mutateFormDataUsing(function (array $data): array {
                         $data['input_phase'] = 'Planning';

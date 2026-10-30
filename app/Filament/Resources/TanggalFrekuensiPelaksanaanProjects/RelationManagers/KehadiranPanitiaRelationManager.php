@@ -79,6 +79,10 @@ class KehadiranPanitiaRelationManager extends RelationManager
                     ->collapsible(),
             ])
             ->defaultGroup('nama_peran')
+            ->emptyStateHeading('Belum ada data kehadiran panitia')
+            ->emptyStateDescription(fn() => $this->getOwnerRecord()->panitiaEvent()->exists()
+                ? 'Data panitia sudah terdata di Perencanaan. Data akan otomatis disalin ke Persiapan saat Perencanaan di-approve oleh Kepala Unit.'
+                : 'Belum ada data panitia yang dikonfigurasi untuk event ini.')
             ->filters([
                 //
             ])
@@ -87,7 +91,7 @@ class KehadiranPanitiaRelationManager extends RelationManager
                     ->label('Check All')
                     ->icon('heroicon-m-check')
                     ->color('info')
-                    ->hidden(fn() => $this->isReadOnly())
+                    ->hidden(fn() => $this->isReadOnly() || ! $this->getOwnerRecord()->aktorPanitia()->exists())
                     ->requiresConfirmation()
                     ->modalHeading('Ceklis Semua Kehadiran?')
                     ->modalDescription('Apakah Anda yakin ingin menceklis kehadiran untuk seluruh panitia?')

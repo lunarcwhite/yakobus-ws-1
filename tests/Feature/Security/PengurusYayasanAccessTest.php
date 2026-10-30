@@ -332,7 +332,9 @@ it('verifies submit actions in ViewLpj and ViewPelaksanaan are blocked/hidden fo
     $methodPelaksanaan->setAccessible(true);
     $actionsPelaksanaan = $methodPelaksanaan->invoke($viewPelaksanaan);
 
-    $submitPelaksanaanAction = collect($actionsPelaksanaan)->first(fn ($a) => $a->getName() === 'submit_pelaksanaan');
+    $submitPelaksanaanAction = collect($actionsPelaksanaan)
+        ->flatMap(fn ($action) => $action instanceof \Filament\Actions\ActionGroup ? array_values($action->getFlatActions()) : [$action])
+        ->first(fn ($action) => $action->getName() === 'submit_pelaksanaan');
     expect($submitPelaksanaanAction)->not->toBeNull()
         ->and($submitPelaksanaanAction->isVisible())->toBeFalse();
 
@@ -343,7 +345,9 @@ it('verifies submit actions in ViewLpj and ViewPelaksanaan are blocked/hidden fo
     $methodLpj->setAccessible(true);
     $actionsLpj = $methodLpj->invoke($viewLpj);
 
-    $submitLpjAction = collect($actionsLpj)->first(fn ($a) => $a->getName() === 'submit_lpj');
+    $submitLpjAction = collect($actionsLpj)
+        ->flatMap(fn ($action) => $action instanceof \Filament\Actions\ActionGroup ? array_values($action->getFlatActions()) : [$action])
+        ->first(fn ($action) => $action->getName() === 'submit_lpj');
     expect($submitLpjAction)->not->toBeNull()
         ->and($submitLpjAction->isVisible())->toBeFalse();
 });

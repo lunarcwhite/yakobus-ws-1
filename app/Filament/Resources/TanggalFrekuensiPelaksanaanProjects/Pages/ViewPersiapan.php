@@ -82,11 +82,19 @@ class ViewPersiapan extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('go_to_pelaksanaan')
-                ->label('Pelaksanaan Event')
-                ->color('success')
-                ->icon('heroicon-m-arrow-right')
-                ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
+            \App\Filament\Actions\PageHeaderActionGroup::make('Navigasi', [
+                Action::make('go_to_pelaksanaan')
+                    ->label('Pelaksanaan Event')
+                    ->color('success')
+                    ->icon('heroicon-m-arrow-right')
+                    ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $record->id])),
+
+                Action::make('back')
+                    ->label('Kembali')
+                    ->color('gray')
+                    ->icon('heroicon-m-arrow-left')
+                    ->url(fn(Model $record): string => ListFrekuensiPersiapan::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan])),
+            ]),
 
             Action::make('submit_persiapan')
                 ->label('Status Persiapan Event')
@@ -94,12 +102,6 @@ class ViewPersiapan extends ViewRecord
                 ->icon('heroicon-o-check-circle')
                 ->disabled()
                 ->tooltip(fn(Model $record) => $record->getSubmitBlockReason() ?? 'Semua kegiatan di fase persiapan selesai.'),
-
-            Action::make('back')
-                ->label('Kembali')
-                ->color('gray')
-                ->icon('heroicon-m-arrow-left')
-                ->url(fn(Model $record): string => ListFrekuensiPersiapan::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan]))
         ];
     }
 

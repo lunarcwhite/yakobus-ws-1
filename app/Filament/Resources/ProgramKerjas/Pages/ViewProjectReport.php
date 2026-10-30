@@ -162,126 +162,128 @@ class ViewProjectReport extends ViewRecord
                         ->send();
                     $this->record->refresh();
                 }),
+            \App\Filament\Actions\PageHeaderActionGroup::make('Persetujuan', [
 
-            \Filament\Actions\Action::make('approve_project_report')
-                ->label('Approve Project Report')
-                ->color('success')
-                ->icon('heroicon-o-check-circle')
-                ->requiresConfirmation()
-                ->visible(function (Model $record) {
-                    $user = auth()->user();
-                    if (!$user) {
+                \Filament\Actions\Action::make('approve_project_report')
+                    ->label('Approve Project Report')
+                    ->color('success')
+                    ->icon('heroicon-o-check-circle')
+                    ->requiresConfirmation()
+                    ->visible(function (Model $record) {
+                        $user = auth()->user();
+                        if (!$user) {
+                            return false;
+                        }
+                        $approval = $record->approvalProjectReport;
+                        if (!$approval || !$approval->status_report) {
+                            return false;
+                        }
+                        if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
+                            return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && in_array($record->id_organization, $user->organizationIds()));
+                        }
+                        if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
+                            return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']);
+                        }
                         return false;
-                    }
-                    $approval = $record->approvalProjectReport;
-                    if (!$approval || !$approval->status_report) {
-                        return false;
-                    }
-                    if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
-                        return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && in_array($record->id_organization, $user->organizationIds()));
-                    }
-                    if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
-                        return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']);
-                    }
-                    return false;
-                })
-                ->action(function (Model $record) {
-                    $user = auth()->user();
-                    $approval = $record->approvalProjectReport;
-                    if (!$approval) {
-                        return;
-                    }
-                    $now = now();
-                    if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
-                        $approval->update([
-                            'status_approved' => \App\Enums\StatusApproval::DIAJUKAN_KE_PLH,
-                            'status_under_review' => 1,
-                            'stamp_waktu_under_review' => $now,
-                            'stamp_waktu_diapprove_kepala_unit' => $now,
-                            'stamp_waktu_diajukan_ke_plh' => $now,
-                        ]);
-                        \Filament\Notifications\Notification::make()
-                            ->title('Berhasil!')
-                            ->body('Project Report disetujui Kepala Unit dan diajukan ke Executive Director (PLH).')
-                            ->success()
-                            ->send();
-                    } elseif ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
-                        $approval->update([
-                            'status_approved' => \App\Enums\StatusApproval::DIAPPROVE_PLH,
-                            'stamp_waktu_approved' => $now,
-                            'stamp_waktu_diapprove_plh' => $now,
-                        ]);
-                        \Filament\Notifications\Notification::make()
-                            ->title('Berhasil!')
-                            ->body('Project Report disetujui oleh Executive Director (PLH).')
-                            ->success()
-                            ->send();
-                    }
-                    $this->record->refresh();
-                }),
+                    })
+                    ->action(function (Model $record) {
+                        $user = auth()->user();
+                        $approval = $record->approvalProjectReport;
+                        if (!$approval) {
+                            return;
+                        }
+                        $now = now();
+                        if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
+                            $approval->update([
+                                'status_approved' => \App\Enums\StatusApproval::DIAJUKAN_KE_PLH,
+                                'status_under_review' => 1,
+                                'stamp_waktu_under_review' => $now,
+                                'stamp_waktu_diapprove_kepala_unit' => $now,
+                                'stamp_waktu_diajukan_ke_plh' => $now,
+                            ]);
+                            \Filament\Notifications\Notification::make()
+                                ->title('Berhasil!')
+                                ->body('Project Report disetujui Kepala Unit dan diajukan ke Executive Director (PLH).')
+                                ->success()
+                                ->send();
+                        } elseif ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
+                            $approval->update([
+                                'status_approved' => \App\Enums\StatusApproval::DIAPPROVE_PLH,
+                                'stamp_waktu_approved' => $now,
+                                'stamp_waktu_diapprove_plh' => $now,
+                            ]);
+                            \Filament\Notifications\Notification::make()
+                                ->title('Berhasil!')
+                                ->body('Project Report disetujui oleh Executive Director (PLH).')
+                                ->success()
+                                ->send();
+                        }
+                        $this->record->refresh();
+                    }),
 
-            \Filament\Actions\Action::make('reject_project_report')
-                ->label('Reject Project Report')
-                ->color('danger')
-                ->icon('heroicon-o-x-circle')
-                ->requiresConfirmation()
-                ->visible(function (Model $record) {
-                    $user = auth()->user();
-                    if (!$user) {
+                \Filament\Actions\Action::make('reject_project_report')
+                    ->label('Reject Project Report')
+                    ->color('danger')
+                    ->icon('heroicon-o-x-circle')
+                    ->requiresConfirmation()
+                    ->visible(function (Model $record) {
+                        $user = auth()->user();
+                        if (!$user) {
+                            return false;
+                        }
+                        $approval = $record->approvalProjectReport;
+                        if (!$approval || !$approval->status_report) {
+                            return false;
+                        }
+                        if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
+                            return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && in_array($record->id_organization, $user->organizationIds()));
+                        }
+                        if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
+                            return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']);
+                        }
                         return false;
-                    }
-                    $approval = $record->approvalProjectReport;
-                    if (!$approval || !$approval->status_report) {
-                        return false;
-                    }
-                    if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
-                        return $user->hasRole('SUPER_ADMIN') || ($user->hasRole('KEPALA_UNIT') && in_array($record->id_organization, $user->organizationIds()));
-                    }
-                    if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
-                        return $user->hasAnyRole(['PLH', 'SUPER_ADMIN']);
-                    }
-                    return false;
-                })
-                ->schema([
-                    \Filament\Forms\Components\Textarea::make('catatan')
-                        ->label('Catatan Penolakan')
-                        ->placeholder('Masukkan alasan / catatan penolakan Project Report...')
-                        ->rows(3)
-                        ->required(),
-                ])
-                ->action(function (Model $record, array $data) {
-                    $user = auth()->user();
-                    $approval = $record->approvalProjectReport;
-                    if (!$approval) {
-                        return;
-                    }
-                    $catatan = $data['catatan'] ?? null;
-                    $now = now();
-                    if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
-                        $approval->update([
-                            'status_approved' => \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT,
-                            'stamp_waktu_rejected_kepala_unit' => $now,
-                            'catatan' => $catatan,
-                        ]);
-                        \Filament\Notifications\Notification::make()
-                            ->title('Ditolak!')
-                            ->body('Project Report ditolak oleh Kepala Unit.')
-                            ->danger()
-                            ->send();
-                    } elseif ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
-                        $approval->update([
-                            'status_approved' => \App\Enums\StatusApproval::DIREJECT_PLH,
-                            'stamp_waktu_rejected_plh' => $now,
-                            'catatan' => $catatan,
-                        ]);
-                        \Filament\Notifications\Notification::make()
-                            ->title('Ditolak!')
-                            ->body('Project Report ditolak oleh Executive Director (PLH).')
-                            ->danger()
-                            ->send();
-                    }
-                    $this->record->refresh();
-                }),
+                    })
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan Penolakan')
+                            ->placeholder('Masukkan alasan / catatan penolakan Project Report...')
+                            ->rows(3)
+                            ->required(),
+                    ])
+                    ->action(function (Model $record, array $data) {
+                        $user = auth()->user();
+                        $approval = $record->approvalProjectReport;
+                        if (!$approval) {
+                            return;
+                        }
+                        $catatan = $data['catatan'] ?? null;
+                        $now = now();
+                        if ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN) {
+                            $approval->update([
+                                'status_approved' => \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT,
+                                'stamp_waktu_rejected_kepala_unit' => $now,
+                                'catatan' => $catatan,
+                            ]);
+                            \Filament\Notifications\Notification::make()
+                                ->title('Ditolak!')
+                                ->body('Project Report ditolak oleh Kepala Unit.')
+                                ->danger()
+                                ->send();
+                        } elseif ($approval->status_approved === \App\Enums\StatusApproval::DIAJUKAN_KE_PLH) {
+                            $approval->update([
+                                'status_approved' => \App\Enums\StatusApproval::DIREJECT_PLH,
+                                'stamp_waktu_rejected_plh' => $now,
+                                'catatan' => $catatan,
+                            ]);
+                            \Filament\Notifications\Notification::make()
+                                ->title('Ditolak!')
+                                ->body('Project Report ditolak oleh Executive Director (PLH).')
+                                ->danger()
+                                ->send();
+                        }
+                        $this->record->refresh();
+                    }),
+            ]),
 
             \Filament\Actions\Action::make('batalkan_submit_project_report')
                 ->label('Batalkan Submit Project Report')

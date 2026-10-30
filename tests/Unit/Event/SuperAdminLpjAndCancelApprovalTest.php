@@ -444,6 +444,45 @@ test('update status advances approval stage and sets appropriate timestamps', fu
         ->and($approval->stamp_waktu_executive_director)->not->toBeNull();
 });
 
+test('grouped LPJ cancel action invokes the original handler and resets submission and approval', function () {
+    $this->actingAs($this->superAdmin);
+    ApprovalLpj::create([
+        'id_tgl_frekuensi' => $this->frekuensi->id,
+        'status_lpj' => 1,
+        'status_approved' => StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR,
+    ]);
+    $page = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj;
+    $page->record = $this->frekuensi;
+    $page->cacheInteractsWithHeaderActions();
+    $cancel = $page->getAction('cancel_submit_lpj')->record($this->frekuensi);
+
+    expect($cancel->isVisible())->toBeTrue()
+        ->and($cancel->isConfirmationRequired())->toBeTrue();
+    $cancel->call();
+
+    expect($this->frekuensi->fresh()->lpj_submitted_at)->toBeNull()
+        ->and($this->frekuensi->fresh()->approvalLpj)->toBeNull();
+});
+
+test('grouped LPJ status form invokes the original handler and retains rejection notes', function () {
+    // This Super Admin fixture has no employee; preload the valid nullable relation.
+    $this->superAdmin->setRelation('employee', null);
+    $this->actingAs($this->superAdmin);
+    $page = new \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj;
+    $page->record = $this->frekuensi;
+    $page->cacheInteractsWithHeaderActions();
+    $status = $page->getAction('ubah_status_lpj_super_admin')->record($this->frekuensi);
+
+    expect($status->isVisible())->toBeTrue();
+    $status->call(['data' => [
+        'target_status' => StatusApprovalProposal::DIREJECT_FINANCE->value,
+        'catatan' => 'Lengkapi nota melalui menu administrasi LPJ.',
+    ]]);
+
+    expect($this->frekuensi->fresh()->approvalLpj->status_approved)->toBe(StatusApprovalProposal::DIREJECT_FINANCE)
+        ->and($this->frekuensi->fresh()->approvalLpj->catatan)->toBe('Lengkapi nota melalui menu administrasi LPJ.');
+});
+
 test('cancel approval on approval event saves revision note', function () {
     $this->actingAs($this->superAdmin);
 

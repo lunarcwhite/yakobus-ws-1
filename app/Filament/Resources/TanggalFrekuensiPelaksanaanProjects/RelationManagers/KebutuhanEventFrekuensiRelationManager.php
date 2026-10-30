@@ -60,9 +60,11 @@ class KebutuhanEventFrekuensiRelationManager extends RelationManager
 
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord->linimasaProgramKerja()
-            ->where('kegiatan', 'Validasi daftar kebutuhan')
-            ->exists();
+        return $ownerRecord->kebutuhanEventPersiapan()->exists()
+            || $ownerRecord->kebutuhanEvent()->exists()
+            || $ownerRecord->linimasaProgramKerja()
+                ->where('kegiatan', 'Validasi daftar kebutuhan')
+                ->exists();
     }
 
     public function isReadOnly(): bool

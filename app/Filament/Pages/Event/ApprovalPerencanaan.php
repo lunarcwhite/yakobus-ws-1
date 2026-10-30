@@ -129,9 +129,13 @@ class ApprovalPerencanaan extends Page implements HasTable
                     ->requiresConfirmation()
                     ->visible(fn(TanggalFrekuensiPelaksanaanProject $record) => $record->status_perencanaan === StatusPerencanaan::SUBMITTED)
                     ->action(function (TanggalFrekuensiPelaksanaanProject $record) {
-                        $record->update(['status_perencanaan' => StatusPerencanaan::APPROVED]);
-
-                        \App\Utils\Event\EventPlanningHelper::copyPlanningToPreparation($record);
+                        \Illuminate\Support\Facades\DB::transaction(function () use ($record) {
+                            \App\Utils\Event\EventPlanningHelper::copyPlanningToPreparation(
+                                $record,
+                                preserveExistingTimeline: $record->linimasaProgramKerja()->exists(),
+                            );
+                            $record->update(['status_perencanaan' => StatusPerencanaan::APPROVED]);
+                        });
 
                         Notification::make()->title('Perencanaan di-approve dan data persiapan telah disiapkan')->success()->send();
                     }),

@@ -82,7 +82,9 @@ function getSubmitEventUnitAction(): \Filament\Actions\Action
     $reflection->setAccessible(true);
     $actions = $reflection->invoke($page);
 
-    $action = collect($actions)->first(fn($a) => $a->getName() === 'submit_event_unit');
+    $action = collect($actions)
+        ->flatMap(fn ($action) => $action instanceof \Filament\Actions\ActionGroup ? array_values($action->getFlatActions()) : [$action])
+        ->first(fn ($action) => $action->getName() === 'submit_event_unit');
     expect($action)->not->toBeNull();
 
     return $action;

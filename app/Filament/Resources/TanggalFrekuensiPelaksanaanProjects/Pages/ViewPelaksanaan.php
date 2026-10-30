@@ -154,11 +154,28 @@ class ViewPelaksanaan extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('go_to_persiapan')
-                ->label('Persiapan Event')
-                ->color('success')
-                ->icon('heroicon-m-arrow-left')
-                ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-persiapan', ['record' => $record->id])),
+            \App\Filament\Actions\PageHeaderActionGroup::make('Navigasi', [
+                Action::make('go_to_persiapan')
+                    ->label('Persiapan Event')
+                    ->color('success')
+                    ->icon('heroicon-m-arrow-left')
+                    ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-persiapan', ['record' => $record->id])),
+
+                Action::make('go_to_lpj')
+                    ->label(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'LPJ Event' : 'LPJ Event (Cicil)')
+                    ->color(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'success' : 'warning')
+                    ->icon('heroicon-m-arrow-right')
+                    ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $record->id]))
+                    ->tooltip(fn(Model $record) => $record->pelaksanaan_submitted_at !== null
+                        ? 'Buka halaman LPJ event'
+                        : 'Anda bisa mencicil input realisasi budget di halaman LPJ. Submit LPJ hanya bisa dilakukan setelah pelaksanaan event disubmit.'),
+
+                Action::make('back')
+                    ->label('Kembali')
+                    ->color('gray')
+                    ->icon('heroicon-m-arrow-left')
+                    ->url(fn(Model $record): string => ListFrekuensiPelaksanaan::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan])),
+            ]),
 
             Action::make('submit_pelaksanaan')
                 ->label(function (?Model $record = null): string {
@@ -307,21 +324,6 @@ class ViewPelaksanaan extends ViewRecord
                         ->success()
                         ->send();
                 }),
-
-            Action::make('go_to_lpj')
-                ->label(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'LPJ Event' : 'LPJ Event (Cicil)')
-                ->color(fn(Model $record) => $record->pelaksanaan_submitted_at !== null ? 'success' : 'warning')
-                ->icon('heroicon-m-arrow-right')
-                ->url(fn(Model $record): string => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $record->id]))
-                ->tooltip(fn(Model $record) => $record->pelaksanaan_submitted_at !== null
-                    ? 'Buka halaman LPJ event'
-                    : 'Anda bisa mencicil input realisasi budget di halaman LPJ. Submit LPJ hanya bisa dilakukan setelah pelaksanaan event disubmit.'),
-
-            Action::make('back')
-                ->label('Kembali')
-                ->color('gray')
-                ->icon('heroicon-m-arrow-left')
-                ->url(fn(Model $record): string => ListFrekuensiPelaksanaan::getUrl(['record' => $record->id_tanggal_pelaksanaan_kegiatan]))
         ];
     }
 

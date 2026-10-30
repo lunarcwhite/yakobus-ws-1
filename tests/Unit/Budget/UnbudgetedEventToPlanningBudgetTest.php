@@ -474,3 +474,45 @@ test('event with budget in Design phase without physical update_anggaran_program
 
     expect((float) $result->design_budget)->toBe(3000000.0);
 });
+
+test('EventBudgetDetailsHelper getDesignBudgetDetailsSchema hides Cetak PDF button by default and when showPrint is false', function () {
+    $proker = ProgramKerja::create([
+        'status_approval' => StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $proker->id,
+        'nama_kegiatan' => 'Event Cetak PDF Toggle Test',
+    ]);
+
+    AnggaranProgramKerja::create([
+        'id_program_kerja' => $proker->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'harga_satuan' => 1000000,
+        'total_budget_line' => 1000000,
+        'input_phase' => 'Desain',
+    ]);
+
+    $event->load('programKerja', 'anggaranProgramKerja', 'updateAnggaranProgramKerja');
+
+    // 1. Default (showPrint is false)
+    $schemaDefault = EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($event);
+    $htmlDefault = (string) $schemaDefault[0]->getContent();
+    expect($htmlDefault)->not->toContain('Cetak PDF')
+        ->and($htmlDefault)->not->toContain('submit/perencanaan/budget');
+
+    // 2. Explicit showPrint: false
+    $schemaHidden = EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($event, showPrint: false);
+    $htmlHidden = (string) $schemaHidden[0]->getContent();
+    expect($htmlHidden)->not->toContain('Cetak PDF')
+        ->and($htmlHidden)->not->toContain('submit/perencanaan/budget');
+
+    // 3. Explicit showPrint: true
+    $schemaVisible = EventBudgetDetailsHelper::getDesignBudgetDetailsSchema($event, showPrint: true);
+    $htmlVisible = (string) $schemaVisible[0]->getContent();
+    expect($htmlVisible)->toContain('Cetak PDF')
+        ->and($htmlVisible)->toContain('submit/perencanaan/budget');
+});

@@ -510,20 +510,20 @@ class EventBudgetDetailsHelper
     /**
      * Get the Filament action configuration to view detailed design event budgets in a modal.
      */
-    public static function getDesignBudgetDetailsAction(): Action
+    public static function getDesignBudgetDetailsAction(bool $showPrint = false): Action
     {
         return Action::make('view_design_budget_details')
             ->modalHeading('Detail Anggaran Awal (Desain) Event')
             ->modalWidth('7xl')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
-            ->schema(fn(?Model $record = null) => self::getDesignBudgetDetailsSchema($record));
+            ->schema(fn(?Model $record = null) => self::getDesignBudgetDetailsSchema($record, $showPrint));
     }
 
     /**
      * Get the schema components array for design budget details.
      */
-    public static function getDesignBudgetDetailsSchema(?Model $record = null): array
+    public static function getDesignBudgetDetailsSchema(?Model $record = null, bool $showPrint = false): array
     {
         if (!$record) {
             return [];
@@ -610,9 +610,10 @@ class EventBudgetDetailsHelper
 
         $grandTotalFormatted = 'Rp ' . number_format($grandTotal, 0, ',', '.');
 
-        $printUrl = route('submit.perencanaan.budget', ['projectId' => $event->id_program_kerja, 'eventId' => $event->id, 'phase' => 'design']);
-
-        $tableHtml = "
+        $printButtonHtml = '';
+        if ($showPrint) {
+            $printUrl = route('submit.perencanaan.budget', ['projectId' => $event->id_program_kerja, 'eventId' => $event->id, 'phase' => 'design']);
+            $printButtonHtml = "
             <div style='display: flex; justify-content: flex-end; margin-bottom: 16px;'>
                 <a href='{$printUrl}' target='_blank' style='
                     display: inline-flex;
@@ -632,7 +633,11 @@ class EventBudgetDetailsHelper
                     </svg>
                     Cetak PDF
                 </a>
-            </div>
+            </div>";
+        }
+
+        $tableHtml = "
+            {$printButtonHtml}
             <div style='overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);'>
                 <table style='width: 100%; border-collapse: collapse; text-align: left;'>
                     <thead>
