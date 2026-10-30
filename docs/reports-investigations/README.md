@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-30 | [Edit budget event SUPER_ADMIN](2026-10-30-investigasi-edit-budget-event-super-admin.md) | Pengecualian penguncian Event Budget berdasarkan PIC/unit/status proposal untuk SUPER_ADMIN | Terverifikasi: 2.065 test / 13.274 assertion lulus; browser belum diperiksa |
 | 2026-10-29 | [Grouping header halaman berdasarkan kategori](2026-10-29-laporan-pengelompokan-header-halaman-berdasarkan-kategori.md) | 14 grup baru pada 11 halaman: Persetujuan, Pengajuan, Eskalasi, Navigasi dan Kelola Data; linimasa tetap langsung | Selesai; 2.040 test / 13.215 assertion lulus |
 | 2026-10-29 | [Mapping kategori tombol header halaman](2026-10-29-laporan-audit-kategori-tombol-header-halaman.md) | 13 kategori fungsi, inventaris 188 deklarasi dan Approve/Reject pada delapan halaman | Pemetaan selesai; ditindaklanjuti grouping kategori |
 | 2026-10-29 | [Header Siswa dan Administrasi LPJ](2026-10-29-implementasi-header-siswa-administrasi-lpj.md) | Dua rekomendasi audit diterapkan; hak akses, proses utama dan linimasa dipertahankan | Selesai: 2.019 test/13.087 assertion lulus; browser memakai fixture grup asli |

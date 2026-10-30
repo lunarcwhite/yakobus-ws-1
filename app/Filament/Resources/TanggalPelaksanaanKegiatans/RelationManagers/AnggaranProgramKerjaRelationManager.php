@@ -67,6 +67,14 @@ class AnggaranProgramKerjaRelationManager extends RelationManager
     public function isReadOnly(): bool
     {
         $user = auth()->user();
+        if ($user === null) {
+            return true;
+        }
+
+        if ($user->hasRole('SUPER_ADMIN')) {
+            return false;
+        }
+
         $employee = $user?->employee;
         $employeeId = $employee?->id;
         $userOrgIds = $user?->organizationIds() ?? [];
