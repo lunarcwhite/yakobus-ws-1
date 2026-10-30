@@ -213,3 +213,45 @@ test('forum corrected timeline is consumed by the consolidated project PDF witho
     $pdf = Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.project-report', $data)->setPaper('a4', 'landscape');
     expect($pdf->output())->toStartWith('%PDF-');
 });
+
+test('forum two short commands use configured database and record console audit without impersonating a user', function () {
+    expect(Artisan::call('event:reconcile-forum-august', ['--apply' => true]))->toBe(1);
+    expect(Artisan::output())->toContain('Jalankan --dry-run terlebih dahulu');
+    $exit = Artisan::call('event:reconcile-forum-august', ['--dry-run' => true]);
+    $output = Artisan::output();
+    expect($exit)->toBe(0, $output);
+    expect($output)->toContain('Database aktif: '.DB::connection()->getDatabaseName());
+    $savedPlan = Storage::disk('local')->get('reconciliations/forum-19329-'.hash('sha256', DB::connection()->getDatabaseName()).'.json');
+    expect(Artisan::call('event:reconcile-forum-august', ['--dry-run' => true]))->toBe(0, Artisan::output());
+    expect(Storage::disk('local')->get('reconciliations/forum-19329-'.hash('sha256', DB::connection()->getDatabaseName()).'.json'))->toBe($savedPlan);
+    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(21);
+    expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(0);
+    // Even if a user is present in the process, the CLI action must not be attributed to that user.
+    $this->actingAs($this->operator);
+    expect(Artisan::call('event:reconcile-forum-august', ['--apply' => true]))->toBe(0, Artisan::output());
+    $journal = Activity::where('log_name', 'data_reconciliation')->sole();
+    expect($journal->causer_id)->toBeNull();
+    expect($journal->properties['execution_context'])->toBe('console_system');
+    expect($journal->properties['approval_preserved'])->toBeTrue();
+    expect(auth()->id())->toBe($this->operator->id);
+    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(25);
+    expect(Artisan::call('event:reconcile-forum-august', ['--apply' => true]))->toBe(0, Artisan::output());
+    expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(1);
+});
+
+test('forum short apply rejects edited saved operations and changed live data', function () {
+    expect(Artisan::call('event:reconcile-forum-august', ['--dry-run' => true]))->toBe(0);
+    $path = 'reconciliations/forum-19329-'.hash('sha256', DB::connection()->getDatabaseName()).'.json';
+    $original = Storage::disk('local')->get($path);
+    $plan = json_decode($original, true);
+    $plan['operations'][0]['data']['rencana_selesai'] = '2027-01-01';
+    Storage::disk('local')->put($path, json_encode($plan));
+    expect(Artisan::call('event:reconcile-forum-august', ['--apply' => true]))->toBe(1);
+    expect(Artisan::output())->toContain('aturan koreksi tetap');
+    Storage::disk('local')->put($path, $original);
+    DB::table('linimasa_event_frekuensis')->where('id', 5135)->update(['kegiatan' => 'Edit terbaru']);
+    expect(Artisan::call('event:reconcile-forum-august', ['--apply' => true]))->toBe(1);
+    expect(Artisan::output())->toContain('Data berubah sejak dry-run');
+    expect(Timeline::where('id_tgl_frekuensi', 19329)->count())->toBe(21);
+    expect(Activity::where('log_name', 'data_reconciliation')->count())->toBe(0);
+});

@@ -20,11 +20,11 @@ class ReconcileForumAugustTimeline extends Command
     protected $signature = 'event:reconcile-forum-august
         {--dry-run : Buat rencana tanpa menulis data bisnis}
         {--apply : Terapkan rencana yang sudah ditinjau}
-        {--database= : Nama database yang secara eksplisit dituju}
-        {--plan= : Nama file JSON pada disk private local/reconciliations}
-        {--expect= : SHA256 file rencana yang disetujui}
-        {--operator= : ID akun SUPER_ADMIN pelaksana}
-        {--reason= : Alasan koreksi yang dicatat pada audit}';
+        {--database= : Mode lanjutan: nama database yang secara eksplisit dituju}
+        {--plan= : Mode lanjutan: nama file JSON pada disk private local/reconciliations}
+        {--expect= : Mode lanjutan: SHA256 file rencana yang disetujui}
+        {--operator= : Mode lanjutan: ID akun SUPER_ADMIN pelaksana}
+        {--reason= : Mode lanjutan: alasan koreksi yang dicatat pada audit}';
 
     protected $description = 'Rekonsiliasi terbatas linimasa Forum Kurikulum Juli 19328 ke Agustus 19329; approval dan bukti Agustus dipertahankan';
 
@@ -57,19 +57,29 @@ class ReconcileForumAugustTimeline extends Command
         $originalUser = Auth::user();
         try {
             $this->require((bool) $this->option('dry-run') !== (bool) $this->option('apply'), 'Pilih tepat satu mode: --dry-run atau --apply.');
+            // A separate CLI contract: no application user is inferred or impersonated.
+            $simple = collect(['database', 'plan', 'expect', 'operator', 'reason'])
+                ->every(fn ($option) => $this->option($option) === null);
             $database = DB::connection()->getDatabaseName();
-            $this->require($this->option('database') === $database, 'Nama --database harus sama dengan koneksi aktif.');
-            $filename = $this->option('plan');
+            $this->line('Database aktif: '.$database);
+            if (! $simple) {
+                $this->require($this->option('database') === $database, 'Nama --database harus sama dengan koneksi aktif.');
+            }
+            $filename = $simple ? 'forum-19329-'.hash('sha256', $database).'.json' : $this->option('plan');
             $this->require(is_string($filename) && preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9_-]*\.json\z/', $filename) === 1, 'Isi --plan dengan nama file JSON tanpa direktori.');
             $path = 'reconciliations/'.$filename;
             $disk = Storage::disk('local');
             $this->require(config('filesystems.disks.local.driver') === 'local', 'Rencana harus disimpan pada disk local private.');
 
             if ($this->option('dry-run')) {
-                $this->require(! $disk->exists($path), 'File rencana sudah ada; gunakan nama baru agar rencana sebelumnya tidak tertimpa.');
+                $this->require($simple || ! $disk->exists($path), 'File rencana sudah ada; gunakan nama baru agar rencana sebelumnya tidak tertimpa.');
                 $plan = DB::transaction(fn () => $this->buildPlan($this->snapshot()));
                 $json = $this->json($plan);
-                $this->require($disk->put($path, $json), 'Gagal menyimpan rencana; tidak ada perubahan bisnis.');
+                if ($disk->exists($path)) {
+                    $this->require(hash_equals(hash('sha256', $disk->get($path)), hash('sha256', $json)), 'Rencana tersimpan berbeda dari data saat ini; hentikan dan lakukan audit ulang.');
+                } else {
+                    $this->require($disk->put($path, $json), 'Gagal menyimpan rencana; tidak ada perubahan bisnis.');
+                }
                 $this->table(['Tindakan', 'ID', 'Kegiatan', 'Rencana baru'], array_map(fn ($op) => [
                     $op['type'], $op['id'], $op['task'], $op['data']['rencana_mulai'].' / '.$op['data']['rencana_selesai'],
                 ], $plan['operations']));
@@ -84,17 +94,26 @@ class ReconcileForumAugustTimeline extends Command
             $this->require($disk->exists($path), 'File rencana tidak ditemukan. Jalankan --dry-run terlebih dahulu.');
             $json = $disk->get($path);
             $digest = hash('sha256', $json);
-            $this->require(is_string($this->option('expect')) && hash_equals($digest, $this->option('expect')), 'SHA256 --expect tidak cocok dengan file rencana.');
+            if (! $simple) {
+                $this->require(is_string($this->option('expect')) && hash_equals($digest, $this->option('expect')), 'SHA256 --expect tidak cocok dengan file rencana.');
+            }
             $plan = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
             $this->require(($plan['repair_key'] ?? null) === self::KEY && ($plan['database'] ?? null) === $database, 'Identitas rencana/database tidak sesuai kasus ini.');
-            $reason = $this->option('reason');
+            $reason = $simple ? 'Koreksi penarikan Juli ke Agustus melalui command sistem; approval Kepala Unit tetap berlaku.' : $this->option('reason');
             $this->require(is_string($reason) && mb_strlen(trim($reason)) >= 10, 'Alasan --reason wajib diisi minimal 10 karakter.');
-            $this->require(ctype_digit((string) $this->option('operator')), 'ID --operator wajib diisi.');
-            $operator = User::findOrFail((int) $this->option('operator'));
-            $this->require($operator->spatieHasRole('SUPER_ADMIN'), 'Operator harus memiliki role SUPER_ADMIN asli.');
+            $operator = null;
+            if (! $simple) {
+                $this->require(ctype_digit((string) $this->option('operator')), 'ID --operator wajib diisi.');
+                $operator = User::findOrFail((int) $this->option('operator'));
+                $this->require($operator->spatieHasRole('SUPER_ADMIN'), 'Operator harus memiliki role SUPER_ADMIN asli.');
+            }
             $this->require((bool) config('activitylog.enabled'), 'Audit log harus aktif untuk menerapkan rekonsiliasi.');
             $this->require((new Activity)->getConnection()->getName() === DB::connection()->getName(), 'Audit dan data bisnis harus memakai koneksi yang sama agar rollback atomik.');
-            Auth::setUser($operator);
+            if ($simple) {
+                Auth::forgetUser();
+            } else {
+                Auth::setUser($operator);
+            }
 
             $result = DB::transaction(function () use ($plan, $digest, $operator, $reason) {
                 $before = $this->snapshot();
@@ -124,8 +143,11 @@ class ReconcileForumAugustTimeline extends Command
                 $after = $this->snapshot();
                 $this->verifyAfter($before, $after, $expected['operations']);
                 $target = Frequency::withoutGlobalScopes()->findOrFail(19329);
-                $journal = activity('data_reconciliation')->performedOn($target)->causedBy($operator)->event('reconciled')
+                $logger = activity('data_reconciliation')->performedOn($target);
+                $logger = $operator === null ? $logger->causedByAnonymous() : $logger->causedBy($operator);
+                $journal = $logger->event('reconciled')
                     ->withProperties(['repair_key' => self::KEY, 'plan_sha256' => $digest, 'reason' => trim($reason),
+                        'execution_context' => $operator === null ? 'console_system' : 'application_user',
                         'before' => $before, 'after' => $after, 'operations' => $expected['operations'], 'approval_preserved' => true])
                     ->log('Rekonsiliasi linimasa Agustus Forum Kurikulum tanpa mengubah persetujuan Kepala Unit');
                 $this->require($journal !== null && $journal->exists, 'Jurnal audit tidak tersimpan; transaksi dibatalkan.');

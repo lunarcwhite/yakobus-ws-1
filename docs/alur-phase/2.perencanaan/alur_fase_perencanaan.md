@@ -155,6 +155,8 @@ Ringkasan modal menunjukkan sumber/tujuan dan jumlah setiap bagian yang akan dig
 
 Untuk kasus historis Agustus 19329/event 382, tersedia command administratif terpisah `event:reconcile-forum-august`. Sesuai keputusan pengguna, status Approved dan approval Kepala Unit dipertahankan tanpa submit/persetujuan ulang. Command memerlukan dry-run, snapshot yang belum berubah, hash rencana, operator SUPER_ADMIN dan audit wajib dalam transaksi; tidak berjalan otomatis saat deploy atau membuka halaman. Rincian sepuluh koreksi tanggal dan empat tambahan tugas ada pada [laporan rekonsiliasi](../../reports-investigations/2026-10-30-implementasi-rekonsiliasi-linimasa-forum-agustus.md).
 
+Cara singkat: `php artisan event:reconcile-forum-august --dry-run`, lalu `php artisan event:reconcile-forum-august --apply`. Mode ini memakai database konfigurasi aplikasi, mengelola rencana/hash otomatis, dan mencatat audit sebagai sistem terminal tanpa mengatasnamakan akun aplikasi. Syarat operator SUPER_ADMIN dan hash eksplisit di atas berlaku untuk mode lanjutan dengan parameter manual. Pengaman snapshot, validasi operasi, transaksi dan approval berlaku pada kedua mode.
+
 Pada approval perencanaan frekuensi yang sudah memiliki linimasa, propagasi ke Persiapan mempertahankan linimasa tersebut agar perubahan sumber tidak ditimpa blueprint. Objek rencana tetap diteruskan ke tabel Persiapan, termasuk pemetaan materi rundown ke `id_daftar_materi_persiapan` untuk cetak PDF. Status APPROVED dan propagasi ditulis dalam transaksi yang sama. Jalur penyiapan frekuensi pertama dari event induk tetap menggunakan perilaku sebelumnya.
 
 ## 7. Kolom stamp & model `ApprovalProposal`
