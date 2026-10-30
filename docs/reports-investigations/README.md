@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-10-30 | [Rekonsiliasi linimasa Forum Agustus](2026-10-30-implementasi-rekonsiliasi-linimasa-forum-agustus.md) | Command khusus: 10 koreksi tanggal + 4 tugas, approval/bukti/edit Agustus tetap; snapshot, hash, transaksi dan audit | Dry-run lokal berhasil; belum apply bisnis; 2.072 test / 13.328 assertion lulus |
 | 2026-10-30 | [Snapshot production linimasa Agustus Forum Kurikulum](2026-10-30-audit-snapshot-prod-linimasa-agustus-forum-kurikulum.md) | db_prod_30_okt: approval 30 Oktober terkonfirmasi; 16 pasangan (12 berbeda), 5 kandidat tugas hilang, 4 khusus Agustus | Audit read-only selesai; diff rekonsiliasi tersedia; belum koreksi data |
 | 2026-10-30 | [Linimasa Agustus Forum Kurikulum setelah laporan approval](2026-10-30-investigasi-lanjutan-linimasa-agustus-forum-kurikulum.md) | Data lama berbeda dari Juli; approval tidak otomatis merekonsiliasi; lokal masih Submitted | Audit lokal read-only; menunggu tautan/snapshot aplikasi pelapor sebelum koreksi |
 | 2026-10-30 | [Edit budget event SUPER_ADMIN](2026-10-30-investigasi-edit-budget-event-super-admin.md) | Pengecualian penguncian Event Budget berdasarkan PIC/unit/status proposal untuk SUPER_ADMIN | Terverifikasi: 2.065 test / 13.274 assertion lulus; browser belum diperiksa |

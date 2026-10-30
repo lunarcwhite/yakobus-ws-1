@@ -96,6 +96,8 @@ Design ID 5133 juga masih ada dengan tanggal 24 Maret 2026. Bukan bagian dari sa
 
 ## Rekomendasi rekonsiliasi
 
+**Keputusan lanjutan pengguna:** persetujuan Kepala Unit yang sudah diberikan tetap berlaku, tanpa persetujuan ulang. Rekomendasi review/persetujuan ulang pada butir 3 di bawah merupakan usulan saat audit awal dan telah digantikan keputusan tersebut. Implementasi koreksi administratif, snapshot dan audit terpisah dijelaskan pada [laporan implementasi](2026-10-30-implementasi-rekonsiliasi-linimasa-forum-agustus.md); koreksi bisnis belum diterapkan.
+
 1. Gunakan diff di atas sebagai daftar keputusan per baris. Hindari operasi “hapus seluruh linimasa lalu tarik ulang”. Pertahankan ID baris, lima path lampiran, status serta aktual Agustus yang sah, dan empat tugas khusus Agustus.
 2. Koreksi fields rencana yang disetujui secara eksplisit. Jangan menimpa edit 5135/5151 hanya agar teks/tanggal sama dengan Juli. Penambahan lima kandidat tugas harus menilai relevansi dan jadwal; tiga tanggal hasil geser yang mendahului event perlu keputusan operasional.
 3. Data ini sudah Approved. Perubahan substansial harus memiliki audit trail dan mekanisme review/persetujuan ulang yang disepakati; jangan diam-diam menganggap approval 30 Oktober berlaku untuk isi baru yang belum ditinjau. Aksi Reject yang ditemukan pada UI hanya tersedia untuk Submitted; jangan menjanjikan pembukaan Approved melalui aksi itu tanpa implementasi yang sah.

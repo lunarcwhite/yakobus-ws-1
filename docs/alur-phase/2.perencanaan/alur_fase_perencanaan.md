@@ -153,6 +153,8 @@ PIC/PIC_EVENT memilih **ID frekuensi sumber**, dengan label nama event, tanggal 
 
 Ringkasan modal menunjukkan sumber/tujuan dan jumlah setiap bagian yang akan diganti, termasuk pengosongan bagian tujuan jika sumber kosong. Pengguna harus mengonfirmasi penggantian. Linimasa sumber tanpa rencana selain Design ditolak; tidak ada fallback ke blueprint atau frekuensi pertama. Seluruh penggantian berjalan dalam transaksi dan dibatalkan jika referensi materi tidak sah. Tidak ada migrasi atau rekonsiliasi otomatis atas Agustus/event 382.
 
+Untuk kasus historis Agustus 19329/event 382, tersedia command administratif terpisah `event:reconcile-forum-august`. Sesuai keputusan pengguna, status Approved dan approval Kepala Unit dipertahankan tanpa submit/persetujuan ulang. Command memerlukan dry-run, snapshot yang belum berubah, hash rencana, operator SUPER_ADMIN dan audit wajib dalam transaksi; tidak berjalan otomatis saat deploy atau membuka halaman. Rincian sepuluh koreksi tanggal dan empat tambahan tugas ada pada [laporan rekonsiliasi](../../reports-investigations/2026-10-30-implementasi-rekonsiliasi-linimasa-forum-agustus.md).
+
 Pada approval perencanaan frekuensi yang sudah memiliki linimasa, propagasi ke Persiapan mempertahankan linimasa tersebut agar perubahan sumber tidak ditimpa blueprint. Objek rencana tetap diteruskan ke tabel Persiapan, termasuk pemetaan materi rundown ke `id_daftar_materi_persiapan` untuk cetak PDF. Status APPROVED dan propagasi ditulis dalam transaksi yang sama. Jalur penyiapan frekuensi pertama dari event induk tetap menggunakan perilaku sebelumnya.
 
 ## 7. Kolom stamp & model `ApprovalProposal`
