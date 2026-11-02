@@ -25,145 +25,267 @@ class SsoLaunchController extends Controller
      */
     public function launch(Request $request)
     {
-        $code = (string) ($request->input('code')
-            ?? $request->query('code')
-            ?? $request->input('token')
-            ?? $request->query('token')
-            ?? '');
+        try {
+            $code = (string) ($request->input('code')
+                ?? $request->query('code')
+                ?? $request->input('token')
+                ?? $request->query('token')
+                ?? '');
 
-        if (empty($code)) {
-            Log::warning('SSO launch failed: missing one-time launch code');
-            return redirect('/admin/login')->withErrors(['sso' => 'Kode peluncuran SSO tidak ditemukan.']);
+            if (empty($code)) {
+                $reason = 'Kode peluncuran SSO tidak ditemukan.';
+                $this->logSsoFailure($reason, $request);
+
+                return redirect('/admin/login')->withErrors(['sso' => $reason]);
+            }
+
+            // Tukarkan kode ke Portal SSO
+            $exchangeResult = $this->ssoClient->exchangeCode($code);
+
+            if (!($exchangeResult['success'] ?? false) || empty($exchangeResult['data'])) {
+                $reason = $exchangeResult['message'] ?? 'Kode SSO tidak valid atau sudah kadaluwarsa.';
+                $this->logSsoFailure($reason, $request, [
+                    'code_preview' => $this->maskCode($code),
+                    'portal_status' => $exchangeResult['status'] ?? null,
+                ]);
+
+                return redirect('/admin/login')->withErrors(['sso' => $reason]);
+            }
+
+            $data = $exchangeResult['data'];
+            $appCode = $data['application_code'] ?? null;
+            $expectedApp = config('sso.application_code', 'WS1');
+
+            if ($appCode && strtoupper($appCode) !== strtoupper($expectedApp)) {
+                $reason = "Aplikasi target SSO tidak cocok. Diharapkan: {$expectedApp}, Diterima: {$appCode}";
+                $this->logSsoFailure($reason, $request, [
+                    'expected_app' => $expectedApp,
+                    'received_app' => $appCode,
+                    'local_user_id' => $data['local_user_id'] ?? null,
+                    'sso_email' => $data['sso_email'] ?? null,
+                ]);
+
+                return redirect('/admin/login')->withErrors(['sso' => 'Aplikasi target SSO tidak cocok.']);
+            }
+
+            $localUserId = $data['local_user_id'] ?? null;
+
+            if (!$localUserId) {
+                $reason = 'ID pengguna lokal tidak ditemukan pada data SSO.';
+                $this->logSsoFailure($reason, $request, [
+                    'sso_user_id' => $data['user_id'] ?? null,
+                    'sso_email' => $data['sso_email'] ?? null,
+                    'sso_name' => $data['sso_name'] ?? null,
+                ]);
+
+                return redirect('/admin/login')->withErrors(['sso' => $reason]);
+            }
+
+            $user = User::find($localUserId);
+
+            if (!$user) {
+                $reason = "Akun pengguna lokal (ID: {$localUserId}) tidak terdaftar di sistem WS1.";
+                $this->logSsoFailure($reason, $request, [
+                    'attempted_local_user_id' => $localUserId,
+                    'sso_email' => $data['sso_email'] ?? null,
+                    'sso_name' => $data['sso_name'] ?? null,
+                    'sso_user_id' => $data['user_id'] ?? null,
+                ]);
+
+                return redirect('/admin/login')->withErrors(['sso' => 'Akun pengguna lokal tidak terdaftar di sistem WS1.']);
+            }
+
+            // Tolak launch bila penautan akun lokal berstatus tidak aktif
+            // (UNLINKED/SUSPENDED/REVOKED) — dicek SEBELUM upsert agar status
+            // tidak aktif tidak "hidup kembali" oleh baris updateOrCreate di bawah.
+            // Akun yang belum pernah tertaut tetap diizinkan (launch langsung oleh Portal
+            // hanya dilakukan dari linked account yang sudah dikonfirmasi di sisi Portal).
+            $linkedAccount = SsoLinkedAccount::where('application_code', $expectedApp)
+                ->where('local_user_id', $user->id)
+                ->first();
+
+            if ($linkedAccount && ! $linkedAccount->isActive()) {
+                $reason = "Penautan akun SSO sedang tidak aktif (status: {$linkedAccount->status}).";
+                $this->logSsoFailure($reason, $request, [
+                    'user_id' => $user->id,
+                    'user_email' => $user->email,
+                    'linked_account_status' => $linkedAccount->status,
+                    'application_code' => $expectedApp,
+                ], $user);
+
+                return redirect('/admin/login')->withErrors(['sso' => 'Penautan akun SSO Anda sedang tidak aktif. Silakan hubungi administrator.']);
+            }
+
+            // Update / catat linked account jika ID SSO tersedia
+            if (!empty($data['linked_account_id']) || !empty($data['user_id'])) {
+                SsoLinkedAccount::updateOrCreate(
+                    [
+                        'application_code' => $expectedApp,
+                        'local_user_id' => $user->id,
+                    ],
+                    [
+                        'linked_account_id' => $data['linked_account_id'] ?? null,
+                        'subject' => $data['user_id'] ?? null,
+                        'sso_name' => $data['sso_name'] ?? $user->name,
+                        'sso_email' => $data['sso_email'] ?? $user->email,
+                        'status' => 'ACTIVE',
+                        'last_synced_at' => now(),
+                    ]
+                );
+            }
+
+            // Tentukan pilihan peran dari Portal SSO
+            $rawRoles = $data['roles'] ?? [];
+            $parsedRoles = [];
+            if (is_array($rawRoles)) {
+                $parsedRoles = array_filter(array_map('trim', $rawRoles));
+            } elseif (is_string($rawRoles) && trim($rawRoles) !== '') {
+                $parsedRoles = array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $rawRoles))));
+            }
+
+            $selectedRole = $data['selected_role'] ?? null;
+            if (is_string($selectedRole)) {
+                $selectedRole = trim($selectedRole);
+            }
+
+            if (!$selectedRole && count($parsedRoles) === 1) {
+                $selectedRole = $parsedRoles[0];
+            }
+
+            $activeRole = null;
+            if ($selectedRole && $user->hasRole($selectedRole)) {
+                $activeRole = $selectedRole;
+            }
+
+            // Bersihkan residu session switcher dari sesi sebelumnya (impersonasi / simulasi)
+            $request->session()->forget([
+                'impersonator_id',
+                'impersonator_name',
+                'simulated_role',
+                'simulated_org_id',
+                'active_role',
+                'tahun_pelajaran_aktif',
+            ]);
+
+            // Set session login method & active role sebelum login agar listener mencatat konteks SSO secara utuh
+            $request->session()->put('auth_login_method', 'sso');
+            if ($activeRole) {
+                $request->session()->put('active_role', $activeRole);
+            }
+
+            // Login pengguna secara lokal
+            Auth::login($user);
+            $request->session()->regenerate();
+            $guard = Auth::getDefaultDriver();
+            if ($user->getAuthPassword()) {
+                $request->session()->put([
+                    "password_hash_{$guard}" => $user->getAuthPassword(),
+                    'password_hash_web' => $user->getAuthPassword(),
+                ]);
+            }
+
+            // Log keberhasilan proses login SSO ke Laravel Log (terlihat di /admin/logs)
+            $this->logSsoSuccess($user, $request, $data, $activeRole);
+
+            Notification::make()
+                ->title('Login SSO Berhasil')
+                ->body("Selamat datang kembali, {$user->name}! Anda berhasil masuk melalui Portal SSO.")
+                ->success()
+                ->duration(6000)
+                ->send();
+
+            return redirect()->intended('/admin')
+                ->header('Referrer-Policy', 'no-referrer');
+        } catch (\Throwable $e) {
+            $reason = "Kesalahan sistem saat memproses login SSO: {$e->getMessage()}";
+            $this->logSsoFailure($reason, $request, [
+                'exception' => get_class($e),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return redirect('/admin/login')->withErrors(['sso' => 'Terjadi kesalahan sistem saat memproses login SSO.']);
         }
+    }
 
-        // Tukarkan kode ke Portal SSO
-        $exchangeResult = $this->ssoClient->exchangeCode($code);
-
-        if (!($exchangeResult['success'] ?? false) || empty($exchangeResult['data'])) {
-            $msg = $exchangeResult['message'] ?? 'Kode SSO tidak valid atau sudah kadaluwarsa.';
-            return redirect('/admin/login')->withErrors(['sso' => $msg]);
-        }
-
-        $data = $exchangeResult['data'];
-        $appCode = $data['application_code'] ?? null;
+    /**
+     * Mencatat keberhasilan proses login SSO ke Laravel Log (terlihat di /admin/logs).
+     */
+    protected function logSsoSuccess(User $user, Request $request, array $data, ?string $activeRole): void
+    {
         $expectedApp = config('sso.application_code', 'WS1');
 
-        if ($appCode && strtoupper($appCode) !== strtoupper($expectedApp)) {
-            Log::error("SSO launch application mismatch. Expected: {$expectedApp}, Got: {$appCode}");
-            return redirect('/admin/login')->withErrors(['sso' => 'Aplikasi target SSO tidak cocok.']);
-        }
-
-        $localUserId = $data['local_user_id'] ?? null;
-
-        if (!$localUserId) {
-            Log::error('SSO launch response missing local_user_id', ['data' => $data]);
-            return redirect('/admin/login')->withErrors(['sso' => 'ID pengguna lokal tidak ditemukan pada data SSO.']);
-        }
-
-        $user = User::find($localUserId);
-
-        if (!$user) {
-            Log::warning("SSO launch local user not found: {$localUserId}");
-            return redirect('/admin/login')->withErrors(['sso' => 'Akun pengguna lokal tidak terdaftar di sistem WS1.']);
-        }
-
-        // Tolak launch bila penautan akun lokal berstatus tidak aktif
-        // (UNLINKED/SUSPENDED/REVOKED) — dicek SEBELUM upsert agar status
-        // tidak aktif tidak "hidup kembali" oleh baris updateOrCreate di bawah.
-        // Akun yang belum pernah tertaut tetap diizinkan (launch langsung oleh Portal
-        // hanya dilakukan dari linked account yang sudah dikonfirmasi di sisi Portal).
-        $linkedAccount = SsoLinkedAccount::where('application_code', $expectedApp)
-            ->where('local_user_id', $user->id)
-            ->first();
-
-        if ($linkedAccount && ! $linkedAccount->isActive()) {
-            Log::warning("SSO launch ditolak: linked account berstatus {$linkedAccount->status}", [
-                'user_id' => $user->id,
-                'application_code' => $expectedApp,
-            ]);
-
-            return redirect('/admin/login')->withErrors(['sso' => 'Penautan akun SSO Anda sedang tidak aktif. Silakan hubungi administrator.']);
-        }
-
-        // Update / catat linked account jika ID SSO tersedia
-        if (!empty($data['linked_account_id']) || !empty($data['user_id'])) {
-            SsoLinkedAccount::updateOrCreate(
-                [
-                    'application_code' => $expectedApp,
-                    'local_user_id' => $user->id,
-                ],
-                [
-                    'linked_account_id' => $data['linked_account_id'] ?? null,
-                    'subject' => $data['user_id'] ?? null,
-                    'sso_name' => $data['sso_name'] ?? $user->name,
-                    'sso_email' => $data['sso_email'] ?? $user->email,
-                    'status' => 'ACTIVE',
-                    'last_synced_at' => now(),
-                ]
-            );
-        }
-
-        // Bersihkan residu session switcher dari sesi sebelumnya (impersonasi / simulasi)
-        $request->session()->forget([
-            'impersonator_id',
-            'impersonator_name',
-            'simulated_role',
-            'simulated_org_id',
-            'active_role',
-            'tahun_pelajaran_aktif',
-        ]);
-
-        // Login pengguna secara lokal
-        Auth::login($user);
-        $request->session()->regenerate();
-        $guard = Auth::getDefaultDriver();
-        if ($user->getAuthPassword()) {
-            $request->session()->put([
-                "password_hash_{$guard}" => $user->getAuthPassword(),
-                'password_hash_web' => $user->getAuthPassword(),
-            ]);
-        }
-
-        // Terapkan pilihan peran dari Portal SSO jika pengguna memilih role spesifik saat launch.
-        // Catatan: Admin Portal SSO dapat mengirimkan roles sebagai array, comma-separated (real case: 'KEPALA_UNIT,PIC'),
-        // maupun semicolon-separated (legacy CSV: 'KEPALA_UNIT;PIC').
-        $rawRoles = $data['roles'] ?? [];
-        $parsedRoles = [];
-        if (is_array($rawRoles)) {
-            $parsedRoles = array_filter(array_map('trim', $rawRoles));
-        } elseif (is_string($rawRoles) && trim($rawRoles) !== '') {
-            $parsedRoles = array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $rawRoles))));
-        }
-
-        $selectedRole = $data['selected_role'] ?? null;
-        if (is_string($selectedRole)) {
-            $selectedRole = trim($selectedRole);
-        }
-
-        if (!$selectedRole && count($parsedRoles) === 1) {
-            $selectedRole = $parsedRoles[0];
-        }
-
-        if ($selectedRole && $user->hasRole($selectedRole)) {
-            session(['active_role' => $selectedRole]);
-        } else {
-            session()->forget('active_role'); // Mode ALL
-        }
-
-        Log::info("SSO user successfully launched: {$user->email} (ID: {$user->id})", [
-            'active_role' => session('active_role'),
+        $context = [
+            'event' => 'sso_login_success',
+            'user_id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'active_role' => $activeRole ?? 'ALL',
+            'application_code' => $expectedApp,
+            'sso_user_id' => $data['user_id'] ?? null,
+            'linked_account_id' => $data['linked_account_id'] ?? null,
             'ip' => $request->ip(),
-        ]);
+            'user_agent' => $request->userAgent(),
+        ];
 
-        Notification::make()
-            ->title('Login SSO Berhasil')
-            ->body("Selamat datang kembali, {$user->name}! Anda berhasil masuk melalui Portal SSO.")
-            ->success()
-            ->duration(6000)
-            ->send();
+        // 1. Laravel System Log (dapat dilihat di Opcodes Log Viewer /admin/logs)
+        Log::info("Login SSO Berhasil: {$user->name} ({$user->email}, ID: {$user->id})", $context);
+    }
 
-        return redirect()->intended('/admin')
-            ->header('Referrer-Policy', 'no-referrer');
+    /**
+     * Mencatat kegagalan proses login SSO ke Laravel Log (terlihat di /admin/logs) dan Activity Log.
+     */
+    protected function logSsoFailure(string $reason, Request $request, array $extraContext = [], ?User $user = null): void
+    {
+        $context = array_merge([
+            'event' => 'sso_login_failed',
+            'reason' => $reason,
+            'ip' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+        ], $extraContext);
+
+        // 1. Laravel System Log (dapat dilihat di Opcodes Log Viewer /admin/logs)
+        Log::warning("Login SSO Gagal: {$reason}", $context);
+
+        // 2. User Activity Log (tercatat di tabel activity_log, log_name 'auth')
+        if (function_exists('activity') && config('activitylog.enabled', true)) {
+            try {
+                $properties = array_merge([
+                    'method' => 'sso',
+                    'reason' => $reason,
+                    'ip_address' => $request->ip() ?? '127.0.0.1',
+                    'user_agent' => $request->userAgent() ?? 'Unknown',
+                    'guard' => 'web',
+                ], $extraContext);
+
+                $act = activity('auth')
+                    ->event('login_failed')
+                    ->withProperties($properties);
+
+                if ($user instanceof User) {
+                    $act->causedBy($user)->performedOn($user);
+                }
+
+                $act->log("Percobaan login SSO gagal: {$reason}");
+            } catch (\Throwable $e) {
+                // Abaikan kesalahan penulisan activity log agar tidak mengganggu alur error handling/redirect
+            }
+        }
+    }
+
+    /**
+     * Menyensor kode peluncuran SSO untuk keamanan log.
+     */
+    protected function maskCode(string $code): string
+    {
+        $len = strlen($code);
+        if ($len === 0) {
+            return '';
+        }
+        if ($len <= 6) {
+            return str_repeat('*', $len);
+        }
+
+        return substr($code, 0, 3) . str_repeat('*', $len - 6) . substr($code, -3);
     }
 
     /**
