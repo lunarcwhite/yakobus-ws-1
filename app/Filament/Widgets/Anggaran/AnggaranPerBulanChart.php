@@ -79,12 +79,12 @@ class AnggaranPerBulanChart extends BudgetChartWidget
         $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
 
         if (blank($orgId)) {
-            return 'Distribusi budget unit/division per bulan';
+            return 'Distribusi budget unit/division per bulan dan tahun. Berdasarkan bulan kegiatan; honor berdasarkan bulan pengajuan. Bukan arus kas bulanan. * Di luar periode tahun pelajaran.';
         }
 
         $org = Organization::find($orgId);
 
-        return 'Unit/division: '.($org?->nama_organization ?? 'Seluruh unit');
+        return 'Unit/division: '.($org?->nama_organization ?? 'Seluruh unit').'. Berdasarkan bulan kegiatan; honor berdasarkan bulan pengajuan. Bukan arus kas bulanan. * Di luar periode tahun pelajaran.';
     }
 
     protected function buildBudgetOptions(): array
@@ -109,6 +109,14 @@ class AnggaranPerBulanChart extends BudgetChartWidget
             'only_bos' => $exclusions['only_bos'] ?? false,
             'only_investasi' => $exclusions['only_investasi'] ?? false,
         ]);
+
+        $distribusiBulan = $distribusiBulan->map(function ($item) {
+            if ($item['outside_academic_period']) {
+                $item['name'] .= ' *';
+            }
+
+            return $item;
+        });
 
         return [
             'chart' => [

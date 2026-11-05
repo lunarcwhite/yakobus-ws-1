@@ -39,6 +39,12 @@ Widget terakhir Dashboard Anggaran adalah **Event Nonaktif — Riwayat Anggaran*
 
 > **Dashboard Preparation terpisah (2026-10-27):** kontrak baru seluruh pengajuan dan penerimaan dijelaskan di [Dashboard Preparation](dashboard_preparation.md). Definisi dashboard lama pada dokumen ini tetap berlaku selama pemisahan bertahap.
 
+## Periode grafik Budget Overview (5 November 2026)
+
+Grafik bulanan memisahkan **bulan dan tahun kalender asli**, lalu mengurutkannya kronologis. Filter tahun pelajaran tetap mengikuti cakupan project; kegiatan persiapan sebelum Juli atau sesudah Juni tidak dibuang. Label bertanda `*` menunjukkan bulan di luar Juli–Juni tahun pelajaran yang dipilih, untuk ditinjau tanpa mengubah tanggal secara otomatis.
+
+Design, Planning dan pencairan operasional Preparation memakai bulan tanggal mulai event. Honor memakai bulan dan tahun administrasi pengajuan; tahun kosong tampil eksplisit sebagai **tahun belum diisi**, terpisah dari tahun yang diketahui. Grafik ini bukan arus kas berdasarkan tanggal pembayaran. Total fase, filter dan kontrak rekap PDF/Excel dipertahankan. Rincian investigasi: [periode Budget Overview](../reports-investigations/2026-11-05-investigasi-periode-budget-overview.md).
+
 ## 1. Overview: 5 Fase Budget
 
 Sistem anggaran terbagi menjadi **5 fase** dengan sumber data berbeda:

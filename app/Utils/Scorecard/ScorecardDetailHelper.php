@@ -446,9 +446,9 @@ class ScorecardDetailHelper
             'tahun_pelajaran' => TahunPelajaran::currentId(),
         ]);
 
-        $currentMonth = now()->month;
+        $currentPeriod = now();
 
-        $monthlyList = $monthlyPhases->map(function ($item) use ($currentMonth) {
+        $monthlyList = $monthlyPhases->map(function ($item) use ($currentPeriod) {
             $plan = (float) ($item['perencanaan'] ?? 0);
             $prep = (float) ($item['persiapan'] ?? 0);
             $rep = (float) ($item['pelaporan'] ?? 0);
@@ -457,7 +457,7 @@ class ScorecardDetailHelper
             return [
                 'name' => $item['name'] ?? 'Bulan',
                 'month_num' => $item['month_num'] ?? 0,
-                'is_current' => ($item['month_num'] ?? 0) === $currentMonth,
+                'is_current' => $item['month_num'] === $currentPeriod->month && $item['year_num'] === $currentPeriod->year,
                 'perencanaan' => FormatAngkaJadiMataUang::rupiah($plan),
                 'persiapan' => FormatAngkaJadiMataUang::rupiah($prep),
                 'pelaporan' => FormatAngkaJadiMataUang::rupiah($rep),
