@@ -2,8 +2,10 @@
 
 - Tanggal: 5 November 2026.
 - Pemicu: pengguna meminta pemeriksaan apakah seluruh filter Dashboard Anggaran diterapkan pada widget chart.
-- Status: audit selesai; ditemukan ketidaksesuaian, belum dilakukan perbaikan perilaku aplikasi.
+- Status: audit selesai; temuan awal ditindaklanjuti dalam laporan perbaikan yang ditautkan di bawah.
 - Cakupan: empat chart yang benar-benar didaftarkan di `DashboardAnggaran::getFooterWidgets()`.
+
+> Tindak lanjut: pengguna menyetujui penerapan rekomendasi. Implementasi dan hasil verifikasi terbaru dicatat pada [laporan perbaikan filter chart](2026-11-05-perbaikan-filter-chart-dashboard-anggaran.md). Temuan di bawah adalah kondisi saat audit awal.
 
 ## Ringkasan eksekutif
 

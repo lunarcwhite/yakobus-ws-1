@@ -3,6 +3,8 @@
 namespace App\Filament\Widgets\Anggaran;
 
 use App\Utils\Budget\BudgetPhaseCalculator;
+use App\Utils\Budget\BudgetReconciliation;
+use App\Utils\Budget\BudgetStat;
 use Filament\Support\RawJs;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Support\Facades\DB;
@@ -26,67 +28,22 @@ class SumberDanaDonutChart extends BudgetChartWidget
 
     protected static ?string $heading = 'Distribusi Sumber Dana';
 
-    protected static ?string $subheading = 'Persentase alokasi budget berdasarkan sumber pendanaan';
+    protected static ?string $subheading = 'Distribusi sumber dana Planning event aktif; mengikuti filter Approved Planning.';
 
     protected string|int|array $columnSpan = 'half';
 
     protected function buildBudgetOptions(): array
     {
-        $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
-        $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
-        $excludeBos = $exclusions['exclude_bos'];
-        $excludeInvestasi = $exclusions['exclude_investasi'];
-        $onlyBos = $exclusions['only_bos'] ?? false;
-        $onlyInvestasi = $exclusions['only_investasi'] ?? false;
-        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
-        $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
-        $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
-        $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
-
-        $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
-
-        $query = \App\Models\AnggaranProgramKerja::query()
+        $filters = BudgetReconciliation::dashboardFilters($this->filters);
+        $query = BudgetStat::getBudgetStats($filters)
             ->leftJoin('sumber_danas', 'anggaran_program_kerja.id_sumber_dana', '=', 'sumber_danas.id')
-            ->join('tanggal_pelaksanaan_kegiatan', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', '=', 'tanggal_pelaksanaan_kegiatan.id')
-            ->join('program_kerja', 'tanggal_pelaksanaan_kegiatan.id_program_kerja', '=', 'program_kerja.id')
-            ->whereNull('program_kerja.deleted_at')
-            ->groupBy('sumber_danas.id', 'sumber_danas.sumber_dana');
+            ->whereIn('anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', BudgetPhaseCalculator::activePlanningEventIds())
+            ->groupBy('sumber_danas.id', 'sumber_danas.sumber_dana')
+            ->select(DB::raw("COALESCE(sumber_danas.sumber_dana, 'Belum Ditentukan') as name"), DB::raw('SUM(anggaran_program_kerja.total_budget_line) as total'));
 
-        if ($tahunPelajaran) {
-            $query->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
-                ->where('program_kerja.id_tahun_pelajaran', $tahunPelajaran);
-        }
-
-        if ($strictPlanning) {
+        if ($filters['strict_planning']) {
             $query->whereIn('anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan', BudgetPhaseCalculator::approvedPlanningEventIds());
         }
-        $query->select(DB::raw("COALESCE(sumber_danas.sumber_dana, 'Belum Ditentukan') as name"), DB::raw('SUM(anggaran_program_kerja.total_budget_line) as total'));
-
-        if ($onlyBos) {
-            $query->where('sumber_danas.slug', '=', 'bos');
-        } elseif ($excludeBos) {
-            $query->where(function ($q) {
-                $q->where('sumber_danas.slug', '!=', 'bos')
-                    ->orWhereNull('anggaran_program_kerja.id_sumber_dana');
-            });
-        }
-        if ($onlyInvestasi) {
-            $query->whereHas('programKerja', function ($q) {
-                $q->has('programKerjaInvestasi');
-            });
-        } elseif ($excludeInvestasi) {
-            $query->whereHas('programKerja', function ($q) {
-                $q->doesntHave('programKerjaInvestasi');
-            });
-        }
-        if ($orgId) {
-            $query->where('program_kerja.id_organization', $orgId);
-        }
-        if (filled($statusApproval)) {
-            $query->where('program_kerja.status_approval', $statusApproval);
-        }
-
-        \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
 
         $data = $query->get();
 

@@ -41,6 +41,14 @@ Widget terakhir Dashboard Anggaran adalah **Event Nonaktif — Riwayat Anggaran*
 
 ## Periode grafik Budget Overview (5 November 2026)
 
+### Keseragaman filter dashboard
+
+Seluruh chart mengikuti filter tahun, unit, approval project, sumber dana/investasi serta seleksi event yang sama. Selisih Design vs Planning membandingkan nilai per event sesuai sumber dana dan Approved Planning; scope itu juga diterapkan pada kartu, rincian unit, rekonsiliasi dan rekap web/PDF/Excel. Honor terpusat tanpa project berada di luar perbandingan event tersebut; honor ekskur mengikuti approval project dan hanya ikut bila project memiliki event yang lolos filter selisih. Hanya Event Berbudget menyaring keberadaan anggaran event, sementara honor rutin tetap mengikuti kontraknya sendiri.
+
+Donut sumber dana memakai Planning event aktif dan mengikuti approval proposal jika Approved Planning aktif. Judul Budget Overview selalu menyebut basis **Planning** atau **Approved Planning**, tidak berpindah ke Design. Tahun pilihan yang berbeda dari tahun aktif tetap memakai tanggal snapshot sumber. Rincian implementasi dan verifikasi: [perbaikan filter chart](../reports-investigations/2026-11-05-perbaikan-filter-chart-dashboard-anggaran.md).
+
+### Bulan dan tahun kalender
+
 Grafik bulanan memisahkan **bulan dan tahun kalender asli**, lalu mengurutkannya kronologis. Filter tahun pelajaran tetap mengikuti cakupan project; kegiatan persiapan sebelum Juli atau sesudah Juni tidak dibuang. Label bertanda `*` menunjukkan bulan di luar Juli–Juni tahun pelajaran yang dipilih, untuk ditinjau tanpa mengubah tanggal secara otomatis.
 
 Design, Planning dan pencairan operasional Preparation memakai bulan tanggal mulai event. Honor memakai bulan dan tahun administrasi pengajuan; tahun kosong tampil eksplisit sebagai **tahun belum diisi**, terpisah dari tahun yang diketahui. Grafik ini bukan arus kas berdasarkan tanggal pembayaran. Total fase, filter dan kontrak rekap PDF/Excel dipertahankan. Rincian investigasi: [periode Budget Overview](../reports-investigations/2026-11-05-investigasi-periode-budget-overview.md).

@@ -74,6 +74,22 @@ class BudgetStat
             });
         }
 
+        return self::applyEventSelectionToLines($query, $filters);
+    }
+
+    private static function applyEventSelectionToLines(Builder $query, array $filters): Builder
+    {
+        if (array_key_exists('only_budgeted', $filters) || !empty($filters['selisih_budget'])) {
+            $query->whereHas('tanggalPelaksanaanKegiatan', function ($events) use ($filters) {
+                $events->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                BudgetPhaseCalculator::applyFilters($events,
+                    (bool) ($filters['exclude_bos'] ?? true), (bool) ($filters['exclude_investasi'] ?? true),
+                    (bool) ($filters['only_budgeted'] ?? false), (bool) ($filters['only_bos'] ?? false),
+                    (bool) ($filters['only_investasi'] ?? false), (bool) ($filters['selisih_budget'] ?? false),
+                    (bool) ($filters['strict_planning'] ?? false));
+            });
+        }
+
         return $query;
     }
 
@@ -266,7 +282,7 @@ class BudgetStat
             });
         }
 
-        return $query;
+        return self::applyEventSelectionToLines($query, $filters);
     }
 
     public static function getBudgetPhases(array $filters = []): Collection
@@ -484,7 +500,7 @@ class BudgetStat
         // categories/sources, including snapshot lines deleted during Planning.
         $snapshotLines = self::getDeletedBackupLines($filters, false)
             ->with([
-                'tanggalPelaksanaanKegiatan',
+                'tanggalPelaksanaanKegiatan' => fn ($events) => $events->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class),
                 'itemAnggaran.kategoriItemAnggaran',
             ])
             ->get();
@@ -496,7 +512,7 @@ class BudgetStat
                     ->whereColumn('design_snapshot.id_tgl_event', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan')
                     ->whereRaw('(CASE WHEN design_snapshot.id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = ?) THEN 1 ELSE 0 END) = (CASE WHEN anggaran_program_kerja.id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = ?) THEN 1 ELSE 0 END)', ['bos', 'bos']);
             })
-            ->with(['tanggalPelaksanaanKegiatan', 'itemAnggaran.kategoriItemAnggaran'])->get();
+            ->with(['tanggalPelaksanaanKegiatan' => fn ($events) => $events->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class), 'itemAnggaran.kategoriItemAnggaran'])->get();
 
         return $snapshotLines->concat($activeDesignLines)->map(function ($line) {
             $categoryName = $line->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? 'Lainnya';
@@ -583,6 +599,18 @@ class BudgetStat
         if (isset($filters['status_approval']) && $filters['status_approval'] !== '' && $filters['status_approval'] !== 'all') {
             $query->whereHas('programKerja', function ($q) use ($filters) {
                 $q->where('status_approval', $filters['status_approval']);
+            });
+        }
+
+        // Ekskur belongs to a project, not to a specific event. Match the existing
+        // rekap contract: include it only when that project has a selected event.
+        if (!empty($filters['selisih_budget'])) {
+            $query->whereHas('programKerja.tanggalPelaksanaanKegiatan', function ($events) use ($filters) {
+                $events->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                BudgetPhaseCalculator::applyFilters($events,
+                    (bool) ($filters['exclude_bos'] ?? true), (bool) ($filters['exclude_investasi'] ?? true),
+                    (bool) ($filters['only_budgeted'] ?? false), (bool) ($filters['only_bos'] ?? false),
+                    (bool) ($filters['only_investasi'] ?? false), true, (bool) ($filters['strict_planning'] ?? false));
             });
         }
 
@@ -837,7 +865,7 @@ class BudgetStat
             return collect();
         }
 
-        if (!empty($filters['id_program_kerja'])) {
+        if (!empty($filters['id_program_kerja']) || !empty($filters['selisih_budget'])) {
             return collect();
         }
 
@@ -972,7 +1000,7 @@ class BudgetStat
         $user = auth()->user();
         $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN']);
 
-        if (!$isPurePic && empty($filters['id_program_kerja'])) {
+        if (!$isPurePic && empty($filters['id_program_kerja']) && empty($filters['selisih_budget'])) {
             $extraSources = [
                 'Bina Prestasi Akademik',
                 'Bina Prestasi Non-Akademik',

@@ -89,6 +89,8 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
         }
 
         $phases = BudgetStat::getBudgetPhasesPerCategory([
+            'only_budgeted' => (bool) ($this->filters['only_budgeted'] ?? true),
+            'selisih_budget' => (bool) ($this->filters['selisih_budget'] ?? false),
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'status_approval' => $statusApproval,
@@ -125,7 +127,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
 
         \App\Utils\Database\QueryUtils::applyAccessControl($eventQuery, 'programKerja');
         $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
-        BudgetPhaseCalculator::applyFilters($eventQuery, $exclusions['exclude_bos'], $exclusions['exclude_investasi'], $onlyBudgeted, $exclusions['only_bos'] ?? false, $exclusions['only_investasi'] ?? false);
+        BudgetPhaseCalculator::applyFilters($eventQuery, $exclusions['exclude_bos'], $exclusions['exclude_investasi'], $onlyBudgeted, $exclusions['only_bos'] ?? false, $exclusions['only_investasi'] ?? false, (bool) ($this->filters['selisih_budget'] ?? false), $strictPlanning);
 
         $eventIds = $eventQuery->pluck('tanggal_pelaksanaan_kegiatan.id')->toArray();
         $payments = BudgetPhaseCalculator::getRecordedDisbursements($eventQuery, $exclusions['exclude_bos'], $exclusions['only_bos'] ?? false);

@@ -139,7 +139,7 @@ class BudgetPhaseCalculator
     /**
      * Menerapkan filter global untuk mengecualikan Investasi dan BOS pada query TanggalPelaksanaanKegiatan.
      */
-    public static function applyFilters($query, bool $excludeBos = true, bool $excludeInvestasi = true, bool $onlyBudgeted = false, bool $onlyBos = false, bool $onlyInvestasi = false)
+    public static function applyFilters($query, bool $excludeBos = true, bool $excludeInvestasi = true, bool $onlyBudgeted = false, bool $onlyBos = false, bool $onlyInvestasi = false, bool $selisihBudget = false, bool $strictPlanning = false)
     {
         self::applyInvestasiFilter($query, $excludeInvestasi, $onlyInvestasi);
 
@@ -169,6 +169,14 @@ class BudgetPhaseCalculator
                     })->orWhereDoesntHave('anggaranProgramKerja', fn ($sq) => $sq->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class));
                 });
             }
+        }
+
+        if ($selisihBudget) {
+            $design = self::getDesignBudgetSubquery($excludeBos, $onlyBos);
+            $planning = self::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
+            $query->whereRaw("({$design->toSql()}) != ({$planning->toSql()})", [
+                ...$design->getBindings(), ...$planning->getBindings(),
+            ]);
         }
 
         return $query;

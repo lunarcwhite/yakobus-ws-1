@@ -123,7 +123,7 @@ class DashboardAnggaran extends Page
                                 ->live(),
                             Toggle::make('only_budgeted')
                                 ->label('Hanya Event Berbudget')
-                                ->helperText('Aktifkan untuk menyembunyikan event yang tidak memiliki budget.')
+                                ->helperText('Tampilkan event yang memiliki anggaran. Honor rutin di luar event tetap dihitung.')
                                 ->default(true)
                                 ->live(),
                         ])

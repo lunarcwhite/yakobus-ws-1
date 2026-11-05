@@ -100,14 +100,7 @@ class CetakProgramKerjaController extends Controller
                 'tanggalPelaksanaanKegiatan' => function ($q) use ($excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi, $selisihBudget, $strictPlanning) {
                     $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                     \App\Utils\Database\QueryUtils::applyAccessControl($q, 'programKerja');
-                    \App\Utils\Budget\BudgetPhaseCalculator::applyFilters($q, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
-                    if ($selisihBudget) {
-                        $design = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
-                        $planning = \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
-                        $q->whereRaw("({$design->toSql()}) != ({$planning->toSql()})", [
-                            ...$design->getBindings(), ...$planning->getBindings(),
-                        ]);
-                    }
+                    \App\Utils\Budget\BudgetPhaseCalculator::applyFilters($q, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi, $selisihBudget, $strictPlanning);
                 },
             ]);
 
@@ -149,6 +142,11 @@ class CetakProgramKerjaController extends Controller
         );
         // Ambil honor ekskur per project dengan resolusi bentrok transport yang sinkron dengan scorecard
         $ekskurHonorFilters = [
+            'selisih_budget' => $selisihBudget,
+            'strict_planning' => $strictPlanning,
+            'only_budgeted' => $onlyBudgeted,
+            'exclude_bos' => $excludeBos,
+            'exclude_investasi' => $excludeInvestasi,
             'tahun_pelajaran' => $filterTahunAjaran !== 'all' ? $filterTahunAjaran : null,
             'organization_id' => $filterOrganization !== 'all' ? (int) $filterOrganization : null,
             'status_approval' => (filled($filterStatus) && $filterStatus !== 'all') ? $filterStatus : null,
