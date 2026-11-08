@@ -114,6 +114,14 @@
             width: 180px;
         }
 
+        .col-kategori-outcome {
+            width: 80px;
+        }
+
+        .col-outcome {
+            width: 140px;
+        }
+
         .col-isu {
             /* Takes remaining space */
         }
@@ -210,6 +218,10 @@
                 <th class="col-no">No</th>
                 <th class="col-unit">Unit / Divisi</th>
                 <th class="col-project">Project</th>
+                @if($showOutcome ?? false)
+                <th class="col-kategori-outcome">Kategori Outcome</th>
+                <th class="col-outcome">Outcome</th>
+                @endif
                 <th class="col-isu">Latar Belakang Kebutuhan Isu</th>
                 <th class="col-date">Mulai</th>
                 <th class="col-date">Selesai</th>
@@ -225,6 +237,10 @@
                 <td class="text-center">{{ $index + 1 }}</td>
                 <td class="text-center">{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                 <td class="text-left"><strong>{{ $programKerja->nama_program_kerja }}</strong></td>
+                @if($showOutcome ?? false)
+                <td class="text-left" style="font-size: 8pt;">{{ $programKerja->kategoriOutcome->kategori_outcome ?? '-' }}</td>
+                <td class="text-left" style="font-size: 8pt; white-space: pre-line;">{!! nl2br(e(App\Utils\Formater\OutcomeFormatter::format($programKerja))) !!}</td>
+                @endif
                 <td class="text-left" style="white-space: pre-line; text-align: left;">{{ $programKerja->latar_belakang_kebutuhan_isu ?? '-' }}</td>
                 <td class="text-center">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td class="text-center">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>
@@ -234,8 +250,11 @@
                 @endif
             </tr>
             @empty
+            @php
+                $colspan = 7 + (($showOutcome ?? false) ? 2 : 0) + (($showStatusApproval ?? false) ? 1 : 0);
+            @endphp
             <tr>
-                <td colspan="{{ ($showStatusApproval ?? false) ? 8 : 7 }}" class="text-center">Tidak ada data untuk ditampilkan</td>
+                <td colspan="{{ $colspan }}" class="text-center">Tidak ada data untuk ditampilkan</td>
             </tr>
             @endforelse
         </tbody>
