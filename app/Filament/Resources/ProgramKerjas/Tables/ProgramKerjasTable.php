@@ -62,6 +62,12 @@ class ProgramKerjasTable
                         return StatusApproval::getOptions();
                     })
                     ->attribute('status_approval'),
+                SelectFilter::make('status_input_project')
+                    ->label('Status Input Project')
+                    ->options(function () {
+                        return StatusInputProject::getOptions();
+                    })
+                    ->attribute('status_input_project'),
                 SelectFilter::make('id_kategori_outcome')
                     ->label('Kategori Outcome')
                     ->options(function () use ($user) {
