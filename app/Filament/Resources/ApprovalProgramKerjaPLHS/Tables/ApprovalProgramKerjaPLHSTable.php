@@ -83,8 +83,12 @@ class ApprovalProgramKerjaPLHSTable
                 ->label('Plafon Unit')
                 ->color('gray')
                 ->money('IDR', locale: 'id')
-                ->state(function ($record) {
-                    return \App\Utils\Budget\UnitBudgetCalculationHelper::getDesignTotalBudget($record->id);
+                ->state(function (Organization $record) {
+                    $baseline = (float) ($record->anggaran_organization ?? 0);
+                    if ($baseline <= 0) {
+                        $baseline = \App\Utils\Budget\UnitBudgetCalculationHelper::getDesignTotalBudget($record->id);
+                    }
+                    return $baseline;
                 })
                 ->description(function (Organization $record) {
                     if (!isset(self::$memoizedPlafonHtml[$record->id])) {
@@ -93,7 +97,7 @@ class ApprovalProgramKerjaPLHSTable
                     }
                     return self::$memoizedPlafonHtml[$record->id];
                 })
-                ->tooltip('Dihitung berdasarkan total budget fase Desain untuk event-event yang disetujui (Excl. BOS & Investasi).')
+                ->tooltip('Nilai plafon / baseline anggaran unit saat ini (master unit dan penyesuaian approval proposal/anggaran tambahan).')
                 ->alignCenter(),
 
             TextColumn::make('total_budget_unit')
