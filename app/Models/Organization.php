@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\KategoriOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Spatie\Activitylog\Models\Activity;
 
 class Organization extends Model
 {
@@ -127,6 +129,11 @@ class Organization extends Model
         }
 
         return $query->orderBy('nama_organization');
+    }
+
+    public function activities(): MorphMany
+    {
+        return $this->morphMany(Activity::class, 'subject');
     }
 
     public function bidang()
