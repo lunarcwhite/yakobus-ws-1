@@ -54,7 +54,7 @@ class PendalamanMateriHonorApiController extends Controller
             CacheStd::incrementPendalamanMateriRatesCacheVersion();
         }
         $cacheKey = CacheStd::key(
-            'pendalaman_materi_rates',
+            'pendalaman_materi_rates_with_fee_alternate',
             CacheStd::getPendalamanMateriRatesCacheVersion(),
             md5(json_encode($request->except('refresh')))
         );
@@ -75,6 +75,7 @@ class PendalamanMateriHonorApiController extends Controller
                 'unit' => $unitNames[(string) $rate->unit_id] ?? null,
                 'pm_name' => $rate->nama_kegiatan,
                 'fee' => (float) $rate->fee_pertemuan,
+                'fee_alternate' => (float) $rate->fee_alternate,
                 'is_active' => (bool) $rate->is_active,
             ])->values()->all();
         }, CacheStd::DEFAULT_TTL_MINUTES);

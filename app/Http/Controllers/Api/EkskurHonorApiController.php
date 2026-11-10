@@ -133,7 +133,7 @@ class EkskurHonorApiController extends Controller
         }
 
         $ekskulId = $request->get('ekskul_id');
-        $cacheKey = CacheStd::key('ekskur_rates', CacheStd::getEkskurRatesCacheVersion(), $ekskulId ?? 'all');
+        $cacheKey = CacheStd::key('ekskur_rates_with_fee_alternate', CacheStd::getEkskurRatesCacheVersion(), $ekskulId ?? 'all');
 
         $data = CacheStd::remember($cacheKey, function () use ($ekskulId) {
             $query = Ekstrakurikuler::query()->with('organization');
@@ -150,6 +150,7 @@ class EkskurHonorApiController extends Controller
                     'unit' => $rate->organization?->nama_organization,
                     'ekskul_name' => $rate->nama_ekskul,
                     'fee' => (float) ($rate->fee_pertemuan ?? 0),
+                    'fee_alternate' => (float) $rate->fee_alternate,
                 ];
             })->all();
         }, CacheStd::DEFAULT_TTL_MINUTES);
