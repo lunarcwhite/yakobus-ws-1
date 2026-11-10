@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
@@ -483,5 +485,202 @@ it('sends filament notification alert on successful sso launch', function () {
     expect($latestNotification['body'])->toBe('Selamat datang kembali, Maria Kristina! Anda berhasil masuk melalui Portal SSO.');
     expect($latestNotification['status'])->toBe('success');
     expect($latestNotification['duration'])->toBe(6000);
+});
+
+it('records info log and user activity log on successful sso launch', function () {
+    Log::spy();
+
+    $user = User::create([
+        'name' => 'Hendrikus Anton',
+        'email' => 'hendrikus@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('KEPALA_UNIT');
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'message' => 'Kode SSO berhasil ditukarkan.',
+            'data' => [
+                'code' => 'success_log_code_123',
+                'user_id' => 'sso-uuid-555',
+                'sso_email' => 'hendrikus@yakobus.sch.id',
+                'sso_name' => 'Hendrikus Anton',
+                'local_user_id' => (string) $user->id,
+                'linked_account_id' => 'link-uuid-555',
+                'selected_role' => 'KEPALA_UNIT',
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=success_log_code_123');
+
+    // 1. Verifikasi Laravel System Log (dapat dilihat di Opcodes Log Viewer /admin/logs)
+    Log::shouldHaveReceived('info')->withArgs(function ($message, $context) use ($user) {
+        return str_contains($message, 'Login SSO Berhasil')
+            && str_contains($message, $user->name)
+            && str_contains($message, $user->email)
+            && ($context['event'] ?? null) === 'sso_login_success'
+            && ($context['user_id'] ?? null) === $user->id
+            && ($context['email'] ?? null) === $user->email
+            && ($context['active_role'] ?? null) === 'KEPALA_UNIT';
+    });
+
+    // 2. Verifikasi Activity Log (tabel activity_log, log_name 'auth')
+    $activity = Activity::where('log_name', 'auth')
+        ->where('event', 'login')
+        ->latest('id')
+        ->first();
+
+    expect($activity)->not->toBeNull();
+    expect($activity->causer_id)->toBe($user->id);
+    expect($activity->description)->toContain('via Portal SSO');
+    expect($activity->properties['method'])->toBe('sso');
+    expect($activity->properties['active_role'])->toBe('KEPALA_UNIT');
+    expect($activity->properties['ip_address'])->not->toBeEmpty();
+});
+
+it('records warning log and user activity log when sso launch code is missing', function () {
+    Log::spy();
+
+    $this->get('/sso/launch');
+
+    // 1. Verifikasi Laravel System Log (dapat dilihat di Opcodes Log Viewer /admin/logs)
+    Log::shouldHaveReceived('warning')->withArgs(function ($message, $context) {
+        return str_contains($message, 'Login SSO Gagal')
+            && str_contains($message, 'Kode peluncuran SSO tidak ditemukan')
+            && ($context['event'] ?? null) === 'sso_login_failed'
+            && !empty($context['ip']);
+    });
+
+    // 2. Verifikasi Activity Log
+    $activity = Activity::where('log_name', 'auth')
+        ->where('event', 'login_failed')
+        ->latest('id')
+        ->first();
+
+    expect($activity)->not->toBeNull();
+    expect($activity->properties['method'])->toBe('sso');
+    expect($activity->description)->toContain('Kode peluncuran SSO tidak ditemukan');
+});
+
+it('records warning log and user activity log when sso code exchange fails', function () {
+    Log::spy();
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => false,
+            'message' => 'Kode SSO kadaluwarsa atau tidak valid.',
+        ], 400),
+    ]);
+
+    $this->get('/sso/launch?code=invalid_code_999');
+
+    // 1. Verifikasi Laravel System Log (dapat dilihat di Opcodes Log Viewer /admin/logs)
+    Log::shouldHaveReceived('warning')->withArgs(function ($message, $context) {
+        return str_contains($message, 'Login SSO Gagal')
+            && str_contains($message, 'Kode SSO kadaluwarsa atau tidak valid')
+            && ($context['event'] ?? null) === 'sso_login_failed';
+    });
+
+    // 2. Verifikasi Activity Log
+    $activity = Activity::where('log_name', 'auth')
+        ->where('event', 'login_failed')
+        ->latest('id')
+        ->first();
+
+    expect($activity)->not->toBeNull();
+    expect($activity->properties['method'])->toBe('sso');
+    expect($activity->description)->toContain('Kode SSO kadaluwarsa atau tidak valid');
+});
+
+it('records warning log and user activity log when local user is not found', function () {
+    Log::spy();
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'local_user_id' => '88888',
+                'application_code' => 'WS1',
+                'sso_email' => 'ghost@yakobus.sch.id',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=ghost_user_code');
+
+    // 1. Verifikasi Laravel System Log (dapat dilihat di Opcodes Log Viewer /admin/logs)
+    Log::shouldHaveReceived('warning')->withArgs(function ($message, $context) {
+        return str_contains($message, 'Login SSO Gagal')
+            && str_contains($message, '88888')
+            && ($context['event'] ?? null) === 'sso_login_failed'
+            && ($context['attempted_local_user_id'] ?? null) === '88888';
+    });
+
+    // 2. Verifikasi Activity Log
+    $activity = Activity::where('log_name', 'auth')
+        ->where('event', 'login_failed')
+        ->latest('id')
+        ->first();
+
+    expect($activity)->not->toBeNull();
+    expect($activity->properties['method'])->toBe('sso');
+    expect($activity->description)->toContain('88888');
+});
+
+it('records warning log and user activity log when linked account is inactive', function () {
+    Log::spy();
+
+    $user = User::create([
+        'name' => 'Inactive SSO User',
+        'email' => 'inactive_sso@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    SsoLinkedAccount::create([
+        'local_user_id' => $user->id,
+        'application_code' => 'WS1',
+        'linked_account_id' => 'link-inactive-001',
+        'status' => 'UNLINKED',
+        'unlinked_at' => now(),
+    ]);
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'unlink_code_456',
+                'user_id' => 'sso-uuid-456',
+                'sso_email' => 'inactive_sso@yakobus.sch.id',
+                'sso_name' => 'Inactive SSO User',
+                'local_user_id' => (string) $user->id,
+                'linked_account_id' => 'link-inactive-001',
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=unlink_code_456');
+
+    // 1. Verifikasi Laravel System Log (dapat dilihat di Opcodes Log Viewer /admin/logs)
+    Log::shouldHaveReceived('warning')->withArgs(function ($message, $context) use ($user) {
+        return str_contains($message, 'Login SSO Gagal')
+            && str_contains($message, 'UNLINKED')
+            && ($context['event'] ?? null) === 'sso_login_failed'
+            && ($context['user_id'] ?? null) === $user->id;
+    });
+
+    // 2. Verifikasi Activity Log
+    $activity = Activity::where('log_name', 'auth')
+        ->where('event', 'login_failed')
+        ->latest('id')
+        ->first();
+
+    expect($activity)->not->toBeNull();
+    expect($activity->causer_id)->toBe($user->id);
+    expect($activity->properties['method'])->toBe('sso');
+    expect($activity->description)->toContain('UNLINKED');
 });
 

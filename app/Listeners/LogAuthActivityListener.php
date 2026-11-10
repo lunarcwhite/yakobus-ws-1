@@ -23,16 +23,27 @@ class LogAuthActivityListener
             return;
         }
 
+        $isSso = Request::is('sso/*') || Request::is('launch') || Request::is('sso/v1/*') || session('auth_login_method') === 'sso';
+
+        $properties = [
+            'ip_address' => Request::ip() ?? '127.0.0.1',
+            'user_agent' => Request::userAgent() ?? 'Unknown',
+            'guard' => $event->guard ?? 'web',
+        ];
+
+        if ($isSso) {
+            $properties['method'] = 'sso';
+            $properties['active_role'] = session('active_role') ?? 'ALL';
+        }
+
+        $description = 'User login: ' . ($user->name ?? $user->email) . ($isSso ? ' via Portal SSO' : '');
+
         activity('auth')
             ->causedBy($user)
             ->performedOn($user)
             ->event('login')
-            ->withProperties([
-                'ip_address' => Request::ip() ?? '127.0.0.1',
-                'user_agent' => Request::userAgent() ?? 'Unknown',
-                'guard' => $event->guard ?? 'web',
-            ])
-            ->log('User login: ' . ($user->name ?? $user->email));
+            ->withProperties($properties)
+            ->log($description);
     }
 
     /**

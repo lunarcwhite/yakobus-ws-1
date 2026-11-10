@@ -113,6 +113,23 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_organization')->nullable();
             $table->unsignedBigInteger('id_user')->nullable();
             $table->integer('status_approval')->default(0);
+            $table->softDeletes();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+        Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('program_kerja_investasis')) {
+        Schema::create('program_kerja_investasis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_program_kerja')->nullable();
             $table->timestamps();
         });
     }
@@ -226,3 +243,43 @@ test('ApprovalProgramKerjaPLHSTable defines empty state and lihatProker tooltip 
         ]));
 });
 
+test('ApprovalProgramKerjaPLHSTable displays synchronized Plafon Unit matching organization baseline', function () {
+    $plhUser = User::create(['name' => 'PLH Tester', 'email' => 'plh_tester@test.com']);
+    $plhUser->assignRole('PLH');
+    Auth::login($plhUser);
+
+    $page = new \App\Filament\Resources\ApprovalProgramKerjaPLHS\Pages\ListApprovalProgramKerjaPLHS();
+    $table = Table::make($page);
+    $configuredTable = ApprovalProgramKerjaPLHSTable::configure($table);
+
+    $ref = new \ReflectionProperty(\Filament\Resources\Pages\ListRecords::class, 'table');
+    $ref->setAccessible(true);
+    $ref->setValue($page, $configuredTable);
+
+    $columns = $configuredTable->getColumns();
+    $plafonColumn = $columns['anggaran_organization'] ?? null;
+
+    expect($plafonColumn)->not->toBeNull();
+    expect($plafonColumn->getLabel())->toBe('Plafon Unit');
+    expect($plafonColumn->getTooltip())->toBe('Nilai plafon / baseline anggaran unit saat ini (master unit dan penyesuaian approval proposal/anggaran tambahan).');
+
+    // Test with active organization that has baseline set (e.g., MMP with 412,930,000)
+    $orgWithBaseline = new Organization([
+        'nama_organization' => 'Unit MMP',
+        'anggaran_organization' => 412930000,
+    ]);
+    $orgWithBaseline->id = 8;
+    $plafonColumn->record($orgWithBaseline);
+
+    expect((float) $plafonColumn->getState())->toBe(412930000.0);
+
+    // Test with organization that has zero baseline (fallback to 0 or design budget)
+    $orgZero = new Organization([
+        'nama_organization' => 'Unit Baru',
+        'anggaran_organization' => 0,
+    ]);
+    $orgZero->id = 99;
+    $plafonColumn->record($orgZero);
+
+    expect((float) $plafonColumn->getState())->toBe(0.0);
+});
