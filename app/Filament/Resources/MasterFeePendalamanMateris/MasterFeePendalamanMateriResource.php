@@ -43,6 +43,7 @@ class MasterFeePendalamanMateriResource extends Resource
                     ->preload(),
                 TextInput::make('nama_kegiatan')->label('Mata Pelajaran / Program PM')->required()->maxLength(255),
                 TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->numeric()->moneyInput(),
+                TextInput::make('fee_alternate')->label('Fee Alternate')->required()->default(0)->numeric()->minValue(0)->moneyInput(),
                 Toggle::make('is_active')->label('Aktif')->default(true),
             ]);
     }
@@ -55,6 +56,7 @@ class MasterFeePendalamanMateriResource extends Resource
                 TextColumn::make('nama_kegiatan')->label('Mata Pelajaran / PM')->searchable(),
                 TextColumn::make('organization.nama_organization')->label('Unit')->sortable()->searchable(),
                 TextColumn::make('fee_pertemuan')->label('Fee per Pertemuan')->money('IDR')->sortable(),
+                TextColumn::make('fee_alternate')->label('Fee Alternate')->money('IDR')->sortable(),
                 IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(

@@ -62,6 +62,8 @@ class EkstrakurikulersTable
                     ->money('IDR', locale: 'id')
                     ->sortable(),
 
+                TextColumn::make('fee_alternate')->label('Fee Alternate')->money('IDR', locale: 'id')->sortable(),
+
                 IconColumn::make('is_wajib')
                     ->label('Wajib')
                     ->boolean(),

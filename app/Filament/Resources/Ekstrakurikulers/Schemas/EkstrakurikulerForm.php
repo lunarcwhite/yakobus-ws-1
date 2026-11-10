@@ -36,6 +36,8 @@ class EkstrakurikulerForm
                                 ->moneyInput(),
                         ])->columns(2),
 
+                        TextInput::make('fee_alternate')->label('Fee Alternate')->required()->default(0)->numeric()->minValue(0)->moneyInput(),
+
                         Group::make()->schema([
                             TextInput::make('kuota')
                                 ->label('Kuota')

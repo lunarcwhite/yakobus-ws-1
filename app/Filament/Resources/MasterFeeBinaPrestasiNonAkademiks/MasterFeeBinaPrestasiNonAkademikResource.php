@@ -43,6 +43,7 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
             // TextInput::make('unit_id')->label('Unit ID (WS-2)')->required()->maxLength(255),
             TextInput::make('nama_kegiatan')->required()->maxLength(255),
             TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->moneyInput(),
+            TextInput::make('fee_alternate')->label('Fee Alternate')->required()->default(0)->numeric()->minValue(0)->moneyInput(),
             Toggle::make('is_active')->label('Aktif')->default(true),
         ]);
     }
@@ -57,6 +58,7 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
                 // TextColumn::make('bpn_id')->label('BPN ID')->toggleable(),
                 // TextColumn::make('unit_id')->label('Unit ID')->toggleable(),
                 TextColumn::make('fee_pertemuan')->money('IDR')->sortable(),
+                TextColumn::make('fee_alternate')->label('Fee Alternate')->money('IDR')->sortable(),
                 IconColumn::make('is_active')->boolean(),
             ])
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(

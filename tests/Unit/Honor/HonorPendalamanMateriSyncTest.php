@@ -89,6 +89,7 @@ beforeEach(function () {
         $table->unsignedBigInteger('id_organization')->nullable();
         $table->string('nama_kegiatan');
         $table->decimal('fee_pertemuan', 15, 2)->default(0);
+        $table->decimal('fee_alternate', 18, 5)->default(0);
         $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
@@ -214,6 +215,7 @@ test('SyncMasterFeePendalamanMateriFromApi successfully fetches and upserts mast
         'id_organization' => $org->id,
         'nama_kegiatan' => 'Fisika Intensif',
         'fee_pertemuan' => 180000,
+        'fee_alternate' => 75000,
         'is_active' => true,
     ]);
 
@@ -223,7 +225,8 @@ test('SyncMasterFeePendalamanMateriFromApi successfully fetches and upserts mast
         ->and($result['synced'])->toBe(2);
 
     $fee101 = MasterFeePendalamanMateri::where('pm_id', 'pm-101')->first();
-    expect((float) $fee101->fee_pertemuan)->toBe(180000.0);
+    expect((float) $fee101->fee_pertemuan)->toBe(180000.0)
+        ->and((float) $fee101->fee_alternate)->toBe(75000.0);
 
     $fee102 = MasterFeePendalamanMateri::where('pm_id', 'pm-102')->first();
     expect($fee102)->not->toBeNull()
