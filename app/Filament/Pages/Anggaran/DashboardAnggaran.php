@@ -126,11 +126,6 @@ class DashboardAnggaran extends Page
                                 ->helperText('Aktifkan untuk menyembunyikan event yang tidak memiliki budget.')
                                 ->default(true)
                                 ->live(),
-                            Toggle::make('selisih_budget')
-                                ->label('Selisih Design vs Planning')
-                                ->helperText('Hanya event dengan selisih budget Design & Planning.')
-                                ->default(true)
-                                ->live(),
                         ])
                 ])->columnSpanFull()
         ]);
