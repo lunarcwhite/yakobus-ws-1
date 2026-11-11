@@ -116,7 +116,7 @@ class EvaluasiKuartalHelper
     /**
      * Menghitung 5 metrik ringkasan eksekutif dengan pengawalan ACL QueryUtils.
      */
-    public static function getSummaryMetrics(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null): array
+    public static function getSummaryMetrics(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null, bool $budgetedOnly = false): array
     {
         $user = $user ?? Auth::user();
         $allowedOrgIds = self::resolveAllowedOrgIds($user);
@@ -161,6 +161,11 @@ class EvaluasiKuartalHelper
             'tanggalFrekuensiPelaksanaanProject',
             'programKerja.organization',
         ])->get();
+
+        if ($budgetedOnly) {
+            $events = $events->filter(fn ($event) => BudgetPhaseCalculator::getDesignBudget($event, excludeBos: false) > 0
+                || BudgetPhaseCalculator::getPlanningBudget($event, excludeBos: false) > 0);
+        }
 
         $eventIds = $events->pluck('id')->toArray();
         $totalEvents = $events->count();
@@ -483,7 +488,8 @@ class EvaluasiKuartalHelper
         string $quartal = 'Q1',
         array|int|null $orgId = null,
         ?int $tpId = null,
-        ?User $user = null
+        ?User $user = null,
+        bool $budgetedOnly = false
     ): array {
         $user = $user ?? Auth::user();
         $allowedOrgIds = self::resolveAllowedOrgIds($user);
@@ -527,6 +533,11 @@ class EvaluasiKuartalHelper
             'tanggalFrekuensiPelaksanaanProject',
             'programKerja.organization',
         ])->get();
+
+        if ($budgetedOnly) {
+            $events = $events->filter(fn ($event) => BudgetPhaseCalculator::getDesignBudget($event, excludeBos: false) > 0
+                || BudgetPhaseCalculator::getPlanningBudget($event, excludeBos: false) > 0);
+        }
 
         $eventIds = $events->pluck('id')->toArray();
 
@@ -1265,7 +1276,7 @@ class EvaluasiKuartalHelper
     /**
      * Menghitung matriks komparasi per unit untuk Kuartal tertentu dengan pengawalan ACL QueryUtils.
      */
-    public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null, array|int|null $allowedOrgIds = null, ?User $user = null): array
+    public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null, array|int|null $allowedOrgIds = null, ?User $user = null, bool $budgetedOnly = false): array
     {
         $user = $user ?? Auth::user();
         $userAllowed = self::resolveAllowedOrgIds($user);
@@ -1314,6 +1325,10 @@ class EvaluasiKuartalHelper
             }
 
             $events = $eventsQuery->get();
+            if ($budgetedOnly) {
+                $events = $events->filter(fn ($event) => BudgetPhaseCalculator::getDesignBudget($event, excludeBos: false) > 0
+                    || BudgetPhaseCalculator::getPlanningBudget($event, excludeBos: false) > 0);
+            }
 
             $eventIds = $events->pluck('id')->toArray();
             $totalEvents = $events->count();
@@ -1487,7 +1502,7 @@ class EvaluasiKuartalHelper
     /**
      * Generate file Excel laporan kuartal secara dinamis dan mengembalikan path file.
      */
-    public static function generateExcelFile(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null): string
+    public static function generateExcelFile(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null, bool $budgetedOnly = false): string
     {
         $user = $user ?? Auth::user();
         $allowedOrgIds = self::resolveAllowedOrgIds($user);
@@ -1586,7 +1601,7 @@ class EvaluasiKuartalHelper
         $sheetRekap->getStyle('A4:V4')->applyFromArray($headerStyle);
         $sheetRekap->getStyle('A5:V5')->applyFromArray($subHeaderStyle);
 
-        $rekap = self::getRekapPerUnit($quartal, $tpId, !empty($targetOrgIds) ? $targetOrgIds : $allowedOrgIds, $user);
+        $rekap = self::getRekapPerUnit($quartal, $tpId, !empty($targetOrgIds) ? $targetOrgIds : $allowedOrgIds, $user, $budgetedOnly);
         $row = 6;
         $no = 1;
         foreach ($rekap as $u) {

@@ -8,6 +8,7 @@ use App\Utils\Evaluasi\EvaluasiKuartalHelper;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
@@ -70,6 +71,11 @@ class DashboardEvaluasiKuartal extends Page
                 ->schema([
                     Grid::make(['default' => 1, 'sm' => 2, 'md' => 3])
                         ->schema([
+                            Toggle::make('budgeted_only')
+                                ->label('Hanya event beranggaran')
+                                ->default(true)
+                                ->live(),
+
                             Select::make('quartal')
                                 ->label('Periode Kuartal')
                                 ->options([
@@ -109,7 +115,7 @@ class DashboardEvaluasiKuartal extends Page
         $orgIds = !empty($this->filters['id_organization']) ? (array) $this->filters['id_organization'] : null;
         $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
-        return EvaluasiKuartalHelper::getSummaryMetrics($quartal, $orgIds, $tpId, auth()->user());
+        return EvaluasiKuartalHelper::getSummaryMetrics($quartal, $orgIds, $tpId, auth()->user(), (bool) ($this->filters['budgeted_only'] ?? true));
     }
 
     public function getRekapPerUnitProperty(): array
@@ -118,7 +124,7 @@ class DashboardEvaluasiKuartal extends Page
         $orgIds = !empty($this->filters['id_organization']) ? (array) $this->filters['id_organization'] : null;
         $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
-        return EvaluasiKuartalHelper::getRekapPerUnit($quartal, $tpId, $orgIds, auth()->user());
+        return EvaluasiKuartalHelper::getRekapPerUnit($quartal, $tpId, $orgIds, auth()->user(), (bool) ($this->filters['budgeted_only'] ?? true));
     }
 
     protected function getHeaderActions(): array
@@ -134,7 +140,7 @@ class DashboardEvaluasiKuartal extends Page
                     $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
                     try {
-                        $filePath = EvaluasiKuartalHelper::generateExcelFile($quartal, $orgIds, $tpId, auth()->user());
+                        $filePath = EvaluasiKuartalHelper::generateExcelFile($quartal, $orgIds, $tpId, auth()->user(), (bool) ($this->filters['budgeted_only'] ?? true));
                         Notification::make()
                             ->title('Export Berhasil')
                             ->body("File laporan evaluasi kuartal {$quartal} berhasil dibuat.")
@@ -168,7 +174,7 @@ class DashboardEvaluasiKuartal extends Page
                 $orgIds = !empty($this->filters['id_organization']) ? (array) $this->filters['id_organization'] : null;
                 $tpId = !empty($this->filters['tahun_pelajaran']) ? (int) $this->filters['tahun_pelajaran'] : null;
 
-                $data = EvaluasiKuartalHelper::getDrillDownData($key, $filterType, $quartal, $orgIds, $tpId, auth()->user());
+                $data = EvaluasiKuartalHelper::getDrillDownData($key, $filterType, $quartal, $orgIds, $tpId, auth()->user(), (bool) ($this->filters['budgeted_only'] ?? true));
 
                 return view('filament.pages.evaluasi-kuartal.detail-modal', [
                     'key' => $key,

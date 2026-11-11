@@ -402,6 +402,7 @@ it('offers all matrix groups while starting Finance on LPJ and retaining complet
     });
 
     $test = Livewire::test(DashboardEvaluasiKuartal::class)
+        ->set('filters.budgeted_only', false)
         ->assertSuccessful()->assertSee('Semua indikator')->assertSee('Unit Matriks')
         ->assertActionExists('export_excel');
     $dom = new \DOMDocument;
@@ -426,11 +427,16 @@ it('presents budget increases as warnings in the card, matrix and modal', functi
     Model::withoutEvents(function () use ($org, $tp) {
         $project = \App\Models\ProgramKerja::create(['nama_program_kerja' => 'Project Visual', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
         $event = \App\Models\TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Event Tambah Pagu', 'id_program_kerja' => $project->id, 'tanggal_mulai_kegiatan' => '2026-08-10', 'tanggal_selesai_kegiatan' => '2026-08-11']);
+        \App\Models\TanggalPelaksanaanKegiatan::create(['nama_kegiatan' => 'Event Tanpa Anggaran', 'id_program_kerja' => $project->id, 'tanggal_mulai_kegiatan' => '2026-08-12', 'tanggal_selesai_kegiatan' => '2026-08-12']);
         // Events are disabled for this display fixture, so provide the physical totals explicitly.
         \App\Models\UpdateAnggaranProgramKerja::create(['id_tgl_event' => $event->id, 'harga_satuan' => 100000, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1, 'total_budget_line' => 100000]);
         \App\Models\AnggaranProgramKerja::create(['id_tanggal_pelaksanaan_kegiatan' => $event->id, 'harga_satuan' => 150000, 'q1_kuantitas' => 1, 'q2_frekuensi' => 1, 'q3_volume' => 1, 'total_budget_line' => 150000]);
     });
     $component = Livewire::test(DashboardEvaluasiKuartal::class)->assertSuccessful();
+    expect($component->get('summaryData')['total_events'])->toBe(1);
+    $component->set('filters.budgeted_only', false);
+    expect($component->get('summaryData')['total_events'])->toBe(2);
+    $component->set('filters.budgeted_only', true);
     $html = $component->html();
     $dom = new \DOMDocument();
     @$dom->loadHTML('<?xml encoding="UTF-8">' . $html);
@@ -439,7 +445,7 @@ it('presents budget increases as warnings in the card, matrix and modal', functi
     expect($increase)->not->toBeNull()->and($increase->getAttribute('class'))->toContain('text-warning');
     $matrixIncrease = $xpath->query('//tr[td[contains(.,"Unit Visual")]]/td[8]')->item(0);
     expect($matrixIncrease)->not->toBeNull()->and($matrixIncrease->getAttribute('class'))->toContain('text-warning');
-    $data = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('budget', 'increased', 'Q1', null, $tp->id);
+    $data = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('budget', 'increased', 'Q1', null, $tp->id, null, true);
     expect($data['items'])->toHaveCount(1)->and($data['items'][0]['status_color'])->toBe('warning');
     $modal = view('filament.pages.evaluasi-kuartal.detail-modal', ['data' => $data])->render();
     expect($modal)->toContain('badge-warning')->toContain('+Rp 50.000');
@@ -476,6 +482,9 @@ it('handles reactive filter changes and has export action', function () {
     $component = Livewire::test(DashboardEvaluasiKuartal::class);
     $component->assertSuccessful();
     $component->assertActionExists('export_excel');
+    expect($component->get('filters.budgeted_only'))->toBeTrue();
+    $component->set('filters.budgeted_only', false);
+    expect($component->get('filters.budgeted_only'))->toBeFalse();
 
     // Filter update
     $component->set('filters.quartal', 'Q2');
@@ -563,6 +572,7 @@ it('strictly confines view to single unit for KEPALA_UNIT while PLH and SUPER_AD
 
     // 3. Multi-select filtering: PLH selects only SMA
     $compSmaOnly = Livewire::test(DashboardEvaluasiKuartal::class)
+        ->set('filters.budgeted_only', false)
         ->set('filters.id_organization', [(string) $orgSma->id])
         ->assertSuccessful();
 
@@ -572,6 +582,7 @@ it('strictly confines view to single unit for KEPALA_UNIT while PLH and SUPER_AD
 
     // 4. Multi-select filtering: PLH selects both SMA and TK
     $compBoth = Livewire::test(DashboardEvaluasiKuartal::class)
+        ->set('filters.budgeted_only', false)
         ->set('filters.id_organization', [(string) $orgSma->id, (string) $orgTk->id])
         ->assertSuccessful();
 
