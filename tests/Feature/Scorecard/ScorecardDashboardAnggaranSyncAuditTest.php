@@ -846,6 +846,8 @@ test('pattern two labels follow approval filters without claiming honor is recei
     $widget = new BudgetStatsOverview;
     $widget->pageFilters = $filters;
     $stats = (new \ReflectionMethod($widget, 'getStats'))->invoke($widget);
+    expect($stats[6]->getDescription())->toContain('Planning − (Preparation − Cash In + Defisit LPJ)')
+        ->toContain('masing-masing minimal Rp0')->toContain('bukan saldo kas');
     expect($stats[2]->getLabel())->toBe('Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)')
         ->and($stats[1]->getDescription())->toContain($approved ? 'Approved Planning aktif' : 'terkini sesuai filter aktif');
     foreach (['planning', 'preparation', 'reporting', 'sisa'] as $phase) {
