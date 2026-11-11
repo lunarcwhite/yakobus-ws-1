@@ -21,7 +21,31 @@ use UnitEnum;
 
 class DashboardEvaluasiKuartal extends Page
 {
-    use HasFiltersForm;
+    use HasFiltersForm {
+        mountHasFilters as private mountFilamentFilters;
+    }
+
+    public function mountHasFilters(): void
+    {
+        $savedFilters = $this->filters;
+        if (empty($savedFilters) && $this->persistsFiltersInSession()) {
+            $savedFilters = session()->get($this->getFiltersSessionKey());
+        }
+
+        // Older sessions may have stored false when the new toggle was first hydrated.
+        $migrationKey = $this->getFiltersSessionKey() . '_budgeted_default_v1';
+        if (! session()->has($migrationKey)) {
+            $savedFilters = $savedFilters ?? [];
+            $savedFilters['budgeted_only'] = true;
+            $this->filters = $savedFilters;
+            session()->put($migrationKey, true);
+        } elseif (is_array($savedFilters) && ! array_key_exists('budgeted_only', $savedFilters)) {
+            $savedFilters['budgeted_only'] = true;
+            $this->filters = $savedFilters;
+        }
+
+        $this->mountFilamentFilters();
+    }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::PresentationChartBar;
 
@@ -65,17 +89,13 @@ class DashboardEvaluasiKuartal extends Page
         }
 
         return $form->schema([
-            Section::make('Filter Periode & Unit Evaluasi')
+            Section::make('Filter Evaluasi')
+                ->description('Sesuaikan periode, unit, dan cakupan event pada laporan.')
                 ->collapsible()
                 ->columnSpanFull()
                 ->schema([
                     Grid::make(['default' => 1, 'sm' => 2, 'md' => 3])
                         ->schema([
-                            Toggle::make('budgeted_only')
-                                ->label('Hanya event beranggaran')
-                                ->default(true)
-                                ->live(),
-
                             Select::make('quartal')
                                 ->label('Periode Kuartal')
                                 ->options([
@@ -103,6 +123,16 @@ class DashboardEvaluasiKuartal extends Page
                                 ->options(fn() => TahunPelajaran::withoutGlobalScopes()->orderBy('id', 'desc')->pluck('tahun_pelajaran', 'id'))
                                 ->default(fn() => (string) TahunPelajaran::currentId())
                                 ->selectablePlaceholder(false)
+                                ->live(),
+                        ]),
+                    Section::make('Cakupan event')
+                        ->description('Berlaku untuk ringkasan, rincian, dan ekspor Excel.')
+                        ->extraAttributes(['class' => 'evaluasi-budget-filter'])
+                        ->schema([
+                            Toggle::make('budgeted_only')
+                                ->label('Hanya event beranggaran')
+                                ->helperText('Matikan untuk menyertakan event tanpa anggaran.')
+                                ->default(true)
                                 ->live(),
                         ]),
                 ]),

@@ -491,6 +491,24 @@ it('handles reactive filter changes and has export action', function () {
     expect($component->get('filters.quartal'))->toBe('Q2');
 });
 
+it('initializes the budget filter for old sessions while retaining explicit choices', function () {
+    Role::findOrCreate('SUPER_ADMIN');
+    $user = User::create(['name' => 'Admin Filter', 'email' => 'filter-session@test.com']);
+    $user->assignRole('SUPER_ADMIN');
+    Auth::login($user);
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $key = md5(DashboardEvaluasiKuartal::class) . '_filters';
+    session()->put($key, ['quartal' => 'Q2', 'tahun_pelajaran' => (string) $tp->id, 'budgeted_only' => false]);
+
+    $page = Livewire::test(DashboardEvaluasiKuartal::class)->assertSuccessful();
+    expect($page->get('filters.budgeted_only'))->toBeTrue()
+        ->and($page->get('filters.quartal'))->toBe('Q2');
+    $page->set('filters.budgeted_only', false);
+    $reopened = Livewire::test(DashboardEvaluasiKuartal::class)->assertSuccessful();
+    expect($reopened->get('filters.budgeted_only'))->toBeFalse()
+        ->and($reopened->get('filters.quartal'))->toBe('Q2');
+});
+
 it('strictly confines view to single unit for KEPALA_UNIT while PLH and SUPER_ADMIN see all units', function () {
     Role::findOrCreate('KEPALA_UNIT');
     Role::findOrCreate('PLH');

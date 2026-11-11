@@ -417,6 +417,18 @@
 
     <!-- VANILLA CSS (Scoped & Theme Responsive) -->
     <style>
+        .evaluasi-filter-container .evaluasi-budget-filter {
+            --evaluasi-filter-bg: #eff6ff;
+            --evaluasi-filter-border: #bfdbfe;
+            background: var(--evaluasi-filter-bg);
+            border: 1px solid var(--evaluasi-filter-border);
+            border-radius: 0.75rem;
+            box-shadow: none;
+        }
+        .dark .evaluasi-filter-container .evaluasi-budget-filter {
+            --evaluasi-filter-bg: #172744;
+            --evaluasi-filter-border: #365581;
+        }
         .matrix-column-picker {
             --matrix-picker-bg: #ffffff;
             --matrix-picker-text: #334155;
