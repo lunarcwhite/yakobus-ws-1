@@ -21,6 +21,7 @@ Seluruh endpoint di bawah ini diproteksi menggunakan **API Key**:
 | **Bina Prestasi Akademik** | `GET /api/public/bina-prestasi-akademik/honor-pelatih` | `GET /api/public/bina-prestasi-akademik/gaji` | `GET /api/public/bina-prestasi-akademik/rates` |
 | **Bina Prestasi Non-Akademik** | `GET /api/public/bina-prestasi-non-akademik/honor-pelatih` | `GET /api/public/bina-prestasi-non-akademik/gaji` | `GET /api/public/bina-prestasi-non-akademik/rates` |
 | **Pendalaman Materi** | `GET /api/public/pendalaman-materi/honor-pelatih` | `GET /api/public/pendalaman-materi/gaji` | `GET /api/public/pendalaman-materi/rates` |
+| **Bimbingan Khusus** | - | - | `GET /api/public/bimbingan-khusus/rates` |
 
 ---
 
@@ -48,11 +49,12 @@ Mengambil besaran tarif biaya transport standar harian pelatih yang berlaku di W
 
 ### B. Master Tarif / Rates Kegiatan
 
+Kelima endpoint rates mengembalikan `fee` dari fee per pertemuan dan `fee_alternate` dari fee alternate. Keduanya berupa angka Rupiah. Field baru tidak mengubah perhitungan honor.
+
 #### 1. Tarif Ekstrakurikuler (`/api/public/ekskur/rates`)
 - **URL**: `GET /api/public/ekskur/rates`
 - **Query Parameters**:
   - `ekskul_id` (opsional): Filter ID ekskul spesifik.
-  - `unit_id` (opsional): Filter ID unit organisasi.
 - **Contoh Response**:
 ```json
 {
@@ -60,11 +62,10 @@ Mengambil besaran tarif biaya transport standar harian pelatih yang berlaku di W
   "data": [
     {
       "ekskul_id": "ekskul-uuid-1",
-      "nama_ekskul": "Basket",
-      "unit_id": 3,
-      "unit_nama": "SMA",
-      "fee_pertemuan": 150000,
-      "is_active": true
+      "ekskul_name": "Basket",
+      "unit": "SMA",
+      "fee": 150000,
+      "fee_alternate": 75000
     }
   ]
 }
@@ -81,6 +82,27 @@ Mengambil besaran tarif biaya transport standar harian pelatih yang berlaku di W
 #### 4. Tarif Pendalaman Materi (`/api/public/pendalaman-materi/rates`)
 - **URL**: `GET /api/public/pendalaman-materi/rates`
 - **Query Parameters**: `pm_id` (opsional), `unit_id` (opsional)
+
+#### 5. Tarif Bimbingan Khusus (`/api/public/bimbingan-khusus/rates`)
+- **URL**: `GET /api/public/bimbingan-khusus/rates`
+- **Query Parameters**: `id` (opsional, integer positif; ID master lokal), `id_organization` (opsional, integer positif; ID organisasi lokal). Kedua filter digabungkan jika diberikan.
+- **Contoh Response**:
+```json
+{
+  "success": true,
+  "data": [{
+    "id": 1,
+    "id_organization": 3,
+    "unit": "SMA",
+    "nama_kegiatan": "Bimbingan Matematika",
+    "fee": 150000,
+    "fee_alternate": 75000,
+    "is_active": true
+  }]
+}
+```
+
+ID tersebut adalah ID lokal WS-1, bukan ID kegiatan atau unit WS-2. Endpoint membaca data terkini tanpa cache. Parameter yang tidak valid menghasilkan HTTP 422.
 
 ---
 

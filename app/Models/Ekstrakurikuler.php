@@ -24,6 +24,7 @@ class Ekstrakurikuler extends Model
         'deskripsi',
         'is_active',
         'fee_pertemuan',
+        'fee_alternate',
     ];
 
     protected $casts = [
@@ -32,6 +33,7 @@ class Ekstrakurikuler extends Model
         'is_pilihan_2' => 'boolean',
         'is_active' => 'boolean',
         'fee_pertemuan' => 'float',
+        'fee_alternate' => 'float',
     ];
 
     /**

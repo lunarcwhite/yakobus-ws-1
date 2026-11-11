@@ -183,6 +183,7 @@ beforeEach(function () {
         $table->string('ekskur_api_id')->nullable();
         $table->string('nama_ekskul');
         $table->decimal('fee_pertemuan', 15, 2)->default(150000.0);
+        $table->decimal('fee_alternate', 18, 5)->default(0);
         $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
@@ -193,6 +194,7 @@ beforeEach(function () {
         $table->string('unit_id');
         $table->string('nama_kegiatan');
         $table->decimal('fee_pertemuan', 15, 2)->default(200000.0);
+        $table->decimal('fee_alternate', 18, 5)->default(0);
         $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
@@ -203,6 +205,7 @@ beforeEach(function () {
         $table->string('unit_id');
         $table->string('nama_kegiatan');
         $table->decimal('fee_pertemuan', 15, 2)->default(175000.0);
+        $table->decimal('fee_alternate', 18, 5)->default(0);
         $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
@@ -531,6 +534,66 @@ test('BinaPrestasiNonAkademikHonorImporter imports multiple coaches with same mo
         ->and($drum->monitoring_id)->toBe('mon-bpn-band-700')
         ->and($drum->nama_pelatih)->toBe('COACH DRUM');
 });
+
+test('imports alternate fee per coach and keeps finance-approved honor unchanged', function (string $module) {
+    $org = Organization::create(['nama_organization' => 'SMA', 'is_active' => true]);
+    Http::fake(['*/ws1/units' => Http::response(['data' => [['id' => '1', 'name' => 'SMA']]], 200)]);
+
+    if ($module === 'ekskur') {
+        $proker = ProgramKerja::create([
+            'nama_program_kerja' => 'Ekskul Basket SMA', 'id_organization' => $org->id,
+            'id_tahun_pelajaran' => TahunPelajaran::first()->id,
+        ]);
+        Ekstrakurikuler::create([
+            'id_organization' => $org->id, 'id_program_kerja' => $proker->id,
+            'ekskur_api_id' => 'activity-alt', 'nama_ekskul' => 'Basket',
+            'fee_pertemuan' => 150000, 'fee_alternate' => 75000, 'is_active' => true,
+        ]);
+        $base = ['ekskul_id' => 'activity-alt', 'ekstrakurikuler' => 'Basket', 'unit' => 'SMA'];
+        $model = HonorEkskur::class;
+        $import = fn (array $rows) => EkskurHonorImporter::import(['rows' => $rows, 'is_fix_data' => true]);
+    } elseif ($module === 'akademik') {
+        MasterFeeBinaPrestasiAkademik::create(['bp_id' => 'activity-alt', 'unit_id' => '1', 'nama_kegiatan' => 'Olimpiade', 'fee_pertemuan' => 150000, 'fee_alternate' => 75000, 'is_active' => true]);
+        $base = ['bp_id' => 'activity-alt', 'bina_prestasi' => 'Olimpiade', 'unit' => ['id' => '1', 'nama' => 'SMA']];
+        $model = HonorBinaPrestasiAkademik::class;
+        $import = fn (array $rows) => BinaPrestasiAkademikHonorImporter::import(['is_fix_data' => true], $rows);
+    } else {
+        MasterFeeBinaPrestasiNonAkademik::create(['bpn_id' => 'activity-alt', 'unit_id' => '1', 'nama_kegiatan' => 'Band', 'fee_pertemuan' => 150000, 'fee_alternate' => 75000, 'is_active' => true]);
+        $base = ['bpn_id' => 'activity-alt', 'bina_prestasi_non_akademik' => 'Band', 'unit' => ['id' => '1', 'nama' => 'SMA']];
+        $model = HonorBinaPrestasiNonAkademik::class;
+        $import = fn (array $rows) => BinaPrestasiNonAkademikHonorImporter::import(['is_fix_data' => true], $rows);
+    }
+
+    $detail = ['monitoring_id' => 'same-session', 'tanggal' => '2026-08-10', 'approved_kepala_unit_at' => '2026-08-10 10:00:00', 'is_alternate' => false];
+    $rows = [
+        $base + ['guru_aktor_pendukung' => 'Coach Alternate', 'pelatih' => ['id' => 'ALT', 'transport' => false, 'is_alternate' => true], 'detail_pertemuan' => [$detail]],
+        $base + ['guru_aktor_pendukung' => 'Coach Utama', 'pelatih' => ['id' => 'MAIN', 'transport' => false, 'is_alternate' => false], 'detail_pertemuan' => [array_replace($detail, ['is_alternate' => true])]],
+        $base + ['guru_aktor_pendukung' => 'Coach Lama', 'pelatih' => ['id' => 'OLD', 'transport' => false], 'detail_pertemuan' => [$detail]],
+    ];
+    expect($import($rows))->toBe(3);
+    foreach (['ALT' => 75000.0, 'MAIN' => 150000.0, 'OLD' => 150000.0] as $coach => $expected) {
+        $honor = $model::where('pelatih_id', $coach)->firstOrFail();
+        expect((float) $honor->fee)->toBe($expected)
+            ->and((float) $honor->pengajuanHonor->fee)->toBe($expected);
+    }
+    $approved = $model::where('pelatih_id', 'ALT')->firstOrFail();
+    $approved->pengajuanHonor->update(['status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE]);
+    $rows[0]['pelatih']['is_alternate'] = false;
+    // Ordinary import preserves a Finance-approved record.
+    if ($module === 'ekskur') {
+        EkskurHonorImporter::import(['rows' => $rows]);
+    } elseif ($module === 'akademik') {
+        BinaPrestasiAkademikHonorImporter::import([], $rows);
+    } else {
+        BinaPrestasiNonAkademikHonorImporter::import([], $rows);
+    }
+    expect((float) $approved->fresh()->fee)->toBe(75000.0);
+    $rows[1]['pelatih']['is_alternate'] = true;
+    $import($rows);
+    $updated = $model::where('pelatih_id', 'MAIN')->firstOrFail();
+    expect((float) $updated->fee)->toBe(75000.0)
+        ->and((float) $updated->pengajuanHonor->fee)->toBe(75000.0);
+})->with(['ekskur', 'akademik', 'non-akademik']);
 
 test('syncToWs2 sends clean payload without pelatih_id to WS-2 and handles deduplication', function () {
     config([

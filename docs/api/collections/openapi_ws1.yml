@@ -860,30 +860,28 @@ paths:
         schema:
           type: string
           example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
-  /api/public/ekskur/rates:
+  /api/public/pendalaman-materi/rates:
     get:
       tags:
       - Honor & Tarif WS-2
-      summary: Ambil Daftar Tarif Fee Ekstrakurikuler
+      summary: Ambil tarif Pendalaman Materi
       parameters:
-      - name: ekskul_id
+      - name: pm_id
         in: query
         schema:
           type: string
       - name: unit_id
         in: query
         schema:
-          type: integer
+          type: string
       - name: X-API-Key
         in: header
         required: true
-        description: API Key resmi WS-2 (Ekskul & Binpres).
         schema:
           type: string
-          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
       responses:
         '200':
-          description: Daftar tarif ekskul
+          description: Daftar tarif
           content:
             application/json:
               schema:
@@ -891,7 +889,105 @@ paths:
                 properties:
                   success:
                     type: boolean
-                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        pm_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        pm_name:
+                          type: string
+                        fee:
+                          type: number
+                        fee_alternate:
+                          type: number
+                        is_active:
+                          type: boolean
+        '401':
+          description: API key tidak valid
+  /api/public/bimbingan-khusus/rates:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil tarif Bimbingan Khusus
+      description: ID dan ID organisasi adalah ID lokal WS-1. Data dibaca tanpa cache.
+      parameters:
+      - name: id
+        in: query
+        schema:
+          type: integer
+      - name: id_organization
+        in: query
+        schema:
+          type: integer
+      - name: X-API-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Daftar tarif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        id_organization:
+                          type: integer
+                        unit:
+                          type: string
+                        nama_kegiatan:
+                          type: string
+                        fee:
+                          type: number
+                        fee_alternate:
+                          type: number
+                        is_active:
+                          type: boolean
+        '401':
+          description: API key tidak valid
+        '422':
+          description: Parameter tidak valid
+  /api/public/ekskur/rates:
+    get:
+      tags:
+      - Honor & Tarif WS-2
+      summary: Ambil tarif Ekstrakurikuler
+      parameters:
+      - name: ekskul_id
+        in: query
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Daftar tarif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
                   data:
                     type: array
                     items:
@@ -899,12 +995,16 @@ paths:
                       properties:
                         ekskul_id:
                           type: string
-                        nama_ekskul:
+                        unit:
                           type: string
-                        fee_pertemuan:
+                        ekskul_name:
+                          type: string
+                        fee:
                           type: number
-                        unit_nama:
-                          type: string
+                        fee_alternate:
+                          type: number
+        '401':
+          description: API key tidak valid
   /api/public/ekskur/honor-pelatih:
     get:
       tags:
@@ -1025,7 +1125,7 @@ paths:
     get:
       tags:
       - Honor & Tarif WS-2
-      summary: Ambil Tarif Fee BP Akademik
+      summary: Ambil tarif Bina Prestasi Akademik
       parameters:
       - name: bp_id
         in: query
@@ -1034,17 +1134,15 @@ paths:
       - name: unit_id
         in: query
         schema:
-          type: integer
+          type: string
       - name: X-API-Key
         in: header
         required: true
-        description: API Key resmi WS-2 (Ekskul & Binpres).
         schema:
           type: string
-          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
       responses:
         '200':
-          description: Daftar tarif BP Akademik
+          description: Daftar tarif
           content:
             application/json:
               schema:
@@ -1052,11 +1150,27 @@ paths:
                 properties:
                   success:
                     type: boolean
-                    example: true
                   data:
                     type: array
                     items:
                       type: object
+                      properties:
+                        bp_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        bp_name:
+                          type: string
+                        fee:
+                          type: number
+                        fee_alternate:
+                          type: number
+                        is_active:
+                          type: boolean
+        '401':
+          description: API key tidak valid
   /api/public/bina-prestasi-akademik/honor-pelatih:
     get:
       tags:
@@ -1141,7 +1255,7 @@ paths:
     get:
       tags:
       - Honor & Tarif WS-2
-      summary: Ambil Tarif Fee BP Non-Akademik
+      summary: Ambil tarif Bina Prestasi Non-Akademik
       parameters:
       - name: bpn_id
         in: query
@@ -1150,17 +1264,15 @@ paths:
       - name: unit_id
         in: query
         schema:
-          type: integer
+          type: string
       - name: X-API-Key
         in: header
         required: true
-        description: API Key resmi WS-2 (Ekskul & Binpres).
         schema:
           type: string
-          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
       responses:
         '200':
-          description: Daftar tarif BP Non-Akademik
+          description: Daftar tarif
           content:
             application/json:
               schema:
@@ -1168,11 +1280,27 @@ paths:
                 properties:
                   success:
                     type: boolean
-                    example: true
                   data:
                     type: array
                     items:
                       type: object
+                      properties:
+                        bpn_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        bpn_name:
+                          type: string
+                        fee:
+                          type: number
+                        fee_alternate:
+                          type: number
+                        is_active:
+                          type: boolean
+        '401':
+          description: API key tidak valid
   /api/public/bina-prestasi-non-akademik/honor-pelatih:
     get:
       tags:

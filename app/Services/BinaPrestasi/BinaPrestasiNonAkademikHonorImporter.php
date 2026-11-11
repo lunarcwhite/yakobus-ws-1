@@ -46,9 +46,10 @@ class BinaPrestasiNonAkademikHonorImporter
             $bpnId = $row['bpn_id'] ?? $row['bp_id'] ?? null;
             $unitId = self::resolveUnitId($row, $unitIdsByLabel);
             $key = ($bpnId ?? '') . '|' . ($unitId ?? '');
-            if (! isset($fees[$key]) || (float) $fees[$key]->fee_pertemuan <= 0) {
+            if (! isset($fees[$key])) {
                 throw new \RuntimeException("Fee Bina Prestasi Non-Akademik belum tersedia/aktif untuk bpn_id '{$bpnId}' dan unit_id '{$unitId}'.");
             }
+            \App\Utils\Honor\ImportedHonorFee::select($row, $fees[$key]->fee_pertemuan, $fees[$key]->fee_alternate, "Bina Prestasi Non-Akademik bpn_id '{$bpnId}' dan unit_id '{$unitId}'");
 
             $rawGuruAktor = $row['guru_aktor_pendukung'] ?? null;
             $rawPelatihNama = data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name');
@@ -131,6 +132,7 @@ class BinaPrestasiNonAkademikHonorImporter
                 $bpnId = $row['bpn_id'] ?? $row['bp_id'] ?? null;
                 $unitId = self::resolveUnitId($row, $unitIdsByLabel);
                 $fee = $fees[($bpnId ?? '') . '|' . $unitId];
+                $selectedFee = \App\Utils\Honor\ImportedHonorFee::select($row, $fee->fee_pertemuan, $fee->fee_alternate, "Bina Prestasi Non-Akademik bpn_id '{$bpnId}' dan unit_id '{$unitId}'");
                 $unitName = is_array($row['unit'] ?? null) ? data_get($row, 'unit.nama') : ($row['unit'] ?? null);
                 $idOrganization = $unitName ? ($orgMap[$unitName] ?? null) : null;
                 $pelatihId = $row['pelatih_id'] ?? data_get($row, 'pelatih.id');
@@ -213,7 +215,7 @@ class BinaPrestasiNonAkademikHonorImporter
                         'nama_kelas' => $row['nama_kelas'] ?? null,
                         'tanggal_pertemuan' => $tanggal,
                         'bulan' => $meetingTargetMonth,
-                        'fee' => $fee->fee_pertemuan,
+                        'fee' => $selectedFee,
                         'link_absensi' => $detail['link_absensi'] ?? $row['link_absensi'] ?? null,
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,

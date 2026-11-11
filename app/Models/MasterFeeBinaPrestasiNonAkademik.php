@@ -16,11 +16,13 @@ class MasterFeeBinaPrestasiNonAkademik extends Model
         'unit_id',
         'nama_kegiatan',
         'fee_pertemuan',
+        'fee_alternate',
         'is_active',
     ];
 
     protected $casts = [
         'fee_pertemuan' => 'float',
+        'fee_alternate' => 'float',
         'is_active' => 'boolean',
     ];
 

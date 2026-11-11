@@ -89,6 +89,7 @@ beforeEach(function () {
         $table->unsignedBigInteger('id_organization')->nullable();
         $table->string('nama_kegiatan');
         $table->decimal('fee_pertemuan', 15, 2)->default(0);
+        $table->decimal('fee_alternate', 18, 5)->default(0);
         $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
@@ -214,6 +215,7 @@ test('SyncMasterFeePendalamanMateriFromApi successfully fetches and upserts mast
         'id_organization' => $org->id,
         'nama_kegiatan' => 'Fisika Intensif',
         'fee_pertemuan' => 180000,
+        'fee_alternate' => 75000,
         'is_active' => true,
     ]);
 
@@ -223,7 +225,8 @@ test('SyncMasterFeePendalamanMateriFromApi successfully fetches and upserts mast
         ->and($result['synced'])->toBe(2);
 
     $fee101 = MasterFeePendalamanMateri::where('pm_id', 'pm-101')->first();
-    expect((float) $fee101->fee_pertemuan)->toBe(180000.0);
+    expect((float) $fee101->fee_pertemuan)->toBe(180000.0)
+        ->and((float) $fee101->fee_alternate)->toBe(75000.0);
 
     $fee102 = MasterFeePendalamanMateri::where('pm_id', 'pm-102')->first();
     expect($fee102)->not->toBeNull()
@@ -306,6 +309,30 @@ test('PendalamanMateriHonorImporter imports attendance and creates PengajuanHono
         ->and($pengajuan1->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
         ->and($pengajuan1->transport)->toBeTrue()
         ->and((float) $pengajuan1->total_amount)->toBe(235000.0);
+});
+
+test('Pendalaman Materi uses the guru alternate fee including zero for every meeting', function () {
+    $org = Organization::create(['nama_organization' => 'SMA']);
+    MasterFeePendalamanMateri::create([
+        'pm_id' => 'pm-alternate', 'unit_id' => 'unit-sma', 'id_organization' => $org->id,
+        'nama_kegiatan' => 'Biologi', 'fee_pertemuan' => 175000, 'fee_alternate' => 0, 'is_active' => true,
+    ]);
+    Http::fake(['*/ws1/units' => Http::response(['data' => []], 200)]);
+    $rows = [[
+        'guru_id' => 'GURU-ALT', 'guru' => ['nama_guru' => 'Joko Tingkir', 'transport' => false, 'is_alternate' => true],
+        'pm_id' => 'pm-alternate', 'unit' => ['id' => 'unit-sma', 'name' => 'SMA'],
+        'detail_pertemuan' => [
+            ['monitoring_id' => 'pm-alt-1', 'tanggal' => '2026-09-08', 'approved_kepala_unit_at' => '2026-09-08 10:00:00', 'is_alternate' => false],
+            ['monitoring_id' => 'pm-alt-2', 'tanggal' => '2026-09-09', 'approved_kepala_unit_at' => '2026-09-09 10:00:00'],
+        ],
+    ]];
+    expect(PendalamanMateriHonorImporter::import(['is_fix_data' => true], $rows))->toBe(2);
+    foreach (HonorPendalamanMateri::all() as $honor) {
+        expect((float) $honor->fee)->toBe(0.0)->and((float) $honor->pengajuanHonor->fee)->toBe(0.0);
+        $honor->pengajuanHonor->update(['status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE, 'transport' => false]);
+    }
+    $this->getJson('/api/public/pendalaman-materi/honor-pelatih?pelatih_id=GURU-ALT', ['X-API-Key' => 'test-ws2-key'])
+        ->assertOk()->assertJsonPath('summary.total_records', 2)->assertJsonPath('summary.total_honor', 0);
 });
 
 test('PendalamanMateriHonorImporter enforces 1x transport per teacher per day rule', function () {

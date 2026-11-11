@@ -91,9 +91,10 @@ class EkskurHonorImporter
 
         foreach ($laporanData as $row) {
             $ekskur = $getEkskurLokal($row['ekskul_id'] ?? '', $row['ekstrakurikuler'] ?? '', $row['unit'] ?? null);
-            if (!$ekskur || is_null($ekskur['fee_pertemuan'])) {
+            if (!$ekskur) {
                 throw new \Exception("Fee pertemuan untuk Ekskul '{$row['ekstrakurikuler']}' belum diset. Silakan hubungi admin atau set fee terlebih dahulu.");
             }
+            \App\Utils\Honor\ImportedHonorFee::select($row, $ekskur['fee_pertemuan'], $ekskur['fee_alternate'] ?? null, "Ekskul '{$row['ekstrakurikuler']}'", allowZeroPrimary: true);
 
             $rawGuruAktor = $row['guru_aktor_pendukung'] ?? null;
             $rawPelatihNama = data_get($row, 'pelatih.nama_pelatih') ?? data_get($row, 'pelatih.name');
@@ -198,7 +199,7 @@ class EkskurHonorImporter
                     ? (bool) $row['pelatih']['transport']
                     : (! $isInternal);
 
-                $fee = $ekskur ? (float) $ekskur['fee_pertemuan'] : 0;
+                $fee = \App\Utils\Honor\ImportedHonorFee::select($row, $ekskur['fee_pertemuan'], $ekskur['fee_alternate'] ?? null, "Ekskul '{$row['ekstrakurikuler']}'", allowZeroPrimary: true);
 
                 $detailPertemuan = $row['detail_pertemuan'] ?? [];
                 $apiMonitoringIds = collect($detailPertemuan)->pluck('monitoring_id')->filter()->toArray();

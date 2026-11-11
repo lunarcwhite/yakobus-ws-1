@@ -44,7 +44,7 @@ class BinaPrestasiAkademikHonorApiController extends Controller
     {
         if (! $this->authorized($request)) return $this->unauthorized();
         if ($request->boolean('refresh')) CacheStd::incrementBinaPrestasiAkademikRatesCacheVersion();
-        $cacheKey = CacheStd::key('bina_prestasi_akademik_rates', CacheStd::getBinaPrestasiAkademikRatesCacheVersion(), md5(json_encode($request->except('refresh'))));
+        $cacheKey = CacheStd::key('bina_prestasi_akademik_rates_with_fee_alternate', CacheStd::getBinaPrestasiAkademikRatesCacheVersion(), md5(json_encode($request->except('refresh'))));
 
         $data = CacheStd::remember($cacheKey, function () use ($request) {
             $query = MasterFeeBinaPrestasiAkademik::query();
@@ -58,6 +58,7 @@ class BinaPrestasiAkademikHonorApiController extends Controller
                 'unit' => $unitNames[(string) $rate->unit_id] ?? null,
                 'bp_name' => $rate->nama_kegiatan,
                 'fee' => (float) $rate->fee_pertemuan,
+                'fee_alternate' => (float) $rate->fee_alternate,
                 'is_active' => (bool) $rate->is_active,
             ])->values()->all();
         }, CacheStd::DEFAULT_TTL_MINUTES);
