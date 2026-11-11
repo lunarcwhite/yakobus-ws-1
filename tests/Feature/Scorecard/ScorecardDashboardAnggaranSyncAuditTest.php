@@ -41,6 +41,23 @@ require_once __DIR__.'/../../Fixtures/BudgetSyncSchema.php';
 
 beforeEach(fn () => createBudgetSyncSchema());
 
+test('dashboard filter toggles default to active and preserve a saved choice', function () {
+    TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $admin = User::create(['name' => 'Filter Admin', 'email' => 'filter_admin@example.com']);
+    $admin->assignRole(Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']));
+    $this->actingAs($admin);
+
+    $page = \Livewire\Livewire::withoutLazyLoading()->test(\App\Filament\Pages\Anggaran\DashboardAnggaran::class);
+    foreach (['only_approved_plh', 'strict_planning', 'approved_preparation', 'approved_reporting', 'only_budgeted', 'selisih_budget'] as $filter) {
+        $page->assertSet('filters.'.$filter, true);
+    }
+
+    $page->set('filters.strict_planning', false)->set('filters.selisih_budget', false);
+    \Livewire\Livewire::withoutLazyLoading()->test(\App\Filament\Pages\Anggaran\DashboardAnggaran::class)
+        ->assertSet('filters.strict_planning', false)
+        ->assertSet('filters.selisih_budget', false);
+});
+
 
 test('comprehensive audit: scorecard numbers match between widgets, modal drill-downs, charts, and exports', function () {
     $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
