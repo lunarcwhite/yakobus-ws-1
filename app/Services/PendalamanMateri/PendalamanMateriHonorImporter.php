@@ -46,9 +46,10 @@ class PendalamanMateriHonorImporter
         foreach ($rows as $row) {
             $unitId = self::resolveUnitId($row, $unitIdsByLabel);
             $key = ($row['pm_id'] ?? '') . '|' . ($unitId ?? '');
-            if (! isset($fees[$key]) || (float) $fees[$key]->fee_pertemuan <= 0) {
+            if (! isset($fees[$key])) {
                 throw new \RuntimeException("Fee Pendalaman Materi belum tersedia/aktif untuk pm_id '{$row['pm_id']}' dan unit_id '{$unitId}'.");
             }
+            \App\Utils\Honor\ImportedHonorFee::select($row, $fees[$key]->fee_pertemuan, $fees[$key]->fee_alternate, "Pendalaman Materi pm_id '{$row['pm_id']}' dan unit_id '{$unitId}'", guru: true);
 
             $candidates = [
                 data_get($row, 'guru.nama_guru'),
@@ -153,6 +154,7 @@ class PendalamanMateriHonorImporter
             foreach ($rows as $row) {
                 $unitId = self::resolveUnitId($row, $unitIdsByLabel);
                 $fee = $fees[($row['pm_id'] ?? '') . '|' . $unitId];
+                $selectedFee = \App\Utils\Honor\ImportedHonorFee::select($row, $fee->fee_pertemuan, $fee->fee_alternate, "Pendalaman Materi pm_id '{$row['pm_id']}' dan unit_id '{$unitId}'", guru: true);
                 $unitName = is_array($row['unit'] ?? null) ? data_get($row, 'unit.nama') : ($row['unit'] ?? null);
                 $idOrganization = $unitName ? ($orgMap[$unitName] ?? null) : null;
                 $pelatihId = $row['guru_id'] ?? $row['pelatih_id'] 
@@ -256,7 +258,7 @@ class PendalamanMateriHonorImporter
                         'nama_kelas' => $row['nama_kelas'] ?? null,
                         'tanggal_pertemuan' => $tanggal,
                         'bulan' => $meetingTargetMonth,
-                        'fee' => $fee->fee_pertemuan,
+                        'fee' => $selectedFee,
                         'link_absensi' => $detail['link_absensi'] ?? $row['link_absensi'] ?? null,
                         'api_approval_status' => $detail['approval_status'] ?? null,
                         'catatan_reject_api' => $detail['catatan_reject'] ?? null,

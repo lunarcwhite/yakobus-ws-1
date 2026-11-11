@@ -570,6 +570,12 @@ Modul ini menyediakan sarana pratinjau interaktif berbasis web serta pencetakan 
 
 ## 8. Model & Relasi
 
+### Pemilihan fee saat impor WS-2
+
+Impor laporan Ekskur, Bina Prestasi Akademik, Bina Prestasi Non-Akademik, dan Pendalaman Materi menggunakan `pelatih.is_alternate` atau `guru.is_alternate` untuk Pendalaman Materi. Jika bernilai `true`, seluruh pertemuan orang tersebut memakai `fee_alternate` pada master kegiatan dan unit; jika `false` atau field tidak dikirim, digunakan `fee_pertemuan`. Nilai `is_alternate` di detail pertemuan tidak menggantikan nilai pelatih/guru. Fee alternate Rp0 tetap dipakai bila itulah nilai master; nilai alternate yang tidak tersedia atau flag non-boolean menyebabkan impor ditolak.
+
+Fee terpilih disimpan pada honor per pertemuan dan disinkronkan ke `PengajuanHonor`, yang menghitung total beserta transport. Alur impor biasa dan fix data memakai aturan yang sama, dengan perlindungan status Finance dan pembayaran yang sudah berlaku. Perubahan master tidak otomatis mengubah honor yang sudah diimpor; nominal diperbarui mengikuti aturan saat data ditarik kembali.
+
 - **`HonorNonEkskur` (Tabel: `rincian_honor`)**: Riwayat data riil per-kegiatan internal (FK: `id_tanggal_pelaksanaan_kegiatan`, `id_anggaran_program_kerja`). Tidak menggunakan `monitoring_id`.
 - **`HonorEkskur` (Tabel: `honor`)**: Riwayat kegiatan ekskul hasil tarikan eksternal WS-2 (FK: `id_program_kerja`, `id_organization`, `monitoring_id`, `pelatih_id`).
 - **`HonorBinaPrestasiAkademik` & `HonorBinaPrestasiNonAkademik`**: Riwayat kegiatan bina prestasi hasil tarikan WS-2 (FK: `id_organization`, `monitoring_id`, `pelatih_id`).
