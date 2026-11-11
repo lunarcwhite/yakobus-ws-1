@@ -266,6 +266,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->color('info'),
                 TextColumn::make('nama_employee')
                     ->label('Nama Pegawai')
+                    ->formatStateUsing(fn ($state, PengajuanHonor $record) => $record->is_alternate === true ? "{$state} (pengganti)" : $state)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('kegiatan')

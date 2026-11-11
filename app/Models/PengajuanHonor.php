@@ -20,6 +20,7 @@ class PengajuanHonor extends Model
         'unit',
         'kegiatan',
         'fee',
+        'is_alternate',
         'transport',
         'total_amount',
         'status_approval',
@@ -42,6 +43,7 @@ class PengajuanHonor extends Model
         'approved_ku_at' => 'datetime',
         'tahun' => 'integer',
         'transport' => 'boolean',
+        'is_alternate' => 'boolean',
         'fee' => 'float',
         'total_amount' => 'float',
     ];

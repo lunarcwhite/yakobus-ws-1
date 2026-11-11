@@ -155,6 +155,7 @@ class PendalamanMateriHonorImporter
                 $unitId = self::resolveUnitId($row, $unitIdsByLabel);
                 $fee = $fees[($row['pm_id'] ?? '') . '|' . $unitId];
                 $selectedFee = \App\Utils\Honor\ImportedHonorFee::select($row, $fee->fee_pertemuan, $fee->fee_alternate, "Pendalaman Materi pm_id '{$row['pm_id']}' dan unit_id '{$unitId}'", guru: true);
+                $alternateFlag = \App\Utils\Honor\ImportedHonorFee::alternateFlag($row, "Pendalaman Materi pm_id '{$row['pm_id']}' dan unit_id '{$unitId}'", guru: true);
                 $unitName = is_array($row['unit'] ?? null) ? data_get($row, 'unit.nama') : ($row['unit'] ?? null);
                 $idOrganization = $unitName ? ($orgMap[$unitName] ?? null) : null;
                 $pelatihId = $row['guru_id'] ?? $row['pelatih_id'] 
@@ -316,6 +317,9 @@ class PendalamanMateriHonorImporter
                             $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
                         }
 
+                        if ($alternateFlag !== null || $pengajuan->is_alternate !== null) {
+                            $pengajuanPayload['is_alternate'] = $alternateFlag;
+                        }
                         $pengajuan->update($pengajuanPayload);
 
                         if ($oldRekap && in_array($targetStatus, [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIREJECT_FINANCE], true)) {

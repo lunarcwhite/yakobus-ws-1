@@ -287,6 +287,7 @@ beforeEach(function () {
     });
 
     Schema::create('pengajuan_honors', function ($table) {
+        $table->boolean('is_alternate')->nullable();
         $table->id();
         $table->unsignedBigInteger('honorable_id');
         $table->string('honorable_type');
@@ -576,6 +577,14 @@ test('imports alternate fee per coach and keeps finance-approved honor unchanged
         expect((float) $honor->fee)->toBe($expected)
             ->and((float) $honor->pengajuanHonor->fee)->toBe($expected);
     }
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $column = $page->table(\Filament\Tables\Table::make($page))->getColumn('nama_employee');
+    foreach (['ALT' => [true, 'COACH ALTERNATE (pengganti)'], 'MAIN' => [false, 'COACH UTAMA'], 'OLD' => [null, 'COACH LAMA']] as $coach => [$flag, $label]) {
+        $pengajuan = $model::where('pelatih_id', $coach)->firstOrFail()->pengajuanHonor->fresh();
+        $column->record($pengajuan);
+        expect($pengajuan->is_alternate)->toBe($flag)
+            ->and($column->formatState($pengajuan->nama_employee))->toBe($label);
+    }
     $approved = $model::where('pelatih_id', 'ALT')->firstOrFail();
     $approved->pengajuanHonor->update(['status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE]);
     $rows[0]['pelatih']['is_alternate'] = false;
@@ -587,12 +596,17 @@ test('imports alternate fee per coach and keeps finance-approved honor unchanged
     } else {
         BinaPrestasiNonAkademikHonorImporter::import([], $rows);
     }
-    expect((float) $approved->fresh()->fee)->toBe(75000.0);
+    expect((float) $approved->fresh()->fee)->toBe(75000.0)
+        ->and($approved->pengajuanHonor->fresh()->is_alternate)->toBeTrue();
     $rows[1]['pelatih']['is_alternate'] = true;
     $import($rows);
     $updated = $model::where('pelatih_id', 'MAIN')->firstOrFail();
     expect((float) $updated->fee)->toBe(75000.0)
-        ->and((float) $updated->pengajuanHonor->fee)->toBe(75000.0);
+        ->and((float) $updated->pengajuanHonor->fee)->toBe(75000.0)
+        ->and($updated->pengajuanHonor->is_alternate)->toBeTrue();
+    unset($rows[1]['pelatih']['is_alternate']);
+    $import($rows);
+    expect($updated->pengajuanHonor->fresh()->is_alternate)->toBeNull();
 })->with(['ekskur', 'akademik', 'non-akademik']);
 
 test('syncToWs2 sends clean payload without pelatih_id to WS-2 and handles deduplication', function () {
