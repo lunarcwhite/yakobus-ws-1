@@ -1469,6 +1469,17 @@ test('the actual project Planning column excludes inactive events with loaded an
 });
 
 
+test('inactive history initializes its table before dashboard filters update', function () {
+    $f = budgetSyncFixture('SUPER_ADMIN');
+    $this->actingAs($f['user']);
+    expect(\App\Filament\Widgets\Anggaran\InactiveBudgetEvents::isLazy())->toBeFalse();
+    $component = \Livewire\Livewire::test(\App\Filament\Widgets\Anggaran\InactiveBudgetEvents::class, [
+        'pageFilters' => ['tahun_pelajaran' => $f['tp']->id],
+    ])->assertSee('Event Nonaktif');
+    $component->instance()->updatedPageFilters();
+    $component->call('$refresh')->assertSuccessful()->assertSee('Event Nonaktif');
+});
+
 test('inactive history widget renders actual scoped records and opens the original source modal', function () {
     $f = budgetSyncFixture('SUPER_ADMIN');
     $this->actingAs($f['user']);
