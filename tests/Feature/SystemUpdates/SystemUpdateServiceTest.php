@@ -25,6 +25,7 @@ beforeEach(function () {
         $table->unsignedBigInteger('role_id'); $table->string('model_type'); $table->unsignedBigInteger('model_id');
     });
     (require database_path('migrations/2026_11_12_100000_create_system_updates_tables.php'))->up();
+    (require database_path('migrations/2026_11_12_120000_create_system_update_release_imports_table.php'))->up();
     $this->admin = User::factory()->create();
     $this->finance = User::factory()->create();
     $this->pic = User::factory()->create();
@@ -137,6 +138,95 @@ test('navigation badge counts unread updates and follows the selected role', fun
     expect(ApaYangBaru::getNavigationBadge())->toBeNull();
     $this->actingAs($this->pic);
     expect(ApaYangBaru::getNavigationBadge())->toBeNull();
+});
+
+test('release import previews and creates drafts once without overwriting edits', function () {
+    $path = tempnam(sys_get_temp_dir(), 'updates-');
+    try {
+        $item = ['key' => 'dashboard-loading', 'version' => 1, 'data' => $this->data];
+        file_put_contents($path, json_encode([$item]));
+        $importer = new \App\Services\SystemUpdates\ReleaseUpdateImportService($path);
+        app()->instance(\App\Services\SystemUpdates\ReleaseUpdateImportService::class, $importer);
+        $this->actingAs($this->admin);
+        Livewire::test(KelolaPembaruan::class)->call('previewRelease')->assertSee('Filter baru')->call('importRelease')->assertSee('1 draf berhasil diimpor');
+        $revision = \App\Models\SystemUpdateRevision::firstOrFail();
+        expect($revision->status)->toBe('draft')->and($this->service->visible($this->finance))->toBeEmpty();
+        $revision->update(['title' => 'Disunting peninjau']);
+        $preview = $importer->preview($this->admin);
+        expect($preview['items'][0]['status'])->toBe('existing')
+            ->and($importer->import($this->admin, $preview['file_hash']))->toBe(0)
+            ->and($revision->fresh()->title)->toBe('Disunting peninjau');
+        $item['data']['title'] = 'Isi berbeda';
+        file_put_contents($path, json_encode([$item]));
+        expect(fn () => $importer->preview($this->admin))->toThrow(\Illuminate\Validation\ValidationException::class);
+    } finally {
+        unlink($path);
+        app()->forgetInstance(\App\Services\SystemUpdates\ReleaseUpdateImportService::class);
+    }
+});
+
+test('release import rejects unauthorized users and changed files', function () {
+    $path = tempnam(sys_get_temp_dir(), 'updates-');
+    try {
+        file_put_contents($path, json_encode([['key' => 'first', 'version' => 1, 'data' => $this->data]]));
+        $importer = new \App\Services\SystemUpdates\ReleaseUpdateImportService($path);
+        expect(fn () => $importer->preview($this->pic))->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        expect(fn () => $importer->import($this->pic, hash_file('sha256', $path)))->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $preview = $importer->preview($this->admin);
+        file_put_contents($path, '[]');
+        expect(fn () => $importer->import($this->admin, $preview['file_hash']))->toThrow(\Illuminate\Validation\ValidationException::class)
+            ->and(\App\Models\SystemUpdateRevision::count())->toBe(0);
+    } finally {
+        unlink($path);
+    }
+});
+
+test('invalid release entries do not create partial drafts', function () {
+    $path = tempnam(sys_get_temp_dir(), 'updates-');
+    try {
+        $items = [
+            ['key' => 'valid', 'version' => 1, 'data' => $this->data],
+            ['key' => 'invalid', 'version' => 1, 'data' => array_replace($this->data, ['roles' => ['UNKNOWN_ROLE']])],
+        ];
+        file_put_contents($path, json_encode($items));
+        $importer = new \App\Services\SystemUpdates\ReleaseUpdateImportService($path);
+        expect(fn () => $importer->import($this->admin, hash_file('sha256', $path)))->toThrow(\Illuminate\Validation\ValidationException::class)
+            ->and(\App\Models\SystemUpdateRevision::count())->toBe(0);
+    } finally {
+        unlink($path);
+    }
+});
+
+test('release revisions preserve reads and reject pending edits and version gaps', function () {
+    $path = tempnam(sys_get_temp_dir(), 'updates-');
+    try {
+        $item = ['key' => 'dashboard-loading', 'version' => 1, 'data' => $this->data];
+        file_put_contents($path, json_encode([$item]));
+        $importer = new \App\Services\SystemUpdates\ReleaseUpdateImportService($path);
+        $this->actingAs($this->admin);
+        $preview = $importer->preview($this->admin);
+        $importer->import($this->admin, $preview['file_hash']);
+        $first = \App\Models\SystemUpdateRevision::firstOrFail();
+        $item['version'] = 2;
+        $item['data']['substantive'] = false;
+        $item['data']['title'] = 'Koreksi kecil';
+        file_put_contents($path, json_encode([$item]));
+        expect(fn () => $importer->preview($this->admin))->toThrow(\Illuminate\Validation\ValidationException::class);
+        $this->service->review($this->admin, $first->id);
+        $this->service->publish($this->admin, $first->id);
+        $this->service->read($this->finance, $first->system_update_id);
+        $preview = $importer->preview($this->admin);
+        expect($importer->import($this->admin, $preview['file_hash']))->toBe(1);
+        $second = \App\Models\SystemUpdateRevision::where('version', 2)->firstOrFail();
+        $this->service->review($this->admin, $second->id);
+        $this->service->publish($this->admin, $second->id);
+        expect($this->service->visible($this->finance)->first()->is_read)->toBeTrue();
+        $item['version'] = 4;
+        file_put_contents($path, json_encode([$item]));
+        expect(fn () => $importer->preview($this->admin))->toThrow(\Illuminate\Validation\ValidationException::class);
+    } finally {
+        unlink($path);
+    }
 });
 
 test('historical seeder publishes once without changing existing reads or revisions', function () {

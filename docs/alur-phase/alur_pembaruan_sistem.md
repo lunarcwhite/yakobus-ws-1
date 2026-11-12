@@ -12,6 +12,14 @@ Membuka detail menyimpan pengguna, revisi yang dibuka, waktu dan generasi baca. 
 
 Pusat Panduan tetap merupakan sumber petunjuk kerja. Saat proses berubah, artikel yang relevan perlu diperbarui dan tautan panduannya dipilih pada pembaruan. Catatan ini tidak menggantikan kebijakan akses atau proses persetujuan aplikasi.
 
+## Impor draf dari file rilis
+
+File `database/seeders/data/release-system-updates.json` ikut diterapkan bersama kode; file awal berisi daftar kosong. SUPER_ADMIN membuka **Kelola Pembaruan Sistem**, memilih **Tinjau file rilis**, memeriksa isi dan sasaran, lalu **Impor sebagai draf**. Impor tidak meninjau atau menerbitkan pembaruan. Rincian langkah: [panduan impor draf](../panduan-pengguna/pembaruan-impor-rilis.md). File baru tersedia di production hanya setelah administrator memasang rilis dan menjalankan migration yang disertakan.
+
+Setiap elemen JSON memiliki `key` stabil (huruf kecil, angka, titik, garis bawah atau tanda hubung), `version` bilangan mulai dari 1, dan `data`. Data memakai field `title`, `category`, `module`, `summary`, `content`, `important`, `all_roles`, `roles`, `guide_key`, `feature_key`, `substantive`, `publish_at`; kategori, role, panduan, tujuan, dan tanggal divalidasi oleh layanan yang sama dengan form. `guide_key` dan `feature_key` harus ada dan boleh bernilai null. Versi pertama wajib substantif. Tentukan tanggal berlaku secara eksplisit; tidak ada tanggal otomatis.
+
+Tabel `system_update_release_imports` mencatat ID, versi, hash isi dan revisi yang dibuat. Versi sama dengan isi sama dilewati tanpa menimpa suntingan. Isi berbeda pada ID dan versi yang sama, versi melompat, ID duplikat dalam file, revisi sebelumnya belum terbit atau pembaruan ditarik menghentikan impor. Untuk revisi, pertahankan ID dan naikkan versi satu per satu setelah revisi sebelumnya diterbitkan; pilih substantif atau koreksi kecil sesuai dampaknya. Pengumuman lama yang dibuat manual atau oleh seeder historis tidak otomatis dikaitkan dengan ID impor. Pratinjau dibaca ulang saat impor; perubahan file setelah pratinjau mewajibkan peninjauan ulang. Seluruh penambahan dalam satu impor dijalankan dalam transaksi.
+
 ## Seeder pengumuman historis
 
 `HistoricalSystemUpdatesSeeder` menerbitkan 20 pengumuman yang diuji secara lokal dari periode Agustus–November 2026. Data berasal dari `database/seeders/data/historical-system-updates-2026.json`. Dua kandidat evaluasi digabung, dan Dashboard Preparation tidak disertakan karena dinonaktifkan pada saat pemetaan. Seeder dijalankan secara eksplisit, tidak terdaftar di `DatabaseSeeder`.

@@ -5,6 +5,7 @@ namespace App\Filament\Pages\SystemUpdates;
 use App\Models\SystemUpdate;
 use App\Models\SystemUpdateRevision;
 use App\Services\SystemUpdates\SystemUpdateService;
+use App\Services\SystemUpdates\ReleaseUpdateImportService;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -21,6 +22,7 @@ class KelolaPembaruan extends Page
     public array $data = [];
     public ?int $updateId = null;
     public ?int $draftId = null;
+    public ?array $releasePreview = null;
 
     public static function canAccess(): bool
     {
@@ -61,6 +63,25 @@ class KelolaPembaruan extends Page
         app(SystemUpdateService::class)->saveDraft(auth()->user(), $this->data, $this->updateId, $this->draftId);
         $this->resetForm();
         session()->flash('update_message', 'Draf berhasil disimpan.');
+    }
+
+    public function previewRelease(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->resetValidation();
+        $this->releasePreview = null;
+        $this->releasePreview = app(ReleaseUpdateImportService::class)->preview(auth()->user());
+    }
+
+    public function importRelease(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if (! isset($this->releasePreview['file_hash'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['release' => 'Tinjau file rilis terlebih dahulu.']);
+        }
+        $count = app(ReleaseUpdateImportService::class)->import(auth()->user(), $this->releasePreview['file_hash']);
+        $this->releasePreview = null;
+        session()->flash('update_message', "{$count} draf berhasil diimpor. Tinjau sebelum menerbitkan.");
     }
 
     public function review(int $id): void

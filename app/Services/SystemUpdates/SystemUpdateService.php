@@ -70,25 +70,7 @@ class SystemUpdateService
     public function saveDraft(User $actor, array $data, ?int $updateId = null, ?int $draftId = null): SystemUpdateRevision
     {
         $this->authorizeEditor($actor);
-        $data = Validator::make($data, [
-            'title' => ['required', 'string', 'max:255'],
-            'category' => ['required', Rule::in(array_keys(self::CATEGORIES))],
-            'module' => ['required', 'string', 'max:255'],
-            'summary' => ['required', 'string', 'max:2000'],
-            'content' => ['required', 'string', 'max:20000'],
-            'important' => ['required', 'boolean'],
-            'all_roles' => ['required', 'boolean'],
-            'roles' => ['present', 'array'],
-            'roles.*' => ['string', Rule::in(Role::query()->pluck('name')->all())],
-            'guide_key' => ['nullable', 'string', Rule::in(array_keys(PanduanRegistry::getTopics()))],
-            'feature_key' => ['nullable', Rule::in(array_keys(self::FEATURES))],
-            'substantive' => ['required', 'boolean'],
-            'publish_at' => ['required', 'date'],
-        ])->after(function ($validator) use ($data) {
-            if (empty($data['all_roles']) && empty($data['roles'])) {
-                $validator->errors()->add('roles', 'Pilih setidaknya satu peran sasaran.');
-            }
-        })->validate();
+        $data = $this->validateDraft($data);
 
         return DB::transaction(function () use ($actor, $data, $updateId, $draftId) {
             if ($draftId !== null) {
@@ -109,6 +91,30 @@ class SystemUpdateService
             }
             return $update->revisions()->create($data + ['version' => $version, 'status' => 'draft', 'created_by' => $actor->id]);
         });
+    }
+
+    public function validateDraft(array $data): array
+    {
+        return Validator::make($data, [
+            'title' => ['required', 'string', 'max:255'],
+            'category' => ['required', Rule::in(array_keys(self::CATEGORIES))],
+            'module' => ['required', 'string', 'max:255'],
+            'summary' => ['required', 'string', 'max:2000'],
+            'content' => ['required', 'string', 'max:20000'],
+            'important' => ['required', 'boolean'],
+            'all_roles' => ['required', 'boolean'],
+            'roles' => ['present', 'array'],
+            'roles.*' => ['string', Rule::in(Role::query()->pluck('name')->all())],
+            'guide_key' => ['nullable', 'string', Rule::in(array_keys(PanduanRegistry::getTopics()))],
+            'feature_key' => ['nullable', Rule::in(array_keys(self::FEATURES))],
+            'substantive' => ['required', 'boolean'],
+            'publish_at' => ['required', 'date'],
+        ])->after(function ($validator) use ($data) {
+            if (empty($data['all_roles']) && empty($data['roles'])) {
+                $validator->errors()->add('roles', 'Pilih setidaknya satu peran sasaran.');
+            }
+        })->validate();
+
     }
 
     public function review(User $actor, int $revisionId): void

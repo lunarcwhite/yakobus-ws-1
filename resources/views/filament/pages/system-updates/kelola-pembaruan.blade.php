@@ -13,6 +13,27 @@
     <div class="update-admin">
         @if (session('update_message')) <p role="status">{{ session('update_message') }}</p> @endif
         @if ($errors->any()) <div role="alert" class="ua-errors">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div> @endif
+        <section class="ua-card">
+            <h2>Impor pembaruan dari rilis</h2>
+            <p>Tinjau isi file rilis dan impor sebagai draf. Draf tidak diterbitkan otomatis.</p>
+            <div class="ua-actions"><button type="button" wire:click="previewRelease">Tinjau file rilis</button></div>
+            @if ($releasePreview !== null)
+                @forelse ($releasePreview['items'] as $item)
+                    <div>
+                        <p><strong>{{ $item['data']['title'] }}</strong> · {{ $item['key'] }} · versi {{ $item['version'] }} · {{ $item['status'] === 'new' ? 'Draf baru' : 'Sudah diimpor' }}</p>
+                        <p>{{ $item['data']['summary'] }}</p>
+                        <p>{{ $item['data']['content'] }}</p>
+                        <p>Modul: {{ $item['data']['module'] }} · Sasaran: {{ $item['data']['all_roles'] ? 'Semua pengguna' : implode(', ', $item['data']['roles']) }} · Berlaku: {{ $item['data']['publish_at'] }} · {{ $item['data']['substantive'] ? 'Substantif' : 'Koreksi kecil' }}</p>
+                        <p>Kategori: {{ \App\Services\SystemUpdates\SystemUpdateService::CATEGORIES[$item['data']['category']] }} · {{ $item['data']['important'] ? 'Penting' : 'Tidak ditandai penting' }} · Panduan: {{ $item['data']['guide_key'] ?? 'Tidak ada' }} · Tujuan fitur: {{ $item['data']['feature_key'] ?? 'Tidak ada' }}</p>
+                    </div>
+                @empty
+                    <p>Tidak ada pembaruan dalam file rilis.</p>
+                @endforelse
+                @if (collect($releasePreview['items'])->contains('status', 'new'))
+                    <div class="ua-actions"><button type="button" wire:confirm="Impor pembaruan yang belum ada sebagai draf?" wire:click="importRelease">Impor sebagai draf</button></div>
+                @endif
+            @endif
+        </section>
         <form wire:submit="save" class="ua-card">
             <h2>{{ $draftId ? 'Sunting draf' : ($updateId ? 'Buat revisi' : 'Buat pembaruan') }}</h2>
             <label>Judul <input wire:model="data.title" required maxlength="255"></label>
