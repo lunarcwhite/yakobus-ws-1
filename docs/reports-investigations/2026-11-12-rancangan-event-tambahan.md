@@ -4,7 +4,7 @@ Status: **rancangan, belum diimplementasikan**. Dokumen ini mencatat keputusan p
 
 ## Tujuan dan keputusan pengguna
 
-PIC Project atau Unit perlu menambahkan event ke project yang telah disetujui Executive Director (ED), tanpa membuka kembali persetujuan seluruh project. Pengajuan memuat rincian anggaran sebelum dikirim. Kepala Unit memeriksa dan meneruskannya langsung ke ED. Setelah ED menyetujui, event masuk ke perencanaan dan tetap menjalani alur proposal event yang ada.
+PIC Project atau Unit perlu menambahkan event ke project yang telah disetujui Executive Director (ED), tanpa membuka kembali persetujuan seluruh project. Rincian anggaran diisi sebelum dikirim jika event membutuhkan anggaran; event tanpa anggaran juga boleh diajukan. Kepala Unit memeriksa dan meneruskannya langsung ke ED. Setelah ED menyetujui, event masuk ke perencanaan dan tetap menjalani alur proposal event yang ada.
 
 **Tidak ada pemeriksaan 105% atau eskalasi Yayasan pada persetujuan penambahan event.** Pemeriksaan dan eskalasi mengikuti alur proposal yang berlaku. Event memiliki penanda permanen **Event Tambahan**, terpisah dari status pengajuannya dan status proposal. Penolakan memungkinkan perbaikan dan pengajuan ulang dengan riwayat terjaga.
 
@@ -31,9 +31,10 @@ flowchart TD
 | Menunggu Kepala Unit | Kepala Unit unit terkait menyetujui dan meneruskan ke ED, atau menolak dengan catatan | Isi yang diajukan terkunci. |
 | Menunggu ED | ED menyetujui atau menolak dengan catatan | Belum ada pengecekan 105%. |
 | Ditolak Kepala Unit / Ditolak ED | PIC Project/Unit merevisi dan mengajukan ulang ke Kepala Unit | Keputusan dan isi tiap pengajuan tetap dapat ditelusuri. |
+| Dibatalkan | SUPER_ADMIN membatalkan pengajuan yang telah dikirim | Riwayat pembatalan tetap tersimpan. |
 | Disetujui ED | Sistem membuat event dan rincian anggaran untuk perencanaan | Penanda Event Tambahan tetap melekat; proposal belum otomatis disetujui. |
 
-Setiap pengiriman ulang dimulai dari Kepala Unit, termasuk setelah penolakan ED. Usulan ini menjaga agar perubahan setelah pemeriksaan unit kembali ditinjau. Batalkan atau hapus pengajuan setelah dikirim belum termasuk keputusan pengguna dan perlu ditentukan sebelum fitur tersebut dibuat.
+Setiap pengiriman ulang dimulai dari Kepala Unit, termasuk setelah penolakan ED. Usulan ini menjaga agar perubahan setelah pemeriksaan unit kembali ditinjau. SUPER_ADMIN boleh membatalkan atau menghapus pengajuan yang sudah dikirim; penghapusan diusulkan memakai soft delete agar jejak tetap ada. Dampak pembatalan atau penghapusan setelah event telah disetujui ED dan memiliki data lanjutan masih perlu ditentukan sebelum implementasi; jangan menghapus event atau data turunannya secara otomatis berdasarkan asumsi.
 
 ## Penempatan dan akses
 
@@ -45,13 +46,22 @@ Setiap pengiriman ulang dimulai dari Kepala Unit, termasuk setelah penolakan ED.
 ## Usulan penyimpanan dan integrasi
 
 1. Simpan pengajuan, data event dan rincian budget draf di penyimpanan terpisah dari `tanggal_pelaksanaan_kegiatan` dan `anggaran_program_kerja`. Simpan relasi ke project, pengaju, status, versi dan catatan keputusan. Simpan snapshot pengajuan dan keputusan per putaran, termasuk aktor dan waktu, agar revisi tidak menimpa riwayat yang diperiksa.
-2. Saat submit, validasi project masih disetujui, kewenangan, tanggal/frekuensi, data event, dan kelengkapan rincian anggaran. Gunakan aturan dan satuan yang berlaku pada form anggaran proyek; hitung total di server. Penanganan event tanpa anggaran belum ditentukan; jangan menganggap anggaran kosong sama dengan nol tanpa keputusan bisnis.
+2. Saat submit, validasi project masih disetujui, kewenangan, tanggal/frekuensi, data event, dan rincian anggaran jika ada. Pengaju menyatakan event tanpa anggaran secara eksplisit; jika memerlukan anggaran, rincian wajib lengkap. Gunakan aturan dan satuan yang berlaku pada form anggaran proyek; hitung total di server.
 3. Saat persetujuan ED, ulangi validasi status, kewenangan, project dan referensi master. Dalam transaksi dengan penguncian, buat satu event dan baris anggaran dari versi yang disetujui, catat tautan unik dari pengajuan ke event dan ubah status. Permintaan ganda atau persetujuan serentak tidak boleh membuat event dua kali. Jika ada data wajib yang hilang, batalkan transaksi dan tampilkan kesalahan yang jelas.
 4. Simpan asal event secara permanen, misalnya relasi unik dari event ke pengajuan yang disetujui. Event lama tetap dianggap event asal project; jangan melakukan backfill yang menebak asalnya. Pastikan sumber kebenaran penanda dan aturan penghapusan tidak menghilangkan jejak pengajuan.
 5. Integrasikan pembentukan frekuensi memakai mekanisme yang berlaku dan pastikan proses antrean aman untuk dicoba ulang; event tidak boleh tertinggal setengah terbentuk saat job gagal. Rincian desain, peserta, jadwal dan keterkaitan budget harus disesuaikan dengan kontrak event perencanaan yang nyata. Jangan mengubah snapshot desain project lama atau menganggap budget tambahan sebagai budget desain semula tanpa aturan yang diverifikasi.
 6. Buat event yang disetujui dalam keadaan belum memiliki persetujuan proposal. Biarkan validasi perencanaan, submit, approval dan penolakan proposal tetap mengikuti alur yang berlaku. Jika ada perubahan rincian anggaran setelah event dibuat, gunakan aturan proposal/perencanaan yang ada dan pastikan nilai yang dinilai Finance adalah nilai terkini.
 
 Nama skema, foreign key, nullable, constraint, enum frekuensi, presisi uang, serta seluruh migration lanjutan harus diverifikasi saat implementasi. Perubahan status harus berada di service yang memvalidasi transisi dan otorisasi di server, bukan semata pada closure tampilan. Transaksi, cache dan notifikasi perlu diselaraskan dengan commit transaksi; kegagalan notifikasi tidak boleh menghasilkan event ganda.
+
+### Rencana migrasi awal
+
+1. **Pengajuan event tambahan**: tabel induk untuk project, pengaju, status, data event draf, pernyataan tanpa anggaran, versi, waktu, dan soft delete. FK ke project dan pengguna mengikuti schema yang berlaku. Indeks mendukung antrean per status dan project. Data tanggal, frekuensi, lokasi, PIC, dan pengaturan berulang mengikuti kebutuhan form yang diverifikasi.
+2. **Rincian anggaran pengajuan**: tabel anak untuk item anggaran, sumber dana, uraian, kuantitas/satuan, frekuensi/satuan, volume/satuan, harga, dan total. Tidak ada baris bila secara eksplisit tanpa anggaran. Presisi dan foreign key mengikuti schema fisik terkini; total dihitung dan divalidasi di server.
+3. **Riwayat pengajuan**: tabel append-only berisi aksi, status asal/tujuan, aktor, waktu, catatan dan snapshot versi yang diajukan. Catat juga pembatalan dan penghapusan oleh SUPER_ADMIN; jangan cascade menghapus riwayat ketika pengajuan di-soft-delete. Keputusan penyimpanan snapshot harus menjaga rincian event dan anggaran setiap putaran.
+4. **Tautan event hasil persetujuan**: kolom FK nullable yang unik pada pengajuan menuju `tanggal_pelaksanaan_kegiatan`, dibuat setelah event disetujui. Relasi ini menjadi sumber penanda Event Tambahan dan mencegah satu event terhubung ke lebih dari satu pengajuan; penguncian dan pemeriksaan status juga diperlukan untuk mencegah satu pengajuan membuat dua event. Event lama tidak memerlukan perubahan atau backfill. Kebijakan penghapusan FK harus menjaga riwayat dan ditentukan bersama aturan data lanjutan.
+
+Ini adalah rancangan, bukan migration yang sudah dibuat. Jumlah file migration dan detail schema dapat disesuaikan setelah seluruh migration lanjutan diverifikasi. Tidak diperlukan migration untuk mengubah baseline atau status approval proposal.
 
 ## Temuan kode dan dampak hilir
 
