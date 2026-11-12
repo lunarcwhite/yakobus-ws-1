@@ -27,15 +27,17 @@ class ScorecardCalculator
         $cacheKey = CacheStd::key('scorecard_stats', 'u', $userId, 'r', $activeRole, 'o', $simOrgId, 'tp', $tpId);
 
         return CacheStd::remember($cacheKey, function () {
+            $budgetPercentages = self::calculateBudgetPercentages();
+
             return [
                 'total_project' => self::calculateTotalProject(),
                 'approval_keuangan' => self::calculateApprovalKeuangan(),
                 'approval_ed' => self::calculateApprovalED(),
                 'approval_ku' => self::calculateApprovalKU(),
-                'budget_pelaksanaan_pct' => self::calculateBudgetPelaksanaanPct(),
+                'budget_pelaksanaan_pct' => $budgetPercentages['budget_pelaksanaan_pct'],
                 'perencanaan_selesai_pct' => self::calculatePerencanaanSelesaiPct(),
-                'budget_pelaporan_pct' => self::calculateBudgetPelaporanPct(),
-                'lpj_compliance_pct' => self::calculateLpjCompliancePct(),
+                'budget_pelaporan_pct' => $budgetPercentages['budget_pelaporan_pct'],
+                'lpj_compliance_pct' => $budgetPercentages['lpj_compliance_pct'],
                 'capaian_outcome_pct' => self::calculateCapaianOutcomePct(),
             ];
         }, 30);
@@ -110,7 +112,7 @@ class ScorecardCalculator
         ];
     }
 
-    protected static function calculateBudgetPelaksanaanPct(): float
+    protected static function calculateBudgetPercentages(): array
     {
         $phases = BudgetStat::getBudgetPhasesPerCategory([
             'exclude_bos' => true,
@@ -121,10 +123,13 @@ class ScorecardCalculator
 
         $totalPerencanaan = (float) $phases->sum('perencanaan');
         $totalPersiapan = (float) $phases->sum('persiapan');
+        $totalPelaporan = (float) $phases->sum('pelaporan');
 
-        return $totalPerencanaan > 0
-            ? round(($totalPersiapan / $totalPerencanaan) * 100, 1)
-            : 0.0;
+        return [
+            'budget_pelaksanaan_pct' => $totalPerencanaan > 0 ? round(($totalPersiapan / $totalPerencanaan) * 100, 1) : 0.0,
+            'budget_pelaporan_pct' => $totalPerencanaan > 0 ? round(($totalPelaporan / $totalPerencanaan) * 100, 1) : 0.0,
+            'lpj_compliance_pct' => $totalPersiapan > 0 ? round(($totalPelaporan / $totalPersiapan) * 100, 1) : 0.0,
+        ];
     }
 
     protected static function calculatePerencanaanSelesaiPct(): float
@@ -174,40 +179,6 @@ class ScorecardCalculator
 
         return $totalEventBulanIni > 0
             ? round(($selesaiPerencanaan / $totalEventBulanIni) * 100, 1)
-            : 0.0;
-    }
-
-    protected static function calculateBudgetPelaporanPct(): float
-    {
-        $phases = BudgetStat::getBudgetPhasesPerCategory([
-            'exclude_bos' => true,
-            'exclude_investasi' => true,
-            'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
-            'tahun_pelajaran' => TahunPelajaran::currentId(),
-        ]);
-
-        $totalPerencanaan = (float) $phases->sum('perencanaan');
-        $totalPelaporan = (float) $phases->sum('pelaporan');
-
-        return $totalPerencanaan > 0
-            ? round(($totalPelaporan / $totalPerencanaan) * 100, 1)
-            : 0.0;
-    }
-
-    protected static function calculateLpjCompliancePct(): float
-    {
-        $phases = BudgetStat::getBudgetPhasesPerCategory([
-            'exclude_bos' => true,
-            'exclude_investasi' => true,
-            'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
-            'tahun_pelajaran' => TahunPelajaran::currentId(),
-        ]);
-
-        $totalPersiapan = (float) $phases->sum('persiapan');
-        $totalPelaporan = (float) $phases->sum('pelaporan');
-
-        return $totalPersiapan > 0
-            ? round(($totalPelaporan / $totalPersiapan) * 100, 1)
             : 0.0;
     }
 

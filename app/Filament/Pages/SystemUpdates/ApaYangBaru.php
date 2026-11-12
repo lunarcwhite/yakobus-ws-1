@@ -33,7 +33,7 @@ class ApaYangBaru extends Page
         if (! $user) {
             return null;
         }
-        $count = app(SystemUpdateService::class)->visible($user)->where('is_read', false)->count();
+        $count = app(SystemUpdateService::class)->unreadCount($user);
         return $count ? (string) $count : null;
     }
 

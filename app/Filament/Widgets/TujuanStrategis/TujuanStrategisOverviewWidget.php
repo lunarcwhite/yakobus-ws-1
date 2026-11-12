@@ -16,6 +16,8 @@ class TujuanStrategisOverviewWidget extends BaseWidget
 {
     use HasPageShield;
 
+    protected ?string $pollingInterval = null;
+
     public static function canView(): bool
     {
         return Auth::user()->hasRole(['PLH', 'SUPER_ADMIN', 'KEPALA_UNIT', 'UNIT']);

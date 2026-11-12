@@ -60,12 +60,15 @@ test('minor corrections preserve read state and substantive revisions reset it',
     $this->service->review($this->admin, $minor->id);
     $this->service->publish($this->admin, $minor->id);
     expect($this->service->visible($this->finance)->first()->is_read)->toBeTrue();
+    expect($this->service->unreadCount($this->finance))->toBe(0);
     $major = $this->service->saveDraft($this->admin, array_replace($this->data, ['title' => 'Langkah baru']), $first->system_update_id);
     $this->service->review($this->admin, $major->id);
     $this->service->publish($this->admin, $major->id);
     expect($this->service->visible($this->finance)->first()->is_read)->toBeFalse();
+    expect($this->service->unreadCount($this->finance))->toBe(1);
     $this->service->withdraw($this->admin, $first->system_update_id);
     expect($this->service->visible($this->finance))->toBeEmpty();
+    expect($this->service->unreadCount($this->finance))->toBe(0);
 });
 
 test('non administrators cannot create drafts', function () {
@@ -118,8 +121,10 @@ test('scheduled updates become visible only at their effective time and review c
     $this->service->review($this->admin, $future->id);
     $this->service->publish($this->admin, $future->id);
     expect($this->service->visible($this->finance))->toBeEmpty();
+    expect($this->service->unreadCount($this->finance))->toBe(0);
     $this->travel(2)->days();
     expect($this->service->visible($this->finance))->toHaveCount(1);
+    expect($this->service->unreadCount($this->finance))->toBe(1);
 });
 
 test('navigation badge counts unread updates and follows the selected role', function () {

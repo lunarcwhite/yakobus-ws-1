@@ -23,10 +23,23 @@ class SystemUpdateService
 
     public function visible(User $user): Collection
     {
+        return $this->visibleRevisions($user, false);
+    }
+
+    public function unreadCount(User $user): int
+    {
+        return $this->visibleRevisions($user, true)->where('is_read', false)->count();
+    }
+
+    private function visibleRevisions(User $user, bool $badgeOnly): Collection
+    {
         $roles = $user->currentActiveRole() !== null ? [$user->currentActiveRole()] : $user->getAvailableRoles();
 
         return SystemUpdate::query()->where('withdrawn', false)
-            ->with(['revisions' => fn ($query) => $query->where('status', 'published')->where('publish_at', '<=', now())->orderByDesc('version'), 'reads' => fn ($query) => $query->where('user_id', $user->id)])
+            ->with(['revisions' => fn ($query) => $query->where('status', 'published')->where('publish_at', '<=', now())->orderByDesc('version')
+                ->when($badgeOnly, fn ($query) => $query->select(['id', 'system_update_id', 'version', 'substantive', 'all_roles', 'roles', 'important', 'publish_at'])),
+                'reads' => fn ($query) => $query->where('user_id', $user->id)
+                    ->when($badgeOnly, fn ($query) => $query->select(['id', 'system_update_id', 'read_generation']))])
             ->get()->map(function (SystemUpdate $update) use ($roles) {
                 $revision = $update->revisions->first();
                 if (! $revision || (! $revision->all_roles && ! count(array_intersect($roles, $revision->roles)))) {
