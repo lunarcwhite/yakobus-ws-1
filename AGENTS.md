@@ -125,6 +125,13 @@ Dokumentasi di folder `docs/alur-phase/` adalah *single source of truth* untuk p
    - **Formula & Helper**: Detail teknis kalkulasi dan trigger method.
    - **Model, Lifecycle Hook & UI**: Rincian tabel, hook auto-generator, resource tabs, dan format cetakan PDF.
 
+### A. Pemeriksaan Menu Apa yang Baru dan Panduan Pengguna
+
+1. **Periksa setiap perubahan yang berdampak pada pengguna**: Untuk penambahan fitur atau menu, pemindahan menu, perubahan alur, hak akses, tampilan, cara penggunaan, maupun perbaikan yang relevan bagi pengguna, **WAJIB** menilai apakah perlu diumumkan melalui **Apa yang Baru**. Periksa pengumuman terkait yang sudah ada jika lingkungan dan hak akses tersedia agar informasi tidak duplikat atau bertentangan. Perubahan internal murni yang tidak mengubah pengalaman pengguna tidak otomatis memerlukan pengumuman; catat keputusan dan alasannya dalam laporan pekerjaan.
+2. **Siapkan isi yang dapat digunakan**: Untuk perubahan yang perlu diumumkan, siapkan judul, kategori, modul, ringkasan manfaat, peran sasaran, tanggal berlaku, langkah penggunaan dan penanda penting jika relevan. Untuk menu yang dipindahkan, sebutkan lokasi lama dan baru. Gunakan bahasa pengguna dan tautkan panduan yang sesuai; perbarui panduan yang terdampak mengikuti [panduan operasional](docs/panduan-pengguna/README.md) dan [alur Pusat Panduan](docs/alur-phase/alur_pusat_panduan_sistem.md). Jangan mengklaim panduan atau tujuan fitur tersedia tanpa memverifikasinya.
+3. **Ikuti mekanisme publikasi yang berlaku**: Pengumuman dikelola SUPER_ADMIN melalui **Kelola Pembaruan Sistem** dengan alur draf, tinjau dan terbit; kontennya tidak otomatis dibuat dari commit atau deployment. Ikuti [alur Pembaruan Sistem](docs/alur-phase/alur_pembaruan_sistem.md), termasuk sasaran peran, tanggal berlaku, status baca dan klasifikasi revisi kecil atau substantif. Jangan mengumumkan fitur yang belum tersedia di lingkungan tujuan, mem-bypass otorisasi, atau mengubah database lingkungan pengguna secara diam-diam. Jika akses ke menu atau lingkungan tujuan tidak tersedia, siapkan teks pengumuman yang siap ditinjau dan laporkan bahwa entri belum dibuat atau diterbitkan.
+4. **Tautan dan verifikasi**: Tujuan **Buka fitur** harus terdaftar dan tetap memeriksa hak akses halaman/resource. Jika tujuan belum tersedia, jangan mengarang URL atau menyatakan tombol tersedia; perluasan registry dan pengujiannya mengikuti aturan perubahan aplikasi pada Bagian 1. Periksa kesesuaian langkah dan panduan dengan implementasi serta test yang relevan, dan laporkan status pengumuman secara jelas: tidak diperlukan, disiapkan, draf, ditinjau, atau terbit.
+
 ---
 
 ## 5. Standar Styling Tampilan & File Blade (Vanilla CSS Policy)
