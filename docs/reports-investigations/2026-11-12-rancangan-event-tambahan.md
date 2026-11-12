@@ -1,6 +1,6 @@
 # Rancangan pengajuan event tambahan pada project yang disetujui
 
-Status: **rancangan, belum diimplementasikan**. Dokumen ini mencatat keputusan pengguna dan usulan teknis untuk ditinjau; nama tabel, antarmuka, dan kelas di bawah belum tersedia.
+Status: **rancangan, belum diimplementasikan**. Pengguna menyetujui penyimpanan sementara pengajuan dan rincian anggaran secara terpisah; setelah ED menyetujui, event dan anggaran dibuat pada tabel operasional yang sudah ada. Nama tabel, antarmuka, dan kelas di bawah belum tersedia.
 
 ## Tujuan dan keputusan pengguna
 
