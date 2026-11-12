@@ -4,7 +4,7 @@ Petunjuk di folder ini ditampilkan melalui PanduanRegistry, PageGuideRegistry da
 
 Untuk pemeriksaan satu per satu, buka [daftar review lengkap: halaman, tautan dan role](daftar-review-panduan.md).
 
-Cakupan saat ini: **39 halaman, 37 artikel operasional**. Halaman di luar pemetaan belum dinyatakan memiliki panduan kontekstual.
+Cakupan saat ini: **41 halaman, 38 artikel operasional**. Halaman di luar pemetaan belum dinyatakan memiliki panduan kontekstual.
 
 ## Pencairan
 
@@ -64,3 +64,4 @@ Cakupan saat ini: **39 halaman, 37 artikel operasional**. Halaman di luar pemeta
 ## Pemeliharaan
 
 Saat fitur berubah, periksa nama tombol, syarat, hasil, kendala, hak akses dan cakupan keluaran terhadap kode serta test. Perbarui catatan peran dan tanggal tinjau di registry. Petunjuk kerja tidak menggantikan otorisasi tindakan atau bukti transaksi.
+- [Mengajukan dan Memeriksa Event Tambahan](event-tambahan.md).

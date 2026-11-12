@@ -121,6 +121,7 @@ class ProjectApiController extends Controller
                     'tanggal_pelaksanaan_kegiatan' => $project->tanggalPelaksanaanKegiatan->map(function ($kegiatan) {
                         return [
                             'nama_kegiatan' => $kegiatan->nama_kegiatan,
+                            'is_event_tambahan' => (bool) $kegiatan->is_event_tambahan,
                             'tanggal_mulai_kegiatan' => $kegiatan->tanggal_mulai_kegiatan,
                             'tanggal_selesai_kegiatan' => $kegiatan->tanggal_selesai_kegiatan,
                             'nama_event_dengan_tanggal' => $kegiatan->nama_event_dengan_tanggal,
@@ -442,6 +443,7 @@ class ProjectApiController extends Controller
         $schedule = $project->tanggalPelaksanaanKegiatan->map(function ($kegiatan) {
             return [
                 'nama_kegiatan' => $kegiatan->nama_kegiatan,
+                'is_event_tambahan' => (bool) $kegiatan->is_event_tambahan,
                 'tanggal_mulai' => $this->formatDateTime($kegiatan->tanggal_mulai_kegiatan),
                 'tanggal_selesai' => $this->formatDateTime($kegiatan->tanggal_selesai_kegiatan),
                 'id_status_warna_kegiatan' => $kegiatan->id_status_warna_kegiatan,

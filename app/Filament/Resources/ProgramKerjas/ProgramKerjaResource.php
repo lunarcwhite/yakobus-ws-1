@@ -97,7 +97,7 @@ class ProgramKerjaResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            RelationManagers\PengajuanEventTambahanRelationManager::class,
         ];
     }
 

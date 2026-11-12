@@ -20,6 +20,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ProgramKerja extends Model
 {
+    public function pengajuanEventTambahan()
+    {
+        return $this->hasMany(PengajuanEventTambahan::class, 'id_program_kerja');
+    }
     use SoftDeletes;
     use \App\Traits\HasReviewNotes;
 

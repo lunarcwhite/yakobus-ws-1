@@ -915,7 +915,9 @@ class ViewTanggalPelaksanaanKegiatan extends ViewRecord
         $statusKebutuhan = $this->getStatusUrlAndIcon($countKebutuhan);
         $statusRundown = $this->getStatusUrlAndIcon($countRundown);
 
-        $components = [];
+        $components = [TextEntry::make('is_event_tambahan')->label('Asal event')
+            ->state(fn ($record) => $record->is_event_tambahan ? 'Event Tambahan' : 'Event Project')
+            ->badge()->color('info')->visible(fn ($record) => (bool) $record->is_event_tambahan)];
         $components[] = QuartalEventNotificationHelper::makeInfolistBanner($currentRecord);
 
         if ($currentRecord->approvalProposal) {

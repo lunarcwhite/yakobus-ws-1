@@ -42,6 +42,8 @@ class WorkflowGuideRegistry
     public static function pages(): array
     {
         return [
+            \App\Filament\Resources\PengajuanEventTambahans\Pages\ListPengajuanEventTambahans::class => 'event-tambahan',
+            \App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class => 'event-tambahan',
             PerencanaanProgramKerja::class => 'perencanaan-project',
             ListTanggalPelaksanaanKegiatans::class => 'perencanaan-event',
             ViewTanggalPelaksanaanKegiatan::class => 'perencanaan-proposal',
@@ -81,6 +83,22 @@ class WorkflowGuideRegistry
     public static function definitions(): array
     {
         return [
+            'event-tambahan' => [
+                'title' => 'Mengajukan dan Memeriksa Event Tambahan',
+                'summary' => 'Ajukan event pada project yang disetujui ED, periksa melalui Kepala Unit dan ED, lalu lanjutkan proposal.',
+                'module' => 'Perencanaan',
+                'roles' => ['PIC', 'UNIT', 'KEPALA_UNIT', 'PLH', 'SUPER_ADMIN'],
+                'role_guidance' => [
+                    'PIC' => 'Buat pengajuan dari detail project yang Anda tangani sebagai PIC Project. Revisi dikirim kembali melalui Kepala Unit.',
+                    'UNIT' => 'Ajukan event untuk project unit Anda yang sudah disetujui ED.',
+                    'KEPALA_UNIT' => 'Periksa rincian dan alasan penambahan sebelum meneruskan ke ED atau menolak dengan catatan.',
+                    'PLH' => 'Periksa pengajuan yang diteruskan Kepala Unit. Persetujuan membuat event Perencanaan; proposal tetap terpisah.',
+                    'SUPER_ADMIN' => 'Pembatalan menonaktifkan event. Penghapusan fisik hanya tersedia sebelum ada data proses lanjutan; riwayat pengajuan dipertahankan.',
+                ],
+                'owner' => 'Pengelola Sistem · Perencanaan',
+                'verified_at' => '12 November 2026',
+                'related' => ['perencanaan-proposal'],
+            ],
             'perencanaan-project' => [
                 'title' => 'Memilih Project untuk Perencanaan',
                 'summary' => 'Pilih project dan periksa status sebelum membuka perencanaan event.',

@@ -1,6 +1,6 @@
 # Rancangan pengajuan event tambahan pada project yang disetujui
 
-Status: **rancangan, belum diimplementasikan**. Pengguna menyetujui penyimpanan sementara pengajuan dan rincian anggaran secara terpisah; setelah ED menyetujui, event dan anggaran dibuat pada tabel operasional yang sudah ada. Nama tabel, antarmuka, dan kelas di bawah belum tersedia.
+Status: **rancangan yang disetujui; implementasi dilanjutkan 12 November 2026**. Bukti dan batas verifikasi dicatat pada [laporan implementasi](2026-11-12-implementasi-event-tambahan.md). Dokumen ini mempertahankan konteks keputusan awal; kontrak implementasi aktual dijelaskan pada [alur Event Tambahan](../alur-phase/alur_event_tambahan.md).
 
 ## Tujuan dan keputusan pengguna
 

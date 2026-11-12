@@ -12,9 +12,11 @@ use Tests\TestCase;
 uses(TestCase::class);
 
 test('workflow guide coverage includes all declared tasks and registered role labels', function () {
-    expect(WorkflowGuideRegistry::pages())->toHaveCount(33)
-        ->and(WorkflowGuideRegistry::definitions())->toHaveCount(31)
-        ->and(PageGuideRegistry::pages())->toHaveCount(39);
+    expect(WorkflowGuideRegistry::pages())->toHaveCount(35)
+        ->and(WorkflowGuideRegistry::definitions())->toHaveCount(32)
+        ->and(PageGuideRegistry::pages())->toHaveCount(41)
+        ->and(WorkflowGuideRegistry::pages()[\App\Filament\Resources\PengajuanEventTambahans\Pages\ListPengajuanEventTambahans::class])->toBe('event-tambahan')
+        ->and(WorkflowGuideRegistry::pages()[\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class])->toBe('event-tambahan');
 
     foreach (WorkflowGuideRegistry::definitions() as $key => $definition) {
         expect(array_keys($definition['role_guidance']))->toBe($definition['roles']);
