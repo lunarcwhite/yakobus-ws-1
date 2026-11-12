@@ -11,3 +11,20 @@ Mode satu peran menggunakan peran aktif yang sah, mode gabungan menggunakan pera
 Membuka detail menyimpan pengguna, revisi yang dibuka, waktu dan generasi baca. Revisi pertama harus substantif. Revisi substantif menaikkan generasi baca saat tanggal berlakunya tercapai; koreksi kecil mempertahankan generasi sebelumnya, tanpa menyatakan bahwa revisi baru telah dibuka. Penerbit bertanggung jawab memilih kategori revisi dengan benar. Tanggal berlaku revisi tidak boleh lebih awal dari revisi yang sudah dijadwalkan. Penarikan menyembunyikan pengumuman dari pengguna, tetapi tidak menghapus riwayat.
 
 Pusat Panduan tetap merupakan sumber petunjuk kerja. Saat proses berubah, artikel yang relevan perlu diperbarui dan tautan panduannya dipilih pada pembaruan. Catatan ini tidak menggantikan kebijakan akses atau proses persetujuan aplikasi.
+
+## Seeder pengumuman historis
+
+`HistoricalSystemUpdatesSeeder` menerbitkan 20 pengumuman yang diuji secara lokal dari periode Agustus–November 2026. Data berasal dari `database/seeders/data/historical-system-updates-2026.json`. Dua kandidat evaluasi digabung, dan Dashboard Preparation tidak disertakan karena dinonaktifkan pada saat pemetaan. Seeder dijalankan secara eksplisit, tidak terdaftar di `DatabaseSeeder`.
+
+Sebelum dijalankan pada lingkungan tujuan, penanggung jawab harus meninjau isi, sasaran peran, panduan, ketersediaan fitur dan pengumuman yang sudah ada. Pastikan kode dan migration sistem pembaruan telah diterapkan serta semua peran sasaran tersedia. Gunakan ID akun SUPER_ADMIN yang memang berwenang menerbitkan; ID tersebut dicatat sebagai pembuat, peninjau dan penerbit. Jika pengumuman memerlukan peninjau independen, jangan gunakan seeder ini sebagai pengganti proses tersebut.
+
+Contoh PowerShell: ganti angka `1` dengan ID SUPER_ADMIN yang telah diverifikasi pada lingkungan tujuan.
+
+```powershell
+$env:SYSTEM_UPDATE_SEEDER_ACTOR_ID = '1'
+php artisan db:seed --class=HistoricalSystemUpdatesSeeder --force
+```
+
+Pada shell POSIX, nilai dapat diberikan untuk satu perintah: `SYSTEM_UPDATE_SEEDER_ACTOR_ID=1 php artisan db:seed --class=HistoricalSystemUpdatesSeeder --force`. Opsi `--force` melewati konfirmasi production Laravel; perintah ini langsung menerbitkan entri yang belum ada dan membuat penanda belum dibaca bagi sasaran. Tanggal publikasi adalah waktu seeder dijalankan, sedangkan isi menjelaskan bahwa perubahan bersifat historis. Jangan menjalankan beberapa proses seeder ini bersamaan.
+
+Seeder memvalidasi akun, isi, peran, kategori dan kunci panduan/tujuan melalui layanan sistem pembaruan. Entri dengan isi awal identik yang masih terbit dilewati tanpa mereset status baca atau menimpa revisi berikutnya. Judul ganda, isi awal yang berbeda, entri belum terbit atau ditarik menyebabkan proses gagal; seluruh penambahan pada transaksi dibatalkan untuk ditinjau manual. Seeder tidak mengubah entri lain dan tidak mengembalikan pengumuman yang ditarik. Setelah selesai, periksa jumlah yang dilaporkan dan tampilan untuk peran sasaran.

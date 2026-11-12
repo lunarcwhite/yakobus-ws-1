@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 use Livewire\Livewire;
+use Database\Seeders\HistoricalSystemUpdatesSeeder;
 
 beforeEach(function () {
     Model::unguard();
@@ -36,7 +37,7 @@ beforeEach(function () {
     $this->data = ['title' => 'Filter baru', 'category' => 'feature', 'module' => 'Anggaran', 'summary' => 'Ringkasan', 'content' => 'Cara menggunakan', 'important' => false, 'all_roles' => false, 'roles' => ['KEUANGAN'], 'guide_key' => null, 'feature_key' => null, 'substantive' => true, 'publish_at' => now()->subMinute()->toDateTimeString()];
 });
 
-afterEach(function () { Model::reguard(); });
+afterEach(function () { Model::reguard(); putenv('SYSTEM_UPDATE_SEEDER_ACTOR_ID'); });
 
 test('published updates respect role context and direct access', function () {
     $revision = $this->service->saveDraft($this->admin, $this->data);
@@ -131,4 +132,43 @@ test('navigation badge counts unread updates and follows the selected role', fun
     expect(ApaYangBaru::getNavigationBadge())->toBeNull();
     $this->actingAs($this->pic);
     expect(ApaYangBaru::getNavigationBadge())->toBeNull();
+});
+
+test('historical seeder publishes once without changing existing reads or revisions', function () {
+    foreach (['MANAJEMEN', 'KEPALA_UNIT', 'PLH', 'YAYASAN', 'UNIT', 'PIC_EVENT', 'PENGURUS_YAYASAN', 'PURCHASING'] as $role) {
+        Role::create(['name' => $role, 'guard_name' => 'web']);
+    }
+    putenv('SYSTEM_UPDATE_SEEDER_ACTOR_ID='.$this->admin->id);
+    app(HistoricalSystemUpdatesSeeder::class)->run();
+    expect(\App\Models\SystemUpdate::count())->toBe(20)
+        ->and(\App\Models\SystemUpdateRevision::where('status', 'published')->count())->toBe(20);
+    $first = $this->service->visible($this->finance)->first();
+    $this->service->read($this->finance, $first->system_update_id);
+    app(HistoricalSystemUpdatesSeeder::class)->run();
+    expect(\App\Models\SystemUpdate::count())->toBe(20)
+        ->and(\App\Models\SystemUpdateRevision::count())->toBe(20)
+        ->and($this->service->visible($this->finance)->firstWhere('system_update_id', $first->system_update_id)->is_read)->toBeTrue();
+});
+
+test('historical seeder requires an explicit super administrator', function () {
+    putenv('SYSTEM_UPDATE_SEEDER_ACTOR_ID='.$this->pic->id);
+    app(HistoricalSystemUpdatesSeeder::class)->run();
+})->throws(RuntimeException::class, 'SUPER_ADMIN');
+
+test('historical seeder rolls back when a matching title conflicts', function () {
+    foreach (['MANAJEMEN', 'KEPALA_UNIT', 'PLH', 'YAYASAN', 'UNIT', 'PIC_EVENT', 'PENGURUS_YAYASAN', 'PURCHASING'] as $role) {
+        Role::create(['name' => $role, 'guard_name' => 'web']);
+    }
+    $items = json_decode(file_get_contents(database_path('seeders/data/historical-system-updates-2026.json')), true, 512, JSON_THROW_ON_ERROR);
+    $data = array_replace($items[1], ['summary' => 'Isi lain', 'substantive' => true, 'publish_at' => now()->toDateTimeString()]);
+    $this->service->saveDraft($this->admin, $data);
+    putenv('SYSTEM_UPDATE_SEEDER_ACTOR_ID='.$this->admin->id);
+    try {
+        app(HistoricalSystemUpdatesSeeder::class)->run();
+        test()->fail('Konflik judul harus ditolak.');
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toContain('Isi pengumuman berbeda');
+    }
+    expect(\App\Models\SystemUpdate::count())->toBe(1)
+        ->and(\App\Models\SystemUpdateRevision::count())->toBe(1);
 });
