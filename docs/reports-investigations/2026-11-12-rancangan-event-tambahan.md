@@ -43,6 +43,17 @@ Setiap pengiriman ulang dimulai dari Kepala Unit, termasuk setelah penolakan ED.
 - PIC hanya mengajukan untuk project tempat ia ditugaskan sebagai PIC Project; Unit untuk project milik unitnya. Kepala Unit hanya memproses unit yang menjadi kewenangannya; ED memproses antrean ED. Detail, mutasi dan akses URL harus memeriksa otorisasi di server, bukan hanya menyembunyikan tombol.
 - Setelah disetujui, daftar dan detail event menampilkan badge **Event Tambahan**, sedangkan status pengajuan dan status proposal ditampilkan terpisah. Penanda mengikuti event sepanjang siklusnya; bukan klasifikasi semua event lama.
 
+## Form pengajuan yang disetujui
+
+Form dibuka dari detail project dan dibagi dalam bagian berikut:
+
+1. **Informasi project**: nama project, unit, nama pengaju dan label Event Tambahan ditampilkan otomatis.
+2. **Informasi event**: nama dan alasan penambahan, tanggal mulai dan selesai, jam mulai dan selesai, frekuensi, pilihan hari pertama dan kedua untuk frekuensi dua kali seminggu, pilihan akhir pekan, lokasi, PIC event, serta target peserta (jenjang/kelompok dan jumlah jika sudah diketahui).
+3. **Anggaran**: pilihan Ada anggaran atau Tanpa anggaran. Jika ada anggaran, pengguna menambahkan rincian kategori dan item, keterangan, kuantitas/satuan, frekuensi/satuan, volume/satuan, harga satuan dan sumber dana. Total baris dan total keseluruhan dihitung otomatis. Event tanpa anggaran tidak memerlukan baris rincian.
+4. **Tinjau dan ajukan**: ringkasan event dan anggaran, dengan aksi Simpan Draf dan Ajukan ke Kepala Unit. Perencanaan rinci dan pengajuan proposal tetap dilakukan setelah penambahan event disetujui ED.
+
+Rancangan form ini telah disetujui pengguna; aturan validasi rinci dan kesesuaiannya dengan data fisik serta form yang ada tetap harus diverifikasi dalam implementasi.
+
 ## Usulan penyimpanan dan integrasi
 
 1. Simpan pengajuan, data event dan rincian budget draf di penyimpanan terpisah dari `tanggal_pelaksanaan_kegiatan` dan `anggaran_program_kerja`. Simpan relasi ke project, pengaju, status, versi dan catatan keputusan. Simpan snapshot pengajuan dan keputusan per putaran, termasuk aktor dan waktu, agar revisi tidak menimpa riwayat yang diperiksa.
