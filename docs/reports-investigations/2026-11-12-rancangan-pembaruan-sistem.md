@@ -28,7 +28,7 @@ Tautan fitur memakai tujuan internal yang terdaftar dan parameter yang divalidas
 
 Pengelolaan awal dibatasi untuk SUPER_ADMIN; penetapan editor atau peninjau lain dapat ditambahkan setelah matriks izin diputuskan. Satu entri memiliki status **Draf**, **Ditinjau**, **Terbit**, atau **Ditarik**. Hanya konten terbit dan telah mencapai tanggal terbit yang dilihat pengguna. Alur: penulis membuat draf, peninjau memeriksa sasaran, isi, akses dan panduan, lalu penerbit menerbitkan. Untuk tahap awal seorang SUPER_ADMIN dapat melakukan kedua peran; ini bukan pemisahan tugas independen.
 
-Simpan penulis, peninjau, penerbit, waktu transisi dan riwayat perubahan melalui mekanisme audit yang berlaku. Pengeditan materi yang sudah terbit dilakukan sebagai revisi baru agar pengguna tidak tiba-tiba dianggap membaca isi yang belum pernah dilihat. Publikasi revisi substantif menaikkan versi dan mengembalikan status belum dibaca; koreksi kecil dapat ditandai tidak memerlukan pembacaan ulang oleh penerbit, dengan jejak audit. Penarikan menghilangkan entri dari daftar pengguna dan hitungan, tetapi mempertahankan riwayat administratif.
+Simpan penulis, peninjau, penerbit, waktu transisi dan riwayat perubahan melalui mekanisme audit yang berlaku. Pengeditan materi yang sudah terbit dilakukan sebagai revisi baru. SUPER_ADMIN yang menerbitkan memilih dan mencatat jenis revisinya: **substantif** untuk perubahan langkah, hak akses, tenggat atau tindakan pengguna; **koreksi kecil** untuk ejaan atau gambar yang tidak mengubah petunjuk. Revisi substantif kembali muncul sebagai belum dibaca. Koreksi kecil mempertahankan status baca sebelumnya tanpa menyatakan pengguna telah membuka isi revisi yang baru. Penarikan menghilangkan entri dari daftar pengguna dan hitungan, tetapi mempertahankan riwayat administratif.
 
 Validasi sebelum terbit: judul, kategori, modul, ringkasan, isi, sasaran, tanggal dan peninjauan terisi; tautan panduan dan tujuan internal valid serta cocok dengan konteks akses. Jika panduan belum tersedia, tandai secara eksplisit dalam draf dan selesaikan sebelum menerbitkan fitur yang membutuhkan langkah penggunaan. Gambar opsional harus menggunakan penyimpanan dan kontrol akses aplikasi yang sesuai.
 
@@ -46,8 +46,8 @@ Pusat Panduan yang sudah ada tetap menjadi rujukan, bukan dibuat ulang. Penanda 
 
 Penerimaan minimal: draf dan pengumuman ditarik tidak terlihat; pengumuman terbit hanya terlihat oleh sasaran yang berhak; URL langsung dan tujuan fitur tetap terlindungi; hitungan dan status baca benar saat berganti peran, sesi dan revisi; pengguna dapat menemukan panduan yang relevan; revisi dan tindakan penerbitan terlacak. Uji juga konten kosong, tanggal mendatang, peran dicabut, mode gabungan dan simulasi yang sah, serta tampilan ringan/gelap dan layar sempit. Jalankan baseline, test terarah dan full suite sesuai kebijakan repository ketika implementasi dilakukan, serta telusuri dampak ke kanal hilir yang benar-benar terkait.
 
-## Keputusan yang perlu dikonfirmasi sebelum implementasi
+## Keputusan yang disepakati
 
-- Apakah pengelola tahap awal memang hanya SUPER_ADMIN, atau ada peran editorial lain?
-- Apakah pembaruan penting cukup diberi label, atau sebagian membutuhkan konfirmasi eksplisit terpisah dari status baca?
-- Apakah versi koreksi kecil boleh tetap dianggap sudah dibaca, dan siapa yang berwenang menentukannya?
+- Pengelolaan tahap awal oleh SUPER_ADMIN; hak editorial khusus dapat ditambahkan kemudian.
+- Pembaruan penting diberi label dan diprioritaskan dalam daftar, tanpa konfirmasi wajib. Kebutuhan persetujuan formal di masa depan memerlukan tindakan terpisah dari status baca.
+- Koreksi kecil mempertahankan status baca; revisi substantif memerlukan pembacaan ulang. SUPER_ADMIN penerbit menentukan jenis revisi dan keputusannya dicatat.
