@@ -29,6 +29,7 @@ Setelah Submit berhasil, pengajuan masuk ke antrean Keuangan. Dana belum otomati
 - **Tombol tambah tidak tersedia:** periksa hak input dan sisa budget event. Hubungi pengelola apabila data alokasi belum sesuai.
 - **Submit tidak aktif:** periksa tooltip tanggal kebutuhan. Ketentuan hari kerja: transfer minimal 1 hari; Cash sampai Rp1.000.000 minimal 3 hari, di atas Rp1.000.000 minimal 7 hari. Sistem menghitung sesuai kalender kerja yang berlaku.
 - **Edit tidak tersedia:** periksa status. Pengajuan yang sudah dikirim tidak diperlakukan sebagai draft.
+- **Tanggal pelaksanaan pada pengajuan yang disetujui salah:** SUPER_ADMIN dapat membuka **Aksi → Koreksi Tanggal Pelaksanaan**, memilih periode yang benar pada kegiatan yang sama, mengisi alasan, dan mengonfirmasi. Status persetujuan, nominal dan tanggal dibutuhkan tidak diubah. Sistem menolak koreksi jika LPJ periode terkait sudah disubmit atau selesai, terdapat pengembalian terkait, atau realisasi memiliki nota/catatan; koordinasikan pemeriksaan data tersebut sebelum melanjutkan. Riwayat koreksi dicatat dalam aktivitas.
 - **Anggaran tambahan:** gunakan tabel proses Anggaran Tambahan bila sesuai kebutuhan, bukan menambah nominal melebihi alokasi pada pencairan biasa.
 
 ## Filter dan dokumen

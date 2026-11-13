@@ -616,6 +616,26 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 EditAction::make()
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
+                Action::make('koreksiTanggalPelaksanaan')
+                    ->label('Koreksi Tanggal Pelaksanaan')
+                    ->icon('heroicon-o-calendar-days')
+                    ->visible(fn ($record) => auth()->user()?->hasRole('SUPER_ADMIN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                    ->modalDescription('Hanya tanggal pelaksanaan yang dikoreksi. Status approval dan nominal tetap.')
+                    ->form([
+                        Select::make('id_tgl_frekuensi')
+                            ->label('Tanggal pelaksanaan yang benar')
+                            ->options(fn () => DisplayJadwalPelaksanaan::getDropdownOptionsForEvent($this->getOwnerRecord()->getKey()))
+                            ->required(),
+                        Textarea::make('alasan')->label('Alasan koreksi')->required()->maxLength(1000),
+                    ])
+                    ->requiresConfirmation()
+                    ->action(function ($record, array $data, $livewire) {
+                        $actor = auth()->user();
+                        abort_unless($actor && $actor->hasRole('SUPER_ADMIN'), 403);
+                        \App\Services\Budget\KoreksiTanggalPencairan::jalankan($actor, (int) $this->getOwnerRecord()->getKey(), (int) $record->getKey(), (int) $data['id_tgl_frekuensi'], $data['alasan']);
+                        $livewire->dispatch('refreshPencairan');
+                        Notification::make()->title('Tanggal pelaksanaan berhasil dikoreksi')->success()->send();
+                    }),
                 DeleteAction::make()
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),

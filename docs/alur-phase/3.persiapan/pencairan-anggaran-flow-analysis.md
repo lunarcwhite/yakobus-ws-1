@@ -411,7 +411,12 @@ BudgetPhaseCalculator::getPersiapanBudget($event):
 | `app/Livewire/Anggaran/NotificationRejectedPencairan.php` | Notifikasi reject |
 | `app/Livewire/Keuangan/KeuanganNotificationBanner.php` | Banner notifikasi keuangan |
 
+### Koreksi tanggal pelaksanaan setelah approval
+
+Pada tabel pencairan event, SUPER_ADMIN dapat mengoreksi pilihan periode pada pengajuan berstatus approved dengan alasan wajib. Server memeriksa ulang peran, kepemilikan event, status, periode asal dan tujuan, serta LPJ pada kedua periode. Pengembalian yang terkait langsung atau pengembalian pencairan tanpa tautan pada kedua periode menghentikan proses; realisasi dengan nota atau catatan juga menghentikannya. Pengajuan dan realisasi dikunci selama transaksi. Untuk kegiatan multiperiode, realisasi yang terhubung dipindahkan tanpa membangun ulang rinciannya; pada LPJ tunggal realisasi tetap pada periode LPJ pertama. Nominal dan status tidak diubah. Kegagalan pencatatan aktivitas membatalkan transaksi. Tidak ada perubahan data lingkungan pengguna oleh fitur sampai aksi dijalankan.
+
 ### Dokumen Pasangan
+
 | File | Peran |
 |---|---|
 | [`budget_phase.md`](../budget_phase.md) | Budget phase calculator & dashboard |
