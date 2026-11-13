@@ -616,6 +616,38 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                 EditAction::make()
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
+                Action::make('koreksiTanggalPelaksanaan')
+                    ->label('Koreksi Tanggal Pelaksanaan')
+                    ->icon('heroicon-o-calendar-days')
+                    ->visible(fn ($record) => auth()->user()?->hasRole('SUPER_ADMIN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                    ->modalDescription('Hanya periode pelaksanaan yang dikoreksi. Status approval dan nominal tetap. Jika LPJ asal sedang diproses, dasar anggaran LPJ asal dan tujuan berubah; status LPJ tetap.')
+                    ->form([
+                        Select::make('id_tgl_frekuensi')
+                            ->label('Tanggal pelaksanaan yang benar')
+                            ->options(fn () => DisplayJadwalPelaksanaan::getDropdownOptionsForEvent($this->getOwnerRecord()->getKey()))
+                            ->required(),
+                        Textarea::make('alasan')->label('Alasan koreksi')->required()->maxLength(1000),
+                    ])
+                    ->requiresConfirmation()
+                    ->action(function ($record, array $data, $livewire, Action $action) {
+                        $actor = auth()->user();
+                        abort_unless($actor && $actor->hasRole('SUPER_ADMIN'), 403);
+                        try {
+                            \App\Services\Budget\KoreksiTanggalPencairan::jalankan($actor, (int) $this->getOwnerRecord()->getKey(), (int) $record->getKey(), (int) $data['id_tgl_frekuensi'], $data['alasan']);
+                        } catch (\Illuminate\Validation\ValidationException $exception) {
+                            $messages = $exception->errors();
+                            Notification::make()->title('Tanggal pelaksanaan belum dapat dikoreksi')
+                                ->body($exception->validator->errors()->first())->danger()->send();
+                            $prefix = 'mountedActions.'.$action->getNestingIndex().'.data.';
+                            $fieldErrors = [];
+                            foreach ($messages as $field => $errors) {
+                                $fieldErrors[$prefix.$field] = $errors;
+                            }
+                            throw \Illuminate\Validation\ValidationException::withMessages($fieldErrors);
+                        }
+                        $livewire->dispatch('refreshPencairan');
+                        Notification::make()->title('Tanggal pelaksanaan berhasil dikoreksi')->success()->send();
+                    }),
                 DeleteAction::make()
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),

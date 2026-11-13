@@ -411,7 +411,12 @@ BudgetPhaseCalculator::getPersiapanBudget($event):
 | `app/Livewire/Anggaran/NotificationRejectedPencairan.php` | Notifikasi reject |
 | `app/Livewire/Keuangan/KeuanganNotificationBanner.php` | Banner notifikasi keuangan |
 
+### Koreksi tanggal pelaksanaan setelah approval
+
+Pada tabel pencairan event, SUPER_ADMIN dapat mengoreksi pilihan periode pada pengajuan berstatus approved dengan alasan wajib. Server memeriksa ulang peran, kepemilikan event, status, periode asal dan tujuan, serta LPJ pada kedua periode. Sesuai keputusan pengguna 13 November 2026, pencairan Cash pada kegiatan multiperiode dapat berpindah dari LPJ asal yang sedang diproses sebelum approval final Finance; status LPJ tetap dan dasar anggaran LPJ asal serta tujuan berubah. LPJ tujuan yang disubmit/selesai, LPJ asal yang selesai, data LPJ yang tidak konsisten, pengembalian atau defisit yang terkait pengajuan maupun kedua periode menghentikan proses; realisasi dengan nota atau catatan juga menghentikannya. Pengajuan dan realisasi dikunci selama transaksi. Untuk kegiatan multiperiode, realisasi yang terhubung dipindahkan tanpa membangun ulang rinciannya; pada LPJ tunggal realisasi tetap pada periode LPJ pertama. Nominal dan status tidak diubah. Kegagalan pencatatan aktivitas membatalkan transaksi. Tidak ada perubahan data lingkungan pengguna oleh fitur sampai aksi dijalankan.
+
 ### Dokumen Pasangan
+
 | File | Peran |
 |---|---|
 | [`budget_phase.md`](../budget_phase.md) | Budget phase calculator & dashboard |
