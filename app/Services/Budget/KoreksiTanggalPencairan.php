@@ -3,9 +3,11 @@
 namespace App\Services\Budget;
 
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
 use App\Models\ApprovalLpj;
 use App\Models\CashIn;
+use App\Models\Defisit;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\RealisasiAnggaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
@@ -40,9 +42,6 @@ class KoreksiTanggalPencairan
             if (! $asal || ! $tujuan) {
                 throw ValidationException::withMessages(['id_tgl_frekuensi' => 'Periode asal dan tujuan harus berasal dari kegiatan ini.']);
             }
-            if ($asal->isLpjSubmittedOrApproved() || $tujuan->isLpjSubmittedOrApproved()) {
-                throw ValidationException::withMessages(['id_tgl_frekuensi' => 'LPJ periode asal atau tujuan sudah disubmit atau selesai.']);
-            }
             $frekuensi = StatusFrekuensi::fromValue($asal->tanggalPelaksanaanKegiatan?->frekuensi);
             if (! $frekuensi) {
                 throw ValidationException::withMessages(['id_tgl_frekuensi' => 'Frekuensi kegiatan tidak valid.']);
@@ -51,18 +50,37 @@ class KoreksiTanggalPencairan
                 ? TanggalFrekuensiPelaksanaanProject::query()->where('id_tanggal_pelaksanaan_kegiatan', $eventId)->pluck('id')->all()
                 : [$asalId, $tujuanId];
             $approvals = ApprovalLpj::withoutGlobalScopes()->whereIn('id_tgl_frekuensi', $lpjPeriodeIds)->lockForUpdate()->get();
-            if ($approvals->contains(fn ($approval) => ! $approval->status_approved?->isRejected())) {
+            $approvalAsal = $approvals->firstWhere('id_tgl_frekuensi', $asalId);
+            $statusAsal = $approvalAsal?->status_approved;
+            $lpjAsalDalamProses = $frekuensi->isMultiTanggal()
+                && $pencairan->jenis_pencairan_anggaran === 'Cash'
+                && $asal->lpj_submitted_at !== null
+                && in_array($statusAsal, [
+                    StatusApprovalProposal::DIAJUKAN,
+                    StatusApprovalProposal::DIAJUKAN_KE_FINANCE,
+                    StatusApprovalProposal::DIAJUKAN_KE_FINANCE_OLEH_UNIT,
+                    StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+                    StatusApprovalProposal::DIAPPROVE_UNIT,
+                ], true);
+            $approvalLain = $approvals->filter(fn ($approval) => ! $lpjAsalDalamProses || (int) $approval->id_tgl_frekuensi !== $asalId);
+            if (($asal->isLpjSubmittedOrApproved() && ! $lpjAsalDalamProses)
+                || $tujuan->isLpjSubmittedOrApproved()
+                || $approvalLain->contains(fn ($approval) => ! $approval->status_approved?->isRejected())) {
                 throw ValidationException::withMessages(['id_tgl_frekuensi' => 'LPJ periode terkait masih dalam proses atau sudah disetujui.']);
             }
             $pengembalian = CashIn::withoutGlobalScopes()->where(function ($query) use ($pencairanId, $asalId, $tujuanId) {
                 $query->where('id_pengajuan_pencairan_anggaran', $pencairanId)
-                    ->orWhere(function ($query) use ($asalId, $tujuanId) {
-                        $query->whereNull('id_pengajuan_pencairan_anggaran')->where('sumber_pengembalian', 'pencairan')
-                            ->whereIn('id_tanggal_frekuensi_pelaksanaan_project', [$asalId, $tujuanId]);
-                    });
+                    ->orWhereIn('id_tanggal_frekuensi_pelaksanaan_project', [$asalId, $tujuanId]);
             })->lockForUpdate()->exists();
             if ($pengembalian) {
                 throw ValidationException::withMessages(['id_tgl_frekuensi' => 'Terdapat pengembalian terkait; koreksi memerlukan pemeriksaan pengembalian terlebih dahulu.']);
+            }
+            $defisit = Defisit::withoutGlobalScopes()->where(function ($query) use ($pencairanId, $asalId, $tujuanId) {
+                $query->where('id_pengajuan_pencairan_anggaran', $pencairanId)
+                    ->orWhereIn('id_tanggal_frekuensi_pelaksanaan_project', [$asalId, $tujuanId]);
+            })->lockForUpdate()->exists();
+            if ($defisit) {
+                throw ValidationException::withMessages(['id_tgl_frekuensi' => 'Terdapat defisit terkait; koreksi memerlukan pemeriksaan defisit terlebih dahulu.']);
             }
             $realisasi = RealisasiAnggaran::withoutGlobalScopes()->where('id_pencairan_anggaran', $pencairanId)->lockForUpdate()->get();
             if ($realisasi->contains(fn ($item) => $item->id_nota_realisasi_anggaran !== null || $item->catatanRealisasi()->exists())) {
@@ -97,6 +115,7 @@ class KoreksiTanggalPencairan
                 'id_event' => $eventId, 'periode_asal' => $asalId, 'periode_tujuan' => $tujuanId,
                 'tanggal_asal' => $asal->tanggal_mulai, 'tanggal_tujuan' => $tujuan->tanggal_mulai,
                 'alasan' => trim($alasan), 'realisasi_ids' => $realisasi->modelKeys(),
+                'lpj_asal_status' => $statusAsal?->value, 'lpj_asal_submitted_at' => $asal->lpj_submitted_at,
             ])->log('Koreksi tanggal pelaksanaan pencairan');
             if (! $log) {
                 throw ValidationException::withMessages(['id_tgl_frekuensi' => 'Riwayat koreksi tidak dapat dicatat. Perubahan dibatalkan.']);
