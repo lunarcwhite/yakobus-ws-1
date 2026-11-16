@@ -90,7 +90,7 @@ class PengajuanEventTambahanService
             'data_event.tanggal_mulai_kegiatan' => ['required', 'date_format:Y-m-d'],
             'data_event.tanggal_selesai_kegiatan' => ['required', 'date_format:Y-m-d', 'after_or_equal:data_event.tanggal_mulai_kegiatan'],
             'data_event.jam_mulai' => ['required', 'date_format:H:i'],
-            'data_event.jam_selesai' => ['required', 'date_format:H:i', 'after:data_event.jam_mulai'],
+            'data_event.jam_selesai' => ['required', 'date_format:H:i'],
             'data_event.frekuensi' => ['required', 'integer', 'in:0,1,2,3,4,5,6,7', function ($attribute, $value, $fail) {
                 $valid = is_int($value)
                     ? in_array($value, [0, 1, 2, 3, 4, 5, 6, 7], true)
@@ -100,14 +100,11 @@ class PengajuanEventTambahanService
                 }
             }],
             'data_event.pelaksanaan_termasuk_hari_weekend' => ['required', 'boolean'],
-            'data_event.lokasi_kegiatan' => ['required', 'string', 'max:255'],
-            'data_event.id_employee' => ['required', 'integer', 'exists:employee,id'],
-            'data_event.id_status_warna_kegiatan' => ['required', 'integer', 'exists:status_warna_kegiatans,id'],
             'data_event.hari1' => ['nullable', 'required_if:data_event.frekuensi,4', 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu'],
             'data_event.hari2' => ['nullable', 'required_if:data_event.frekuensi,4', 'different:data_event.hari1', 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu,Minggu'],
             'data_event.peserta' => ['sometimes', 'array', 'max:100'],
             'data_event.peserta.*.id_jenjang' => ['nullable', 'integer', 'exists:jenjang,id'],
-            'data_event.peserta.*.id_satuan_peserta' => ['required', 'integer', 'exists:satuan_peserta,id'],
+            'data_event.peserta.*.id_satuan_peserta' => ['sometimes', 'nullable', 'integer', 'exists:satuan_peserta,id'],
             'data_event.peserta.*.jumlah_peserta' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
             'tanpa_anggaran' => ['required', 'boolean'],
             'anggaran' => ['present', 'array', 'max:200'],
@@ -122,6 +119,10 @@ class PengajuanEventTambahanService
             $rules["anggaran.*.id_satuan_{$name}"] = ['required', 'integer', "exists:{$table},id"];
         }
         $data = validator($input, $rules)->validate();
+        if ($data['data_event']['tanggal_mulai_kegiatan'] === $data['data_event']['tanggal_selesai_kegiatan']
+            && $data['data_event']['jam_selesai'] <= $data['data_event']['jam_mulai']) {
+            throw ValidationException::withMessages(['data_event.jam_selesai' => 'Jam selesai harus lebih dari jam mulai jika tanggalnya sama.']);
+        }
         $data['data_event'] = Arr::only($data['data_event'], array_map(fn ($key) => substr($key, 11), array_filter(array_keys($rules), fn ($key) => str_starts_with($key, 'data_event.') && substr_count($key, '.') === 1)));
         if (($data['tanpa_anggaran'] && count($data['anggaran']) > 0) || (! $data['tanpa_anggaran'] && count($data['anggaran']) === 0)) {
             throw ValidationException::withMessages(['anggaran' => 'Rincian wajib sesuai pilihan ada/tanpa anggaran.']);
@@ -195,13 +196,6 @@ class PengajuanEventTambahanService
             }
             if ($approve) {
                 $validated = $this->validateInput($this->input($request));
-                $pic = \App\Models\Employee::query()->lockForUpdate()->findOrFail($validated['data_event']['id_employee']);
-                $picUser = $pic->user;
-                if ($picUser === null) {
-                    throw ValidationException::withMessages(['data_event.id_employee' => 'PIC event belum memiliki akun pengguna. Hubungi Super Admin untuk menyiapkan akun sebelum persetujuan.']);
-                }
-                // Use the established event responsibility role; never invent an account or password.
-                $picUser->assignRole(\Spatie\Permission\Models\Role::findByName('PIC_EVENT', 'web'));
                 $eventData = Arr::except($validated['data_event'], ['alasan', 'hari1', 'hari2', 'peserta']);
                 $event = TanggalPelaksanaanKegiatan::create($eventData + ['id_program_kerja' => $project->id, 'is_active' => StatusActiveEvent::ACTIVE, 'is_event_tambahan' => true]);
                 if ((int) $eventData['frekuensi'] === 4) {
@@ -349,8 +343,6 @@ class PengajuanEventTambahanService
         $snapshot['labels'] = [
             'project' => $request->programKerja?->nama_program_kerja,
             'unit' => $request->programKerja?->organization?->nama_organization,
-            'pic' => \App\Models\Employee::find($snapshot['data_event']['id_employee'])?->nama,
-            'classification' => \App\Models\StatusWarnaKegiatan::find($snapshot['data_event']['id_status_warna_kegiatan'])?->status,
             'items' => $items->pluck('nama_item_anggaran', 'id')->all(),
             'categories' => $items->mapWithKeys(fn ($item) => [$item->id => $item->kategoriItemAnggaran?->nama_kategori_item_anggaran])->all(),
             'sources' => \App\Models\SumberDana::whereKey($rows->pluck('id_sumber_dana'))->pluck('sumber_dana', 'id')->all(),
@@ -360,6 +352,12 @@ class PengajuanEventTambahanService
             'grades' => \App\Models\Jenjang::whereKey(collect($snapshot['data_event']['peserta'] ?? [])->pluck('id_jenjang'))->pluck('jenjang', 'id')->all(),
             'groups' => \App\Models\SatuanPeserta::whereKey(collect($snapshot['data_event']['peserta'] ?? [])->pluck('id_satuan_peserta'))->pluck('satuan_peserta', 'id')->all(),
         ];
+        if (isset($snapshot['data_event']['id_status_warna_kegiatan'])) {
+            $snapshot['labels']['classification'] = \App\Models\StatusWarnaKegiatan::find($snapshot['data_event']['id_status_warna_kegiatan'])?->status;
+        }
+        if (isset($snapshot['data_event']['id_employee'])) {
+            $snapshot['labels']['pic'] = \App\Models\Employee::find($snapshot['data_event']['id_employee'])?->nama;
+        }
         $snapshot['event_id'] = $request->id_tanggal_pelaksanaan_kegiatan;
         $request->riwayat()->create([
             'actor_id' => $actor->id,

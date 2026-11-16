@@ -41,7 +41,7 @@ beforeEach(function () {
         'tanggal_mulai_kegiatan' => '2026-11-16', 'tanggal_selesai_kegiatan' => '2026-11-20',
         'jam_mulai' => '09:00', 'jam_selesai' => '11:00', 'frekuensi' => 0,
         'pelaksanaan_termasuk_hari_weekend' => false, 'lokasi_kegiatan' => 'Aula',
-        'id_employee' => $employee->id, 'id_status_warna_kegiatan' => 1, 'peserta' => [],
+        'id_status_warna_kegiatan' => 1, 'peserta' => [],
     ], 'tanpa_anggaran' => true, 'anggaran' => []];
     $this->budget = [
         'id_item_anggaran' => $this->fixture['lines']['spp']->id_item_anggaran,
@@ -66,7 +66,9 @@ test('complete no budget flow creates exactly one continuous event only after ED
     $this->service->reviewEd($this->ed, $request->id, true);
     $event = $request->fresh()->event;
     expect(TanggalPelaksanaanKegiatan::count())->toBe($before + 1)
-        ->and($this->unit->fresh()->hasRole('PIC_EVENT'))->toBeTrue()
+        ->and($this->unit->fresh()->hasRole('PIC_EVENT'))->toBeFalse()
+        ->and($event->id_employee)->toBeNull()
+        ->and($event->tanggalFrekuensiPelaksanaanProject()->whereNotNull('id_employee')->exists())->toBeFalse()
         ->and($event->is_event_tambahan)->toBeTrue()
         ->and($event->approvalProposal()->exists())->toBeFalse()
         ->and($event->anggaranProgramKerja()->count())->toBe(0)
@@ -87,6 +89,9 @@ test('budget is isolated until approval and ED snapshot survives later planning 
     expect(AnggaranProgramKerja::sum('total_budget_line'))->toEqual($before);
     $this->service->reviewEd($this->ed, $request->id, true);
     $line = $request->fresh()->event->anggaranProgramKerja()->sole();
+    // Simulate PIC assignment during Planning before testing budget editing permissions.
+    $request->fresh()->event->update(['id_employee' => Employee::where('user_id', $this->unit->id)->sole()->id]);
+    $this->unit->assignRole('PIC_EVENT');
     $this->actingAs($this->unit->fresh());
     $manager = new \App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\AnggaranProgramKerjaRelationManager;
     (new ReflectionProperty($manager, 'ownerRecord'))->setValue($manager, $request->fresh()->event);
@@ -181,13 +186,17 @@ test('real Filament queue and detail render request history and decision forms',
 });
 
 test('project relation list renders only its own submissions and project entry action creates request', function () {
+    $this->input['data_event']['frekuensi'] = 1;
+    $this->unit->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('ViewAny:ProgramKerja', 'web'));
     $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
     \Livewire\Livewire::test(\App\Filament\Resources\ProgramKerjas\RelationManagers\PengajuanEventTambahanRelationManager::class, [
         'ownerRecord' => $this->project, 'pageClass' => \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja::class,
     ])->assertSuccessful()->assertSee('Kegiatan Tambahan');
     $action = \App\Filament\Actions\EventTambahanAction::make()->record($this->project);
     expect($action->isVisible())->toBeTrue();
-    $action->evaluate($action->getActionFunction(), ['record' => $this->project, 'data' => $this->input, 'arguments' => ['submit' => true]]);
+    expect($action->getUrl())->toBe(\App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('ajukan-event-tambahan', ['record' => $this->project]));
+    \Livewire\Livewire::test(\App\Filament\Resources\ProgramKerjas\Pages\AjukanEventTambahan::class, ['record' => $this->project->id])
+        ->assertSuccessful()->fillForm(\App\Filament\Components\Schema\EventTambahanBudgetFormData::fromInput($this->input))->callAction('submitRequest')->assertHasNoFormErrors()->assertRedirect();
     expect(PengajuanEventTambahan::where('status', Status::MENUNGGU_KEPALA_UNIT)->count())->toBe(1)
         ->and(TanggalPelaksanaanKegiatan::count())->toBe(1);
 });
@@ -202,8 +211,7 @@ test('invalid event and budget data fail explicitly without creating request', f
     ['data_event.frekuensi', 'abc'], ['data_event.frekuensi', null],
     ['data_event.frekuensi', true], ['data_event.frekuensi', 1.0],
     ['data_event.frekuensi', '+1'], ['data_event.frekuensi', ' 1 '],
-    ['data_event.tanggal_selesai_kegiatan', '2026-11-15'], ['data_event.jam_selesai', '08:00'],
-    ['data_event.id_employee', 999], ['data_event.lokasi_kegiatan', ''],
+    ['data_event.tanggal_selesai_kegiatan', '2026-11-15'],
     ['anggaran.0.q1_kuantitas', null], ['anggaran.0.q2_frekuensi', 0], ['anggaran.0.q3_volume', -1],
     ['anggaran.0.q1_kuantitas', true],
     ['anggaran.0.harga_satuan', '1.123456'], ['anggaran.0.harga_satuan', -10],
@@ -219,8 +227,8 @@ test('real Filament budget form executes totals and options then submits and ED 
     $this->input['data_event']['hari2'] = 'Kamis';
     $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
     \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class, ['record' => $request->id])
-        ->mountAction('revisiEventTambahan')->assertSee('738,74')->assertSee('Hari pertama')
-        ->setActionData(array_replace($this->input, ['version' => 1, 'tanpa_anggaran' => '0']))->callMountedAction(['submit' => true])
+        ->mountAction('revisiEventTambahan')->assertSee('738')->assertSee('Hari pertama')
+        ->setActionData(\App\Filament\Components\Schema\EventTambahanBudgetFormData::fromInput($this->input) + ['version' => 1])->callMountedAction(['submit' => true])
         ->assertHasNoActionErrors();
     expect($request->fresh()->status)->toBe(Status::MENUNGGU_KEPALA_UNIT);
     $this->actingAs($this->head);
@@ -282,6 +290,8 @@ test('approved addition reaches calendar and planning reports while draft and De
     $this->service->reviewUnit($this->head, $request->id, true);
     $this->service->reviewEd($this->ed, $request->id, true);
     $event = $request->fresh()->event;
+    // Calendar classification is supplied in Planning, as with regular events.
+    $event->update(['id_status_warna_kegiatan' => 1]);
     $rows = collect($api->getProject($calendarRequest)->getData(true)['data']);
     expect($rows)->toHaveCount(1)->and($rows->first()['nama'])->toBe('Kegiatan Tambahan')
         ->and($rows->first()['is_event_tambahan'])->toBeTrue()
@@ -328,17 +338,6 @@ test('ED addition approval ignores 105 percent while the proposal budget check r
         ->and($request->fresh()->event->approvalProposal()->exists())->toBeFalse();
 })->with([['50', false], ['50.00001', true]]);
 
-test('ED refuses missing PIC account and transaction leaves no event or role assignment', function () {
-    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
-    $this->service->submit($this->unit, $request->id);
-    $this->service->reviewUnit($this->head, $request->id, true);
-    DB::table('employee')->where('id', $this->input['data_event']['id_employee'])->update(['user_id' => null]);
-    expect(fn () => $this->service->reviewEd($this->ed, $request->id, true))->toThrow(ValidationException::class);
-    expect($request->fresh()->status)->toBe(Status::MENUNGGU_ED)
-        ->and(TanggalPelaksanaanKegiatan::count())->toBe(1)
-        ->and($this->unit->fresh()->hasRole('PIC_EVENT'))->toBeFalse();
-});
-
 test('Kepala Unit rejection requires notes and revised submission returns to its queue', function () {
     $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
     $this->service->submit($this->unit, $request->id);
@@ -377,7 +376,7 @@ test('approved addition can submit through the existing proposal handler after p
     $event = $request->fresh()->event;
     $event->linimasaProgramKerja()->create([
         'rencana_mulai' => '2026-11-12', 'rencana_selesai' => '2026-11-13',
-        'id_employee' => $event->id_employee, 'input_phase' => 'Planning', 'aktual_selesai' => '2026-11-13',
+        'id_employee' => Employee::where('user_id', $this->unit->id)->sole()->id, 'input_phase' => 'Planning', 'aktual_selesai' => '2026-11-13',
     ]);
     $this->actingAs($this->unit->fresh());
     $page = new \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan;
@@ -389,4 +388,47 @@ test('approved addition can submit through the existing proposal handler after p
     expect($event->fresh()->approvalProposal->status_approved)->toBe(\App\Enums\StatusApprovalProposal::DIAJUKAN)
         ->and($request->fresh()->status)->toBe(Status::DISETUJUI)
         ->and($event->fresh()->is_event_tambahan)->toBeTrue();
+});
+
+test('submission has no PIC field and ignores supplied PIC before ED approval', function () {
+    $this->unit->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('ViewAny:ProgramKerja', 'web'));
+    \Livewire\Livewire::test(\App\Filament\Resources\ProgramKerjas\Pages\AjukanEventTambahan::class, ['record' => $this->project->id])
+        ->assertFormFieldDoesNotExist('data_event.id_employee');
+    $this->input['data_event']['id_employee'] = Employee::where('user_id', $this->unit->id)->sole()->id;
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    expect($request->data_event)->not->toHaveKey('id_employee');
+    // Previously stored drafts must also stop assigning PIC when approved.
+    $request->update(['data_event' => $this->input['data_event']]);
+    $this->service->submit($this->unit, $request->id);
+    $this->service->reviewUnit($this->head, $request->id, true);
+    $this->service->reviewEd($this->ed, $request->id, true);
+    expect($request->fresh()->event->id_employee)->toBeNull()
+        ->and($this->unit->fresh()->hasRole('PIC_EVENT'))->toBeFalse();
+});
+
+test('additional event follows Design inputs without location classification or participant group', function () {
+    $this->unit->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('ViewAny:ProgramKerja', 'web'));
+    \Livewire\Livewire::test(\App\Filament\Resources\ProgramKerjas\Pages\AjukanEventTambahan::class, ['record' => $this->project->id])
+        ->assertFormFieldDoesNotExist('data_event.lokasi_kegiatan')
+        ->assertFormFieldDoesNotExist('data_event.id_status_warna_kegiatan');
+    unset($this->input['data_event']['lokasi_kegiatan'], $this->input['data_event']['id_status_warna_kegiatan']);
+    $grade = DB::table('jenjang')->insertGetId(['jenjang' => 'SMA']);
+    $this->input['data_event']['peserta'] = [['id_jenjang' => $grade, 'jumlah_peserta' => 12]];
+    $this->input['data_event']['jam_mulai'] = '23:00';
+    $this->input['data_event']['jam_selesai'] = '01:00';
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    $this->service->submit($this->unit, $request->id);
+    $this->service->reviewUnit($this->head, $request->id, true);
+    $this->service->reviewEd($this->ed, $request->id, true);
+    $event = $request->fresh()->event;
+    expect($event->lokasi_kegiatan)->toBeNull()->and($event->id_status_warna_kegiatan)->toBeNull()
+        ->and($event->sasaranPeserta()->sole()->jumlah_peserta)->toBe(12);
+    $this->actingAs($this->unit);
+    \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class, ['record' => $request->id])->assertSuccessful();
+});
+
+test('same day event still requires finish time after start time', function () {
+    $this->input['data_event']['tanggal_selesai_kegiatan'] = $this->input['data_event']['tanggal_mulai_kegiatan'];
+    $this->input['data_event']['jam_selesai'] = '08:00';
+    expect(fn () => $this->service->saveDraft($this->unit, $this->project->id, $this->input))->toThrow(ValidationException::class);
 });

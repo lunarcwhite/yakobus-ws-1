@@ -32,6 +32,8 @@ class PengajuanEventTambahanResource extends Resource
 
     protected static ?string $navigationLabel = 'Pengajuan Event Tambahan';
 
+    protected static string|\BackedEnum|null $navigationIcon = \Filament\Support\Icons\Heroicon::OutlinedCalendarDays;
+
     protected static ?string $modelLabel = 'Pengajuan Event Tambahan';
 
     protected static ?string $pluralModelLabel = 'Pengajuan Event Tambahan';

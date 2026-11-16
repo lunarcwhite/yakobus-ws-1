@@ -9,6 +9,17 @@ return function (): void {
     \Tests\Feature\Scorecard\createBudgetSyncSchema();
     Schema::table('approval_proposal', fn (Blueprint $t) => $t->foreign('id_tanggal_pelaksanaan_kegiatan')->references('id')->on('tanggal_pelaksanaan_kegiatan')->cascadeOnDelete());
     Schema::table('approval_proposal', fn (Blueprint $t) => $t->timestamps());
+    Schema::table('kategori_item_anggaran', function (Blueprint $t) {
+        $t->unsignedBigInteger('id_satuan_kuantitas')->nullable();
+        $t->unsignedBigInteger('id_satuan_frekuensi')->nullable();
+        $t->unsignedBigInteger('id_satuan_volume')->nullable();
+        $t->float('max_perubahan_persen')->default(20);
+    });
+    Schema::table('item_anggaran', function (Blueprint $t) {
+        $t->float('budget_item_anggaran')->default(0);
+        $t->boolean('isEditable')->default(true);
+        $t->string('satuan_item_anggaran')->nullable();
+    });
     // Extend the shared fixture only with physical columns verified in migrations.
     Schema::table('tanggal_pelaksanaan_kegiatan', function (Blueprint $t) {
         $t->unsignedBigInteger('id_employee')->nullable();

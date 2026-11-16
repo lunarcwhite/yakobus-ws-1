@@ -11,14 +11,18 @@
     @foreach($labels as $key => $label)
         <div><dt>{{ $label }}</dt><dd>{{ $event[$key] ?? 'Belum diisi' }}</dd></div>
     @endforeach
-    <div><dt>PIC event</dt><dd>{{ $frozenLabels ? $names['pic'] : \App\Models\Employee::find($event['id_employee'])?->nama }}</dd></div>
-    <div><dt>Klasifikasi kalender</dt><dd>{{ $frozenLabels ? $names['classification'] : \App\Models\StatusWarnaKegiatan::find($event['id_status_warna_kegiatan'])?->status }}</dd></div>
+    @if (isset($event['id_employee']))
+    <div><dt>PIC event (pengajuan lama)</dt><dd>{{ $frozenLabels ? $names['pic'] : \App\Models\Employee::find($event['id_employee'])?->nama }}</dd></div>
+    @endif
+    @if (isset($event['id_status_warna_kegiatan']))
+    <div><dt>Klasifikasi kalender (pengajuan lama)</dt><dd>{{ $frozenLabels ? $names['classification'] : \App\Models\StatusWarnaKegiatan::find($event['id_status_warna_kegiatan'])?->status }}</dd></div>
+    @endif
     <div><dt>Frekuensi</dt><dd>{{ \App\Enums\StatusFrekuensi::from($event['frekuensi'])->getLabel() }}</dd></div>
     <div><dt>Termasuk akhir pekan</dt><dd>{{ $event['pelaksanaan_termasuk_hari_weekend'] ? 'Ya' : 'Tidak' }}</dd></div>
     <div><dt>Anggaran</dt><dd>{{ $snapshot['tanpa_anggaran'] ? 'Tanpa anggaran' : 'Ada anggaran' }}</dd></div>
 </dl>
 @foreach($event['peserta'] ?? [] as $participant)
-    <p>Target: {{ $frozenLabels ? ($names['grades'][$participant['id_jenjang'] ?? null] ?? '') : \App\Models\Jenjang::find($participant['id_jenjang'] ?? null)?->jenjang }} / {{ $frozenLabels ? $names['groups'][$participant['id_satuan_peserta']] : \App\Models\SatuanPeserta::find($participant['id_satuan_peserta'])?->satuan_peserta }} · {{ $participant['jumlah_peserta'] ?? 'Jumlah belum diketahui' }}</p>
+    <p>Target: {{ $frozenLabels ? ($names['grades'][$participant['id_jenjang'] ?? null] ?? '') : \App\Models\Jenjang::find($participant['id_jenjang'] ?? null)?->jenjang }} @if (isset($participant['id_satuan_peserta'])) / {{ $frozenLabels ? $names['groups'][$participant['id_satuan_peserta']] : \App\Models\SatuanPeserta::find($participant['id_satuan_peserta'])?->satuan_peserta }} @endif · {{ $participant['jumlah_peserta'] ?? 'Jumlah belum diketahui' }}</p>
 @endforeach
 @if(count($snapshot['anggaran']) > 0)
     <div class="ea-scroll">
