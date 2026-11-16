@@ -1,0 +1,72 @@
+<?php
+
+use Illuminate\Console\Scheduling\Schedule;
+
+it('excludes sensitive and temporary directories from backup files archive', function () {
+    $excludes = config('backup.backup.source.files.exclude');
+
+    expect($excludes)->toContain(base_path('vendor'))
+        ->and($excludes)->toContain(base_path('node_modules'))
+        ->and($excludes)->toContain(base_path('.git'))
+        ->and($excludes)->toContain(storage_path('logs'))
+        ->and($excludes)->toContain(storage_path('framework'))
+        ->and($excludes)->toContain(storage_path('app/backup-temp'));
+});
+
+it('resolves backup destination disks from configuration and environment', function () {
+    $disks = config('backup.backup.destination.disks');
+
+    expect($disks)->toBeArray()
+        ->and($disks)->not->toBeEmpty()
+        ->and(in_array('s3', $disks) || in_array('r2', $disks) || in_array('local', $disks))->toBeTrue();
+});
+
+it('configures s3 and r2 disks for cloudflare r2 compatibility', function () {
+    $s3 = config('filesystems.disks.s3');
+    $r2 = config('filesystems.disks.r2');
+
+    expect($s3)->toBeArray()
+        ->and($s3['driver'])->toBe('s3')
+        ->and($s3['visibility'])->toBe('private')
+        ->and($r2)->toBeArray()
+        ->and($r2['driver'])->toBe('s3')
+        ->and($r2['visibility'])->toBe('private');
+});
+
+it('registers separate daily only-db and weekly full backup schedule commands', function () {
+    /** @var Schedule $schedule */
+    $schedule = app(Schedule::class);
+
+    $events = collect($schedule->events());
+
+    // 1. backup:clean runs daily before backup at 23:45
+    $cleanEvent = $events->first(fn ($event) => str_contains($event->command ?? '', 'backup:clean'));
+    expect($cleanEvent)->not->toBeNull()
+        ->and($cleanEvent->expression)->toBe('45 23 * * *')
+        ->and($cleanEvent->withoutOverlapping)->toBeTrue();
+
+    // 2. backup:run --only-db runs Mon-Sat at 00:00 (jam 12 malam)
+    $dailyDbEvent = $events->first(fn ($event) => str_contains($event->command ?? '', 'backup:run --only-db'));
+    expect($dailyDbEvent)->not->toBeNull()
+        ->and($dailyDbEvent->expression)->toBe('0 0 * * 1,2,3,4,5,6')
+        ->and($dailyDbEvent->withoutOverlapping)->toBeTrue();
+
+    // 3. backup:run (full) runs weekly on Sunday at 00:00 (jam 12 malam)
+    $weeklyFullEvent = $events->first(fn ($event) => str_contains($event->command ?? '', 'backup:run') && !str_contains($event->command ?? '', '--only-db'));
+    expect($weeklyFullEvent)->not->toBeNull()
+        ->and($weeklyFullEvent->expression)->toBe('0 0 * * 0')
+        ->and($weeklyFullEvent->withoutOverlapping)->toBeTrue();
+
+    // 4. backup:monitor runs daily at 03:00
+    $monitorEvent = $events->first(fn ($event) => str_contains($event->command ?? '', 'backup:monitor'));
+    expect($monitorEvent)->not->toBeNull()
+        ->and($monitorEvent->expression)->toBe('0 3 * * *')
+        ->and($monitorEvent->withoutOverlapping)->toBeTrue();
+});
+
+it('configures single transaction dump for mysql in database configuration', function () {
+    $mysqlDump = config('database.connections.mysql.dump');
+
+    expect($mysqlDump)->toBeArray()
+        ->and($mysqlDump['use_single_transaction'])->toBeTrue();
+});

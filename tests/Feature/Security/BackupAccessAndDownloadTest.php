@@ -124,6 +124,8 @@ beforeEach(function () {
 
     $downloadPermission = Permission::firstOrCreate(['name' => 'download-backup', 'guard_name' => 'web']);
     $superAdminRole->givePermissionTo($downloadPermission);
+
+    config(['backup.backup.destination.disks' => ['local']]);
 });
 
 it('unauthenticated guest is redirected when accessing backups page', function () {
