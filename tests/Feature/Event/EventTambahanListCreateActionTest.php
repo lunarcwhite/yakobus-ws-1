@@ -33,5 +33,9 @@ test('project picker rejects a forged foreign project selection', function () {
 test('reviewers do not see the create submission entry', function () {
     $fixture = \Tests\Feature\Scorecard\budgetSyncFixture('PLH');
     $this->actingAs($fixture['user']);
-    Livewire::test(ListPengajuanEventTambahans::class)->assertActionHidden('buatEventTambahan');
+    $page = Livewire::test(ListPengajuanEventTambahans::class)->assertActionHidden('buatEventTambahan')
+        ->assertSee('Budget');
+    $column = $page->instance()->getTable()->getColumn('anggaran_sum_total_budget_line');
+    expect($column->formatState(325000))->toBe('Rp 325.000')
+        ->and($column->formatState(325000.25))->toBe('Rp 325.000,25');
 });
