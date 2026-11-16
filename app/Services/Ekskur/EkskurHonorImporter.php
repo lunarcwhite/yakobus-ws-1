@@ -200,6 +200,7 @@ class EkskurHonorImporter
                     : (! $isInternal);
 
                 $fee = \App\Utils\Honor\ImportedHonorFee::select($row, $ekskur['fee_pertemuan'], $ekskur['fee_alternate'] ?? null, "Ekskul '{$row['ekstrakurikuler']}'", allowZeroPrimary: true);
+                $alternateFlag = \App\Utils\Honor\ImportedHonorFee::alternateFlag($row, "Ekskul '{$row['ekstrakurikuler']}'");
 
                 $detailPertemuan = $row['detail_pertemuan'] ?? [];
                 $apiMonitoringIds = collect($detailPertemuan)->pluck('monitoring_id')->filter()->toArray();
@@ -366,6 +367,9 @@ class EkskurHonorImporter
                             if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
                                 $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
                             }
+                            if ($alternateFlag !== null || $pengajuanHonor->is_alternate !== null) {
+                                $pengajuanPayload['is_alternate'] = $alternateFlag;
+                            }
                             $pengajuanHonor->update($pengajuanPayload);
 
                             $newRekapId = $pengajuanPayload['rekap_honor_per_orang_id'] ?? $pengajuanHonor->rekap_honor_per_orang_id;
@@ -468,6 +472,9 @@ class EkskurHonorImporter
                             if ($rekap) {
                                 $pengajuanPayload['rekap_honor_per_orang_id'] = $rekap->id;
                             }
+                        }
+                        if ($alternateFlag !== null || $pengajuanHonor->is_alternate !== null) {
+                            $pengajuanPayload['is_alternate'] = $alternateFlag;
                         }
                         $pengajuanHonor->update($pengajuanPayload);
                     }

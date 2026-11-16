@@ -1,0 +1,312 @@
+[
+  {
+    "title": "Panduan Sistem dan bantuan pada halaman",
+    "category": "feature",
+    "module": "Panduan",
+    "summary": "Pusat Panduan menyediakan petunjuk per topik; sejumlah halaman juga memiliki bantuan kontekstual.",
+    "content": "Pembaruan terdahulu, dikembangkan pada Oktober 2026.\n\nBuka Panduan Sistem pada kelompok Dokumen, lalu pilih topik yang dibutuhkan. Pada halaman yang memiliki tombol Panduan halaman ini, buka tombol tersebut untuk melihat petunjuk sesuai konteks. Ketersediaan bantuan kontekstual berbeda antarhalaman.",
+    "important": false,
+    "all_roles": true,
+    "roles": [],
+    "guide_key": "pencairan-event",
+    "feature_key": "panduan"
+  },
+  {
+    "title": "Menyalin rencana antarfrekuensi",
+    "category": "improvement",
+    "module": "Perencanaan",
+    "summary": "Rencana dapat disalin dari frekuensi sumber ketika tindakan tersedia.",
+    "content": "Pembaruan terdahulu, dikembangkan pada Oktober 2026.\n\nBuka detail perencanaan frekuensi tujuan. Jika tindakan Salin Rencana dari Pelaksanaan Sebelumnya tersedia, pilih sumber dan periksa ringkasannya sebelum mengonfirmasi. Periksa kembali isi tujuan; penyalinan tidak menggantikan Submit atau persetujuan. Ketersediaan tindakan mengikuti status dan izin.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "PIC_EVENT",
+      "MANAJEMEN",
+      "KEPALA_UNIT",
+      "SUPER_ADMIN"
+    ],
+    "guide_key": "perencanaan-frekuensi",
+    "feature_key": null
+  },
+  {
+    "title": "Filter Status Input Project",
+    "category": "improvement",
+    "module": "Program Kerja",
+    "summary": "Tabel project menyediakan filter berdasarkan Status Input Project.",
+    "content": "Pembaruan terdahulu, dikembangkan pada November 2026.\n\nPada tabel Project, buka filter Status Input Project dan pilih status yang diperlukan. Pilihan mencakup Main, Additional dan Input by Executive Director. Hasil tetap mengikuti hak akses dan filter lain yang aktif.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "PLH",
+      "KEPALA_UNIT",
+      "UNIT",
+      "PIC",
+      "PIC_EVENT",
+      "YAYASAN",
+      "PENGURUS_YAYASAN"
+    ],
+    "guide_key": null,
+    "feature_key": "program-kerja"
+  },
+  {
+    "title": "Fee dan penanda pelatih pengganti",
+    "category": "improvement",
+    "module": "Honor",
+    "summary": "Pemrosesan honor mendukung fee pengganti dan menandai pengganti yang diketahui pada approval Keuangan.",
+    "content": "Pembaruan terdahulu, dikembangkan pada November 2026.\n\nPeriksa fee alternate pada master kegiatan dan unit terkait. Saat data sumber menyatakan pelatih atau guru sebagai pengganti, impor memakai fee alternate. Pada Approval Honor Keuangan, nama yang diketahui sebagai pengganti diberi label (pengganti). Data lama tanpa status tersebut tidak otomatis mendapat label; perubahan master juga tidak otomatis mengubah honor yang sudah diimpor. Ikuti aturan penarikan ulang dan perlindungan status yang berlaku.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "KEUANGAN",
+      "SUPER_ADMIN"
+    ],
+    "guide_key": "honor-approval-finance",
+    "feature_key": null
+  },
+  {
+    "title": "Master fee Bimbingan Khusus",
+    "category": "feature",
+    "module": "Kelola Master Data",
+    "summary": "Master Bimbingan Khusus memuat fee per pertemuan dan fee alternate.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nBuka Kelola Master Data > Bimbingan Khusus jika tersedia bagi akun Anda. Pilih unit, periksa nama kegiatan dan nominal fee, lalu simpan sesuai kewenangan. Master fee bukan pengajuan pembayaran honor.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "guide_key": null,
+    "feature_key": null
+  },
+  {
+    "title": "Dashboard Evaluasi Kuartal dan filter event",
+    "category": "feature",
+    "module": "Evaluasi",
+    "summary": "Dashboard evaluasi menyediakan ringkasan, rincian dan filter cakupan event.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nBuka Dashboard Evaluasi Kuartal, pilih kuartal, tahun pelajaran dan unit yang tersedia. Gunakan rincian indikator untuk menelusuri angka. Filter Hanya event beranggaran dapat dimatikan untuk menyertakan event tanpa anggaran; cakupan ini berlaku juga untuk ekspor Excel.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "PLH",
+      "KEUANGAN",
+      "YAYASAN",
+      "KEPALA_UNIT",
+      "MANAJEMEN",
+      "UNIT",
+      "PIC"
+    ],
+    "guide_key": null,
+    "feature_key": null
+  },
+  {
+    "title": "Anggaran Tambahan dan antrean pencairan",
+    "category": "feature",
+    "module": "Pencairan",
+    "summary": "Anggaran Tambahan memiliki proses dan antrean tersendiri.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nPada halaman pengajuan event, periksa tabel Anggaran Tambahan jika tersedia. Keuangan dapat memeriksa antrean Anggaran Tambahan pada halaman pencairan dan membuka detail sebelum mengambil keputusan. Persetujuan berbeda dari pencatatan dana yang dibayarkan.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "KEUANGAN",
+      "PIC_EVENT",
+      "MANAJEMEN"
+    ],
+    "guide_key": "pencairan-verifikasi",
+    "feature_key": null
+  },
+  {
+    "title": "Pemberitahuan dan tindak lanjut LPJ ditolak",
+    "category": "improvement",
+    "module": "LPJ",
+    "summary": "Status dan catatan penolakan membantu pengusul memperbaiki LPJ.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nPeriksa notifikasi dan status LPJ pada event atau frekuensi yang relevan. Buka detail, baca catatan penolakan, perbaiki data dan gunakan Submit Ulang LPJ jika tersedia. Pemeriksa memilih antrean sesuai peran aktif dan memeriksa bukti sebelum memutuskan.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "PIC_EVENT",
+      "KEPALA_UNIT",
+      "KEUANGAN",
+      "PLH"
+    ],
+    "guide_key": "lpj-pengisian",
+    "feature_key": null
+  },
+  {
+    "title": "Mencatat Cash In dan Defisit",
+    "category": "improvement",
+    "module": "Keuangan",
+    "summary": "Form Cash In dan Defisit membantu memilih event, periode dan sumber transaksi.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nPilih event dan periode yang tepat pada form yang tersedia. Pada Cash In, pilih sumber pengembalian sesuai transaksi; pada Defisit, pilih sumber penggantian biaya sesuai bukti. Periksa apakah transaksi sudah tercatat sebelum membuat record baru.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "KEUANGAN"
+    ],
+    "guide_key": "cash-in-input",
+    "feature_key": null
+  },
+  {
+    "title": "Ringkasan Keuangan pada Dashboard",
+    "category": "improvement",
+    "module": "Dashboard",
+    "summary": "Peran aktif Keuangan memiliki ringkasan pada Dashboard utama.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nAktifkan peran Keuangan jika akun memiliki lebih dari satu peran, lalu buka Dashboard. Ringkasan dan tautan rincian mengikuti cakupan data yang dapat diakses akun Anda.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "KEUANGAN"
+    ],
+    "guide_key": null,
+    "feature_key": null
+  },
+  {
+    "title": "Aksi dan pilihan kolom pada tabel",
+    "category": "improvement",
+    "module": "Navigasi",
+    "summary": "Sejumlah tabel mengelompokkan tindakan dan menyediakan pilihan kolom.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nPada baris tabel, gunakan tombol aksi yang terlihat atau menu Aksi jika terdapat beberapa tindakan. Pada tabel yang menyediakan pemilih kolom, tampilkan kolom pendukung sesuai kebutuhan. Ketersediaan tombol dan kolom berbeda menurut tabel, data dan hak akses.",
+    "important": false,
+    "all_roles": true,
+    "roles": [],
+    "guide_key": null,
+    "feature_key": null
+  },
+  {
+    "title": "Impor dan ekspor status warna kegiatan",
+    "category": "improvement",
+    "module": "Penjadwalan",
+    "summary": "SUPER_ADMIN dapat menyiapkan dan mengimpor status warna melalui Monitoring Event.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nBuka Monitoring Event dan gunakan kelompok Impor / Ekspor. Ekspor mengikuti filter dan pencarian tabel; isi kolom warna dan jangan mengubah id_event sebelum memakai Import Status Warna. Periksa pratinjau dan cakupan sebelum mengonfirmasi.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "guide_key": null,
+    "feature_key": null
+  },
+  {
+    "title": "Filter dan rincian rekap honor",
+    "category": "improvement",
+    "module": "Honor",
+    "summary": "Rekap honor menyediakan filter dan rincian untuk memeriksa penerima serta sumber.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nPada rekap honor, pilih filter yang tersedia untuk periode, sumber atau penerima. Buka rincian penerima dan periksa nominal serta status pembayaran. Persetujuan honor tidak otomatis berarti pembayaran sudah dilakukan.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "KEUANGAN"
+    ],
+    "guide_key": "honor-rekap-orang",
+    "feature_key": null
+  },
+  {
+    "title": "Sinkronisasi honor WS-2",
+    "category": "improvement",
+    "module": "Honor",
+    "summary": "Sinkronisasi dan perbaikan data honor dapat berjalan sebagai proses latar belakang.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nPada Approval Honor Keuangan, periksa cakupan pada dialog Sync Honor WS-2 atau Fix Data sebelum memulai. Pantau notifikasi proses. Filter yang sedang aktif pada tabel tidak otomatis menjadi filter pekerjaan sinkronisasi.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "KEUANGAN"
+    ],
+    "guide_key": "honor-approval-finance",
+    "feature_key": null
+  },
+  {
+    "title": "Pusat notifikasi dan peran aktif",
+    "category": "improvement",
+    "module": "Navigasi",
+    "summary": "Notifikasi dan pemilih peran membantu menyesuaikan pekerjaan dengan konteks akun.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nBuka ikon notifikasi untuk memeriksa tugas dan pemberitahuan yang tersedia. Jika akun memiliki lebih dari satu peran, gunakan pemilih peran untuk mengganti konteks. Daftar menu dan tindakan tetap mengikuti izin dan peran aktif.",
+    "important": false,
+    "all_roles": true,
+    "roles": [],
+    "guide_key": "pusat-notifikasi",
+    "feature_key": null
+  },
+  {
+    "title": "Cetak proposal dari perencanaan",
+    "category": "improvement",
+    "module": "Perencanaan",
+    "summary": "Tindakan Cetak Proposal tersedia pada konteks anggaran event sesuai akses.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nBuka proposal dan bagian anggaran pada event yang benar. Jika tindakan Cetak Proposal tersedia, gunakan tindakan tersebut dan periksa status serta rincian pada dokumen. Ketersediaan mengikuti status dan hak akses.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "PIC_EVENT",
+      "MANAJEMEN"
+    ],
+    "guide_key": "perencanaan-proposal",
+    "feature_key": null
+  },
+  {
+    "title": "Realisasi peserta dan laporan kegiatan",
+    "category": "improvement",
+    "module": "LPJ",
+    "summary": "Rincian realisasi peserta dan dokumen kegiatan dapat diperiksa pada alur pelaporan.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nBuka event dan periode yang benar, lengkapi aktual dan rincian peserta yang tersedia, lalu periksa keluaran laporan kegiatan. Sebelum Submit LPJ, periksa kelengkapan dan syarat yang dijelaskan aplikasi.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "PIC_EVENT",
+      "MANAJEMEN"
+    ],
+    "guide_key": "lpj-pengisian",
+    "feature_key": null
+  },
+  {
+    "title": "Memilih periode Perencanaan Berulang",
+    "category": "improvement",
+    "module": "Perencanaan",
+    "summary": "Perencanaan per periode membantu pengguna memeriksa frekuensi yang tepat.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nGunakan alur event yang tersedia untuk membuka periode perencanaan. Cocokkan event, tanggal dan status sebelum membuka detail frekuensi. Halaman pemilihan periode tidak didaftarkan sebagai menu utama di sidebar.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "PIC_EVENT",
+      "MANAJEMEN",
+      "KEPALA_UNIT"
+    ],
+    "guide_key": "perencanaan-berulang",
+    "feature_key": null
+  },
+  {
+    "title": "Status dan pengaitan akun SSO",
+    "category": "feature",
+    "module": "Akun",
+    "summary": "Halaman Akun SSO menampilkan status pengaitan akun.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nBuka Akun SSO dari menu akun untuk melihat status pengaitan. Jika layanan SSO dikonfigurasi dan tindakan tersedia, ikuti petunjuk pada halaman; jika belum dikonfigurasi, hubungi pengelola sistem.",
+    "important": false,
+    "all_roles": true,
+    "roles": [],
+    "guide_key": null,
+    "feature_key": null
+  },
+  {
+    "title": "Panduan peran dan cakupan akses",
+    "category": "improvement",
+    "module": "Hak Akses",
+    "summary": "Hak akses dan alur kerja mengikuti peran aktif serta cakupan organisasi.",
+    "content": "Catatan perubahan periode Agustus–November 2026; tanggal ini bukan tanggal penerapan di lingkungan lain.\n\nPeriksa peran aktif sebelum membuka menu dan membaca panduan yang relevan. Peran Manajemen dan Purchasing memiliki tugas yang berbeda; tindakan yang tersedia tetap mengikuti hak akun dan aturan data pada masing-masing halaman.",
+    "important": false,
+    "all_roles": false,
+    "roles": [
+      "SUPER_ADMIN",
+      "MANAJEMEN",
+      "PURCHASING",
+      "PENGURUS_YAYASAN"
+    ],
+    "guide_key": "role-manajemen",
+    "feature_key": null
+  }
+]

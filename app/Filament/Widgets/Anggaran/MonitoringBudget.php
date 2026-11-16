@@ -7,6 +7,7 @@ use App\Utils\Budget\BudgetPhaseCalculator;
 use App\Utils\Event\EventBudgetDetailsHelper;
 use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -31,7 +32,7 @@ class MonitoringBudget extends TableWidget
 
     private function prepareBudgetRenderContext(): void
     {
-        $context = serialize([$this->pageFilters, auth()->id(), session('active_role'), session('simulated_role'), session('simulated_org_id'), session('tahun_pelajaran_aktif')]);
+        $context = serialize([$this->pageFilters, $this->tableFilters, auth()->id(), session('active_role'), session('simulated_role'), session('simulated_org_id'), session('tahun_pelajaran_aktif')]);
         if ($this->budgetRenderContext !== $context) {
             if ($this->budgetRenderContext !== null) {
                 $this->projectBudgetCache = [];
@@ -70,9 +71,17 @@ class MonitoringBudget extends TableWidget
         return parent::__get($property);
     }
 
+    private function monitoringFilters(): array
+    {
+        return array_replace($this->pageFilters ?? [], [
+            'selisih_budget' => (bool) ($this->getTableFilterState('selisih_budget')['isActive'] ?? false),
+        ]);
+    }
+
     public function table(Table $table): Table
     {
         return $table
+            ->description('Filter selisih hanya berlaku pada tabel ini dan mengikuti sumber dana serta Approved Planning pada dashboard. Total grup tetap mencakup seluruh event project sesuai filter sumber, termasuk event tanpa selisih.')
             ->query(function () {
                 $currentFilter = $this->filters['budget_filter'] ?? 'exclude_all';
                 $exclusions = BudgetPhaseCalculator::determineExclusions($currentFilter);
@@ -111,7 +120,7 @@ class MonitoringBudget extends TableWidget
                 $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
                 BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
 
-                $selisihBudget = (bool) ($this->filters['selisih_budget'] ?? false);
+                $selisihBudget = $this->monitoringFilters()['selisih_budget'];
                 if ($selisihBudget) {
                     $designSubquery = BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
                     $planningSubquery = BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
@@ -263,14 +272,14 @@ class MonitoringBudget extends TableWidget
                     ->alignEnd()
                     ->sortable()
                     ->tooltip('Klik untuk melihat rincian budget awal')
-                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('design', fn () => $this->filters)),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('design', fn () => $this->monitoringFilters())),
                 TextColumn::make('budget_perencanaan')
                     ->label('Planning Budget')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
                     ->sortable()
                     ->tooltip('Klik untuk melihat rincian budget')
-                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('planning', fn () => $this->filters)),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('planning', fn () => $this->monitoringFilters())),
                 TextColumn::make('budget_persiapan')
                     ->label('Preparation Budget')
                     ->state(fn ($record) => (float) ($record->budget_pencairan_persiapan ?? 0) + (float) ($record->budget_honor_preparation ?? 0))
@@ -278,7 +287,7 @@ class MonitoringBudget extends TableWidget
                     ->alignEnd()
                     ->sortable(false)
                     ->tooltip('Klik untuk melihat rincian budget persiapan')
-                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('preparation', fn () => $this->filters)),
+                    ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('preparation', fn () => $this->monitoringFilters())),
                 ColumnGroup::make('Reporting Budget', [
                     TextColumn::make('budget_pelaporan')
                         ->label('LPJ')
@@ -287,7 +296,7 @@ class MonitoringBudget extends TableWidget
                         ->alignEnd()
                         ->sortable(false)
                         ->tooltip('Klik untuk melihat rincian budget pelaporan')
-                        ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('reporting', fn () => $this->filters)),
+                        ->action(EventBudgetDetailsHelper::getMonitoringDetailsAction('reporting', fn () => $this->monitoringFilters())),
                     TextColumn::make('penyerapan')
                         ->label('Serapan LPJ')
                         ->tooltip('Reporting (realisasi LPJ + pengajuan honor sesuai filter) / Planning × 100%. Di atas 100% berarti nominal Reporting melebihi Planning, bukan persentase jumlah LPJ selesai.')
@@ -307,7 +316,11 @@ class MonitoringBudget extends TableWidget
                 $table,
                 textColumns: ['programKerja.organization.nama_organization', 'nama_kegiatan'],
             ))
-            ->filters([])
+            ->filters([
+                Filter::make('selisih_budget')
+                    ->label('Hanya event dengan selisih Design dan Planning')
+                    ->toggle(),
+            ])
             ->striped();
     }
 

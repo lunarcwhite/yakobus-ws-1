@@ -12,6 +12,8 @@ class ProkerPerUnitChart extends ApexChartWidget
 {
     use HasPageShield;
 
+    protected ?string $pollingInterval = null;
+
     protected static ?string $chartId = 'prokerPerUnitChart';
 
     protected static ?string $heading = 'Project overview'; // More succinct heading

@@ -133,6 +133,7 @@ class BinaPrestasiNonAkademikHonorImporter
                 $unitId = self::resolveUnitId($row, $unitIdsByLabel);
                 $fee = $fees[($bpnId ?? '') . '|' . $unitId];
                 $selectedFee = \App\Utils\Honor\ImportedHonorFee::select($row, $fee->fee_pertemuan, $fee->fee_alternate, "Bina Prestasi Non-Akademik bpn_id '{$bpnId}' dan unit_id '{$unitId}'");
+                $alternateFlag = \App\Utils\Honor\ImportedHonorFee::alternateFlag($row, "Bina Prestasi Non-Akademik bpn_id '{$bpnId}' dan unit_id '{$unitId}'");
                 $unitName = is_array($row['unit'] ?? null) ? data_get($row, 'unit.nama') : ($row['unit'] ?? null);
                 $idOrganization = $unitName ? ($orgMap[$unitName] ?? null) : null;
                 $pelatihId = $row['pelatih_id'] ?? data_get($row, 'pelatih.id');
@@ -273,6 +274,9 @@ class BinaPrestasiNonAkademikHonorImporter
                         $pengajuanPayload['jenis_pelatih'] = $jenisPelatih;
                     }
 
+                    if ($alternateFlag !== null || $honor->pengajuanHonor?->is_alternate !== null) {
+                        $pengajuanPayload['is_alternate'] = $alternateFlag;
+                    }
                     $honor->pengajuanHonor()->update($pengajuanPayload);
 
                     if ($oldRekap && in_array($targetStatus, [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, StatusApprovalProposal::DIREJECT_FINANCE], true)) {

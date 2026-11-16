@@ -25,7 +25,10 @@ class FinanceBudgetedEventsWidget extends TableWidget
     public function table(Table $table): Table
     {
         $query = ApprovalProposal::query()
-            ->with(['tanggalPelaksanaanKegiatan', 'programKerja.organization'])
+            ->with(['tanggalPelaksanaanKegiatan' => fn ($event) => $event
+                ->select('tanggal_pelaksanaan_kegiatan.*')
+                ->addSelect(['dashboard_planning_budget' => BudgetPhaseCalculator::getPlanningBudgetSubquery(excludeBos: false)]),
+                'programKerja.organization'])
             ->whereHas('tanggalPelaksanaanKegiatan', function ($event) {
                 $event->where(function ($budget) {
                     $budget->whereHas('anggaranProgramKerja', fn ($lines) => $lines->where('total_budget_line', '>', 0))
@@ -52,7 +55,7 @@ class FinanceBudgetedEventsWidget extends TableWidget
                 TextColumn::make('anggaran_proposal')
                     ->label('Anggaran Perencanaan')
                     ->getStateUsing(fn ($record) => $record->tanggalPelaksanaanKegiatan
-                        ? FormatAngkaJadiMataUang::rupiah(BudgetPhaseCalculator::getPlanningBudget($record->tanggalPelaksanaanKegiatan, excludeBos: false))
+                        ? FormatAngkaJadiMataUang::rupiah((float) $record->tanggalPelaksanaanKegiatan->dashboard_planning_budget)
                         : null),
             ])
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(

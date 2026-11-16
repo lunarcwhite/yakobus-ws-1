@@ -27,9 +27,14 @@ class TujuanStrategis
 
     public static function getCountTujuanWithPrograms(): int
     {
-        return self::getTujuanStrategisStats()
-            ->having('program_kerja_count', '>', 0)
-            ->get()
-            ->count();
+        $user = auth()->user();
+        $isPrivileged = $user->hasRole(['PLH', 'SUPER_ADMIN']);
+
+        return TujuanStrategisModel::query()
+            ->whereHas('programKerja', function ($query) use ($user, $isPrivileged) {
+                if (! $isPrivileged) {
+                    $query->whereIn('id_organization', $user->organizationIds());
+                }
+            })->count();
     }
 }

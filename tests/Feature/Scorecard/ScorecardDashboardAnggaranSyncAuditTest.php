@@ -41,6 +41,22 @@ require_once __DIR__.'/../../Fixtures/BudgetSyncSchema.php';
 
 beforeEach(fn () => createBudgetSyncSchema());
 
+test('dashboard filter toggles default to active and preserve a saved choice', function () {
+    TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $admin = User::create(['name' => 'Filter Admin', 'email' => 'filter_admin@example.com']);
+    $admin->assignRole(Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']));
+    $this->actingAs($admin);
+
+    $page = \Livewire\Livewire::withoutLazyLoading()->test(\App\Filament\Pages\Anggaran\DashboardAnggaran::class);
+    foreach (['only_approved_plh', 'strict_planning', 'approved_preparation', 'approved_reporting', 'only_budgeted'] as $filter) {
+        $page->assertSet('filters.'.$filter, true);
+    }
+
+    $page->set('filters.strict_planning', false);
+    \Livewire\Livewire::withoutLazyLoading()->test(\App\Filament\Pages\Anggaran\DashboardAnggaran::class)
+        ->assertSet('filters.strict_planning', false);
+});
+
 
 test('comprehensive audit: scorecard numbers match between widgets, modal drill-downs, charts, and exports', function () {
     $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
@@ -635,7 +651,7 @@ test('approved planning toggle updates real widgets monitoring and exported amou
         $monitor->pageFilters = $filters;
         $rows = $monitor->getTable()->getQuery()->withoutEagerLoads()->get();
         expect((float) $rows->sum('budget_perencanaan'))->toEqualWithDelta($expected, 0.000001);
-        $monitor->pageFilters = array_merge($filters, ['selisih_budget' => true]);
+        $monitor->tableFilters = ['selisih_budget' => ['isActive' => true]];
         $differentRows = $monitor->getTable()->getQuery()->withoutEagerLoads()->get();
         expect($differentRows->pluck('id')->all())->toContain($f['event']->id);
         $detail = BudgetScorecardDetailHelper::getDetailData('planning', $filters);
@@ -663,6 +679,36 @@ test('approved planning toggle updates real widgets monitoring and exported amou
         ->update(['status_approved' => StatusApprovalProposal::DIREJECT_FINANCE->value]);
     expect(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, true))->toBe(0.0)
         ->and(BudgetPhaseCalculator::getPlanningBudget($f['event'], true, false))->toEqualWithDelta(1000.12345, 0.000001);
+});
+
+test('monitoring difference filter starts off and scopes table and detail links', function () {
+    budgetPerformanceTimelineSchema();
+    $f = budgetSyncFixture();
+    $this->actingAs($f['user']);
+    $line = $f['lines']['spp'];
+    UpdateAnggaranProgramKerja::create(['id_program_kerja' => $f['pk']->id, 'id_tgl_event' => $f['event']->id,
+        'id_anggaran_program_kerja' => $line->id, 'id_item_anggaran' => $line->id_item_anggaran,
+        'id_sumber_dana' => $line->id_sumber_dana, 'harga_satuan' => 9000]);
+    $equal = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $f['pk']->id,
+        'nama_kegiatan' => 'Event tanpa selisih', 'tanggal_mulai_kegiatan' => '2026-09-10',
+        'tanggal_selesai_kegiatan' => '2026-09-10', 'frekuensi' => 0]);
+    $filters = ['tahun_pelajaran' => $f['tp']->id, 'budget_filter' => 'exclude_all',
+        'only_budgeted' => false, 'strict_planning' => false, 'selisih_budget' => true];
+
+    $component = \Livewire\Livewire::withoutLazyLoading()->test(\App\Filament\Widgets\Anggaran\MonitoringBudget::class, ['pageFilters' => $filters])
+        ->assertCanSeeTableRecords([$f['event'], $equal]);
+    $component->filterTable('selisih_budget')->assertCanSeeTableRecords([$f['event']])->assertCanNotSeeTableRecords([$equal]);
+    $widget = $component->instance();
+    $record = $widget->getTable()->getQuery()->findOrFail($f['event']->id);
+    $data = $widget->getTable()->getColumn('budget_desain')->getAction()->record($record)->getModalContent()->getData()['data'];
+    $html = view('filament.widgets.anggaran.monitoring-budget-details', compact('data'))->render();
+    expect($html)->toContain('selisih_budget=1');
+    preg_match_all('/href="([^"]+)"/', $html, $links);
+    expect($links[1])->toHaveCount(2);
+    foreach ($links[1] as $link) {
+        $this->get(html_entity_decode($link))->assertOk();
+    }
+    $component->filterTable('selisih_budget', false)->assertCanSeeTableRecords([$f['event'], $equal]);
 });
 
 test('finance rekap keeps the selected cross-unit context and rejects unavailable units', function () {
@@ -829,6 +875,8 @@ test('pattern two labels follow approval filters without claiming honor is recei
     $widget = new BudgetStatsOverview;
     $widget->pageFilters = $filters;
     $stats = (new \ReflectionMethod($widget, 'getStats'))->invoke($widget);
+    expect($stats[6]->getDescription())->toContain('Planning − (Preparation − Cash In + Defisit LPJ)')
+        ->toContain('masing-masing minimal Rp0')->toContain('bukan saldo kas');
     expect($stats[2]->getLabel())->toBe('Total Cash Diambil & Pengajuan Non-Cash/Honor (Preparation)')
         ->and($stats[1]->getDescription())->toContain($approved ? 'Approved Planning aktif' : 'terkini sesuai filter aktif');
     foreach (['planning', 'preparation', 'reporting', 'sisa'] as $phase) {
@@ -1449,6 +1497,17 @@ test('the actual project Planning column excludes inactive events with loaded an
     expect((float) \Illuminate\Support\Facades\DB::table('anggaran_program_kerja')->where('id_program_kerja', $f['pk']->id)->sum('total_budget_line'))->toEqualWithDelta(3000.66666, 0.000001);
 });
 
+
+test('inactive history initializes its table before dashboard filters update', function () {
+    $f = budgetSyncFixture('SUPER_ADMIN');
+    $this->actingAs($f['user']);
+    expect(\App\Filament\Widgets\Anggaran\InactiveBudgetEvents::isLazy())->toBeFalse();
+    $component = \Livewire\Livewire::test(\App\Filament\Widgets\Anggaran\InactiveBudgetEvents::class, [
+        'pageFilters' => ['tahun_pelajaran' => $f['tp']->id],
+    ])->assertSee('Event Nonaktif');
+    $component->instance()->updatedPageFilters();
+    $component->call('$refresh')->assertSuccessful()->assertSee('Event Nonaktif');
+});
 
 test('inactive history widget renders actual scoped records and opens the original source modal', function () {
     $f = budgetSyncFixture('SUPER_ADMIN');

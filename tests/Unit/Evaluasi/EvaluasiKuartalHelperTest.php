@@ -569,6 +569,18 @@ it('tracks unsubmitted budgeted events and zero-budget events accurately in prop
     expect($summary['budgets']['total_events'])->toBe(2);
     expect($summary['budgets']['zero_budget'])->toBe(1);
 
+    $filtered = EvaluasiKuartalHelper::getSummaryMetrics('Q1', $org->id, $tp->id, null, true);
+    expect($filtered['total_events'])->toBe(2)
+        ->and($filtered['budgets']['zero_budget'])->toBe(0);
+    $filteredDrill = EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', $org->id, $tp->id, null, true);
+    expect($filteredDrill['items'])->toHaveCount(2);
+    $filteredRekap = EvaluasiKuartalHelper::getRekapPerUnit('Q1', $tp->id, $org->id, null, true);
+    expect($filteredRekap[$org->id]['budget_zero'])->toBe(0);
+    $excel = EvaluasiKuartalHelper::generateExcelFile('Q1', $org->id, $tp->id, null, true);
+    $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($excel)->getSheetByName('Rekapitulasi Per Unit');
+    expect((int) $sheet->getCell('C6')->getValue())->toBe(2);
+    unlink($excel);
+
     // Cek drill-down proposal
     $propDrill = EvaluasiKuartalHelper::getDrillDownData('proposal', 'all', 'Q1', $org->id, $tp->id);
     expect($propDrill['items'])->toHaveCount(3);
