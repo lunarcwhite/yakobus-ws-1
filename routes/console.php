@@ -12,8 +12,27 @@ Schedule::command('sync:ekstrakurikuler')
     ->dailyAt('00:00')
     ->withoutOverlapping();
 
-Schedule::command('backup:clean')->dailyAt('01:30');
-Schedule::command('backup:run')->dailyAt('02:00');
+// Pembersihan arsip backup kedaluwarsa sebelum pencadangan malam
+Schedule::command('backup:clean')
+    ->dailyAt('23:45')
+    ->withoutOverlapping();
+
+// Backup database harian (--only-db) setiap Senin - Sabtu jam 12 malam (00:00)
+Schedule::command('backup:run --only-db')
+    ->days([1, 2, 3, 4, 5, 6])
+    ->at('00:00')
+    ->withoutOverlapping();
+
+// Backup penuh (database & berkas) mingguan setiap Minggu jam 12 malam (00:00)
+Schedule::command('backup:run')
+    ->sundays()
+    ->at('00:00')
+    ->withoutOverlapping();
+
+// Monitoring kesehatan dan batas umur backup setiap hari
+Schedule::command('backup:monitor')
+    ->dailyAt('03:00')
+    ->withoutOverlapping();
 
 // Cleanup file export background yang berumur > 24 jam
 Schedule::command('exports:cleanup')->dailyAt('02:30');
