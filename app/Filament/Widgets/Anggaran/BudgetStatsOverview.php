@@ -196,7 +196,7 @@ class BudgetStatsOverview extends BaseWidget implements HasActions, HasForms
                 ]),
 
             Stat::make('Sisa Budget Tersedia', FormatAngkaJadiMataUang::rupiah($sisa))
-                ->description('Planning dikurangi Preparation bersih; minimum nol, bukan saldo kas')
+                ->description('Planning − (Preparation − Cash In + Defisit LPJ). Preparation setelah penyesuaian dan sisa masing-masing minimal Rp0; bukan saldo kas.')
                 ->color($sisa > 0 ? 'warning' : 'danger')
                 ->extraAttributes([
                     'x-on:click' => "\$wire.mountAction('viewBudgetDetail', { key: 'sisa', heading: 'Rincian Rekonsiliasi & Sisa Budget Tersedia' })",

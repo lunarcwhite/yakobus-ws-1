@@ -8,6 +8,8 @@ Metrik budget Execution sudah dihentikan pada kanal rekap ini. Helper Execution 
 
 ## Rincian Monitoring Budget sesuai filter (27 Oktober 2026)
 
+Filter **Hanya event dengan selisih Design dan Planning** berada pada tabel Monitoring Budget dan awalnya nonaktif. Saat aktif, hanya baris event dengan nominal berbeda yang ditampilkan; perbandingan mengikuti sumber dana dan Approved Planning pada dashboard. Kartu dan grafik dashboard tidak dibatasi oleh filter tabel ini. Ringkasan grup project tetap mencakup semua event project sesuai filter sumber, termasuk event tanpa selisih. Rincian event serta tautan PDF/Excel rincian membawa pilihan filter tabel. Filter selisih pada form cetak rekap tetap terpisah dan dapat dipilih secara mandiri.
+
 Keempat kolom fase pada Monitoring Budget membuka rincian melalui `EventBudgetDetailsHelper::getMonitoringDetailsAction()`. Filter dibaca saat modal dievaluasi, bukan disalin ketika tabel dibuat. `MonitoringBudgetDetails` memeriksa ulang akses event, unit, tahun, approval project dan filter sumber/tipe; total rincian diperiksa terhadap ekspresi subquery kolom yang sama.
 
 - **Design:** snapshot dipilih per kelompok BOS/non-BOS; kelompok tanpa snapshot memakai pos Design aktif sesuai kontrak yang berlaku. Pos snapshot yang telah dihapus dari Planning tetap tercakup. Rincian per item RAB tingkat event.

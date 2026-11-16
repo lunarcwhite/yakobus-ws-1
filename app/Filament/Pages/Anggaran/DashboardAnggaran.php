@@ -109,7 +109,7 @@ class DashboardAnggaran extends Page
                             Toggle::make('strict_planning')
                                 ->label('Approved Planning')
                                 ->helperText('Aktif: hanya anggaran event dengan proposal disetujui. Nonaktif: seluruh anggaran Planning sesuai filter.')
-                                ->default(false)
+                                ->default(true)
                                 ->live(),
                             Toggle::make('approved_preparation')
                                 ->label('Approved Preparation')
@@ -125,11 +125,6 @@ class DashboardAnggaran extends Page
                                 ->label('Hanya Event Berbudget')
                                 ->helperText('Aktifkan untuk menyembunyikan event yang tidak memiliki budget.')
                                 ->default(true)
-                                ->live(),
-                            Toggle::make('selisih_budget')
-                                ->label('Selisih Design vs Planning')
-                                ->helperText('Hanya event dengan selisih budget Design & Planning.')
-                                ->default(false)
                                 ->live(),
                         ])
                 ])->columnSpanFull()

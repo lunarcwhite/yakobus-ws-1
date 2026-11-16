@@ -576,6 +576,8 @@ Impor laporan Ekskur, Bina Prestasi Akademik, Bina Prestasi Non-Akademik, dan Pe
 
 Fee terpilih disimpan pada honor per pertemuan dan disinkronkan ke `PengajuanHonor`, yang menghitung total beserta transport. Alur impor biasa dan fix data memakai aturan yang sama, dengan perlindungan status Finance dan pembayaran yang sudah berlaku. Perubahan master tidak otomatis mengubah honor yang sudah diimpor; nominal diperbarui mengikuti aturan saat data ditarik kembali.
 
+Status pelatih/guru `is_alternate` disimpan pada pengajuan honor ketika laporan diproses. Pada Approval Honor Keuangan, nama ditampilkan dengan akhiran `(pengganti)` hanya untuk status `true`. Laporan lama yang statusnya belum tersimpan tetap tidak diberi label sampai diproses ulang sesuai perlindungan status dan pembayaran; nominal fee tidak digunakan untuk menebak status.
+
 - **`HonorNonEkskur` (Tabel: `rincian_honor`)**: Riwayat data riil per-kegiatan internal (FK: `id_tanggal_pelaksanaan_kegiatan`, `id_anggaran_program_kerja`). Tidak menggunakan `monitoring_id`.
 - **`HonorEkskur` (Tabel: `honor`)**: Riwayat kegiatan ekskul hasil tarikan eksternal WS-2 (FK: `id_program_kerja`, `id_organization`, `monitoring_id`, `pelatih_id`).
 - **`HonorBinaPrestasiAkademik` & `HonorBinaPrestasiNonAkademik`**: Riwayat kegiatan bina prestasi hasil tarikan WS-2 (FK: `id_organization`, `monitoring_id`, `pelatih_id`).

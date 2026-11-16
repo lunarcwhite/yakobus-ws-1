@@ -19,6 +19,8 @@ class InactiveBudgetEvents extends TableWidget
 {
     use InteractsWithPageFilters;
 
+    protected static bool $isLazy = false;
+
     protected string|int|array $columnSpan = 'full';
 
     protected string $view = 'filament.widgets.anggaran.inactive-budget-events';

@@ -25,6 +25,11 @@ class FinanceLpjApprovalWidget extends TableWidget
 
     public function table(Table $table): Table
     {
+        $breakdowns = new \WeakMap();
+        $breakdown = static function ($record) use ($breakdowns): array {
+            return $breakdowns[$record] ??= LpjBudgetHelper::calculateAnggaranBreakdown($record);
+        };
+
         $query = TanggalFrekuensiPelaksanaanProject::query()
             ->with(['approvalLpj', 'tanggalPelaksanaanKegiatan.programKerja.organization'])
             ->whereHas('tanggalPelaksanaanKegiatan', function ($event) {
@@ -89,13 +94,13 @@ class FinanceLpjApprovalWidget extends TableWidget
                     ->badge(),
                 TextColumn::make('cash_lpj')
                     ->label('Cash')
-                    ->getStateUsing(fn ($record) => FormatAngkaJadiMataUang::rupiah(LpjBudgetHelper::calculateAnggaranBreakdown($record)['cash'])),
+                    ->getStateUsing(fn ($record) => FormatAngkaJadiMataUang::rupiah($breakdown($record)['cash'])),
                 TextColumn::make('transfer_lpj')
                     ->label('Transfer')
-                    ->getStateUsing(fn ($record) => FormatAngkaJadiMataUang::rupiah(LpjBudgetHelper::calculateAnggaranBreakdown($record)['transfer'])),
+                    ->getStateUsing(fn ($record) => FormatAngkaJadiMataUang::rupiah($breakdown($record)['transfer'])),
                 TextColumn::make('nilai_dipertanggungjawabkan')
                     ->label('Total untuk LPJ')
-                    ->getStateUsing(fn ($record) => FormatAngkaJadiMataUang::rupiah(LpjBudgetHelper::calculateTotalAnggaran($record))),
+                    ->getStateUsing(fn ($record) => FormatAngkaJadiMataUang::rupiah(array_sum($breakdown($record)))),
             ])
             ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,

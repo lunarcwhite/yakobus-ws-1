@@ -119,6 +119,7 @@ beforeEach(function () {
     });
 
     Schema::create('pengajuan_honors', function (Blueprint $table) {
+        $table->boolean('is_alternate')->nullable();
         $table->id();
         $table->morphs('honorable');
         $table->unsignedBigInteger('id_employee')->nullable();
@@ -328,7 +329,8 @@ test('Pendalaman Materi uses the guru alternate fee including zero for every mee
     ]];
     expect(PendalamanMateriHonorImporter::import(['is_fix_data' => true], $rows))->toBe(2);
     foreach (HonorPendalamanMateri::all() as $honor) {
-        expect((float) $honor->fee)->toBe(0.0)->and((float) $honor->pengajuanHonor->fee)->toBe(0.0);
+        expect((float) $honor->fee)->toBe(0.0)->and((float) $honor->pengajuanHonor->fee)->toBe(0.0)
+            ->and($honor->pengajuanHonor->is_alternate)->toBeTrue();
         $honor->pengajuanHonor->update(['status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE, 'transport' => false]);
     }
     $this->getJson('/api/public/pendalaman-materi/honor-pelatih?pelatih_id=GURU-ALT', ['X-API-Key' => 'test-ws2-key'])
