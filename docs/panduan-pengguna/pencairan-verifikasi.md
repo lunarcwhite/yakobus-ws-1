@@ -16,7 +16,8 @@ Halaman ini mengelompokkan pengajuan pencairan untuk diperiksa Keuangan. Tab **T
 2. Gunakan pencarian dan filter yang tersedia untuk menemukan pengajuan. Periksa unit, event, tanggal kebutuhan dan nominalnya.
 3. Buka detail pengajuan yang benar sebelum memutuskan persetujuan.
 4. Ikuti [panduan detail dan persetujuan](pencairan-detail.md) untuk pemeriksaan serta pengisian data tindak lanjut.
-5. Setelah disetujui, periksa tab **Approved**. Untuk Cash yang belum terhubung ke cek, periksa tab **Cash Belum Group Cek** jika tab tersebut muncul.
+5. Setelah disetujui, periksa tab **Approved**. Gunakan filter **Tipe Pengajuan** untuk memilih **Cash** atau **Transfer** (mencakup Transfer Langsung dan Transfer PIC). Kosongkan pilihan untuk melihat semua tipe.
+6. Untuk Cash, kolom **Informasi Pembayaran** menampilkan nomor cek atau **Belum terhubung ke cek**. Nomor dan tanggal cek dapat diperiksa pada detail pengajuan. Untuk Cash yang belum terhubung ke cek, periksa tab **Cash Belum Group Cek** jika tab tersebut muncul.
 
 ## Hasil dan tahap berikutnya
 

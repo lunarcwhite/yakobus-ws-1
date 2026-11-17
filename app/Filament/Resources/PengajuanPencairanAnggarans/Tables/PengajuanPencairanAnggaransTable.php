@@ -46,7 +46,8 @@ class PengajuanPencairanAnggaransTable
                     'tanggalPelaksanaanKegiatan.employee',
                     'tanggalFrekuensiPelaksanaanProject',
                     'rincianItemPencairanAnggaran.anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
-                    'ifJenisPengajuanPencairanAnggaranIsTransfer'
+                    'ifJenisPengajuanPencairanAnggaranIsTransfer',
+                    'groupCek',
                 ])->where('pengajuan_pencairan_anggarans.status_approval', '!=', StatusApprovalPencairanAnggaran::PENDING);
 
                 return QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
@@ -102,7 +103,11 @@ class PengajuanPencairanAnggaransTable
                     ->toggleable()
                     ->searchable(),
                 TextColumn::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')
-                    ->label('Informasi Transfer')
+                    ->label('Informasi Pembayaran')
+                    ->getStateUsing(fn ($record) => $record->jenis_pencairan_anggaran === 'Cash'
+                        ? ($record->id_group_cek === null ? 'Belum terhubung ke cek' : $record->groupCek?->no_cek)
+                        : $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->nama_bank)
+                    ->wrap()
                     ->toggleable()
                     ->description(function ($record) {
                         $transfer = $record->ifJenisPengajuanPencairanAnggaranIsTransfer;
@@ -113,8 +118,7 @@ class PengajuanPencairanAnggaransTable
                             $noRekening = sprintf('%.0f', (float) $noRekening);
                         }
                         return new HtmlString("{$noRekening} <br/> {$transfer->atas_nama} ");
-                    })
-                    ->default('Cash'),
+                    }),
                 TextColumn::make('total_pencairan')
                     ->money('IDR', locale: 'id')
                     ->alignEnd()
@@ -279,9 +283,9 @@ class PengajuanPencairanAnggaransTable
                     ->query(function (Builder $query, array $data) {
                         if (!empty($data['value'])) {
                             if ($data['value'] === 'Transfer') {
-                                $query->whereIn('jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC']);
+                                $query->whereIn('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', ['Transfer Langsung', 'Transfer PIC']);
                             } else {
-                                $query->where('jenis_pencairan_anggaran', $data['value']);
+                                $query->where('pengajuan_pencairan_anggarans.jenis_pencairan_anggaran', $data['value']);
                             }
                         }
                     })
