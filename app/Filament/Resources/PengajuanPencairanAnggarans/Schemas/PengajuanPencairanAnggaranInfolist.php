@@ -79,6 +79,23 @@ class PengajuanPencairanAnggaranInfolist
                             ->hiddenLabel()
                             ->badge()
                             ->formatStateUsing(fn($state) => $state === 'Transfer Langsung' ? 'Transfer' : $state),
+                        Fieldset::make('Informasi Cek')
+                            ->schema([
+                                TextEntry::make('groupCek.no_cek')
+                                    ->label('Nomor Cek')
+                                    ->placeholder('-'),
+                                TextEntry::make('groupCek.tanggal')
+                                    ->label('Tanggal Cek')
+                                    ->date('d M Y')
+                                    ->placeholder('-'),
+                                TextEntry::make('status_group_cek')
+                                    ->label('Keterhubungan Cek')
+                                    ->getStateUsing(fn ($record) => $record->id_group_cek === null
+                                        ? 'Belum terhubung ke cek' : 'Terhubung ke cek'),
+                            ])
+                            ->visible(fn ($record) => $record?->jenis_pencairan_anggaran === 'Cash')
+                            ->columns(3)
+                            ->columnSpanFull(),
                         Fieldset::make('Informasi transfer')
                             ->schema([
                                 TextEntry::make('ifJenisPengajuanPencairanAnggaranIsTransfer.nama_bank')

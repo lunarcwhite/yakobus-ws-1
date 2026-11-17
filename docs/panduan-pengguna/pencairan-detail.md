@@ -17,7 +17,7 @@ Halaman detail membantu Anda menilai satu pengajuan dan melihat proses lanjutann
 3. Bila layak disetujui, pilih **Approve** dan periksa form konfirmasi sebelum menyimpan.
 4. Untuk Cash, tentukan **Buat Baru** atau **Pilih Existing** pada opsi Group Cek. Masukkan nomor/tanggal cek atau pilih Group Cek yang sesuai.
 5. Untuk Transfer PIC/Langsung, isi **Bank Sumber** dan **Tanggal Pembayaran** sesuai pencatatan yang benar.
-6. Setelah berhasil, periksa status dan data yang tersimpan. Lanjutkan [pengambilan tunai](pencairan-cash.md) atau [pencatatan transfer](pencairan-transfer.md) sesuai jenisnya.
+6. Setelah berhasil, periksa status dan data yang tersimpan. Pada jenis Cash, bagian **Informasi Cek** menampilkan nomor, tanggal, dan keterhubungan cek. Tanda **-** berarti nilai nomor/tanggal belum tersedia; keterhubungan cek tidak membuktikan uang telah diserahkan. Lanjutkan [pengambilan tunai](pencairan-cash.md) atau [pencatatan transfer](pencairan-transfer.md) sesuai jenisnya.
 
 ## Hasil dan tahap berikutnya
 

@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-11-17 | [Informasi cek pencairan](2026-11-17-informasi-cek-pencairan.md) | Nomor/tanggal cek cash dan filter tipe Approved | 2.156 test / 13.827 assertion lulus; visual/deployment belum diverifikasi |
 | 2026-11-13 | [Koreksi tanggal pencairan](2026-11-13-investigasi-koreksi-tanggal-pencairan.md) | Koreksi periode pengajuan approved, perlindungan LPJ dan jejak aktivitas | 2.127 tes lulus; data event 603 tidak diubah |
 | 2026-10-30 | [Penyamaan seluruh linimasa Agustus dengan Juli](2026-10-30-rekonsiliasi-penuh-linimasa-forum-agustus.md) | v2: seluruh 22 rencana Juli termasuk KSP; 4 tugas khusus Agustus masuk arsip audit, bukti dan approval tetap | Dry-run lokal berhasil; belum apply bisnis; 2.076 test / 13.372 assertion lulus |
 | 2026-10-30 | [Rekonsiliasi linimasa Forum Agustus](2026-10-30-implementasi-rekonsiliasi-linimasa-forum-agustus.md) | Dua perintah singkat: 10 koreksi tanggal + 4 tugas, approval/bukti/edit Agustus tetap; snapshot, transaksi dan audit sistem | Arsip v1, digantikan v2; 2.074 test / 13.351 assertion lulus saat implementasi |
