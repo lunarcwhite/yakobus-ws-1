@@ -125,7 +125,7 @@ class PengajuanEventTambahanService
         }
         $data['data_event'] = Arr::only($data['data_event'], array_map(fn ($key) => substr($key, 11), array_filter(array_keys($rules), fn ($key) => str_starts_with($key, 'data_event.') && substr_count($key, '.') === 1)));
         if (($data['tanpa_anggaran'] && count($data['anggaran']) > 0) || (! $data['tanpa_anggaran'] && count($data['anggaran']) === 0)) {
-            throw ValidationException::withMessages(['anggaran' => 'Rincian wajib sesuai pilihan ada/tanpa anggaran.']);
+            throw ValidationException::withMessages(['anggaran' => 'Rincian wajib sesuai pilihan ada/tanpa budget.']);
         }
         foreach ($data['anggaran'] as &$row) {
             $row = Arr::only($row, ['id_item_anggaran', 'id_sumber_dana', 'keterangan', 'q1_kuantitas', 'q2_frekuensi', 'q3_volume', 'id_satuan_kuantitas', 'id_satuan_frekuensi', 'id_satuan_volume', 'harga_satuan']);
@@ -337,6 +337,7 @@ class PengajuanEventTambahanService
 
     private function history(PengajuanEventTambahan $request, User $actor, string $action, Status $next, ?string $note = null): void
     {
+        DB::afterCommit(fn () => \Illuminate\Support\Facades\Cache::increment('event_tambahan_notification_revision'));
         $snapshot = $this->input($request);
         $rows = collect($snapshot['anggaran']);
         $items = \App\Models\ItemAnggaran::with('kategoriItemAnggaran')->whereKey($rows->pluck('id_item_anggaran'))->get();

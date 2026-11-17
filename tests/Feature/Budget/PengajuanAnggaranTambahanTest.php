@@ -1007,3 +1007,4 @@ test('PengajuanAnggaranTambahanRelationManager can only be viewed by super admin
 });
 
 
+beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');

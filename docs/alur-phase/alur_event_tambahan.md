@@ -85,3 +85,45 @@ Materi Apa yang Baru siap ditinjau: **Anggaran Event Tambahan mengikuti form ang
 Rate pada ProjectBudgetCategoryFields memakai macro TextInput::moneyInput() dari AppServiceProvider (5 desimal), sehingga berlaku pada anggaran Program Kerja dan pengajuan tambahan. Batas perubahan rate, hint dan total line membersihkan pemisah ribuan koma sebelum perhitungan; nilai numerik dikirim ke service. Provider/macro tidak diubah. Panduan input diperbarui; materi pembaruan anggaran di atas mencakup format rate ini, belum diterbitkan.
 
 Total baris pada komponen anggaran bersama, total pengajuan dan total project menggunakan FormatAngkaJadiMataUang::rupiah: misalnya Rp 250.000, bukan IDR 250,000.00. Angka bulat tanpa desimal; pecahan mengikuti formatter aplikasi (maksimal dua desimal). Perubahan ini hanya tampilan; rate tetap mendukung lima desimal dan kalkulasi/penyimpanan tidak berubah. Termasuk materi pembaruan anggaran yang disiapkan di atas, belum diterbitkan.
+
+## Istilah antarmuka (2026-11-16)
+
+Antarmuka Pengajuan Event Tambahan memakai istilah Budget pada judul bagian, deskripsi, riwayat snapshot, dan pesan penolakan. Nama atribut/relasi/tabel teknis anggaran tetap dipertahankan. Panduan operasional mengikuti istilah Budget. Termasuk pembaruan tampilan yang disiapkan di atas, belum diterbitkan. Perubahan istilah tidak mengubah kalkulasi, data, atau kanal laporan.
+
+## Keterbacaan detail pengajuan (2026-11-16)
+
+Detail dan snapshot riwayat memakai bagian identitas/alasan, jadwal, peserta dan rincian budget. Kolom kuantitas/frekuensi/volume disatukan secara presentasi dalam Perhitungan tanpa menghilangkan nilai/satuan; nama item, catatan, sumber, rate dan total tetap terlihat utuh. Tabel memakai scroll lokal bila layar sempit. Tema terang/gelap menggunakan CSS variables ter-scope. Total dihitung dari total_budget_line snapshot, tidak dari nilai master terkini. Hari pertama/kedua hanya tampil untuk BiWeekly; metadata lama ditampilkan bila tercatat. Tidak mengubah penyimpanan, approval, PDF/Excel/API atau data historis. Materi pembaruan: Detail Event Tambahan lebih mudah dibaca, kategori Peningkatan, sasaran seluruh peran yang memiliki akses; tanggal berlaku setelah tersedia. Status teks disiapkan, belum diterbitkan.
+
+## Aksi pengajuan pada header detail (2026-11-16)
+
+Header detail menyediakan Ajukan ke Kepala Unit sebagai aksi utama langsung untuk pengaju berizin pada DRAF/DITOLAK_KEPALA_UNIT/DITOLAK_ED. Konfirmasi mengajukan data tersimpan melalui service submit, tanpa saveDraft atau kenaikan versi suntingan. Aksi modal tetap menyimpan perubahan dan submit dalam transaksi yang sama. Service tetap memeriksa ulang izin, status dan data. Sesudah submit, record direfresh dan tombol header disembunyikan. Tidak mengubah alur persetujuan atau kanal hilir. Materi pembaruan untuk UNIT/PIC: Pengajuan dapat dikirim langsung dari header detail; kategori Peningkatan; tanggal berlaku setelah tersedia; teks disiapkan, belum dibuat/diterbitkan.
+
+## Badge dan antrean notifikasi (2026-11-16)
+
+EventTambahanApprovalQueue menjadi sumber bersama untuk badge resource, kategori Persetujuan pada NotificationHubService, dan kartu Persetujuan Pending Unit di dashboard Kepala Unit. Kepala Unit hanya mendapat MENUNGGU_KEPALA_UNIT dari organisasi miliknya; ED/PLH mendapat MENUNGGU_ED. Peran aktif/simulasi serta tahun ajaran aktif tetap berlaku. Pengajuan arsip, project arsip atau project yang tidak disetujui ED tidak dihitung. Nol antrean berarti badge tidak ditampilkan; pengguna tanpa kewenangan persetujuan tidak mendapat badge persetujuan.
+
+Kartu mengarah ke detail pengajuan yang tetap memeriksa hak akses. Pop-up memakai label Pengaju, bukan PIC Event, karena PIC belum ditetapkan. Penyembunyian pop-up selama tiga hari mengikuti pengaturan yang sudah ada. Pusat notifikasi mempertahankan batas daftar existing. Setiap pencatatan transisi service menaikkan revision cache setelah commit; cache pusat notifikasi juga memasukkan konteks seluruh unit dan unit simulasi, sehingga perpindahan status tidak memakai hasil lama. Angka/menu dan banner dibaca ulang pada request berikutnya.
+
+Materi Apa yang Baru siap ditinjau: **Pengajuan Event Tambahan masuk antrean persetujuan**, kategori Peningkatan, modul Event Tambahan, sasaran KEPALA_UNIT/PLH. Manfaat: badge menu dan Pusat Notifikasi menunjukkan pengajuan yang perlu ditinjau; Kepala Unit juga mendapat kartu pada pop-up dashboard. Langkah: buka menu atau kategori Persetujuan, klik Tinjau Event Tambahan, periksa rincian lalu setujui/tolak. Panduan: [Event Tambahan](../panduan-pengguna/event-tambahan.md). Tanggal berlaku setelah tersedia di lingkungan tujuan. Status teks disiapkan, belum dibuat atau diterbitkan; belum memeriksa duplikasi pengumuman di lingkungan tujuan.
+
+## Umpan balik keputusan dan warna status (2026-11-16)
+
+Aksi setujui/tolak Kepala Unit dan ED mengirim notifikasi setelah service berhasil dan record direfresh. Penolakan yang berhasil memakai notifikasi warning, bukan kegagalan teknis; persetujuan memakai success. Kegagalan validasi tidak mengirim notifikasi keputusan berhasil. StatusPengajuanEventTambahan::color memusatkan warna badge tabel, detail dan riwayat: gray untuk DRAF/DIBATALKAN, warning untuk antrean, danger untuk penolakan, success untuk DISETUJUI. CSS detail mendukung terang/gelap melalui custom properties. Tidak mengubah state machine atau query. Materi pembaruan: Hasil keputusan Event Tambahan kini ditampilkan jelas; kategori Perbaikan; sasaran KEPALA_UNIT/PLH/UNIT/PIC; tanggal berlaku setelah tersedia; teks disiapkan, belum dibuat/diterbitkan.
+
+## Pemberitahuan penolakan untuk pengaju (2026-11-16)
+
+NotificationHubService::getEventTambahanRejectedItems menambahkan kategori revision untuk pengajuan ditolak milik created_by pengguna, pada konteks UNIT/PIC yang masih berhak mengedit project. Unit simulasi dan canEdit membatasi akses; arsip dikecualikan oleh soft-delete scope. Akun selain pengaju tidak mendapat kartu tersebut. Riwayat penolakan terbaru dipilih berdasarkan status saat ini, aksi tolak (Kepala Unit) atau tolak_ed (ED), urutan id terbaru. Catatan wajib tersedia; tidak dibuat alasan dummy bila integritas riwayat rusak.
+
+Detail memakai sumber catatan yang sama dan menampilkan pemeriksa/waktu. Alasan di drawer dan detail di-escape, membungkus teks utuh, serta mendukung tema terang/gelap. Penyimpanan perbaikan tetap memperlihatkan catatan penolakan terakhir; setelah submit ulang, kartu/alasan aktif dihapus dari tampilan, sementara histori lama tetap tersimpan. Revision cache setelah commit yang sudah ada memastikan kartu berubah pada pemuatan berikutnya. Tidak mengubah aturan approval atau kanal cetak/ekspor.
+
+Materi Apa yang Baru: **Alasan penolakan Event Tambahan langsung terlihat**, kategori Peningkatan, sasaran UNIT/PIC. Manfaat: pengaju melihat alasan di Perlu Perbaikan dan detail tanpa membuka riwayat. Panduan: [Event Tambahan](../panduan-pengguna/event-tambahan.md). Tanggal berlaku setelah tersedia di lingkungan tujuan. Status teks disiapkan, belum dibuat/diterbitkan.
+
+## Visibilitas navigasi Perencanaan Event (2026-11-16)
+
+Aksi bukaEvent mensyaratkan pengajuan DISETUJUI dan tidak diarsipkan, relasi event tersedia dan ACTIVE, resource tujuan canAccess/canView, serta record masuk query route-binding resource tujuan yang sama dengan URL halaman. ID event saja tidak cukup. Tidak menambahkan bypass peran, tidak mengubah policy/scope tujuan atau state machine. Materi pembaruan: tombol perencanaan mengikuti status dan akses tujuan; kategori Perbaikan; sasaran peran pemilik akses pengajuan; tanggal berlaku setelah tersedia; teks disiapkan, belum dibuat/diterbitkan.
+
+## Pembatasan peran tombol perencanaan (2026-11-17)
+
+Visibilitas bukaEvent dibatasi ke hasActiveRole PIC/PIC_EVENT, dengan employee pengguna tersedia. PIC harus memiliki aktor pada project dengan peran PIC Project; PIC_EVENT harus sama dengan id_employee event. Pemeriksaan ini mendahului canAccess/canView dan query route-binding tujuan, sehingga role/unit umum atau bypass admin bukan pengganti penugasan. Syarat DISETUJUI, tidak arsip dan event ACTIVE tetap berlaku. Tidak mengubah akses resource sumber, policy tujuan atau proses perencanaan.
+
+Materi pembaruan siap ditinjau: **Tombol perencanaan mengikuti penugasan PIC**, kategori Perbaikan, sasaran PIC/PIC_EVENT/UNIT/KEPALA_UNIT/PLH/SUPER_ADMIN. Manfaat: tombol hanya tampil pada penanggung jawab terkait. Langkah: gunakan konteks peran PIC yang sesuai dan pastikan penugasan serta izin tujuan tersedia. Panduan: [Event Tambahan](../panduan-pengguna/event-tambahan.md). Tanggal berlaku setelah tersedia di lingkungan tujuan; status teks disiapkan, belum dibuat atau diterbitkan.

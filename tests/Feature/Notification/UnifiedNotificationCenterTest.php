@@ -142,3 +142,5 @@ test('it displays database notifications and can mark them as read', function ()
 
     expect($user->fresh()->unreadNotifications()->count())->toBe(0);
 });
+
+beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');

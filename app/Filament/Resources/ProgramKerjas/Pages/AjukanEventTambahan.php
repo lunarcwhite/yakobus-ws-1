@@ -82,12 +82,12 @@ class AjukanEventTambahan extends Page
 
     public function saveDraftAction(): Action
     {
-        return Action::make('saveDraft')->label('Simpan Draf')->action(fn () => $this->save());
+        return Action::make('saveDraft')->label('Simpan Draf')->color('warning')->action(fn () => $this->save());
     }
 
     public function submitRequestAction(): Action
     {
-        return Action::make('submitRequest')->label('Ajukan ke Kepala Unit')->action(fn () => $this->save(true));
+        return Action::make('submitRequest')->label('Ajukan ke Kepala Unit')->color('success')->action(fn () => $this->save(true));
     }
 
     public function getFormActions(): array

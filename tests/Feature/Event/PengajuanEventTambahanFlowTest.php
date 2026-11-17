@@ -178,6 +178,8 @@ test('real Filament queue and detail render request history and decision forms',
         ->assertSuccessful()->assertSee('Kegiatan Tambahan')->assertSee('Draf')->assertSee('16 Nov 2026')->assertSee('20 Nov 2026');
     $detail = \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class, ['record' => $request->id])
         ->assertSuccessful()->assertSee('Riwayat pengajuan')->assertSee('Kebutuhan baru siswa')
+        ->assertSee('Detail Pengajuan Event Tambahan')->assertSee('Jadwal pelaksanaan')
+        ->assertSee('Target peserta')->assertSee('Total budget pengajuan')
         ->mountAction('revisiEventTambahan')->assertHasNoActionErrors();
     $directory = storage_path('framework/testing/event-tambahan');
     \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
@@ -220,6 +222,9 @@ test('invalid event and budget data fail explicitly without creating request', f
 ]);
 
 test('real Filament budget form executes totals and options then submits and ED approves', function () {
+    foreach (['ViewAny:TanggalPelaksanaanKegiatan', 'View:TanggalPelaksanaanKegiatan'] as $permission) {
+        $this->ed->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+    }
     $this->input['tanpa_anggaran'] = false;
     $this->input['anggaran'] = [$this->budget];
     $this->input['data_event']['frekuensi'] = 4;
@@ -237,7 +242,7 @@ test('real Filament budget form executes totals and options then submits and ED 
     expect($request->fresh()->status)->toBe(Status::MENUNGGU_ED);
     $this->actingAs($this->ed);
     \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class, ['record' => $request->id])
-        ->callAction('setujui_ed', data: ['catatan' => 'Disetujui'])->assertHasNoActionErrors()->assertSee('Lanjutkan Perencanaan Event');
+        ->callAction('setujui_ed', data: ['catatan' => 'Disetujui'])->assertHasNoActionErrors()->assertActionHidden('bukaEvent');
     expect($request->fresh()->event->is_event_tambahan)->toBeTrue();
 });
 
@@ -432,3 +437,179 @@ test('same day event still requires finish time after start time', function () {
     $this->input['data_event']['jam_selesai'] = '08:00';
     expect(fn () => $this->service->saveDraft($this->unit, $this->project->id, $this->input))->toThrow(ValidationException::class);
 });
+
+test('header submit sends saved request to head without editing and becomes unavailable after submission', function (Status $status) {
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    $request->update(['status' => $status]);
+    if (in_array($status, [Status::DITOLAK_KEPALA_UNIT, Status::DITOLAK_ED], true)) {
+        $request->riwayat()->create(['actor_id' => $status === Status::DITOLAK_ED ? $this->ed->id : $this->head->id, 'aksi' => $status === Status::DITOLAK_ED ? 'tolak_ed' : 'tolak', 'status_sesudah' => $status->value, 'catatan' => 'Perbaiki rincian', 'version' => 1, 'snapshot' => $this->service->input($request), 'created_at' => now()]);
+    }
+    $before = $request->data_event;
+    \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class, ['record' => $request->id])
+        ->assertActionVisible('ajukanKeKepalaUnit')
+        ->assertActionVisible('revisiEventTambahan')
+        ->callAction('ajukanKeKepalaUnit')->assertHasNoActionErrors()
+        ->assertNotified('Pengajuan diteruskan ke Kepala Unit')
+        ->assertActionHidden('ajukanKeKepalaUnit');
+    expect($request->fresh()->status)->toBe(Status::MENUNGGU_KEPALA_UNIT)
+        ->and($request->fresh()->data_event)->toBe($before)
+        ->and($request->fresh()->version)->toBe(1)
+        ->and($request->riwayat()->where('aksi', 'ajukan')->count())->toBe(1);
+})->with([Status::DRAF, Status::DITOLAK_KEPALA_UNIT, Status::DITOLAK_ED]);
+
+test('reviewer cannot submit using the header action', function () {
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    $this->actingAs($this->head);
+    \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class, ['record' => $request->id])
+        ->assertActionHidden('ajukanKeKepalaUnit');
+    expect($request->fresh()->status)->toBe(Status::DRAF);
+});
+
+test('decision actions confirm success and render a status color matching the decision', function (string $stage, bool $approve, string $title, Status $status, string $color) {
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    $this->service->submit($this->unit, $request->id);
+    if ($stage === 'ed') {
+        $this->service->reviewUnit($this->head, $request->id, true);
+    }
+    $this->actingAs($stage === 'unit' ? $this->head : $this->ed);
+    \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class, ['record' => $request->id])
+        ->callAction(($approve ? 'setujui_' : 'tolak_').$stage, data: ['catatan' => 'Hasil pemeriksaan'])
+        ->assertHasNoActionErrors()->assertNotified($title)
+        ->assertSee($status->label())->assertSee('data-color="'.$color.'"', false);
+    expect($request->fresh()->status)->toBe($status);
+    $list = \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ListPengajuanEventTambahans::class);
+    $column = $list->instance()->getTable()->getColumn('status')->record($request->fresh());
+    expect($column->getColor($request->fresh()->status))->toBe($color);
+})->with([
+    ['unit', false, 'Pengajuan ditolak oleh Kepala Unit', Status::DITOLAK_KEPALA_UNIT, 'danger'],
+    ['unit', true, 'Pengajuan disetujui dan diteruskan ke ED', Status::MENUNGGU_ED, 'warning'],
+    ['ed', false, 'Pengajuan ditolak oleh ED', Status::DITOLAK_ED, 'danger'],
+    ['ed', true, 'Penambahan event disetujui', Status::DISETUJUI, 'success'],
+]);
+
+test('rejection reason reaches author notification and detail then disappears after resubmission', function (string $stage) {
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    $this->service->submit($this->unit, $request->id);
+    $hub = app(\App\Services\Notification\NotificationHubService::class);
+    expect($hub->getItems($this->unit, 'revision')->where('type_label', 'Event Tambahan Ditolak'))->toBeEmpty();
+    $reason = 'Perjelas jadwal dan rincian biaya <b>sebelum diajukan</b>';
+    if ($stage === 'ed') {
+        $this->service->reviewUnit($this->head, $request->id, true);
+        $this->service->reviewEd($this->ed, $request->id, false, $reason);
+    } else {
+        $this->service->reviewUnit($this->head, $request->id, false, $reason);
+    }
+    $this->actingAs($this->unit);
+    $items = $hub->getItems($this->unit, 'revision')->where('type_label', 'Event Tambahan Ditolak');
+    expect($items)->toHaveCount(1)->and($items->first()['rejection_reason'])->toBe($reason)
+        ->and($items->first()['url'])->toBe(\App\Filament\Resources\PengajuanEventTambahans\PengajuanEventTambahanResource::getUrl('view', ['record' => $request]));
+    \Livewire\Livewire::test(\App\Livewire\Topbar\UnifiedNotificationCenter::class)->call('openDrawer')
+        ->assertSee('Alasan penolakan')->assertSee($reason)->assertDontSee($reason, false);
+    \Livewire\Livewire::test(\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class, ['record' => $request->id])
+        ->assertSee('Alasan penolakan')->assertSee($reason)->assertDontSee($reason, false);
+    $other = User::create(['name' => 'Pengaju lain', 'email' => 'other-rejection@example.test']);
+    $other->assignRole('UNIT');
+    $other->organizations()->sync([$this->fixture['otherOrg']->id]);
+    $this->actingAs($other);
+    expect($hub->getEventTambahanRejectedItems($other))->toBeEmpty();
+    $this->actingAs($this->unit);
+    $this->service->saveDraft($this->unit, $this->project->id, $this->input, $request->id, 1);
+    expect($request->fresh()->latestRejection()->catatan)->toBe($reason);
+    $this->service->submit($this->unit, $request->id);
+    expect($hub->getItems($this->unit, 'revision')->where('type_label', 'Event Tambahan Ditolak'))->toBeEmpty()
+        ->and($request->fresh()->latestRejection())->toBeNull();
+    if ($stage === 'ed') {
+        $this->service->reviewUnit($this->head, $request->id, true);
+        $this->service->reviewEd($this->ed, $request->id, false, 'Alasan penolakan terbaru');
+    } else {
+        $this->service->reviewUnit($this->head, $request->id, false, 'Alasan penolakan terbaru');
+    }
+    expect($request->fresh()->latestRejection()->catatan)->toBe('Alasan penolakan terbaru')
+        ->and($hub->getItems($this->unit, 'revision')->where('type_label', 'Event Tambahan Ditolak')->sole()['rejection_reason'])->toBe('Alasan penolakan terbaru');
+})->with(['unit', 'ed']);
+
+test('planning navigation requires an approved active event and destination permissions', function () {
+    $this->unit->assignRole(Role::findOrCreate('PIC', 'web'));
+    $peranId = DB::table('peran')->insertGetId(['peran' => 'PIC Project']);
+    $employeeId = Employee::where('user_id', $this->unit->id)->sole()->id;
+    $this->project->aktor()->create(['id_employee' => $employeeId, 'id_peran' => $peranId]);
+    session(['active_role' => 'PIC']);
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    $this->service->submit($this->unit, $request->id);
+    $this->service->reviewUnit($this->head, $request->id, true);
+    $this->service->reviewEd($this->ed, $request->id, true);
+    $event = $request->fresh()->event;
+    $pageClass = \App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class;
+    \Livewire\Livewire::test($pageClass, ['record' => $request->id])->assertActionHidden('bukaEvent');
+    foreach (['ViewAny:TanggalPelaksanaanKegiatan', 'View:TanggalPelaksanaanKegiatan'] as $permission) {
+        $this->unit->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+    }
+    $page = \Livewire\Livewire::test($pageClass, ['record' => $request->id])->assertActionVisible('bukaEvent');
+    expect($page->instance()->getAction('bukaEvent')->getUrl())->toBe(\App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $event]));
+    $event->update(['is_active' => StatusActiveEvent::NON_ACTIVE]);
+    \Livewire\Livewire::test($pageClass, ['record' => $request->id])->assertActionHidden('bukaEvent');
+    $event->update(['is_active' => StatusActiveEvent::ACTIVE]);
+    $request->update(['status' => Status::DIBATALKAN]);
+    \Livewire\Livewire::test($pageClass, ['record' => $request->id])->assertActionHidden('bukaEvent');
+    $request->update(['status' => Status::DISETUJUI, 'id_tanggal_pelaksanaan_kegiatan' => null]);
+    \Livewire\Livewire::test($pageClass, ['record' => $request->id])->assertActionHidden('bukaEvent');
+});
+
+test('planning navigation respects destination unit scope even with page permissions', function () {
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    $this->service->submit($this->unit, $request->id);
+    $this->service->reviewUnit($this->head, $request->id, true);
+    $this->service->reviewEd($this->ed, $request->id, true);
+    $actor = User::create(['name' => 'Unit lain', 'email' => 'foreign-planning@example.test']);
+    $actor->assignRole('UNIT');
+    $actor->organizations()->sync([$this->fixture['otherOrg']->id]);
+    foreach (['ViewAny:TanggalPelaksanaanKegiatan', 'View:TanggalPelaksanaanKegiatan'] as $permission) {
+        $actor->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+    }
+    $this->actingAs($actor);
+    $page = new \App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan;
+    $page->record = $request->fresh();
+    $actions = collect((new ReflectionMethod($page, 'getHeaderActions'))->invoke($page));
+    $action = $actions->first(fn ($action) => $action instanceof \Filament\Actions\Action && $action->getName() === 'bukaEvent');
+    expect($action->record($request->fresh())->isVisible())->toBeFalse();
+    $this->actingAs($this->admin);
+    $request->delete();
+    expect($action->record($request->fresh())->isVisible())->toBeFalse();
+});
+
+test('continue planning is limited to the assigned PIC project or PIC event role', function (string $role, bool $assigned, bool $visible) {
+    $request = $this->service->saveDraft($this->unit, $this->project->id, $this->input);
+    $this->service->submit($this->unit, $request->id);
+    $this->service->reviewUnit($this->head, $request->id, true);
+    $this->service->reviewEd($this->ed, $request->id, true);
+    $actor = User::create(['name' => 'Pemegang peran', 'email' => 'planning-role@example.test']);
+    $actor->assignRole(Role::findOrCreate($role, 'web'));
+    $actor->organizations()->sync([$this->fixture['org']->id]);
+    $employee = Employee::create(['nama' => 'PIC Uji', 'user_id' => $actor->id]);
+    foreach (['ViewAny:TanggalPelaksanaanKegiatan', 'View:TanggalPelaksanaanKegiatan'] as $permission) {
+        $actor->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permission, 'web'));
+    }
+    if ($assigned) {
+        if ($role === 'PIC') {
+            $peran = \App\Models\Peran::firstOrCreate(['peran' => 'PIC Project']);
+            $this->project->aktor()->create(['id_employee' => $employee->id, 'id_peran' => $peran->id]);
+        } else {
+            $request->fresh()->event->update(['id_employee' => $employee->id]);
+        }
+    }
+    $this->actingAs($actor);
+    $page = new \App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan;
+    $page->record = $request->fresh();
+    $actions = collect((new ReflectionMethod($page, 'getHeaderActions'))->invoke($page));
+    $action = $actions->first(fn ($action) => $action instanceof \Filament\Actions\Action && $action->getName() === 'bukaEvent');
+    expect($action->record($request->fresh())->isVisible())->toBe($visible);
+    if ($visible) {
+        $actor->assignRole(Role::findOrCreate('KEPALA_UNIT', 'web'));
+        session(['active_role' => 'KEPALA_UNIT']);
+        expect($action->record($request->fresh())->isVisible())->toBeFalse();
+    }
+})->with([
+    ['PIC', true, true], ['PIC', false, false],
+    ['PIC_EVENT', true, true], ['PIC_EVENT', false, false],
+    ['UNIT', true, false], ['KEPALA_UNIT', true, false], ['PLH', true, false], ['SUPER_ADMIN', true, false],
+]);

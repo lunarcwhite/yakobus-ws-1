@@ -34,12 +34,12 @@ class EventTambahanAction
             ]),
             Section::make('Tanggal pelaksanaan event')->statePath('data_event')
                 ->schema(\App\Filament\Components\Schema\EventDesignFields::make(relationships: false)),
-            Section::make('Anggaran')->description('Gunakan kategori, item dan budget line seperti pada anggaran Program Kerja. Jika event tidak membutuhkan biaya, biarkan daftar kategori kosong.')->schema([
+            Section::make('Budget')->description('Gunakan kategori, item dan budget line seperti pada budget Program Kerja. Jika event tidak membutuhkan biaya, biarkan daftar kategori kosong.')->schema([
                 \App\Filament\Components\Schema\ProjectBudgetCategoryFields::make(relationalUnits: false)->defaultItems(0),
                 \Filament\Infolists\Components\TextEntry::make('total_pengajuan')->label('Total pengajuan')
                     ->state(fn (Get $get) => \App\Utils\Budget\BudgetCalculation::calculateEvent($get()))->formatStateUsing(fn ($state) => \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($state)),
             ]),
-            Section::make('Tinjau dan ajukan')->description('Periksa kembali nama, alasan, jadwal, peserta dan anggaran di atas. Simpan Draf untuk melanjutkan nanti, atau Ajukan ke Kepala Unit untuk mengunci rincian dan memulai pemeriksaan. Tanpa anggaran: biarkan daftar kategori kosong.')->schema([
+            Section::make('Tinjau dan ajukan')->description('Periksa kembali nama, alasan, jadwal, peserta dan budget di atas. Simpan Draf untuk melanjutkan nanti, atau Ajukan ke Kepala Unit untuk mengunci rincian dan memulai pemeriksaan. Tanpa budget: biarkan daftar kategori kosong.')->schema([
                 \Filament\Infolists\Components\TextEntry::make('ringkasan_event')->label('Ringkasan pengajuan')
                     ->state(fn (Get $get) => [
                         'Event: '.($get('data_event.nama_kegiatan') ?? 'Belum diisi'),
@@ -77,12 +77,13 @@ class EventTambahanAction
 
         return Action::make($edit ? 'revisiEventTambahan' : 'ajukanEventTambahan')
             ->label($edit ? 'Ubah / Ajukan' : 'Ajukan Event Tambahan')
+            ->color('warning')
             ->modalDescription(function ($record) {
                 $project = $record instanceof ProgramKerja ? $record : $record->programKerja;
 
                 return 'Project: '.$project?->nama_program_kerja.' · Unit: '.$project?->organization?->nama_organization.' · Pengaju: '.auth()->user()?->name;
             })
-            ->modalWidth('5xl')->schema(self::fields())
+            ->modalWidth('7xl')->schema(self::fields())
             ->visible(function ($record) use ($edit) {
                 $actor = auth()->user();
 
@@ -92,7 +93,8 @@ class EventTambahanAction
             })
             ->fillForm(fn ($record) => $edit ? \App\Filament\Components\Schema\EventTambahanBudgetFormData::fromInput(app(PengajuanEventTambahanService::class)->input($record)) + ['version' => $record->version] : [])
             ->modalSubmitActionLabel('Simpan Draf')
-            ->extraModalFooterActions(fn (Action $action) => [$action->makeModalSubmitAction('ajukan', arguments: ['submit' => true])->label('Ajukan ke Kepala Unit')])
+            ->modalSubmitAction(fn (Action $action) => $action->color('warning'))
+            ->extraModalFooterActions(fn (Action $action) => [$action->makeModalSubmitAction('ajukan', arguments: ['submit' => true])->label('Ajukan ke Kepala Unit')->color('success')])
             ->action(function (array $data, array $arguments, $record) use ($edit) {
                 $actor = auth()->user();
                 abort_unless($actor, 403);

@@ -25,6 +25,16 @@ enum StatusPengajuanEventTambahan: string
         };
     }
 
+    public function color(): string
+    {
+        return match ($this) {
+            self::DRAF, self::DIBATALKAN => 'gray',
+            self::MENUNGGU_KEPALA_UNIT, self::MENUNGGU_ED => 'warning',
+            self::DITOLAK_KEPALA_UNIT, self::DITOLAK_ED => 'danger',
+            self::DISETUJUI => 'success',
+        };
+    }
+
     public function canTransitionTo(self $next): bool
     {
         // Cancellation is reserved to the service's explicit SUPER_ADMIN operation.

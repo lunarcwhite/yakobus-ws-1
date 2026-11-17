@@ -50,4 +50,19 @@ class PengajuanEventTambahan extends Model
     {
         return $this->hasMany(PengajuanEventTambahanRiwayat::class, 'pengajuan_event_tambahan_id');
     }
+
+    public function latestRejection(): ?PengajuanEventTambahanRiwayat
+    {
+        if (! in_array($this->status, [StatusPengajuanEventTambahan::DITOLAK_KEPALA_UNIT, StatusPengajuanEventTambahan::DITOLAK_ED], true)) {
+            return null;
+        }
+        $action = $this->status === StatusPengajuanEventTambahan::DITOLAK_ED ? 'tolak_ed' : 'tolak';
+        $decision = $this->riwayat()->where('aksi', $action)->where('status_sesudah', $this->status->value)
+            ->with('actor')->latest('id')->firstOrFail();
+        if (! filled(trim((string) $decision->catatan))) {
+            throw new \DomainException('Catatan penolakan Event Tambahan wajib tersedia.');
+        }
+
+        return $decision;
+    }
 }

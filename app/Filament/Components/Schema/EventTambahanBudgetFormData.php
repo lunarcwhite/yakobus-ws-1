@@ -24,7 +24,7 @@ class EventTambahanBudgetFormData
             foreach ($category['items'] as $itemKey => $item) {
                 $master = ItemAnggaran::findOrFail($item['id_item_anggaran']);
                 if ((int) $master->kategori_item_anggaran_id !== (int) $category['id_kategori_item_anggaran']) {
-                    throw ValidationException::withMessages(["budgetCategory.{$categoryKey}.items.{$itemKey}.id_item_anggaran" => 'Item anggaran tidak termasuk kategori yang dipilih.']);
+                    throw ValidationException::withMessages(["budgetCategory.{$categoryKey}.items.{$itemKey}.id_item_anggaran" => 'Item budget tidak termasuk kategori yang dipilih.']);
                 }
                 foreach ($item['budgetLine'] as $line) {
                     $rows[] = Arr::except($line, ['id_item_anggaran', 'id_sumber_dana']) + [
@@ -48,7 +48,7 @@ class EventTambahanBudgetFormData
         foreach ($input['anggaran'] as $line) {
             $item = ItemAnggaran::findOrFail($line['id_item_anggaran']);
             if ($item->kategori_item_anggaran_id === null) {
-                throw ValidationException::withMessages(['budgetCategory' => 'Kategori item anggaran belum ditetapkan. Lengkapi master item sebelum merevisi pengajuan.']);
+                throw ValidationException::withMessages(['budgetCategory' => 'Kategori item budget belum ditetapkan. Lengkapi master item sebelum merevisi pengajuan.']);
             }
             $categoryId = $item->kategori_item_anggaran_id;
             $itemKey = $item->id.':'.$line['id_sumber_dana'];

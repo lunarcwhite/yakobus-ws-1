@@ -16,16 +16,38 @@ class ViewPengajuanEventTambahan extends ViewRecord
 {
     protected static string $resource = PengajuanEventTambahanResource::class;
 
+    protected static ?string $title = 'Detail Pengajuan Event Tambahan';
+
     protected function getHeaderActions(): array
     {
         $actions = [\App\Utils\Help\ContextualHelpAction::forPage(static::class), EventTambahanAction::make(edit: true)];
+        $actions[] = Action::make('ajukanKeKepalaUnit')
+            ->label('Ajukan ke Kepala Unit')
+            ->icon('heroicon-o-paper-airplane')
+            ->color('success')
+            ->visible(function (PengajuanEventTambahan $record) {
+                $actor = auth()->user();
+
+                return $actor !== null && app(PengajuanEventTambahanService::class)->canEdit($actor, $record);
+            })
+            ->requiresConfirmation()
+            ->modalHeading('Ajukan ke Kepala Unit?')
+            ->modalDescription('Data yang sudah tersimpan akan diajukan dan dikunci untuk pemeriksaan Kepala Unit. Gunakan Ubah / Ajukan jika rincian masih perlu diperbaiki.')
+            ->modalSubmitActionLabel('Ajukan ke Kepala Unit')
+            ->action(function (PengajuanEventTambahan $record) {
+                $actor = auth()->user();
+                abort_unless($actor !== null, 403);
+                EventTambahanAction::withValidationNotice(fn () => app(PengajuanEventTambahanService::class)->submit($actor, $record->id));
+                $this->record->refresh();
+                \Filament\Notifications\Notification::make()->success()->title('Pengajuan diteruskan ke Kepala Unit')->send();
+            });
         $approvals = [];
         foreach (['unit' => Status::MENUNGGU_KEPALA_UNIT, 'ed' => Status::MENUNGGU_ED] as $stage => $status) {
             foreach ([true, false] as $approve) {
                 $approvals[] = Action::make(($approve ? 'setujui_' : 'tolak_').$stage)
                     ->label($approve ? ($stage === 'unit' ? 'Setujui dan Teruskan ke ED' : 'Setujui Penambahan Event') : 'Tolak ('.($stage === 'unit' ? 'Kepala Unit' : 'ED').')')
                     ->color($approve ? 'success' : 'danger')->requiresConfirmation()
-                    ->schema([Textarea::make('catatan')->label('Catatan keputusan')->required(! $approve)->maxLength(10000)])
+                    ->schema([Textarea::make('catatan')->label($approve ? 'Catatan keputusan (opsional)' : 'Catatan keputusan')->required(! $approve)->maxLength(10000)])
                     ->visible(function (PengajuanEventTambahan $record) use ($stage, $status) {
                         $actor = auth()->user();
 
@@ -45,17 +67,52 @@ class ViewPengajuanEventTambahan extends ViewRecord
                             }
                         });
                         $this->record->refresh();
+                        $notification = \Filament\Notifications\Notification::make();
+                        if ($approve) {
+                            $notification->success()->title($stage === 'unit'
+                                ? 'Pengajuan disetujui dan diteruskan ke ED'
+                                : 'Penambahan event disetujui');
+                        } else {
+                            $notification->warning()->title($stage === 'unit'
+                                ? 'Pengajuan ditolak oleh Kepala Unit'
+                                : 'Pengajuan ditolak oleh ED');
+                        }
+                        $notification->send();
                     });
             }
         }
         $actions[] = \App\Filament\Actions\PageHeaderActionGroup::make('Persetujuan', $approvals);
-        $actions[] = Action::make('bukaEvent')->label('Lanjutkan Perencanaan Event')
-            ->visible(fn (PengajuanEventTambahan $record) => $record->id_tanggal_pelaksanaan_kegiatan !== null)
+        $actions[] = Action::make('bukaEvent')->label('Lanjutkan Perencanaan Event')->color('info')
+            ->visible(function (PengajuanEventTambahan $record): bool {
+                $actor = auth()->user();
+                if ($actor === null || ! $actor->hasActiveRole(['PIC', 'PIC_EVENT']) || $record->trashed() || $record->status !== Status::DISETUJUI) {
+                    return false;
+                }
+                $event = $record->event;
+                if ($event === null || $event->is_active !== \App\Enums\StatusActiveEvent::ACTIVE) {
+                    return false;
+                }
+                $employeeId = $actor->employee?->id;
+                if ($employeeId === null) {
+                    return false;
+                }
+                $isEventPic = $actor->hasActiveRole('PIC_EVENT') && $event->id_employee !== null && (int) $event->id_employee === (int) $employeeId;
+                $isProjectPic = $actor->hasActiveRole('PIC') && $record->programKerja !== null
+                    && $record->programKerja->aktor()->where('id_employee', $employeeId)
+                        ->whereHas('peran', fn ($query) => $query->where('peran', 'PIC Project'))->exists();
+                if (! $isEventPic && ! $isProjectPic) {
+                    return false;
+                }
+
+                return TanggalPelaksanaanKegiatanResource::canAccess()
+                    && TanggalPelaksanaanKegiatanResource::canView($event)
+                    && TanggalPelaksanaanKegiatanResource::getRecordRouteBindingEloquentQuery()->whereKey($event->getKey())->exists();
+            })
             ->url(fn (PengajuanEventTambahan $record) => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $record->id_tanggal_pelaksanaan_kegiatan]));
         $administration = [];
         $administration[] = Action::make('hapusEvent')->label('Hapus Event yang Belum Digunakan')->color('danger')
             ->visible(fn (PengajuanEventTambahan $record) => (auth()->user()?->hasRole('SUPER_ADMIN') ?? false) && $record->id_tanggal_pelaksanaan_kegiatan !== null)
-            ->requiresConfirmation()->modalDescription('Hanya event yang belum memiliki proposal atau data proses lanjutan yang dapat dihapus. Jadwal dan anggaran awal dihapus; riwayat pengajuan tetap tersimpan. Jika sudah digunakan, batalkan/nonaktifkan event.')
+            ->requiresConfirmation()->modalDescription('Hanya event yang belum memiliki proposal atau data proses lanjutan yang dapat dihapus. Jadwal dan budget awal dihapus; riwayat pengajuan tetap tersimpan. Jika sudah digunakan, batalkan/nonaktifkan event.')
             ->schema([Textarea::make('catatan')->required()->maxLength(10000)])
             ->action(function (array $data, PengajuanEventTambahan $record) {
                 $actor = auth()->user();

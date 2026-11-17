@@ -193,8 +193,8 @@ style="display: none;"
         .badge-deactivation { background: #fee2e2; color: #ef4444; }
         .dark .badge-deactivation { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
         
-        .badge-proposal { background: #ffedd5; color: #f97316; }
-        .dark .badge-proposal { background: rgba(249, 115, 22, 0.15); color: #fdbb2f; }
+        .badge-event-tambahan, .badge-proposal { background: #ffedd5; color: #f97316; }
+        .dark .badge-event-tambahan, .dark .badge-proposal { background: rgba(249, 115, 22, 0.15); color: #fdbb2f; }
         
         .badge-lpj { background: #e0f2fe; color: #0284c7; }
         .dark .badge-lpj { background: rgba(2, 132, 199, 0.15); color: #7dd3fc; }
@@ -410,7 +410,7 @@ style="display: none;"
                                     <span class="detail-value">{{ $notif['project_name'] }}</span>
                                 </div>
                                 <div class="detail-item">
-                                    <span class="detail-label">PIC</span>
+                                    <span class="detail-label">{{ $notif['pic_label'] ?? 'PIC' }}</span>
                                     <span class="detail-value">{{ $notif['pic_name'] }}</span>
                                 </div>
                                 <div class="detail-item">

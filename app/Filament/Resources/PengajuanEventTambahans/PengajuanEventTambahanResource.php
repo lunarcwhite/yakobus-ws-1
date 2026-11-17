@@ -40,6 +40,22 @@ class PengajuanEventTambahanResource extends Resource
 
     protected static ?int $navigationSort = 91;
 
+    public static function getNavigationBadge(): ?string
+    {
+        $actor = auth()->user();
+        if ($actor === null || ! $actor->hasRole(['KEPALA_UNIT', 'PLH'])) {
+            return null;
+        }
+        $count = app(\App\Services\Event\EventTambahanApprovalQueue::class)->query($actor)->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Pengajuan Event Tambahan yang menunggu persetujuan Anda';
+    }
+
     public static function canAccess(): bool
     {
         return auth()->user()?->hasRole(['PIC', 'UNIT', 'KEPALA_UNIT', 'PLH', 'SUPER_ADMIN']) ?? false;
@@ -113,7 +129,8 @@ class PengajuanEventTambahanResource extends Resource
             TextColumn::make('programKerja.organization.nama_organization')->label('Unit'),
             TextColumn::make('data_event.tanggal_mulai_kegiatan')->label('Mulai event')->date('d M Y'),
             TextColumn::make('data_event.tanggal_selesai_kegiatan')->label('Selesai event')->date('d M Y'),
-            TextColumn::make('status')->formatStateUsing(fn (Status $state) => $state->label())->badge(),
+            TextColumn::make('status')->formatStateUsing(fn (Status $state) => $state->label())
+                ->color(fn (Status $state) => $state->color())->badge(),
             TextColumn::make('anggaran_sum_total_budget_line')->label('Budget')
                 ->formatStateUsing(fn ($state) => \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($state)),
             TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d M Y H:i')->sortable(),
