@@ -12,10 +12,12 @@ use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggara
 use App\Filament\Pages\Honor\ApprovalHonorKeuangan;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class KeuanganNotificationBanner extends Component
 {
+    #[Locked]
     public bool $isVisible = false;
 
     public function mount()
