@@ -187,9 +187,9 @@
             <tr>
                 <th width="4%">NO</th>
                 <th width="15%">KODE</th>
-                <th width="25%">PROJECT</th>
-                <th width="20%">Event</th>
-                <th width="18%">URAIAN</th>
+                <th width="22%">PROJECT</th>
+                <th width="17%">Event</th>
+                <th width="24%">URAIAN</th>
                 <th width="10%">JUMLAH</th>
                 <th width="8%">UNIT</th>
             </tr>
@@ -238,21 +238,6 @@
                 <td class="text-center font-bold">{{ $unit }}</td>
             </tr>
             @endforeach
-
-            @php
-            $emptyRows = max(0, 6 - $record->pengajuanPencairanAnggaran->count());
-            @endphp
-            @for($i = 0; $i < $emptyRows; $i++)
-                <tr>
-                <td class="text-center">&nbsp;</td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td></td>
-                </tr>
-                @endfor
         </tbody>
         <tfoot>
             <tr>
