@@ -35,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(\Filament\Forms\Components\Select::class, \App\Filament\Forms\Components\Select::class);
         $this->app->bind(\Filament\Tables\Table::class, \App\Filament\Tables\Table::class);
         $this->app->scoped(\App\Utils\Database\ReadQueryContext::class);
     }
