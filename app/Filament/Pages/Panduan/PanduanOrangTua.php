@@ -193,7 +193,7 @@ class PanduanOrangTua extends Page
             'kategoriOptions' => $categories,
             'liburOptions' => $libur,
             'pondasiOptions' => $pondasi,
-            'tahunPelajaranLabel' => $latestTp ? $latestTp->tahun_pelajaran : '',
+            'tahunPelajaranLabel' => TahunPelajaran::find($idTahunPelajaran)?->tahun_pelajaran ?? '',
             'employeeNames' => Employee::orderBy('nama', 'asc')->pluck('nama')->toArray(),
         ];
 
