@@ -26,6 +26,7 @@ use Filament\Notifications\Notification;
 use Filament\Forms\Components\TextInput;
 use App\Enums\StatusApprovalProposal;
 use App\Models\NotaPenggunaanAnggaran;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use App\Utils\Event\SuperAdminLpjStatusHelper;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\DB;
@@ -732,9 +733,11 @@ class ViewLpj extends ViewRecord
                             ->schema([
                                 TextEntry::make('tanggal_mulai')
                                     ->label('Event start date')
+                                    ->state(fn (Model $record) => DisplayJadwalPelaksanaan::getDetailSchedule($record)['start'])
                                     ->date('d F Y'),
                                 TextEntry::make('tanggal_selesai')
                                     ->label('Event end date')
+                                    ->state(fn (Model $record) => DisplayJadwalPelaksanaan::getDetailSchedule($record)['end'])
                                     ->date('d F Y'),
                                 TextEntry::make('jam_mulai')
                                     ->label('Jam mulai event'),

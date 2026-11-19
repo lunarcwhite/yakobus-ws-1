@@ -199,7 +199,7 @@
                             <td style="text-align: center; font-weight: 600;">{{ $item->total_kegiatan }}</td>
                             <td style="text-align: center;">
                                 <span class="rekap-badge {{ $item->aktual_selesai == $item->total_kegiatan ? 'badge-success' : 'badge-primary' }}">
-                                    {{ $item->aktual_selesai }}
+                                    {{ \App\Utils\Event\PelaksanaanDetailHelper::formatPenyampaianMateri((int) $item->aktual_selesai, (int) $item->total_kegiatan) }}
                                 </span>
                             </td>
                         </tr>

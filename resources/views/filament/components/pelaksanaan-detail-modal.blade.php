@@ -565,7 +565,9 @@
             </div>
             <div class="pdm-kpi-card">
                 <span class="pdm-kpi-title">Materi Tersampaikan</span>
-                <span class="pdm-kpi-value success">{{ $rundownData['tersampaikan'] ?? 0 }}</span>
+                <span class="pdm-kpi-value success">
+                    {{ \App\Utils\Event\PelaksanaanDetailHelper::formatPenyampaianMateri($rundownData['tersampaikan'] ?? 0, $rundownData['total'] ?? 0) }}
+                </span>
             </div>
             <div class="pdm-kpi-card">
                 <span class="pdm-kpi-title">Belum Tersampaikan</span>

@@ -162,7 +162,17 @@ class DisplayJadwalPelaksanaan
     public static function getDetailState(Model $record): string
     {
         $formatDate = fn($date) => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '?';
+        ['start' => $start, 'end' => $end, 'days' => $days] = self::getDetailSchedule($record, includeDays: true);
 
+        if ($start && $end && Carbon::parse($start)->isSameDay(Carbon::parse($end))) {
+            return $formatDate($start) . $days;
+        }
+
+        return $formatDate($start) . ' - ' . $formatDate($end) . $days;
+    }
+
+    public static function getDetailSchedule(Model $record, bool $includeDays = false): array
+    {
         $parent = $record->tanggalPelaksanaanKegiatan;
         $frekuensi = StatusFrekuensi::fromValue($parent?->frekuensi);
         if ($frekuensi && $frekuensi->isSingleTanggal()) {
@@ -172,22 +182,15 @@ class DisplayJadwalPelaksanaan
                 $maxDate = $siblingDates->max('tanggal_selesai');
 
                 $textHari = '';
-                if ($frekuensi === StatusFrekuensi::BiWeekly && $parent->biWeeklyDates) {
+                if ($includeDays && $frekuensi === StatusFrekuensi::BiWeekly && $parent->biWeeklyDates) {
                     $textHari = " ({$parent->biWeeklyDates->hari1}, {$parent->biWeeklyDates->hari2})";
                 }
 
-                if ($minDate && $maxDate && Carbon::parse($minDate)->isSameDay(Carbon::parse($maxDate))) {
-                    return $formatDate($minDate) . $textHari;
-                }
-                return $formatDate($minDate) . ' - ' . $formatDate($maxDate) . $textHari;
+                return ['start' => $minDate, 'end' => $maxDate, 'days' => $textHari];
             }
         }
 
-        if ($record->tanggal_mulai && $record->tanggal_selesai && Carbon::parse($record->tanggal_mulai)->isSameDay(Carbon::parse($record->tanggal_selesai))) {
-            return $formatDate($record->tanggal_mulai);
-        }
-
-        return $formatDate($record->tanggal_mulai) . ' - ' . $formatDate($record->tanggal_selesai);
+        return ['start' => $record->tanggal_mulai, 'end' => $record->tanggal_selesai, 'days' => ''];
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Event;
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\ApprovalLpj as ApprovalLpjModel;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use App\Utils\Event\SuperAdminLpjStatusHelper;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -194,6 +195,7 @@ class ApprovalLpj extends Page implements HasActions, HasTable
         $query = ApprovalLpjModel::with([
             'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
             'tanggalFrekuensi.employee',
+            'tanggalFrekuensi.tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject',
         ]);
 
         $user = auth()->user();
@@ -252,6 +254,11 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                 TextColumn::make('tanggalFrekuensi.employee.nama')
                     ->label('PIC'),
                 TextColumn::make('tanggalFrekuensi.tanggal_mulai')
+                    ->state(function (Model $record) {
+                        $frequency = $record->tanggalFrekuensi;
+
+                        return $frequency ? DisplayJadwalPelaksanaan::getDetailSchedule($frequency)['start'] : null;
+                    })
                     ->date('d F Y')
                     ->alignCenter()
                     ->label('Tanggal pelaksanaan')

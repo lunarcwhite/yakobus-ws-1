@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Phases\Pelaporan;
 
+use App\Enums\StatusFrekuensi;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewLpj;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPelaksanaan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiapan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewTanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Models\ProgramKerja;
@@ -13,6 +17,7 @@ use App\Models\User;
 use App\Models\RincianPesertaEventFrekuensi;
 use App\Models\KategoriAktor;
 use Filament\Actions\Action;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -224,6 +229,7 @@ class LpjDetailPelaksanaanModalTest extends TestCase
         $this->assertArrayHasKey('panitia', $content->getData()['data']);
         $this->assertArrayHasKey('sdm', $content->getData()['data']);
         $this->assertArrayHasKey('rundown', $content->getData()['data']);
+        $this->assertStringContainsString('0/0 materi (0%)', $content->render());
     }
 
     public function test_recap_views_preserve_counts_and_full_role_names(): void
@@ -249,12 +255,85 @@ class LpjDetailPelaksanaanModalTest extends TestCase
             $xpath = new \DOMXPath($dom);
             $cells = $xpath->query('//tbody/tr/td');
             $this->assertSame((string) $target, trim($cells->item(1)->textContent));
-            $this->assertSame('1', trim($cells->item(2)->textContent));
+            $this->assertSame($view === 'realisasi-rundown-rekap' ? '1/1 materi (100%)' : '1', trim($cells->item(2)->textContent));
             if ($view !== 'realisasi-rundown-rekap') {
                 $this->assertSame($role, trim($cells->item(0)->textContent));
                 $this->assertStringContainsString('table-readable-text', $cells->item(0)->getAttribute('class'));
             }
         }
+    }
+
+    public function test_event_detail_dates_follow_the_frequency(): void
+    {
+        foreach ([
+            'panitia_event_frekuensis',
+            'daftar_materi_event_frekuensis',
+            'daftar_sdm_event_frekuensis',
+            'kebutuhan_event_frekuensis',
+            'rundown_tanggal_frekuensis',
+            'rundown_event_frekuensis',
+        ] as $tableName) {
+            DbSchema::create($tableName, function (Blueprint $table) use ($tableName) {
+                $table->id();
+                $table->unsignedBigInteger($tableName === 'rundown_event_frekuensis' ? 'id_tanggal_rundown' : 'id_tgl_frekuensi')->nullable();
+            });
+        }
+
+        $first = new TanggalFrekuensiPelaksanaanProject([
+            'id' => 1,
+            'tanggal_mulai' => '2026-01-05',
+            'tanggal_selesai' => '2026-01-05',
+        ]);
+        $last = new TanggalFrekuensiPelaksanaanProject([
+            'tanggal_mulai' => '2026-01-26',
+            'tanggal_selesai' => '2026-01-26',
+        ]);
+        $kegiatan = new TanggalPelaksanaanKegiatan(['frekuensi' => StatusFrekuensi::Mingguan->value]);
+        $kegiatan->setRelation('tanggalFrekuensiPelaksanaanProject', $first->newCollection([$first, $last]));
+        $first->setRelation('tanggalPelaksanaanKegiatan', $kegiatan);
+
+        foreach ([ViewLpj::class, ViewPelaksanaan::class, ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class] as $pageClass) {
+            $page = new $pageClass();
+            $page->record = $first;
+            $schema = $page->infolist(Schema::make($page)->record($first));
+            $start = $schema->getComponentByStatePath('tanggal_mulai', withHidden: true);
+            $end = $schema->getComponentByStatePath('tanggal_selesai', withHidden: true);
+
+            $this->assertInstanceOf(TextEntry::class, $start);
+            $this->assertInstanceOf(TextEntry::class, $end);
+
+            $kegiatan->frekuensi = StatusFrekuensi::Mingguan->value;
+            $this->assertSame('2026-01-05', $start->getState());
+            $this->assertSame('2026-01-26', $end->getState());
+
+            $kegiatan->frekuensi = StatusFrekuensi::Bulanan->value;
+            $this->assertSame('2026-01-05', $start->getState());
+            $this->assertSame('2026-01-05', $end->getState());
+        }
+
+        $kegiatan->frekuensi = StatusFrekuensi::Mingguan->value;
+        $first->setRelation('realisasiAnggaran', $first->newCollection());
+        $first->setRelation('rundownEventPersiapan', $first->newCollection());
+        $first->setRelation('daftarMateriPersiapan', $first->newCollection());
+        $viewData = [
+            'record' => $first,
+            'title' => 'LPJ',
+            'ketercapaianOutput' => '',
+            'ketercapaianTujuan' => '',
+            'kehadiranPeserta' => '',
+            'kehadiranPanitia' => '',
+            'hasRundown' => false,
+            'penyampaianMateri' => \App\Utils\Event\PelaksanaanDetailHelper::getPenyampaianMateriLabel($first),
+            'totalAnggaran' => 0,
+            'totalRealisasi' => 0,
+            'diff' => 0,
+        ];
+        $html = view('pdf.lpj', $viewData)->render();
+        $this->assertMatchesRegularExpression('/05 \S+ 2026\s+s\.d\.\s+26 \S+ 2026/u', $html);
+        $this->assertStringContainsString('0/0 materi (0%)', $html);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4', 'landscape');
+        $this->assertStringStartsWith('%PDF-', $pdf->output());
     }
 
     public function test_rekap_pelaksanaan_section_registers_header_action(): void

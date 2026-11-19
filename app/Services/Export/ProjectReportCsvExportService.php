@@ -7,6 +7,7 @@ use App\Models\ProgramKerja;
 use App\Models\TujuanEvent;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
 use App\Utils\Event\OutputKunciHelper;
+use App\Utils\Event\PelaksanaanDetailHelper;
 use App\Utils\Formater\ProgramKerjaPicPicker;
 use Carbon\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -430,20 +431,7 @@ class ProjectReportCsvExportService
                 }
 
                 // 8. Penyampaian Materi
-                $materiTersampaikan = $freq->rundownEventPersiapan
-                    ? $freq->rundownEventPersiapan->filter(fn($item) => (bool) $item->materi_tersampaikan)->count()
-                    : 0;
-                $totalMateri = $freq->daftarMateriPersiapan ? $freq->daftarMateriPersiapan->count() : 0;
-                if ($totalMateri === 0 && $freq->rundownEventPersiapan) {
-                    $totalMateri = $freq->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
-                }
-                if ($totalMateri === 0) {
-                    $totalMateri = $materiTersampaikan;
-                } else {
-                    $totalMateri = max($totalMateri, $materiTersampaikan);
-                }
-                $persenMateri = $totalMateri > 0 ? min(100, round(($materiTersampaikan / $totalMateri) * 100)) : 0;
-                $materiStr = $totalMateri > 0 ? "{$materiTersampaikan}/{$totalMateri} Materi ({$persenMateri}%)" : '-';
+                $materiStr = PelaksanaanDetailHelper::getPenyampaianMateriLabel($freq);
 
                 // 9. Ketepatan Waktu Linimasa
                 $linimasas = $freq->linimasaProgramKerja ?? collect();

@@ -4,6 +4,7 @@ namespace Tests\Feature\Export;
 
 use App\Enums\StatusApproval;
 use App\Enums\StatusFrekuensi;
+use App\Filament\Resources\ProgramKerjas\RelationManagers\PelaksanaanEventRelationManager;
 use App\Models\Aktor;
 use App\Models\AnggaranProgramKerja;
 use App\Models\ApprovalProjectReport;
@@ -572,6 +573,12 @@ it('exports single project to CSV with all 31 columns and multi-pic support', fu
     ]);
 
     // Test service
+    $manager = new PelaksanaanEventRelationManager();
+    $manager->ownerRecord = $proker;
+    $table = $manager->table(\Filament\Tables\Table::make($manager));
+    (new \ReflectionProperty($manager, 'table'))->setValue($manager, $table);
+    expect($table->getColumn('penyampaian_materi')->record($freq)->getState())->toBe('1/1 materi (100%)');
+
     $service = app(ProjectReportCsvExportService::class);
     $response = $service->downloadSingleProject($proker);
 
@@ -603,7 +610,8 @@ it('exports single project to CSV with all 31 columns and multi-pic support', fu
         ->and($csvContent)->toContain('15 Jul 2026') // From rundown aktual_tanggal
         ->and($csvContent)->toContain('10000000') // Rencana budget
         ->and($csvContent)->toContain('9500000') // Aktual budget
-        ->and($csvContent)->toContain('98 Siswa Baru'); // Output ketercapaian
+        ->and($csvContent)->toContain('98 Siswa Baru')
+        ->and($csvContent)->toContain('1/1 materi (100%)');
 });
 
 it('exports all projects to CSV streaming without memory exhaustion', function () {

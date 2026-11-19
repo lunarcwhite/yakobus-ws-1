@@ -21,6 +21,7 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Filament\Notifications\Notification;
@@ -178,9 +179,11 @@ class ViewPersiapan extends ViewRecord
                             ->schema([
                                 TextEntry::make('tanggal_mulai')
                                     ->label('Event start date')
+                                    ->state(fn (Model $record) => DisplayJadwalPelaksanaan::getDetailSchedule($record)['start'])
                                     ->date('d F Y'),
                                 TextEntry::make('tanggal_selesai')
                                     ->label('Event end date')
+                                    ->state(fn (Model $record) => DisplayJadwalPelaksanaan::getDetailSchedule($record)['end'])
                                     ->date('d F Y'),
                                 TextEntry::make('jam_mulai')
                                     ->label('Jam mulai event'),
