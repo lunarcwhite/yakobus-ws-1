@@ -7,6 +7,7 @@ use App\Enums\StatusFrekuensi;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Utils\Budget\LpjBudgetHelper;
 use App\Utils\Database\QueryUtils;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -31,7 +32,11 @@ class FinanceLpjApprovalWidget extends TableWidget
         };
 
         $query = TanggalFrekuensiPelaksanaanProject::query()
-            ->with(['approvalLpj', 'tanggalPelaksanaanKegiatan.programKerja.organization'])
+            ->with([
+                'approvalLpj',
+                'tanggalPelaksanaanKegiatan.programKerja.organization',
+                'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject',
+            ])
             ->whereHas('tanggalPelaksanaanKegiatan', function ($event) {
                 $event->where(function ($budget) {
                     $budget->whereHas('anggaranProgramKerja', fn ($lines) => $lines->where('total_budget_line', '>', 0))
@@ -75,10 +80,12 @@ class FinanceLpjApprovalWidget extends TableWidget
                     ->sortable()
                     ->wrap(),
                 TextColumn::make('tanggal_mulai')
+                    ->state(fn (TanggalFrekuensiPelaksanaanProject $record) => DisplayJadwalPelaksanaan::getDetailSchedule($record)['start'])
                     ->label('Mulai')
                     ->date('d M Y')
                     ->sortable(),
                 TextColumn::make('tanggal_selesai')
+                    ->state(fn (TanggalFrekuensiPelaksanaanProject $record) => DisplayJadwalPelaksanaan::getDetailSchedule($record)['end'])
                     ->label('Selesai')
                     ->date('d M Y')
                     ->sortable(),

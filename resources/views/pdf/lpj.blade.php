@@ -194,6 +194,9 @@
         </tr>
     </table>
 
+    @php
+        ['start' => $scheduleStart, 'end' => $scheduleEnd] = \App\Utils\Event\DisplayJadwalPelaksanaan::getDetailSchedule($record);
+    @endphp
     <table class="info-table">
         <tr>
             <td class="info-label">PROJECT</td>
@@ -210,7 +213,7 @@
         </tr>
         <tr>
             <td class="info-label">BULAN</td>
-            <td class="info-value">{{ $record->tanggal_mulai ? \Carbon\Carbon::parse($record->tanggal_mulai)->translatedFormat('F Y') : '-' }}</td>
+            <td class="info-value">{{ $scheduleStart ? \Carbon\Carbon::parse($scheduleStart)->translatedFormat('F Y') : '-' }}</td>
         </tr>
         <tr>
             <td class="info-label">UNIT/DIVISI</td>
@@ -219,9 +222,9 @@
         <tr>
             <td class="info-label">RENTANG PELAKSANAAN KEGIATAN</td>
             <td class="info-value">
-                {{ $record->tanggal_mulai ? \Carbon\Carbon::parse($record->tanggal_mulai)->translatedFormat('d F Y') : '-' }}
+                {{ $scheduleStart ? \Carbon\Carbon::parse($scheduleStart)->translatedFormat('d F Y') : '-' }}
                 s.d.
-                {{ $record->tanggal_selesai ? \Carbon\Carbon::parse($record->tanggal_selesai)->translatedFormat('d F Y') : '-' }}
+                {{ $scheduleEnd ? \Carbon\Carbon::parse($scheduleEnd)->translatedFormat('d F Y') : '-' }}
             </td>
         </tr>
         <tr>

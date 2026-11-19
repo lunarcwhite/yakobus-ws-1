@@ -267,6 +267,8 @@ class PelaksanaanDetailHelperTest extends TestCase
         $this->assertEquals(1, $data['rundown']['tersampaikan']);
         $this->assertEquals(1, $data['rundown']['belum_tersampaikan']);
         $this->assertEquals(50.0, $data['rundown']['persentase']);
+        $this->assertSame('1/1 materi (100%)', PelaksanaanDetailHelper::getPenyampaianMateriLabel($freq));
+        $this->assertSame('1/2 materi (50%)', PelaksanaanDetailHelper::formatPenyampaianMateri(1, 2));
     }
 
     public function test_get_detail_data_handles_empty_records_cleanly(): void
@@ -290,5 +292,6 @@ class PelaksanaanDetailHelperTest extends TestCase
 
         $this->assertEquals(0, $data['rundown']['total']);
         $this->assertEquals(0, $data['rundown']['persentase']);
+        $this->assertSame('0/0 materi (0%)', PelaksanaanDetailHelper::getPenyampaianMateriLabel($freq));
     }
 }

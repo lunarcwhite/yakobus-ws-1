@@ -23,6 +23,7 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\IconPosition;
+use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use App\Traits\HasLoadAllDataAction;
@@ -434,9 +435,11 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                                             ->schema([
                                                 TextEntry::make('tanggal_mulai')
                                                     ->label('Event start date')
+                                                    ->state(fn (Model $record) => DisplayJadwalPelaksanaan::getDetailSchedule($record)['start'])
                                                     ->date('d F Y'),
                                                 TextEntry::make('tanggal_selesai')
                                                     ->label('Event end date')
+                                                    ->state(fn (Model $record) => DisplayJadwalPelaksanaan::getDetailSchedule($record)['end'])
                                                     ->date('d F Y'),
                                                 TextEntry::make('jam_mulai')
                                                     ->label('Jam mulai event'),

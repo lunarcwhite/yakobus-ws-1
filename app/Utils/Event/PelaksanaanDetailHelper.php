@@ -10,6 +10,26 @@ use App\Models\TanggalFrekuensiPelaksanaanProject;
 
 class PelaksanaanDetailHelper
 {
+    public static function getPenyampaianMateriLabel(TanggalFrekuensiPelaksanaanProject $record): string
+    {
+        $rundown = $record->rundownEventPersiapan;
+        $tersampaikan = $rundown->filter(fn ($item) => (bool) $item->materi_tersampaikan)->count();
+        $total = $record->daftarMateriPersiapan->count();
+
+        if ($total === 0) {
+            $total = $rundown->whereNotNull('id_daftar_materi_persiapan')->count();
+        }
+
+        return self::formatPenyampaianMateri($tersampaikan, max($total, $tersampaikan));
+    }
+
+    public static function formatPenyampaianMateri(int $tersampaikan, int $total): string
+    {
+        $persentase = $total > 0 ? round($tersampaikan / $total * 100) : 0;
+
+        return "{$tersampaikan}/{$total} materi ({$persentase}%)";
+    }
+
     /**
      * Mengambil seluruh rincian data detail pelaksanaan event (Peserta, Panitia, SDM, Rundown).
      */

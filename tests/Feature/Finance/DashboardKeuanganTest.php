@@ -210,6 +210,10 @@ test('LPJ dashboard groups single-date schedules and keeps periodic frequencies'
     $records = $component->instance()->getTableRecords();
     expect($records->where('id_tanggal_pelaksanaan_kegiatan', $single['event_id']))->toHaveCount(1)
         ->and($records->where('id_tanggal_pelaksanaan_kegiatan', $periodic['event_id']))->toHaveCount(2);
+
+    $endDate = $component->instance()->getTable()->getColumn('tanggal_selesai');
+    expect($endDate->record($records->firstWhere('id', $single['frequency_id']))->getState())->toBe('2026-09-02')
+        ->and($endDate->record($records->firstWhere('id', $periodic['frequency_id']))->getState())->toBe('2026-08-02');
 });
 
 function financeDashboardResetTables(): void

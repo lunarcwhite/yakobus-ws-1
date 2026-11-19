@@ -9,6 +9,7 @@ use Filament\Tables\Table;
 use Filament\Tables\Grouping\Group;
 use App\Models\KegiatanOutputKunci;
 use App\Models\TujuanEvent;
+use App\Utils\Event\PelaksanaanDetailHelper;
 use Carbon\Carbon;
 
 class PelaksanaanEventRelationManager extends RelationManager
@@ -176,20 +177,7 @@ class PelaksanaanEventRelationManager extends RelationManager
                     ->wrap(),
                 TextColumn::make('penyampaian_materi')
                     ->label('Penyampaian Materi')
-                    ->getStateUsing(function ($record) {
-                        $materiTersampaikan = $record->rundownEventPersiapan->filter(fn($item) => (bool) $item->materi_tersampaikan)->count();
-                        $totalMateri = $record->daftarMateriPersiapan ? $record->daftarMateriPersiapan->count() : 0;
-                        if ($totalMateri === 0) {
-                            $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
-                        }
-                        if ($totalMateri === 0) {
-                            $totalMateri = $materiTersampaikan;
-                        } else {
-                            $totalMateri = max($totalMateri, $materiTersampaikan);
-                        }
-                        $persenMateri = $totalMateri > 0 ? min(100, round(($materiTersampaikan / $totalMateri) * 100)) : 0;
-                        return "{$materiTersampaikan} Materi ({$persenMateri}%)";
-                    })
+                    ->getStateUsing(fn ($record) => PelaksanaanDetailHelper::getPenyampaianMateriLabel($record))
                     ->wrap(),
                 TextColumn::make('ketepatan_waktu_linimasa')
                     ->label('Ketepatan Waktu Linimasa')

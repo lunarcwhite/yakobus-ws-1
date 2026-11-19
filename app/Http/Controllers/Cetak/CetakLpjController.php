@@ -8,6 +8,7 @@ use App\Models\RealisasiAnggaran;
 use App\Models\AnggaranProgramKerja;
 use App\Utils\Budget\LpjBudgetHelper;
 use App\Utils\Database\QueryUtils;
+use App\Utils\Event\PelaksanaanDetailHelper;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -130,18 +131,7 @@ class CetakLpjController extends Controller
         }
 
         // Calculate Penyampaian Materi
-        $materiTersampaikan = $record->rundownEventPersiapan->filter(fn($item) => (bool) $item->materi_tersampaikan)->count();
-        $totalMateri = $record->daftarMateriPersiapan->count();
-        if ($totalMateri === 0) {
-            $totalMateri = $record->rundownEventPersiapan->whereNotNull('id_daftar_materi_persiapan')->count();
-        }
-        if ($totalMateri === 0) {
-            $totalMateri = $materiTersampaikan;
-        } else {
-            $totalMateri = max($totalMateri, $materiTersampaikan);
-        }
-        $persenMateri = $totalMateri > 0 ? min(100, round(($materiTersampaikan / $totalMateri) * 100)) : 0;
-        $penyampaianMateri = "{$materiTersampaikan} materi tersampaikan ({$persenMateri}% materi tersampaikan)";
+        $penyampaianMateri = PelaksanaanDetailHelper::getPenyampaianMateriLabel($record);
 
         // Calculate Anggaran, Realisasi, Surplus/Defisit
         $totalRealisasi = (float) $record->realisasiAnggaran->sum('total');
