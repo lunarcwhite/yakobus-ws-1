@@ -8,6 +8,7 @@ use Filament\Resources\Pages\EditRecord;
 use App\Models\Aktor;
 use App\Models\Employee;
 use App\Models\PeranPanitia;
+use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -163,10 +164,14 @@ class EditPanitiaEventFrekuensi extends EditRecord
                             ->afterStateHydrated(function ($component, $state, $record) {
                                 if (!empty($state)) return;
 
-                                $aktors = Aktor::with(['peran'])
-                                    ->where('id_program_kerja', $record->tanggalPelaksanaanKegiatan->id_program_kerja)
-                                    ->get();
+                                $parentRecord = $record instanceof TanggalFrekuensiPelaksanaanProject ? $record : $this->getRecord();
+                                $idProgramKerja = $parentRecord?->tanggalPelaksanaanKegiatan?->id_program_kerja;
 
+                                if (!$idProgramKerja) return;
+
+                                $aktors = Aktor::with(['peran'])
+                                    ->where('id_program_kerja', $idProgramKerja)
+                                    ->get();
 
                                 if ($aktors->isEmpty()) return;
 
@@ -192,7 +197,7 @@ class EditPanitiaEventFrekuensi extends EditRecord
                                         if (!isset($grouped[$peranPanitiaId])) {
                                             $grouped[$peranPanitiaId] = [
                                                 'id_peran_panitia' => $peranPanitiaId,
-                                                'id_program_kerja' => $record->tanggalPelaksanaanKegiatan->id_program_kerja,
+                                                'id_program_kerja' => $idProgramKerja,
                                                 'tugas' => [],
                                                 'aktorPanitiaProgramKerja' => [],
                                             ];
@@ -224,11 +229,19 @@ class EditPanitiaEventFrekuensi extends EditRecord
                             })
                             ->schema([
                                 Hidden::make('id_program_kerja')
-                                    ->default(function ($record) {
-                                        $idEvent = $record->id_tanggal_pelaksanaan_kegiatan;
-                                        if (!$idEvent) return null;
-                                        return TanggalPelaksanaanKegiatan::find($idEvent)?->id_program_kerja;
-                                    }),
+                                    ->default(function ($livewire, ?Model $record = null) {
+                                        $frekuensi = ($record instanceof TanggalFrekuensiPelaksanaanProject)
+                                            ? $record
+                                            : (method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null);
+
+                                        if (!$frekuensi instanceof TanggalFrekuensiPelaksanaanProject) {
+                                            return null;
+                                        }
+
+                                        return $frekuensi->tanggalPelaksanaanKegiatan?->id_program_kerja
+                                            ?? ($frekuensi->id_tanggal_pelaksanaan_kegiatan ? TanggalPelaksanaanKegiatan::find($frekuensi->id_tanggal_pelaksanaan_kegiatan)?->id_program_kerja : null);
+                                    })
+                                    ->dehydrated(false),
 
                                 // KOLOM KIRI: Detail Peran & Tugas
                                 Group::make()->schema([
