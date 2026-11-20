@@ -222,7 +222,7 @@ class SsoNotificationService
             $event = $item->tanggalPelaksanaanKegiatan
                 ?? $item->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
             $proker = $event?->programKerja;
-            $organization = $proker?->organization;
+            $organization = $proker?->organization ?? $item->getOrganization();
             $prokerName = $proker?->nama_program_kerja ?? $event?->nama_kegiatan ?? 'Kegiatan';
             $unitScope = $organization?->nama_organization ?? 'ALL';
 

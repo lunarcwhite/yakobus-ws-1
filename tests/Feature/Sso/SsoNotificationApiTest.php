@@ -635,4 +635,3 @@ it('routes honor notifications with accurate statuses and admin approval urls an
     expect($freqNotif['content']['title'])->toContain('Rapat November');
     expect($freqNotif['content']['summary'])->not->toBeEmpty();
 });
-
