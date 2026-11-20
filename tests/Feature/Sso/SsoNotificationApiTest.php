@@ -216,11 +216,14 @@ beforeEach(function () {
     if (!Schema::hasTable('defisits')) {
         Schema::create('defisits', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_organization')->nullable();
             $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
             $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
-            $table->string('nomor_defisit')->nullable();
-            $table->string('status_approval')->default('draft');
+            $table->double('jumlah_defisit')->nullable();
+            $table->tinyInteger('jenis_pembayaran')->nullable();
+            $table->date('tanggal_pembayaran')->nullable();
+            $table->unsignedBigInteger('id_bukti_pengeluaran')->nullable();
+            $table->string('sumber_defisit')->default('lpj');
+            $table->string('no_lpj')->nullable();
             $table->timestamps();
         });
     }
@@ -420,3 +423,76 @@ it('enforces api key protection on notifications endpoint when configured', func
     ]);
     $responseWithKey->assertStatus(200);
 });
+
+it('routes pencairan notifications without relation not found exception', function () {
+    $organization = Organization::create(['nama_organization' => 'Unit SMA']);
+    $year = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+
+    $finance = User::factory()->create();
+    $finance->assignRole('KEUANGAN');
+
+    $program = ProgramKerja::create([
+        'nama_program_kerja' => 'Study Tour SMA',
+        'id_organization' => $organization->id,
+        'id_tahun_pelajaran' => $year->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH,
+    ]);
+    $eventId = DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
+        'id_program_kerja' => $program->id,
+        'nama_kegiatan' => 'Study Tour Bali',
+    ]);
+
+    $pencairanId = DB::table('pengajuan_pencairan_anggarans')->insertGetId([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventId,
+        'status_approval' => \App\Enums\StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE->value,
+    ]);
+
+    $response = $this->getJson('/api/sso/v1/notifications')->assertOk();
+    $items = collect($response->json());
+    $pencairanNotif = $items->firstWhere('external_id', "NOTIF-WS1-PENCAIRAN-{$pencairanId}-{$finance->id}");
+
+    expect($pencairanNotif)->not->toBeNull();
+    expect($pencairanNotif['recipient']['role_code'])->toBe('KEUANGAN');
+    expect($pencairanNotif['recipient']['unit_scope'])->toBe('Unit SMA');
+    expect($pencairanNotif['content']['title'])->toContain('Study Tour SMA');
+});
+
+it('routes defisit notifications with proper relations without column error', function () {
+    $organization = Organization::create(['nama_organization' => 'Unit TK']);
+    $year = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+
+    $finance = User::factory()->create();
+    $finance->assignRole('KEUANGAN');
+
+    $program = ProgramKerja::create([
+        'nama_program_kerja' => 'Pentas Budaya TK',
+        'id_organization' => $organization->id,
+        'id_tahun_pelajaran' => $year->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH,
+    ]);
+    $eventId = DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
+        'id_program_kerja' => $program->id,
+        'nama_kegiatan' => 'Pentas Seni TK',
+    ]);
+    $frequencyId = DB::table('tanggal_frekuensi_pelaksanaan_projects')->insertGetId([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventId,
+        'status_perencanaan' => StatusPerencanaan::APPROVED->value,
+    ]);
+
+    $defisitId = DB::table('defisits')->insertGetId([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frequencyId,
+        'jumlah_defisit' => 350000,
+        'no_lpj' => 'LPJ/TK/2026/001',
+        'tanggal_pembayaran' => null,
+    ]);
+
+    $response = $this->getJson('/api/sso/v1/notifications')->assertOk();
+    $items = collect($response->json());
+    $defisitNotif = $items->firstWhere('external_id', "NOTIF-WS1-DEFISIT-{$defisitId}-{$finance->id}");
+
+    expect($defisitNotif)->not->toBeNull();
+    expect($defisitNotif['recipient']['role_code'])->toBe('KEUANGAN');
+    expect($defisitNotif['recipient']['unit_scope'])->toBe('Unit TK');
+    expect($defisitNotif['content']['title'])->toContain('LPJ/TK/2026/001');
+});
+

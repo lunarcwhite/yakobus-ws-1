@@ -4,6 +4,7 @@ namespace App\Services\Sso;
 
 use App\Enums\StatusActiveEvent;
 use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusPerencanaan;
 use App\Models\ApprovalLpj;
@@ -169,11 +170,21 @@ class SsoNotificationService
     protected function collectPencairanNotifications(Collection $notifications, ?int $targetUserId): void
     {
         $pencairans = PengajuanPencairanAnggaran::query()
-            ->where('status_approval', 'diajukan_ke_finance')
-            ->with(['programKerja.organization', 'user'])
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+            ->with([
+                'tanggalPelaksanaanKegiatan.programKerja.organization',
+                'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            ])
             ->get();
 
         foreach ($pencairans as $item) {
+            $event = $item->tanggalPelaksanaanKegiatan
+                ?? $item->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
+            $proker = $event?->programKerja;
+            $organization = $proker?->organization ?? $item->getOrganization();
+            $prokerName = $proker?->nama_program_kerja ?? $event?->nama_kegiatan ?? 'Kegiatan';
+            $unitScope = $organization?->nama_organization ?? 'ALL';
+
             $recipients = $this->resolveUsersByRoleAndOrg('KEUANGAN', null);
 
             foreach ($recipients as $recipient) {
@@ -185,8 +196,8 @@ class SsoNotificationService
                     recipient: $recipient,
                     roleCode: 'KEUANGAN',
                     roleLabel: 'Staf Keuangan',
-                    unitScope: $item->programKerja?->organization?->nama_organization ?? 'ALL',
-                    title: "Pengajuan Pencairan Dana '{$item->programKerja?->nama_program_kerja}' menunggu persetujuan Keuangan",
+                    unitScope: $unitScope,
+                    title: "Pengajuan Pencairan Dana '{$prokerName}' menunggu persetujuan Keuangan",
                     dueAt: null,
                     actionUrl: "{$this->baseUrl}/admin/pengajuan-pencairan-anggarans"
                 ));
@@ -305,7 +316,7 @@ class SsoNotificationService
                     unitScope: $event->programKerja?->organization?->nama_organization ?? 'ALL',
                     title: "Pengajuan Nonaktif Event '{$event->nama_kegiatan}' menunggu persetujuan",
                     dueAt: null,
-                    actionUrl: "{$this->baseUrl}/admin/nonaktif-events"
+                    actionUrl: "{$this->baseUrl}/admin/nonaktif-event"
                 ));
             }
         }
@@ -314,11 +325,19 @@ class SsoNotificationService
     protected function collectDefisitNotifications(Collection $notifications, ?int $targetUserId): void
     {
         $defisits = Defisit::query()
-            ->where('status_approval', 'diajukan_ke_finance')
-            ->with(['organization'])
+            ->whereNull('tanggal_pembayaran')
+            ->with([
+                'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            ])
             ->get();
 
         foreach ($defisits as $defisit) {
+            $event = $defisit->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
+            $proker = $event?->programKerja;
+            $organization = $proker?->organization;
+            $identifier = $defisit->no_lpj ?? "DEF-{$defisit->id}";
+            $unitScope = $organization?->nama_organization ?? 'ALL';
+
             $recipients = $this->resolveUsersByRoleAndOrg('KEUANGAN', null);
 
             foreach ($recipients as $recipient) {
@@ -330,8 +349,8 @@ class SsoNotificationService
                     recipient: $recipient,
                     roleCode: 'KEUANGAN',
                     roleLabel: 'Staf Keuangan',
-                    unitScope: $defisit->organization?->nama_organization ?? 'ALL',
-                    title: "Pengajuan Defisit Anggaran ({$defisit->nomor_defisit}) menunggu persetujuan",
+                    unitScope: $unitScope,
+                    title: "Pengajuan Defisit Anggaran ({$identifier}) menunggu pembayaran",
                     dueAt: null,
                     actionUrl: "{$this->baseUrl}/admin/defisits"
                 ));
