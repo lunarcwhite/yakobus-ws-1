@@ -70,3 +70,23 @@ it('configures single transaction dump for mysql in database configuration', fun
     expect($mysqlDump)->toBeArray()
         ->and($mysqlDump['use_single_transaction'])->toBeTrue();
 });
+
+it('configures gzip compressor for database dump to prevent storage bloat and timeouts', function () {
+    $compressor = config('backup.backup.database_dump_compressor');
+
+    expect($compressor)->toBe(\Spatie\DbDumper\Compressors\GzipCompressor::class);
+});
+
+it('normalizes empty archive password to null so encryption without password is not triggered', function () {
+    $password = config('backup.backup.password');
+
+    expect($password)->toBeNull();
+});
+
+it('configures filament backup plugin with sufficient job timeout', function () {
+    /** @var \ShuvroRoy\FilamentSpatieLaravelBackup\FilamentSpatieLaravelBackupPlugin $plugin */
+    $plugin = \Filament\Facades\Filament::getPanel('admin')->getPlugin('filament-spatie-backup');
+
+    expect($plugin->getTimeout())->toBe(600);
+});
+
