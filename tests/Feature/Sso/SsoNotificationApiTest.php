@@ -1,12 +1,15 @@
 <?php
 
 use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusPerencanaan;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\TahunPelajaran;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 
@@ -193,9 +196,7 @@ beforeEach(function () {
     if (!Schema::hasTable('approval_lpj')) {
         Schema::create('approval_lpj', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
-            $table->unsignedBigInteger('id_program_kerja')->nullable();
-            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->foreignId('id_tgl_frekuensi')->constrained('tanggal_frekuensi_pelaksanaan_projects');
             $table->integer('status_approved')->default(1);
             $table->timestamps();
         });
@@ -334,12 +335,76 @@ it('filters sso notifications by user id parameter', function () {
         'is_active' => 1,
     ]);
 
-    $response = $this->getJson("/admin/api/v1/sso/notifications?user_id={$ku1->id}");
+    $response = $this->getJson("/api/v1/sso/notifications?user_id={$ku1->id}");
 
     $response->assertStatus(200);
     $items = $response->json();
     expect($items)->toHaveCount(1);
     expect($items[0]['recipient']['local_user_id'])->toBe((string) $ku1->id);
+});
+
+it('routes submitted work programs and pending LPJ to the correct SSO recipients', function () {
+    $organization = Organization::create(['nama_organization' => 'SMP']);
+    $otherOrganization = Organization::create(['nama_organization' => 'SMA']);
+    $year = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+
+    $unitHead = User::factory()->create();
+    $unitHead->assignRole('KEPALA_UNIT');
+    $unitHead->organizations()->attach($organization->id);
+    $otherUnitHead = User::factory()->create();
+    $otherUnitHead->assignRole('KEPALA_UNIT');
+    $otherUnitHead->organizations()->attach($otherOrganization->id);
+    $finance = User::factory()->create();
+    $finance->assignRole('KEUANGAN');
+    $plh = User::factory()->create();
+    $plh->assignRole('PLH');
+
+    $program = ProgramKerja::create([
+        'nama_program_kerja' => 'Program SMP',
+        'id_organization' => $organization->id,
+        'id_tahun_pelajaran' => $year->id,
+        'id_user' => $unitHead->id,
+        'status_approval' => StatusApproval::DIAJUKAN_KE_PLH,
+    ]);
+    $eventId = DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
+        'id_program_kerja' => $program->id,
+        'nama_kegiatan' => 'Kegiatan SMP',
+    ]);
+
+    $expectations = [
+        "NOTIF-WS1-PK-{$program->id}-{$plh->id}" => ['PLH', (string) $plh->id],
+    ];
+    foreach ([
+        'KEPALA_UNIT' => [StatusApprovalProposal::DIAJUKAN, $unitHead],
+        'KEUANGAN' => [StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT, $finance],
+        'PLH' => [StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR, $plh],
+    ] as $role => [$status, $recipient]) {
+        $frequencyId = DB::table('tanggal_frekuensi_pelaksanaan_projects')->insertGetId([
+            'id_tanggal_pelaksanaan_kegiatan' => $eventId,
+            'status_perencanaan' => StatusPerencanaan::APPROVED->value,
+        ]);
+        $lpjId = DB::table('approval_lpj')->insertGetId([
+            'id_tgl_frekuensi' => $frequencyId,
+            'status_approved' => $status->value,
+        ]);
+        $expectations["NOTIF-WS1-LPJ-{$lpjId}-{$recipient->id}"] = [$role, (string) $recipient->id];
+    }
+
+    $response = $this->getJson('/api/sso/v1/notifications')->assertOk()->assertJsonCount(4);
+    foreach ($response->json() as $item) {
+        expect($item['external_id'])->toBeIn(array_keys($expectations));
+        expect([$item['recipient']['role_code'], $item['recipient']['local_user_id']])
+            ->toBe($expectations[$item['external_id']]);
+        expect($item['recipient']['unit_scope'])->toBe('SMP');
+
+        if (str_starts_with($item['external_id'], 'NOTIF-WS1-LPJ-')) {
+            expect($item['content']['title'])->toContain('Kegiatan SMP');
+            expect(parse_url($item['action']['url'], PHP_URL_PATH))
+                ->toBe(route('filament.admin.pages.approval-lpj', absolute: false));
+        }
+    }
+    expect(array_column($response->json(), 'external_id'))
+        ->toEqualCanonicalizing(array_keys($expectations));
 });
 
 it('enforces api key protection on notifications endpoint when configured', function () {

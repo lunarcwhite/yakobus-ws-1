@@ -77,7 +77,7 @@ class SsoNotificationService
         $prokers = $query->get();
 
         foreach ($prokers as $proker) {
-            $isForPlh = $proker->status_approval === StatusApproval::DIAJUKAN_KE_PLH->value;
+            $isForPlh = $proker->status_approval === StatusApproval::DIAJUKAN_KE_PLH;
             $roleCode = $isForPlh ? 'PLH' : 'KEPALA_UNIT';
             $roleLabel = $isForPlh ? 'PLH / Direktur Pendidikan' : 'Kepala Unit';
             $recipients = $this->resolveUsersByRoleAndOrg($roleCode, $proker->id_organization);
@@ -199,17 +199,17 @@ class SsoNotificationService
         $lpjs = ApprovalLpj::query()
             ->whereIn('status_approved', [
                 StatusApprovalProposal::DIAJUKAN->value,
-                StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value,
+                StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
                 StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR->value,
             ])
-            ->with(['programKerja.organization', 'tanggalPelaksanaanKegiatan'])
+            ->with('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization')
             ->get();
 
         foreach ($lpjs as $item) {
-            $roleCode = match ((int) $item->status_approved) {
-                StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value => 'KEUANGAN',
-                StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR->value => 'PLH',
-                default => 'KEPALA_UNIT',
+            $roleCode = match ($item->status_approved) {
+                StatusApprovalProposal::DIAJUKAN => 'KEPALA_UNIT',
+                StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT => 'KEUANGAN',
+                StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR => 'PLH',
             };
             $roleLabel = match ($roleCode) {
                 'KEUANGAN' => 'Staf Keuangan',
@@ -217,23 +217,28 @@ class SsoNotificationService
                 default => 'Kepala Unit',
             };
 
-            $orgId = $roleCode === 'KEPALA_UNIT' ? $item->programKerja?->id_organization : null;
+            $event = $item->tanggalFrekuensi?->tanggalPelaksanaanKegiatan;
+            $organization = $event?->programKerja?->organization;
+            if ($event === null || $organization === null) {
+                continue;
+            }
+
+            $orgId = $roleCode === 'KEPALA_UNIT' ? $organization->id : null;
             $recipients = $this->resolveUsersByRoleAndOrg($roleCode, $orgId);
 
             foreach ($recipients as $recipient) {
                 if ($targetUserId && $recipient->id !== $targetUserId) continue;
 
-                $event = $item->tanggalPelaksanaanKegiatan;
                 $notifications->push($this->buildPayload(
                     id: "NOTIF-WS1-LPJ-{$item->id}-{$recipient->id}",
                     type: 'approval',
                     recipient: $recipient,
                     roleCode: $roleCode,
                     roleLabel: $roleLabel,
-                    unitScope: $item->programKerja?->organization?->nama_organization ?? 'ALL',
-                    title: "Laporan Pertanggungjawaban (LPJ) '{$event?->nama_kegiatan}' menunggu persetujuan",
+                    unitScope: $organization->nama_organization,
+                    title: "Laporan Pertanggungjawaban (LPJ) '{$event->nama_kegiatan}' menunggu persetujuan",
                     dueAt: null,
-                    actionUrl: "{$this->baseUrl}/admin/approval-lpjs"
+                    actionUrl: "{$this->baseUrl}/admin/approval-lpj"
                 ));
             }
         }
