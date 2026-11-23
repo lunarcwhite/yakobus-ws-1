@@ -4,10 +4,14 @@ namespace App\Filament\Resources\ProgramKerjas\Pages;
 
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Imports\AddKategoriProgramKerjaImport;
+use App\Jobs\DuplicateProjectsBatchJob;
+use App\Models\ProgramKerja;
+use App\Models\TahunPelajaran;
 use Barryvdh\DomPDF\Facade\Pdf;
 use EightyNine\ExcelImport\ExcelImportAction;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\Auth;
 
@@ -18,6 +22,97 @@ class ListProgramKerjas extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('bulk_duplicate_project')
+                ->label('Duplikasi Project Tahun Lalu')
+                ->icon('heroicon-o-document-duplicate')
+                ->color('primary')
+                ->visible(fn () => auth()->user()?->hasRole(['UNIT', 'KEPALA_UNIT']))
+                ->modalHeading('Duplikasi Desain Project dari Tahun Sebelumnya')
+                ->modalDescription('Pilih project dari tahun ajaran asal untuk disalin ke tahun ajaran aktif saat ini. Proses akan dijalankan di latar belakang (queue).')
+                ->modalSubmitActionLabel('Mulai Duplikasi')
+                ->modalWidth('xl')
+                ->schema(function () {
+                    $user = auth()->user();
+                    $targetYearId = TahunPelajaran::currentId();
+
+                    $prevYears = TahunPelajaran::withoutGlobalScopes()
+                        ->where('id', '!=', $targetYearId)
+                        ->orderByDesc('id')
+                        ->pluck('tahun_pelajaran', 'id')
+                        ->toArray();
+
+                    $defaultYearId = key($prevYears);
+
+                    return [
+                        \Filament\Forms\Components\Select::make('source_tahun_pelajaran_id')
+                            ->label('Pilih Tahun Ajaran Asal')
+                            ->options($prevYears)
+                            ->default($defaultYearId)
+                            ->required()
+                            ->live(),
+
+                        \Filament\Forms\Components\CheckboxList::make('project_ids')
+                            ->label('Pilih Desain Project')
+                            ->helperText('Project yang sudah terdaftar di tahun ajaran aktif otomatis disaring dan tidak dimunculkan.')
+                            ->options(function (\Filament\Forms\Get $get) use ($user, $targetYearId) {
+                                $sourceYearId = $get('source_tahun_pelajaran_id');
+                                if (! $sourceYearId || ! $user) {
+                                    return [];
+                                }
+
+                                $orgIds = $user->organizationIds();
+
+                                // Project yang SUDAH terdaftar di tahun ajaran target
+                                $existingNames = ProgramKerja::withoutGlobalScopes()
+                                    ->where('id_tahun_pelajaran', $targetYearId)
+                                    ->whereIn('id_organization', $orgIds)
+                                    ->pluck('nama_program_kerja')
+                                    ->toArray();
+
+                                return ProgramKerja::withoutGlobalScopes()
+                                    ->where('id_tahun_pelajaran', $sourceYearId)
+                                    ->whereIn('id_organization', $orgIds)
+                                    ->whereNotIn('nama_program_kerja', $existingNames)
+                                    ->orderBy('nama_program_kerja')
+                                    ->pluck('nama_program_kerja', 'id')
+                                    ->toArray();
+                            })
+                            ->bulkToggleable()
+                            ->required()
+                            ->columns(1),
+
+                        \Filament\Forms\Components\Toggle::make('shift_dates')
+                            ->label('Otomatis sesuaikan tanggal kegiatan (+1 tahun)')
+                            ->default(true),
+                    ];
+                })
+                ->action(function (array $data) {
+                    $targetTahunId = TahunPelajaran::currentId();
+                    $projectIds = array_map('intval', $data['project_ids'] ?? []);
+
+                    if (empty($projectIds)) {
+                        Notification::make()
+                            ->warning()
+                            ->title('Tidak Ada Project yang Dipilih')
+                            ->send();
+                        return;
+                    }
+
+                    DuplicateProjectsBatchJob::dispatch(
+                        projectIds: $projectIds,
+                        targetTahunPelajaranId: $targetTahunId,
+                        userId: auth()->id(),
+                        options: [
+                            'shift_dates' => (bool) ($data['shift_dates'] ?? true),
+                        ]
+                    );
+
+                    Notification::make()
+                        ->success()
+                        ->title('Proses Duplikasi Dikirim ke Antrean')
+                        ->body(count($projectIds) . ' project sedang diproses di latar belakang. Anda dapat melanjutkan aktivitas lain; notifikasi akan dikirim setelah selesai.')
+                        ->send();
+                }),
 
             ExcelImportAction::make()
                 ->use(AddKategoriProgramKerjaImport::class)

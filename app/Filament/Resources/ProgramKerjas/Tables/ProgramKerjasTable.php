@@ -14,10 +14,12 @@ use App\Utils\ProgramKerja\DisplayProjectHelper;
 use App\Utils\Budget\PlafonBadgeHelper;
 use App\Filament\Filters\OrganizationSelectFilter;
 use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
+use App\Jobs\DuplicateProjectsBatchJob;
 use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\KategoriProgramKerja;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
+use App\Models\TahunPelajaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
 use App\Services\ProgramKerjaStatusUpdater;
@@ -256,7 +258,7 @@ class ProgramKerjasTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: ['nama_program_kerja', 'aktor.employee.nama'],
                 optionalColumns: ['kelengkapan_data', 'status_input_project'],
@@ -416,103 +418,67 @@ class ProgramKerjasTable
                     ->label('Duplikasi')
                     ->icon('heroicon-o-document-duplicate')
                     ->color('success')
-                    ->visible(fn() => Auth::user()->hasRole('SUPER_ADMIN'))
-                    ->requiresConfirmation()
-                    ->modalHeading('Duplikasi Project')
-                    ->modalDescription('Apakah Anda yakin ingin menduplikasi project ini? Semua data terkait (aktivitas, outcome, tanggal, dll) akan disalin.')
-                    ->modalSubmitActionLabel('Ya, Duplikasi')
-                    ->action(function (ProgramKerja $record) {
-                        $newRecord = $record->replicate();
-                        $newRecord->nama_program_kerja = 'duplikasi_' . $record->nama_program_kerja;
-                        $newRecord->status_approval = StatusApproval::PENDING;
-                        $newRecord->save();
+                    ->visible(fn() => Auth::user()?->hasRole(['UNIT', 'KEPALA_UNIT']))
+                    ->modalHeading('Duplikasi Project ke Tahun Ajaran Baru')
+                    ->modalDescription('Project ini akan diduplikasi ke tahun ajaran yang dipilih dalam antrean background (queue).')
+                    ->modalSubmitActionLabel('Mulai Duplikasi')
+                    ->schema(function (ProgramKerja $record) {
+                        $currentYearId = TahunPelajaran::currentId();
+                        $targetYears = TahunPelajaran::withoutGlobalScopes()
+                            ->orderByDesc('id')
+                            ->pluck('tahun_pelajaran', 'id')
+                            ->toArray();
 
-                        if ($record->programOrganization()->exists()) {
-                            $newRecord->programOrganization()->sync($record->programOrganization->pluck('id'));
+                        return [
+                            \Filament\Forms\Components\Select::make('target_tahun_pelajaran_id')
+                                ->label('Tahun Ajaran Tujuan')
+                                ->options($targetYears)
+                                ->default($currentYearId)
+                                ->required(),
+                            \Filament\Forms\Components\TextInput::make('nama_program_kerja')
+                                ->label('Nama Project Baru')
+                                ->default($record->nama_program_kerja)
+                                ->required(),
+                            \Filament\Forms\Components\Toggle::make('shift_dates')
+                                ->label('Otomatis sesuaikan tanggal kegiatan (+1 tahun)')
+                                ->default(true),
+                        ];
+                    })
+                    ->action(function (ProgramKerja $record, array $data) {
+                        $targetYearId = (int) ($data['target_tahun_pelajaran_id'] ?? TahunPelajaran::currentId());
+                        $targetName = trim($data['nama_program_kerja'] ?? $record->nama_program_kerja);
+
+                        // Cek apakah sudah terdaftar di tahun ajaran tujuan
+                        $exists = ProgramKerja::withoutGlobalScopes()
+                            ->where('id_tahun_pelajaran', $targetYearId)
+                            ->where('id_organization', $record->id_organization)
+                            ->where('nama_program_kerja', $targetName)
+                            ->exists();
+
+                        if ($exists) {
+                            Notification::make()
+                                ->warning()
+                                ->title('Project Sudah Terdaftar')
+                                ->body("Project '{$targetName}' sudah terdaftar pada tahun ajaran tujuan.")
+                                ->send();
+                            return;
                         }
 
-                        foreach ($record->outcome as $outcome) {
-                            $newOutcome = $outcome->replicate();
-                            $newRecord->outcome()->save($newOutcome);
+                        DuplicateProjectsBatchJob::dispatch(
+                            projectIds: [$record->id],
+                            targetTahunPelajaranId: $targetYearId,
+                            userId: auth()->id(),
+                            options: [
+                                'nama_program_kerja' => $targetName,
+                                'shift_dates' => (bool) ($data['shift_dates'] ?? true),
+                            ]
+                        );
 
-                            foreach ($outcome->indikatorOutcome as $indikator) {
-                                $newIndikator = $indikator->replicate();
-                                $newOutcome->indikatorOutcome()->save($newIndikator);
-                            }
-
-                            foreach ($outcome->outputOutcome as $output) {
-                                $newOutput = $output->replicate();
-                                $newOutcome->outputOutcome()->save($newOutput);
-                            }
-                        }
-
-                        $eventMapping = [];
-                        foreach ($record->tanggalPelaksanaanKegiatan as $tgl) {
-                            $newTgl = $tgl->replicate();
-                            $newRecord->tanggalPelaksanaanKegiatan()->save($newTgl);
-
-                            $eventMapping[$tgl->id] = $newTgl->id;
-
-                            foreach ($tgl->sasaranPeserta as $sasaran) {
-                                $newSasaran = $sasaran->replicate();
-                                $newTgl->sasaranPeserta()->save($newSasaran);
-                            }
-
-                            if ($tgl->biWeeklyDates) {
-                                $newBiweekly = $tgl->biWeeklyDates->replicate();
-                                $newTgl->biWeeklyDates()->save($newBiweekly);
-                            }
-
-                            OccuranceDatesProjectJob::dispatch($newTgl);
-                        }
-
-                        // Replicate anggaranProgramKerja
-                        foreach ($record->anggaranProgramKerja as $anggaran) {
-                            $newAnggaran = $anggaran->replicate();
-
-                            if ($anggaran->id_tanggal_pelaksanaan_kegiatan && isset($eventMapping[$anggaran->id_tanggal_pelaksanaan_kegiatan])) {
-                                $newAnggaran->id_tanggal_pelaksanaan_kegiatan = $eventMapping[$anggaran->id_tanggal_pelaksanaan_kegiatan];
-                            }
-
-                            $newRecord->anggaranProgramKerja()->save($newAnggaran);
-
-                            // Replicate kebutuhanAnggaran
-                            foreach ($anggaran->kebutuhanAnggaran as $kebutuhan) {
-                                $newKebutuhan = $kebutuhan->replicate();
-                                $newAnggaran->kebutuhanAnggaran()->save($newKebutuhan);
-
-                                // Replicate rincianKebutuhanAnggaran
-                                foreach ($kebutuhan->rincianKebutuhanAnggaran as $rincian) {
-                                    $newRincian = $rincian->replicate();
-                                    $newKebutuhan->rincianKebutuhanAnggaran()->save($newRincian);
-                                }
-                            }
-                        }
-
-                        foreach ($record->faseProgramKerja as $fase) {
-                            $newFase = $fase->replicate();
-                            $newRecord->faseProgramKerja()->save($newFase);
-
-                            foreach ($fase->aktivitasKunci as $aktivitas) {
-                                $newAktivitas = $aktivitas->replicate();
-                                $newFase->aktivitasKunci()->save($newAktivitas);
-                            }
-                        }
-
-                        foreach ($record->aktor as $aktor) {
-                            $newAktor = $aktor->replicate();
-                            $newRecord->aktor()->save($newAktor);
-                        }
-
-                        if ($record->prokerPengembanganPembinaanHR) {
-                            $newRecord->prokerPengembanganPembinaanHR()->save($record->prokerPengembanganPembinaanHR->replicate());
-                        }
-
-                        if ($record->programKerjaInvestasi) {
-                            $newRecord->programKerjaInvestasi()->save($record->programKerjaInvestasi->replicate());
-                        }
-
-                        Notification::make()->success()->title('Project berhasil diduplikasi!')->send();
+                        Notification::make()
+                            ->success()
+                            ->title('Duplikasi Sedang Diproses')
+                            ->body("Project '{$targetName}' sedang diduplikasi di latar belakang (queue).")
+                            ->send();
                     }),
                 Action::make('export_pdf')
                     ->label('Export PDF')
