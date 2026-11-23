@@ -255,6 +255,41 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('pengajuan_pencairan_anggarans')) {
+        Schema::create('pengajuan_pencairan_anggarans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->decimal('total_pencairan', 15, 2)->default(0);
+            $table->integer('status_approval')->default(0);
+            $table->dateTime('submitted_at')->nullable();
+            $table->dateTime('approved_at')->nullable();
+            $table->dateTime('rejected_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rincian_item_pencairan_anggarans')) {
+        Schema::create('rincian_item_pencairan_anggarans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
+            $table->unsignedBigInteger('id_anggaran')->nullable();
+            $table->text('keterangan')->nullable();
+            $table->double('jumlah_pengajuan')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('realisasi_anggarans')) {
+        Schema::create('realisasi_anggarans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
+            $table->decimal('total', 15, 2)->default(0);
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('anggaran_program_kerja')) {
         Schema::create('anggaran_program_kerja', function (Blueprint $table) {
             $table->id();
@@ -684,6 +719,13 @@ it('mounts viewDetail action and renders modal with audit source, accountability
     expect($outputModalHtml)->toContain('Output Tanpa Dokumen Luaran');
     expect($outputModalHtml)->toContain('Transparansi Sumber:');
     expect($outputModalHtml)->toContain('Submit Pelaksanaan');
+
+    // Verify LPJ pillar modal rendering with Dana Dicairkan and status
+    $lpjDrillData = \App\Utils\Evaluasi\EvaluasiKuartalHelper::getDrillDownData('lpj', 'all', 'Q1', null, $tp->id);
+    expect($lpjDrillData['title'])->toContain('Audit Kepatuhan Penyelesaian LPJ');
+    $lpjModalHtml = view('filament.pages.evaluasi-kuartal.detail-modal', ['data' => $lpjDrillData])->render();
+    expect($lpjModalHtml)->toContain('Dana Dicairkan');
+    expect($lpjModalHtml)->toContain('Nama Kegiatan Selesai');
 });
 
 it('renders scorecard without mini-grid box and displays deleted output items with names', function () {

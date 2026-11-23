@@ -201,6 +201,41 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('pengajuan_pencairan_anggarans')) {
+        Schema::create('pengajuan_pencairan_anggarans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->decimal('total_pencairan', 15, 2)->default(0);
+            $table->integer('status_approval')->default(0);
+            $table->dateTime('submitted_at')->nullable();
+            $table->dateTime('approved_at')->nullable();
+            $table->dateTime('rejected_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('rincian_item_pencairan_anggarans')) {
+        Schema::create('rincian_item_pencairan_anggarans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
+            $table->unsignedBigInteger('id_anggaran')->nullable();
+            $table->text('keterangan')->nullable();
+            $table->double('jumlah_pengajuan')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('realisasi_anggarans')) {
+        Schema::create('realisasi_anggarans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
+            $table->unsignedBigInteger('id_pencairan_anggaran')->nullable();
+            $table->decimal('total', 15, 2)->default(0);
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('anggaran_program_kerja')) {
         Schema::create('anggaran_program_kerja', function (Blueprint $table) {
             $table->id();
@@ -491,17 +526,24 @@ it('returns detailed drill-down data with audit source for budget, output, linim
     expect($linimasaAudit['items'][0]['type'])->toBe('late');
     expect($linimasaAudit['items'][0]['audit_reason'])->toContain('terlambat');
 
-    // LPJ: 1 frequency finished 2026-08-11, not submitted
+    // LPJ: 1 frequency finished 2026-08-11, not submitted, has approved pencairan
     TanggalFrekuensiPelaksanaanProject::create([
         'id_tanggal_pelaksanaan_kegiatan' => $event->id,
         'tanggal_mulai' => '2026-08-10',
         'tanggal_selesai' => '2026-08-11',
         'lpj_submitted_at' => null,
     ]);
+    \App\Models\PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'total_pencairan' => 2500000,
+        'status_approval' => \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value,
+    ]);
 
     $lpjAudit = EvaluasiKuartalHelper::getDrillDownData('lpj', 'all', 'Q1', null, $tp->id);
     expect($lpjAudit['title'])->toContain('Audit Kepatuhan Penyelesaian LPJ');
     expect($lpjAudit['items'])->toHaveCount(1);
+    expect($lpjAudit['items'][0]['pencairan_nominal'])->toBe('Rp 2.500.000');
+    expect($lpjAudit['items'][0]['pencairan_status_label'])->toBe('Disetujui Keuangan');
     expect($lpjAudit['items'][0]['audit_reason'])->not->toBeEmpty();
 });
 
@@ -849,5 +891,167 @@ it('tracks is_lpj_submitted accurately across all drilldown pillars for filterin
     expect($itemPending)->not->toBeNull();
     expect($itemDone['is_lpj_submitted'])->toBeTrue();
     expect($itemPending['is_lpj_submitted'])->toBeFalse();
+});
+
+it('only evaluates finished events with submitted or approved pencairan (or submitted LPJ) for LPJ pillar', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $org = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Proker SMA LPJ', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    // 1. Event Approved Pencairan, Belum LPJ & Overdue (> 30 hari)
+    $evApproved = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Pencairan Approved',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-07-05',
+        'tanggal_selesai_kegiatan' => '2026-07-06',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evApproved->id,
+        'tanggal_mulai' => '2026-07-05',
+        'tanggal_selesai' => '2026-07-06',
+        'lpj_submitted_at' => null,
+    ]);
+    \App\Models\PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evApproved->id,
+        'total_pencairan' => 5000000,
+        'status_approval' => \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value,
+    ]);
+
+    // 2. Event Submitted Pencairan (Diajukan ke Finance), Belum LPJ & Overdue (> 30 hari)
+    $evSubmitted = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Pencairan Submitted',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-07-10',
+        'tanggal_selesai_kegiatan' => '2026-07-11',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evSubmitted->id,
+        'tanggal_mulai' => '2026-07-10',
+        'tanggal_selesai' => '2026-07-11',
+        'lpj_submitted_at' => null,
+    ]);
+    \App\Models\PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evSubmitted->id,
+        'total_pencairan' => 2000000,
+        'status_approval' => \App\Enums\StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE->value,
+    ]);
+
+    // 3. Event Draft Pencairan Saja (PENDING) - TIDAK boleh ditagih LPJ
+    $evDraft = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Pencairan Draft',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-07-15',
+        'tanggal_selesai_kegiatan' => '2026-07-16',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evDraft->id,
+        'tanggal_mulai' => '2026-07-15',
+        'tanggal_selesai' => '2026-07-16',
+        'lpj_submitted_at' => null,
+    ]);
+    \App\Models\PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evDraft->id,
+        'total_pencairan' => 1500000,
+        'status_approval' => \App\Enums\StatusApprovalPencairanAnggaran::PENDING->value,
+    ]);
+
+    // 4. Event Pencairan Ditolak (DIREJECT_FINANCE) - TIDAK boleh ditagih LPJ
+    $evRejected = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Pencairan Ditolak',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-07-20',
+        'tanggal_selesai_kegiatan' => '2026-07-21',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evRejected->id,
+        'tanggal_mulai' => '2026-07-20',
+        'tanggal_selesai' => '2026-07-21',
+        'lpj_submitted_at' => null,
+    ]);
+    \App\Models\PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evRejected->id,
+        'total_pencairan' => 3000000,
+        'status_approval' => \App\Enums\StatusApprovalPencairanAnggaran::DIREJECT_FINANCE->value,
+    ]);
+
+    // 5. Event Non-Anggaran / Tanpa Pencairan sama sekali - TIDAK boleh ditagih LPJ
+    $evNoBudget = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Rutin Non Biaya',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-07-25',
+        'tanggal_selesai_kegiatan' => '2026-07-26',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evNoBudget->id,
+        'tanggal_mulai' => '2026-07-25',
+        'tanggal_selesai' => '2026-07-26',
+        'lpj_submitted_at' => null,
+    ]);
+
+    // 6. Event Tanpa Pencairan tapi sudah submit LPJ on time (Pengecualian positif)
+    $evNoBudgetWithLpj = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Tanpa Biaya Tetap Buat LPJ',
+        'id_program_kerja' => $proker->id,
+        'tanggal_mulai_kegiatan' => '2026-08-01',
+        'tanggal_selesai_kegiatan' => '2026-08-02',
+    ]);
+    TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evNoBudgetWithLpj->id,
+        'tanggal_mulai' => '2026-08-01',
+        'tanggal_selesai' => '2026-08-02',
+        'lpj_submitted_at' => '2026-08-10 09:00:00', // On time
+    ]);
+
+    // Verifikasi getSummaryMetrics
+    $summary = EvaluasiKuartalHelper::getSummaryMetrics('Q1', $org->id, $tp->id);
+    expect($summary['total_events'])->toBe(6);
+    // Hanya 3 event yang masuk audit LPJ (Approved, Submitted, dan NoBudgetWithLpj)
+    // Draft, Rejected, dan NoBudget tanpa LPJ diabaikan!
+    expect($summary['lpj']['total_ended'])->toBe(3);
+    expect($summary['lpj']['overdue_unsubmitted'])->toBe(2);
+    expect($summary['lpj']['submitted_on_time'])->toBe(1);
+    expect($summary['lpj']['submitted_total'])->toBe(1);
+
+    // Verifikasi getDrillDownData
+    $drill = EvaluasiKuartalHelper::getDrillDownData('lpj', 'all', 'Q1', $org->id, $tp->id);
+    expect($drill['items'])->toHaveCount(3);
+    expect($drill['stats']['Total Event Wajib LPJ'])->toBe(3);
+    expect($drill['stats']['Belum Setor (Overdue)'])->toBe(2);
+    expect($drill['stats']['LPJ Tepat Waktu'])->toBe(1);
+
+    $approvedItem = collect($drill['items'])->firstWhere('nama_kegiatan', 'Event Pencairan Approved');
+    expect($approvedItem['pencairan_nominal'])->toBe('Rp 5.000.000');
+    expect($approvedItem['pencairan_status_label'])->toBe('Disetujui Keuangan');
+    expect($approvedItem['type'])->toBe('overdue_unsubmitted');
+    expect($approvedItem['action_label'])->toBe('Lihat Pencairan');
+
+    $submittedItem = collect($drill['items'])->firstWhere('nama_kegiatan', 'Event Pencairan Submitted');
+    expect($submittedItem['pencairan_nominal'])->toBe('Rp 2.000.000');
+    expect($submittedItem['pencairan_status_label'])->toBe('Diajukan ke Keuangan');
+    expect($submittedItem['type'])->toBe('overdue_unsubmitted');
+
+    $lpjOnlyItem = collect($drill['items'])->firstWhere('nama_kegiatan', 'Event Tanpa Biaya Tetap Buat LPJ');
+    expect($lpjOnlyItem['pencairan_nominal'])->toBe('-');
+    expect($lpjOnlyItem['pencairan_status_label'])->toBe('Tanpa Pencairan (Mandiri)');
+    expect($lpjOnlyItem['type'])->toBe('on_time');
+    expect($lpjOnlyItem['action_label'])->toBe('Lihat LPJ');
+
+    // Verifikasi getRekapPerUnit
+    $rekap = EvaluasiKuartalHelper::getRekapPerUnit('Q1', $tp->id, $org->id);
+    expect($rekap[$org->id]['lpj_total'])->toBe(3);
+    expect($rekap[$org->id]['lpj_overdue'])->toBe(2);
+    expect($rekap[$org->id]['lpj_on_time'])->toBe(1);
+
+    // Verifikasi Excel Export
+    $excel = EvaluasiKuartalHelper::generateExcelFile('Q1', $org->id, $tp->id);
+    expect(file_exists($excel))->toBeTrue();
+    @unlink($excel);
 });
 

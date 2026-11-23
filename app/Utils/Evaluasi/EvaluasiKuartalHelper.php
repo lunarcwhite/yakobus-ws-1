@@ -2,6 +2,7 @@
 
 namespace App\Utils\Evaluasi;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\ApprovalProposal;
 use App\Models\KegiatanOutputKunci;
 use App\Models\LinimasaProgramKerja;
@@ -158,7 +159,8 @@ class EvaluasiKuartalHelper
 
         $events = $eventsQuery->with([
             'approvalProposal',
-            'tanggalFrekuensiPelaksanaanProject',
+            'tanggalFrekuensiPelaksanaanProject.pengajuanPencairanAnggaran',
+            'pengajuanPencairanAnggaran',
             'programKerja.organization',
         ])->get();
 
@@ -353,7 +355,7 @@ class EvaluasiKuartalHelper
             }
         }
 
-        // 5. LPJ
+        // 5. LPJ (Hanya event selesai yang mengajukan pencairan anggaran, atau telah submit LPJ)
         $lpjEndedEvents = 0;
         $lpjOnTime = 0;
         $lpjLateSubmitted = 0;
@@ -368,12 +370,23 @@ class EvaluasiKuartalHelper
             $endEv = Carbon::parse($lastEndDate)->endOfDay();
             if ($now->lte($endEv)) continue; // Belum selesai
 
-            $lpjEndedEvents++;
-            $deadline = $endEv->copy()->addDays(30)->endOfDay();
             $sub = $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
             if (!$sub && method_exists($ev, 'approvalLpj')) {
                 $sub = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
             }
+            $isLpjSubmitted = !empty($sub);
+
+            $validPencairan = self::getValidPencairanForEvent($ev);
+            $hasPencairan = $validPencairan->isNotEmpty();
+
+            // Sesuai prinsip bisnis: Hanya event yang mengajukan pencairan anggaran (Diajukan/Disetujui Keuangan)
+            // yang wajib ditagih LPJ-nya, atau event yang telah secara nyata menyerahkan LPJ.
+            if (!$hasPencairan && !$isLpjSubmitted) {
+                continue;
+            }
+
+            $lpjEndedEvents++;
+            $deadline = $endEv->copy()->addDays(30)->endOfDay();
 
             if ($sub) {
                 if (Carbon::parse($sub)->lte($deadline)) {
@@ -468,6 +481,43 @@ class EvaluasiKuartalHelper
     }
 
     /**
+     * Mendapatkan daftar pengajuan pencairan anggaran yang sah (diajukan ke keuangan atau telah disetujui).
+     */
+    public static function getValidPencairanForEvent(TanggalPelaksanaanKegiatan $ev): Collection
+    {
+        $direct = $ev->relationLoaded('pengajuanPencairanAnggaran')
+            ? $ev->pengajuanPencairanAnggaran
+            : $ev->pengajuanPencairanAnggaran()->get();
+
+        $fromFreqs = collect();
+        if ($ev->relationLoaded('tanggalFrekuensiPelaksanaanProject')) {
+            $fromFreqs = $ev->tanggalFrekuensiPelaksanaanProject->flatMap(function ($f) {
+                return $f->relationLoaded('pengajuanPencairanAnggaran')
+                    ? $f->pengajuanPencairanAnggaran
+                    : $f->pengajuanPencairanAnggaran()->get();
+            });
+        } else {
+            $fromFreqs = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $ev->id)
+                ->with('pengajuanPencairanAnggaran')
+                ->get()
+                ->flatMap(fn($f) => $f->pengajuanPencairanAnggaran ?? collect());
+        }
+
+        $all = ($direct ?? collect())->concat($fromFreqs)->unique('id');
+
+        return $all->filter(function ($p) {
+            $st = $p->status_approval instanceof StatusApprovalPencairanAnggaran
+                ? $p->status_approval->value
+                : (int) $p->status_approval;
+
+            return in_array($st, [
+                StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE->value,
+                StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value,
+            ], true);
+        })->values();
+    }
+
+    /**
      * Helper aman untuk menghasilkan URL tanpa melempar exception bila route tidak terdefinisi/gagal.
      */
     public static function safeUrl(\Closure $callback): ?string
@@ -530,7 +580,8 @@ class EvaluasiKuartalHelper
 
         $events = $eventsQuery->with([
             'approvalProposal',
-            'tanggalFrekuensiPelaksanaanProject',
+            'tanggalFrekuensiPelaksanaanProject.pengajuanPencairanAnggaran',
+            'pengajuanPencairanAnggaran',
             'programKerja.organization',
         ])->get();
 
@@ -1160,18 +1211,11 @@ class EvaluasiKuartalHelper
 
             case 'lpj':
                 $result['title'] = 'Audit Kepatuhan Penyelesaian LPJ (Tenggat H+30)';
-                $result['subheading'] = 'Pemeriksaan kepatuhan penyerahan Laporan Pertanggungjawaban maksimal 30 hari kalender setelah event berakhir.';
+                $result['subheading'] = 'Pemeriksaan kepatuhan penyerahan Laporan Pertanggungjawaban maksimal 30 hari kalender setelah event berakhir, khusus event yang melakukan pengajuan pencairan anggaran.';
                 $result['source_info'] = [
-                    'tabel' => 'tanggal_frekuensi_pelaksanaan_projects & tanggal_pelaksanaan_kegiatan',
-                    'kolom' => 'tanggal_selesai event vs lpj_submitted_at',
-                    'rumus' => 'Tenggat = Tanggal Selesai Event + 30 Hari Kalender. On-Time (submit <= tenggat), Terlambat (submit > tenggat), Overdue (belum setor & hari ini > tenggat).',
-                ];
-                $result['filter_tabs'] = [
-                    'all' => 'Semua Event Selesai',
-                    'on_time' => 'Submit On-Time (≤ 30 hr)',
-                    'late_submitted' => 'Submit Terlambat (> 30 hr)',
-                    'overdue_unsubmitted' => 'Belum Setor (Overdue) ⚠️',
-                    'ongoing_within_30' => 'Masa Toleransi (≤ 30 hr)',
+                    'tabel' => 'tanggal_frekuensi_pelaksanaan_projects, tanggal_pelaksanaan_kegiatan, pengajuan_pencairan_anggarans',
+                    'kolom' => 'tanggal_selesai, lpj_submitted_at, pengajuan_pencairan_anggarans.status_approval & total_pencairan',
+                    'rumus' => 'Hanya mengevaluasi event selesai yang mengajukan pencairan dana (status Diajukan ke Finance atau Approved) atau telah menyerahkan LPJ. Event tanpa pencairan dana tidak ditagih LPJ. Tenggat = Tanggal Selesai Event + 30 Hari Kalender.',
                 ];
 
                 $items = [];
@@ -1185,32 +1229,75 @@ class EvaluasiKuartalHelper
                     $endEv = Carbon::parse($lastEndDate)->endOfDay();
                     if ($now->lte($endEv)) continue; // Belum selesai
 
-                    $deadline = $endEv->copy()->addDays(30)->endOfDay();
-                    $lpjSubmitted = $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
-                    if (!$lpjSubmitted && method_exists($ev, 'approvalLpj')) {
-                        $lpjSubmitted = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
+                    $sub = $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
+                    if (!$sub && method_exists($ev, 'approvalLpj')) {
+                        $sub = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
                     }
-                    $isLpjSubmitted = !empty($lpjSubmitted);
+                    $isLpjSubmitted = !empty($sub);
 
-                    if ($lpjSubmitted) {
-                        $sub = Carbon::parse($lpjSubmitted);
-                        $daysAfterEnd = $endEv->startOfDay()->diffInDays($sub->startOfDay());
+                    $validPencairan = self::getValidPencairanForEvent($ev);
+                    $hasPencairan = $validPencairan->isNotEmpty();
 
-                        if ($sub->lte($deadline)) {
+                    // Sesuai prinsip bisnis: Hanya event yang mengajukan pencairan anggaran (Diajukan/Disetujui Keuangan)
+                    // yang wajib ditagih LPJ-nya, atau event yang telah secara nyata menyerahkan LPJ.
+                    if (!$hasPencairan && !$isLpjSubmitted) {
+                        continue;
+                    }
+
+                    $deadline = $endEv->copy()->addDays(30)->endOfDay();
+                    $totalNominal = (float) $validPencairan->sum('total_pencairan');
+                    $pencairanCount = $validPencairan->count();
+
+                    if ($validPencairan->isEmpty()) {
+                        $pencairanNominal = '-';
+                        $pencairanStatusLabel = 'Tanpa Pencairan (Mandiri)';
+                        $pencairanStatusColor = 'muted';
+                    } else {
+                        $pencairanNominal = 'Rp ' . number_format($totalNominal, 0, ',', '.');
+                        $hasSubmittedOnly = $validPencairan->contains(function ($p) {
+                            $st = $p->status_approval instanceof StatusApprovalPencairanAnggaran
+                                ? $p->status_approval->value
+                                : (int) $p->status_approval;
+                            return $st === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE->value;
+                        });
+                        $hasApproved = $validPencairan->contains(function ($p) {
+                            $st = $p->status_approval instanceof StatusApprovalPencairanAnggaran
+                                ? $p->status_approval->value
+                                : (int) $p->status_approval;
+                            return $st === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value;
+                        });
+
+                        if ($hasApproved && !$hasSubmittedOnly) {
+                            $pencairanStatusLabel = 'Disetujui Keuangan';
+                            $pencairanStatusColor = 'success';
+                        } elseif ($hasSubmittedOnly && !$hasApproved) {
+                            $pencairanStatusLabel = 'Diajukan ke Keuangan';
+                            $pencairanStatusColor = 'info';
+                        } else {
+                            $pencairanStatusLabel = 'Pencairan Campuran';
+                            $pencairanStatusColor = 'warning';
+                        }
+                    }
+
+                    if ($sub) {
+                        $subCarbon = Carbon::parse($sub);
+                        $daysAfterEnd = $endEv->startOfDay()->diffInDays($subCarbon->startOfDay());
+
+                        if ($subCarbon->lte($deadline)) {
                             $type = 'on_time';
                             $statusLabel = 'Submit Tepat Waktu (≤ 30 hr)';
                             $statusColor = 'success';
-                            $auditReason = "LPJ diserahkan {$daysAfterEnd} hari pasca event (masih dalam batas toleransi 30 hari kalender).";
+                            $auditReason = "LPJ diserahkan {$daysAfterEnd} hari pasca event (masih dalam batas toleransi 30 hari kalender)." . ($hasPencairan ? " Total pencairan dana: {$pencairanNominal} ({$pencairanStatusLabel})." : " (Kegiatan non-pencairan yayasan).");
                             $cntOnTime++;
                         } else {
                             $type = 'late_submitted';
-                            $daysLate = $deadline->startOfDay()->diffInDays($sub->startOfDay());
+                            $daysLate = $deadline->startOfDay()->diffInDays($subCarbon->startOfDay());
                             $statusLabel = 'Submit Terlambat (> 30 hr)';
                             $statusColor = 'warning';
-                            $auditReason = "LPJ diserahkan {$daysAfterEnd} hari pasca event (terlambat {$daysLate} hari melewati batas H+30).";
+                            $auditReason = "LPJ diserahkan {$daysAfterEnd} hari pasca event (terlambat {$daysLate} hari melewati batas H+30)." . ($hasPencairan ? " Total pencairan dana: {$pencairanNominal} ({$pencairanStatusLabel})." : " (Kegiatan non-pencairan yayasan).");
                             $cntLate++;
                         }
-                        $subText = $sub->format('d M Y');
+                        $subText = $subCarbon->format('d M Y');
                     } else {
                         if ($now->gt($deadline)) {
                             $type = 'overdue_unsubmitted';
@@ -1218,14 +1305,14 @@ class EvaluasiKuartalHelper
                             $daysSinceEnd = $endEv->startOfDay()->diffInDays($now->startOfDay());
                             $statusLabel = 'Belum Setor (Overdue) ⚠️';
                             $statusColor = 'danger';
-                            $auditReason = "Event telah selesai {$daysSinceEnd} hari lalu, namun panitia BELUM MENYERAHKAN LPJ (melewati batas tenggat H+30 sebanyak {$overdueDays} hari). Perlu teguran operasional.";
+                            $auditReason = "Event telah selesai {$daysSinceEnd} hari lalu dan telah mengajukan pencairan dana sebesar {$pencairanNominal} ({$pencairanStatusLabel}), namun panitia BELUM MENYERAHKAN LPJ (melewati batas tenggat H+30 sebanyak {$overdueDays} hari). Perlu penagihan pertanggungjawaban dana yayasan.";
                             $cntOverdue++;
                         } else {
                             $type = 'ongoing_within_30';
                             $daysLeft = $now->startOfDay()->diffInDays($deadline->startOfDay());
                             $statusLabel = 'Masa Toleransi (≤ 30 hr)';
                             $statusColor = 'info';
-                            $auditReason = "Event baru selesai, masih memiliki sisa waktu {$daysLeft} hari untuk menyusun dan menyetor LPJ.";
+                            $auditReason = "Event baru selesai dengan pencairan dana {$pencairanNominal} ({$pencairanStatusLabel}), masih memiliki sisa waktu {$daysLeft} hari untuk menyusun dan menyetor LPJ.";
                             $cntWithin++;
                         }
                         $subText = 'Belum Diserahkan';
@@ -1233,6 +1320,7 @@ class EvaluasiKuartalHelper
 
                     $firstFrek = $freks->first();
                     $lpjUrl = $firstFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $firstFrek->id])) : null;
+                    $pencairanUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', ['record' => $ev->id]));
                     $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
                     $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
                     $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
@@ -1246,20 +1334,34 @@ class EvaluasiKuartalHelper
                         'tgl_selesai' => $endEv->format('d M Y'),
                         'tgl_deadline' => $deadline->format('d M Y'),
                         'tgl_submit' => $subText,
+                        'pencairan_nominal' => $pencairanNominal,
+                        'pencairan_raw' => $totalNominal,
+                        'pencairan_status_label' => $pencairanStatusLabel,
+                        'pencairan_status_color' => $pencairanStatusColor,
+                        'pencairan_count' => $pencairanCount,
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
-                        'url' => $lpjUrl ?? $eventUrl ?? $prokerUrl,
+                        'url' => $isLpjSubmitted ? ($lpjUrl ?? $pencairanUrl ?? $eventUrl) : ($pencairanUrl ?? $eventUrl ?? $prokerUrl),
                         'lpj_url' => $lpjUrl,
+                        'pencairan_url' => $pencairanUrl,
                         'event_url' => $eventUrl,
                         'proker_url' => $prokerUrl,
                         'unit_url' => $unitUrl,
-                        'action_label' => 'Lihat LPJ',
+                        'action_label' => $isLpjSubmitted ? 'Lihat LPJ' : 'Lihat Pencairan',
                     ];
                 }
 
+                $result['filter_tabs'] = [
+                    'all' => 'Semua Event Wajib LPJ (' . count($items) . ')',
+                    'overdue_unsubmitted' => "⚠️ Belum Setor / Overdue ({$cntOverdue})",
+                    'on_time' => "✓ Submit On-Time ({$cntOnTime})",
+                    'late_submitted' => "Submit Terlambat ({$cntLate})",
+                    'ongoing_within_30' => "Masa Toleransi ({$cntWithin})",
+                ];
+
                 $result['stats'] = [
-                    'Total Event Selesai' => count($items),
+                    'Total Event Wajib LPJ' => count($items),
                     'LPJ Tepat Waktu' => $cntOnTime,
                     'LPJ Terlambat' => $cntLate,
                     'Belum Setor (Overdue)' => $cntOverdue,
@@ -1318,7 +1420,11 @@ class EvaluasiKuartalHelper
             $eventsQuery = TanggalPelaksanaanKegiatan::query()
                 ->whereBetween('tanggal_mulai_kegiatan', [$start, $end])
                 ->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId))
-                ->with(['approvalProposal', 'tanggalFrekuensiPelaksanaanProject']);
+                ->with([
+                    'approvalProposal',
+                    'tanggalFrekuensiPelaksanaanProject.pengajuanPencairanAnggaran',
+                    'pengajuanPencairanAnggaran',
+                ]);
 
             if ($user) {
                 QueryUtils::applyAccessControl($eventsQuery, 'programKerja');
@@ -1443,12 +1549,23 @@ class EvaluasiKuartalHelper
                 $endEv = Carbon::parse($lastEndDate)->endOfDay();
                 if ($now->lte($endEv)) continue; // Belum selesai
 
-                $totalLpjUnits++;
-                $deadline = $endEv->copy()->addDays(30)->endOfDay();
                 $sub = $freks->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
                 if (!$sub && method_exists($ev, 'approvalLpj')) {
                     $sub = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
                 }
+                $isLpjSubmitted = !empty($sub);
+
+                $validPencairan = self::getValidPencairanForEvent($ev);
+                $hasPencairan = $validPencairan->isNotEmpty();
+
+                // Sesuai prinsip bisnis: Hanya event yang mengajukan pencairan anggaran
+                // yang wajib ditagih LPJ-nya, atau event yang telah secara nyata menyerahkan LPJ.
+                if (!$hasPencairan && !$isLpjSubmitted) {
+                    continue;
+                }
+
+                $totalLpjUnits++;
+                $deadline = $endEv->copy()->addDays(30)->endOfDay();
 
                 if ($sub) {
                     if (Carbon::parse($sub)->lte($deadline)) $lpjSubmittedOnTime++;
@@ -1592,8 +1709,8 @@ class EvaluasiKuartalHelper
         $sheetRekap->setCellValue('Q5', 'Selesai Telat');
         $sheetRekap->setCellValue('R5', 'Overdue');
 
-        $sheetRekap->mergeCells('S4:V4'); $sheetRekap->setCellValue('S4', '5. Kepatuhan LPJ (H+30 Event)');
-        $sheetRekap->setCellValue('S5', 'Event Selesai');
+        $sheetRekap->mergeCells('S4:V4'); $sheetRekap->setCellValue('S4', '5. Kepatuhan LPJ (H+30 Pencairan)');
+        $sheetRekap->setCellValue('S5', 'Event Wajib');
         $sheetRekap->setCellValue('T5', 'LPJ On-Time');
         $sheetRekap->setCellValue('U5', 'LPJ Telat');
         $sheetRekap->setCellValue('V5', 'Belum Setor (Overdue)');

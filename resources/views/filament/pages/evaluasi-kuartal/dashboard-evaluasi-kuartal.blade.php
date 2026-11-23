@@ -239,8 +239,12 @@
                     <span class="metric-num">{{ $summary['lpj']['submitted_on_time'] }}</span>
                     <span class="metric-total">/ {{ $summary['lpj']['submitted_total'] }} LPJ Masuk</span>
                 </div>
+                <div class="kpi-source-note">
+                    <span class="source-icon">ℹ️</span>
+                    <span>Dihitung dari event selesai yang mengajukan pencairan</span>
+                </div>
                 <div class="kpi-context-hint">
-                    dari <strong>{{ $summary['lpj']['total_ended'] ?? 0 }} Event Selesai</strong> ({{ $summary['lpj']['overdue_unsubmitted'] ?? 0 }} belum setor &amp; overdue ⚠️)
+                    dari <strong>{{ $summary['lpj']['total_ended'] ?? 0 }} Event Berpencairan Selesai</strong> ({{ $summary['lpj']['overdue_unsubmitted'] ?? 0 }} belum setor &amp; overdue ⚠️)
                 </div>
                 <div class="kpi-breakdown">
                     <div class="breakdown-row text-success"
@@ -410,7 +414,7 @@
 
             <div class="table-footnote">
                 <span class="footnote-asterisk">*</span>
-                <span><strong>Catatan Capaian Berbasis Output:</strong> Data tingkat kehadiran peserta, kelengkapan dokumen luaran, dan output dihapus dihitung khusus dari event/frekuensi yang telah berstatus <strong>Submit Pelaksanaan</strong>.</span>
+                <span><strong>Catatan Evaluasi:</strong> Indikator Capaian Berbasis Output dihitung khusus dari event/frekuensi yang telah berstatus <strong>Submit Pelaksanaan</strong>. Indikator Kepatuhan LPJ dihitung dari event selesai yang telah melakukan <strong>Pengajuan Pencairan Anggaran</strong> (atau telah menyerahkan LPJ).</span>
             </div>
         </div>
     </div>
