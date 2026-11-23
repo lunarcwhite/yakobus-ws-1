@@ -12,6 +12,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class DuplicateProjectsBatchJob implements ShouldQueue
@@ -98,5 +99,24 @@ class DuplicateProjectsBatchJob implements ShouldQueue
                 ->success()
                 ->sendToDatabase($user);
         }
+
+        Cache::forget("user_duplicating_projects_{$this->userId}");
+        Cache::put("user_duplication_result_{$this->userId}", [
+            'success' => $successCount,
+            'skipped' => $skippedCount,
+            'errors' => $errors,
+            'target_year_name' => $targetYearName,
+        ], 120);
+    }
+
+    public function failed(?\Throwable $exception): void
+    {
+        Cache::forget("user_duplicating_projects_{$this->userId}");
+        Cache::put("user_duplication_result_{$this->userId}", [
+            'success' => 0,
+            'skipped' => 0,
+            'errors' => [$exception ? $exception->getMessage() : 'Gagal memproses antrean duplikasi project.'],
+            'target_year_name' => '',
+        ], 120);
     }
 }

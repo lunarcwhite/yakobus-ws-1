@@ -18,6 +18,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 class ListProgramKerjas extends ListRecords
 {
@@ -111,6 +112,8 @@ class ListProgramKerjas extends ListRecords
                         return;
                     }
 
+                    Cache::put("user_duplicating_projects_" . auth()->id(), true, 300);
+
                     DuplicateProjectsBatchJob::dispatch(
                         projectIds: $projectIds,
                         targetTahunPelajaranId: $targetTahunId,
@@ -139,5 +142,58 @@ class ListProgramKerjas extends ListRecords
                     return Auth::user()->hasRole(['UNIT', 'SUPER_ADMIN']);
                 }),
         ];
+    }
+
+    public function getTablePollingInterval(): ?string
+    {
+        $userId = auth()->id();
+        if ($userId && Cache::has("user_duplicating_projects_{$userId}")) {
+            return '2s';
+        }
+
+        return null;
+    }
+
+    public function render(): \Illuminate\Contracts\View\View
+    {
+        $userId = auth()->id();
+        if ($userId) {
+            $key = "user_duplication_result_{$userId}";
+            if ($result = Cache::pull($key)) {
+                $success = $result['success'] ?? 0;
+                $skipped = $result['skipped'] ?? 0;
+                $errors = $result['errors'] ?? [];
+                $targetYearName = $result['target_year_name'] ?? 'Tahun Baru';
+
+                $bodyParts = [];
+                if ($success > 0) {
+                    $bodyParts[] = "Berhasil menduplikasi {$success} project.";
+                }
+                if ($skipped > 0) {
+                    $bodyParts[] = "Dilewati {$skipped} project (sudah terdaftar atau tidak ditemukan).";
+                }
+                if (! empty($errors)) {
+                    $bodyParts[] = "Kendala: " . implode(', ', $errors);
+                }
+
+                $body = implode(' ', $bodyParts);
+
+                if (! empty($errors)) {
+                    Notification::make()
+                        ->title("Duplikasi Project ke Tahun {$targetYearName} Selesai dengan Catatan")
+                        ->body($body)
+                        ->warning()
+                        ->send();
+                } else {
+                    Notification::make()
+                        ->title("Duplikasi Project ke Tahun {$targetYearName} Berhasil")
+                        ->body($body ?: "Tidak ada data yang diproses.")
+                        ->success()
+                        ->send();
+                }
+            }
+        }
+
+        return parent::render();
     }
 }

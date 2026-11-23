@@ -600,6 +600,13 @@ test('batch job processes multiple projects and enforces anti-idor', function ()
     // p1 should succeed, p2 should be blocked by Anti-IDOR
     expect(ProgramKerja::withoutGlobalScopes()->where('id_tahun_pelajaran', $tahun2026->id)->where('nama_program_kerja', 'Project Milik SD')->exists())->toBeTrue();
     expect(ProgramKerja::withoutGlobalScopes()->where('id_tahun_pelajaran', $tahun2026->id)->where('nama_program_kerja', 'Project Milik SMP (Illegal)')->exists())->toBeFalse();
+
+    // Cache flags updated for UI polling & toast notification
+    expect(\Illuminate\Support\Facades\Cache::has("user_duplicating_projects_{$user->id}"))->toBeFalse();
+    $cacheResult = \Illuminate\Support\Facades\Cache::get("user_duplication_result_{$user->id}");
+    expect($cacheResult)->not->toBeNull();
+    expect($cacheResult['success'])->toBe(1);
+    expect($cacheResult['errors'])->toHaveCount(1);
 });
 
 test('filament v4 action schemas and reactive options closures execute safely', function () {
@@ -686,4 +693,21 @@ test('filament v4 action schemas and reactive options closures execute safely', 
     $targetYearOptions = $tableComponents[0]->getOptions();
     expect($targetYearOptions)->toBeArray();
     expect($targetYearOptions)->toHaveKey($tahun2026->id);
+
+    // 3. Test getTablePollingInterval and on-screen toast notification via render()
+    expect($listPage->getTablePollingInterval())->toBeNull();
+    \Illuminate\Support\Facades\Cache::put("user_duplicating_projects_{$user->id}", true, 300);
+    expect($listPage->getTablePollingInterval())->toBe('2s');
+    \Illuminate\Support\Facades\Cache::forget("user_duplicating_projects_{$user->id}");
+
+    \Illuminate\Support\Facades\Cache::put("user_duplication_result_{$user->id}", [
+        'success' => 2,
+        'skipped' => 1,
+        'errors' => [],
+        'target_year_name' => '2026/2027',
+    ], 60);
+
+    $listPage->render();
+    expect(\Illuminate\Support\Facades\Cache::has("user_duplication_result_{$user->id}"))->toBeFalse();
+    expect(session()->get('filament.notifications'))->not->toBeEmpty();
 });

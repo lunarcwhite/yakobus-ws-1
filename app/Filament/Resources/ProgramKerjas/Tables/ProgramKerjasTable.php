@@ -153,6 +153,7 @@ class ProgramKerjasTable
                     }),
             ])
             ->striped()
+            ->poll(fn () => (auth()->check() && \Illuminate\Support\Facades\Cache::has('user_duplicating_projects_' . auth()->id())) ? '2s' : null)
             ->description(function ($livewire) use ($user) {
                 return \App\Utils\Budget\BudgetReconciliation::tableSummary($livewire->getFilteredTableQuery());
             })
@@ -465,6 +466,8 @@ class ProgramKerjasTable
                                 ->send();
                             return;
                         }
+
+                        \Illuminate\Support\Facades\Cache::put('user_duplicating_projects_' . auth()->id(), true, 300);
 
                         DuplicateProjectsBatchJob::dispatch(
                             projectIds: [$record->id],
