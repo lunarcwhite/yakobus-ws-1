@@ -524,3 +524,89 @@ test('batch job processes multiple projects and enforces anti-idor', function ()
     expect(ProgramKerja::withoutGlobalScopes()->where('id_tahun_pelajaran', $tahun2026->id)->where('nama_program_kerja', 'Project Milik SD')->exists())->toBeTrue();
     expect(ProgramKerja::withoutGlobalScopes()->where('id_tahun_pelajaran', $tahun2026->id)->where('nama_program_kerja', 'Project Milik SMP (Illegal)')->exists())->toBeFalse();
 });
+
+test('filament v4 action schemas and reactive options closures execute safely', function () {
+    $tahun2025 = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => false]);
+    $tahun2026 = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+
+    $org = Organization::create(['nama_organization' => 'SD']);
+    $user = User::create([
+        'name' => 'User SD',
+        'email' => 'user.sd2@example.com',
+        'password' => bcrypt('secret'),
+    ]);
+    \DB::table('user_organization')->insert(['id_user' => $user->id, 'id_organization' => $org->id]);
+    auth()->login($user);
+
+    // Source project in 2025
+    $sourceProject = ProgramKerja::withoutGlobalScopes()->create([
+        'id_tahun_pelajaran' => $tahun2025->id,
+        'id_organization' => $org->id,
+        'nama_program_kerja' => 'Karnaval Budaya',
+        'status_approval' => 0,
+    ]);
+
+    // Already registered project in 2026
+    ProgramKerja::withoutGlobalScopes()->create([
+        'id_tahun_pelajaran' => $tahun2026->id,
+        'id_organization' => $org->id,
+        'nama_program_kerja' => 'Bazar Sekolah',
+        'status_approval' => 0,
+    ]);
+
+    // Another project in 2025 with same name as already registered in 2026 (should be filtered out)
+    ProgramKerja::withoutGlobalScopes()->create([
+        'id_tahun_pelajaran' => $tahun2025->id,
+        'id_organization' => $org->id,
+        'nama_program_kerja' => 'Bazar Sekolah',
+        'status_approval' => 0,
+    ]);
+
+    // 1. Test ListProgramKerjas bulk_duplicate_project action and reactive options closure
+    $listPage = new \App\Filament\Resources\ProgramKerjas\Pages\ListProgramKerjas();
+    $reflection = new \ReflectionMethod($listPage, 'getHeaderActions');
+    $reflection->setAccessible(true);
+    $headerActions = $reflection->invoke($listPage);
+
+    $bulkAction = collect($headerActions)->first(fn($a) => $a->getName() === 'bulk_duplicate_project');
+    expect($bulkAction)->not->toBeNull();
+
+    $schema = $bulkAction->getSchema(\Filament\Schemas\Schema::make($listPage));
+    $components = $schema->getComponents();
+    expect($components)->toBeArray()->and(count($components))->toBe(3);
+
+    $checkboxComponent = collect($components)->first(fn($c) => $c instanceof \Filament\Forms\Components\CheckboxList);
+    expect($checkboxComponent)->not->toBeNull();
+
+    // Invoke options closure using a Get mock
+    $getMock = \Mockery::mock(\Filament\Schemas\Components\Utilities\Get::class);
+    $getMock->shouldReceive('__invoke')->with('source_tahun_pelajaran_id')->andReturn($tahun2025->id);
+
+    $rawClosure = (new \ReflectionProperty($checkboxComponent, 'options'))->getValue($checkboxComponent);
+    $evaluatedOptions = $checkboxComponent->evaluate($rawClosure, ['get' => $getMock]);
+
+    expect($evaluatedOptions)->toBeArray();
+    expect($evaluatedOptions)->toHaveKey($sourceProject->id);
+    expect($evaluatedOptions[$sourceProject->id])->toBe('Karnaval Budaya');
+    expect($evaluatedOptions)->not->toContain('Bazar Sekolah');
+
+    // 2. Test ProgramKerjasTable row action duplicate_project fillForm and schema
+    $table = \App\Filament\Tables\Table::make($listPage);
+    $table = \App\Filament\Resources\ProgramKerjas\Tables\ProgramKerjasTable::configure($table);
+
+    $duplicateAction = $table->getAction('duplicate_project');
+    expect($duplicateAction)->not->toBeNull();
+
+    $duplicateAction->record($sourceProject);
+    $tableSchema = $duplicateAction->getSchema(\Filament\Schemas\Schema::make($listPage));
+    $tableComponents = $tableSchema->getComponents();
+
+    expect($tableComponents)->toBeArray()->and(count($tableComponents))->toBe(3);
+    expect($tableComponents[0])->toBeInstanceOf(\Filament\Forms\Components\Select::class);
+    expect($tableComponents[1])->toBeInstanceOf(\Filament\Forms\Components\TextInput::class);
+    expect($tableComponents[2])->toBeInstanceOf(\Filament\Forms\Components\Toggle::class);
+
+    $targetYearOptions = $tableComponents[0]->getOptions();
+    expect($targetYearOptions)->toBeArray();
+    expect($targetYearOptions)->toHaveKey($tahun2026->id);
+});

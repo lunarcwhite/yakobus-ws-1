@@ -37,6 +37,9 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\SelectColumn;
@@ -422,28 +425,27 @@ class ProgramKerjasTable
                     ->modalHeading('Duplikasi Project ke Tahun Ajaran Baru')
                     ->modalDescription('Project ini akan diduplikasi ke tahun ajaran yang dipilih dalam antrean background (queue).')
                     ->modalSubmitActionLabel('Mulai Duplikasi')
-                    ->schema(function (ProgramKerja $record) {
-                        $currentYearId = TahunPelajaran::currentId();
-                        $targetYears = TahunPelajaran::withoutGlobalScopes()
-                            ->orderByDesc('id')
-                            ->pluck('tahun_pelajaran', 'id')
-                            ->toArray();
-
-                        return [
-                            \Filament\Forms\Components\Select::make('target_tahun_pelajaran_id')
-                                ->label('Tahun Ajaran Tujuan')
-                                ->options($targetYears)
-                                ->default($currentYearId)
-                                ->required(),
-                            \Filament\Forms\Components\TextInput::make('nama_program_kerja')
-                                ->label('Nama Project Baru')
-                                ->default($record->nama_program_kerja)
-                                ->required(),
-                            \Filament\Forms\Components\Toggle::make('shift_dates')
-                                ->label('Otomatis sesuaikan tanggal kegiatan (+1 tahun)')
-                                ->default(true),
-                        ];
-                    })
+                    ->fillForm(fn (ProgramKerja $record): array => [
+                        'target_tahun_pelajaran_id' => TahunPelajaran::currentId(),
+                        'nama_program_kerja' => $record->nama_program_kerja,
+                        'shift_dates' => true,
+                    ])
+                    ->schema([
+                        Select::make('target_tahun_pelajaran_id')
+                            ->label('Tahun Ajaran Tujuan')
+                            ->options(fn () => TahunPelajaran::withoutGlobalScopes()
+                                ->orderByDesc('id')
+                                ->pluck('tahun_pelajaran', 'id')
+                                ->toArray()
+                            )
+                            ->required(),
+                        TextInput::make('nama_program_kerja')
+                            ->label('Nama Project Baru')
+                            ->required(),
+                        Toggle::make('shift_dates')
+                            ->label('Otomatis sesuaikan tanggal kegiatan (+1 tahun)')
+                            ->default(true),
+                    ])
                     ->action(function (ProgramKerja $record, array $data) {
                         $targetYearId = (int) ($data['target_tahun_pelajaran_id'] ?? TahunPelajaran::currentId());
                         $targetName = trim($data['nama_program_kerja'] ?? $record->nama_program_kerja);
