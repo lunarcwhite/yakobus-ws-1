@@ -40,6 +40,11 @@ class TanggalPelaksanaanKegiatansTable
     // Cache quartal di property agar hanya diambil 1x dari Database dan bounds diparse sekali
     protected static ?\Illuminate\Support\Collection $allQuartals = null;
 
+    public static function clearQuartalsCache(): void
+    {
+        self::$allQuartals = null;
+    }
+
     public static function getQuartalForRecord(Model $record)
     {
         if (empty($record->tanggal_mulai_kegiatan)) {
