@@ -147,6 +147,8 @@ class DuplicateProjectService
                     'sasaranPeserta' => fn($q) => $q->withoutGlobalScopes(),
                     'biWeeklyDates' => fn($q) => $q->withoutGlobalScopes(),
                 ])->get();
+
+            $eventMap = [];
             foreach ($sourceEvents as $event) {
                 $newEvent = $event->replicate(['is_event_tambahan']);
                 $newEvent->id_program_kerja = $newProject->id;
@@ -164,6 +166,7 @@ class DuplicateProjectService
                 }
 
                 $newEvent->save();
+                $eventMap[$event->id] = $newEvent->id;
 
                 foreach ($event->sasaranPeserta as $sasaran) {
                     $newSasaran = $sasaran->replicate();
@@ -181,7 +184,24 @@ class DuplicateProjectService
                 OccuranceDatesProjectJob::dispatch($newEvent);
             }
 
-            // 8. Replicate Aktor (RACI)
+            // 8. Replicate Anggaran (RAB Desain) - using active/latest budget data from anggaran_program_kerja (not snapshot)
+            $sourceAnggarans = $source->anggaranProgramKerja()->withoutGlobalScopes()->get();
+
+            foreach ($sourceAnggarans as $anggaran) {
+                $newAnggaran = $anggaran->replicate();
+                $newAnggaran->id_program_kerja = $newProject->id;
+                $newAnggaran->input_phase = $anggaran->input_phase ?? 'Desain';
+
+                if ($anggaran->id_tanggal_pelaksanaan_kegiatan && isset($eventMap[$anggaran->id_tanggal_pelaksanaan_kegiatan])) {
+                    $newAnggaran->id_tanggal_pelaksanaan_kegiatan = $eventMap[$anggaran->id_tanggal_pelaksanaan_kegiatan];
+                } else {
+                    $newAnggaran->id_tanggal_pelaksanaan_kegiatan = null;
+                }
+
+                $newAnggaran->save();
+            }
+
+            // 9. Replicate Aktor (RACI)
             $accountableDarciId = Darci::where('darci', 'Accountable')->value('id');
             $currentKepalaUnitEmployeeId = KepalaUnit::where('id_organization', $newProject->id_organization)->value('id_employee');
             $currentOrgName = Organization::find($newProject->id_organization)?->nama_organization;

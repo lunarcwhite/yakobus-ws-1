@@ -6,6 +6,7 @@ use App\Enums\StatusApproval;
 use App\Jobs\DuplicateProjectsBatchJob;
 use App\Models\Aktor;
 use App\Models\AktivitasKunci;
+use App\Models\AnggaranProgramKerja;
 use App\Models\Darci;
 use App\Models\Employee;
 use App\Models\FaseAktifitas;
@@ -32,7 +33,16 @@ uses(TestCase::class);
 beforeEach(function () {
     Model::unguard();
 
+    config([
+        'session.driver' => 'array',
+        'queue.default' => 'sync',
+    ]);
+
     Schema::dropIfExists('cache');
+    Schema::dropIfExists('sessions');
+    Schema::dropIfExists('jobs');
+    Schema::dropIfExists('notifications');
+    Schema::dropIfExists('anggaran_program_kerja');
     Schema::dropIfExists('bi_weekly_dates');
     Schema::dropIfExists('sasaran_peserta_program_kerja');
     Schema::dropIfExists('aktivitas_kunci');
@@ -68,6 +78,34 @@ beforeEach(function () {
         $table->string('key')->primary();
         $table->mediumText('value');
         $table->integer('expiration');
+    });
+
+    Schema::create('sessions', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->foreignId('user_id')->nullable()->index();
+        $table->string('ip_address', 45)->nullable();
+        $table->text('user_agent')->nullable();
+        $table->longText('payload');
+        $table->integer('last_activity')->index();
+    });
+
+    Schema::create('jobs', function (Blueprint $table) {
+        $table->bigIncrements('id');
+        $table->string('queue')->index();
+        $table->longText('payload');
+        $table->unsignedTinyInteger('attempts');
+        $table->unsignedInteger('reserved_at')->nullable();
+        $table->unsignedInteger('available_at');
+        $table->unsignedInteger('created_at');
+    });
+
+    Schema::create('notifications', function (Blueprint $table) {
+        $table->uuid('id')->primary();
+        $table->string('type');
+        $table->morphs('notifiable');
+        $table->text('data');
+        $table->timestamp('read_at')->nullable();
+        $table->timestamps();
     });
 
     Schema::create('activity_log', function (Blueprint $table) {
@@ -317,6 +355,25 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::create('anggaran_program_kerja', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_item_anggaran')->nullable();
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+        $table->unsignedBigInteger('id_sumber_dana')->nullable();
+        $table->text('keterangan')->nullable();
+        $table->integer('q1_kuantitas')->nullable();
+        $table->unsignedBigInteger('id_satuan_kuantitas')->nullable();
+        $table->integer('q2_frekuensi')->nullable();
+        $table->unsignedBigInteger('id_satuan_frekuensi')->nullable();
+        $table->integer('q3_volume')->nullable();
+        $table->unsignedBigInteger('id_satuan_volume')->nullable();
+        $table->decimal('harga_satuan', 15, 2)->nullable();
+        $table->decimal('total_budget_line', 15, 2)->nullable();
+        $table->string('input_phase')->nullable();
+        $table->timestamps();
+    });
+
     Schema::create('aktor', function (Blueprint $table) {
         $table->id();
         $table->unsignedBigInteger('id_program_kerja');
@@ -398,6 +455,18 @@ test('duplicate project creates a clean design-phase project in target academic 
     ]);
     $event->sasaranPeserta()->create(['jumlah_peserta' => 120]);
 
+    // Anggaran Program Kerja (Active budget)
+    AnggaranProgramKerja::withoutGlobalScopes()->create([
+        'id_program_kerja' => $sourceProject->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'keterangan' => 'Konsumsi Peserta Retret',
+        'q1_kuantitas' => 10,
+        'q2_frekuensi' => 2,
+        'q3_volume' => 1,
+        'harga_satuan' => 25000,
+        'input_phase' => 'Design',
+    ]);
+
     // Aktor RACI
     Aktor::withoutGlobalScopes()->create([
         'id_program_kerja' => $sourceProject->id,
@@ -446,6 +515,14 @@ test('duplicate project creates a clean design-phase project in target academic 
     expect($newEvent->tanggal_mulai_kegiatan)->toBe('2026-08-15');
     expect($newEvent->tanggal_selesai_kegiatan)->toBe('2026-08-16');
     expect($newEvent->sasaranPeserta()->first()?->jumlah_peserta)->toBe(120);
+
+    // Verify Anggaran Program Kerja duplicated and mapped to new event
+    $newAnggaran = AnggaranProgramKerja::withoutGlobalScopes()->where('id_program_kerja', $newProject->id)->first();
+    expect($newAnggaran)->not->toBeNull();
+    expect($newAnggaran->keterangan)->toBe('Konsumsi Peserta Retret');
+    expect($newAnggaran->id_tanggal_pelaksanaan_kegiatan)->toBe($newEvent->id);
+    expect((float) $newAnggaran->total_budget_line)->toBe(500000.0);
+    expect($newAnggaran->input_phase)->toBe('Design');
 
     // Verify RACI: Accountable actor was updated to new Kepala Unit
     $newAccountableAktor = Aktor::withoutGlobalScopes()->where('id_program_kerja', $newProject->id)
