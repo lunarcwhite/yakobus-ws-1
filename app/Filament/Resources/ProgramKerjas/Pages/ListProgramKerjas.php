@@ -6,6 +6,7 @@ use App\Filament\Resources\ProgramKerjas\ProgramKerjaResource;
 use App\Imports\AddKategoriProgramKerjaImport;
 use App\Jobs\DuplicateProjectsBatchJob;
 use App\Models\ProgramKerja;
+use App\Models\Scopes\ActiveTahunPelajaranScope;
 use App\Models\TahunPelajaran;
 use Barryvdh\DomPDF\Facade\Pdf;
 use EightyNine\ExcelImport\ExcelImportAction;
@@ -76,14 +77,14 @@ class ListProgramKerjas extends ListRecords
 
                             $orgIds = $user->organizationIds();
 
-                            // Project yang SUDAH terdaftar di tahun ajaran target
-                            $existingNames = ProgramKerja::withoutGlobalScopes()
+                            // Project yang SUDAH terdaftar di tahun ajaran target (hanya yang aktif/belum dihapus)
+                            $existingNames = ProgramKerja::withoutGlobalScope(ActiveTahunPelajaranScope::class)
                                 ->where('id_tahun_pelajaran', $targetYearId)
                                 ->whereIn('id_organization', $orgIds)
                                 ->pluck('nama_program_kerja')
                                 ->toArray();
 
-                            return ProgramKerja::withoutGlobalScopes()
+                            return ProgramKerja::withoutGlobalScope(ActiveTahunPelajaranScope::class)
                                 ->where('id_tahun_pelajaran', $sourceYearId)
                                 ->whereIn('id_organization', $orgIds)
                                 ->whereNotIn('nama_program_kerja', $existingNames)

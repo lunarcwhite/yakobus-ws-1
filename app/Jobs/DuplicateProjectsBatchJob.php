@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\ProgramKerja;
+use App\Models\Scopes\ActiveTahunPelajaranScope;
 use App\Models\TahunPelajaran;
 use App\Models\User;
 use App\Services\ProgramKerja\DuplicateProjectService;
@@ -44,7 +45,7 @@ class DuplicateProjectsBatchJob implements ShouldQueue
 
         foreach ($this->projectIds as $id) {
             try {
-                $source = ProgramKerja::withoutGlobalScopes()->find($id);
+                $source = ProgramKerja::withoutGlobalScope(ActiveTahunPelajaranScope::class)->find($id);
                 if (! $source) {
                     $skippedCount++;
                     continue;

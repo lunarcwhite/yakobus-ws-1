@@ -19,6 +19,7 @@ use App\Jobs\OccuranceDatesProjectJob;
 use App\Models\KategoriProgramKerja;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
+use App\Models\Scopes\ActiveTahunPelajaranScope;
 use App\Models\TahunPelajaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -451,8 +452,8 @@ class ProgramKerjasTable
                         $targetYearId = (int) ($data['target_tahun_pelajaran_id'] ?? TahunPelajaran::currentId());
                         $targetName = trim($data['nama_program_kerja'] ?? $record->nama_program_kerja);
 
-                        // Cek apakah sudah terdaftar di tahun ajaran tujuan
-                        $exists = ProgramKerja::withoutGlobalScopes()
+                        // Cek apakah sudah terdaftar di tahun ajaran tujuan (hanya yang belum dihapus)
+                        $exists = ProgramKerja::withoutGlobalScope(ActiveTahunPelajaranScope::class)
                             ->where('id_tahun_pelajaran', $targetYearId)
                             ->where('id_organization', $record->id_organization)
                             ->where('nama_program_kerja', $targetName)

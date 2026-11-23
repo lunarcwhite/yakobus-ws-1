@@ -559,6 +559,37 @@ test('duplicate project skips if project already registered in target academic y
     expect(ProgramKerja::withoutGlobalScopes()->where('id_tahun_pelajaran', $tahun2026->id)->count())->toBe(1);
 });
 
+test('duplicate project allows re-duplication if previous target project was soft-deleted', function () {
+    $tahun2025 = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => false]);
+    $tahun2026 = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    $org = Organization::create(['nama_organization' => 'SMP']);
+
+    $sourceProject = ProgramKerja::withoutGlobalScopes()->create([
+        'id_tahun_pelajaran' => $tahun2025->id,
+        'id_organization' => $org->id,
+        'nama_program_kerja' => 'Retret Siswa',
+        'status_approval' => 0,
+    ]);
+
+    // Already registered in target year, BUT soft-deleted
+    $deletedProject = ProgramKerja::withoutGlobalScopes()->create([
+        'id_tahun_pelajaran' => $tahun2026->id,
+        'id_organization' => $org->id,
+        'nama_program_kerja' => 'Retret Siswa',
+        'status_approval' => 0,
+        'deleted_at' => now(),
+    ]);
+
+    $service = new DuplicateProjectService();
+    $result = $service->duplicate($sourceProject, $tahun2026->id);
+
+    // Should successfully re-duplicate
+    expect($result)->not->toBeNull();
+    expect($result->id)->not->toBe($deletedProject->id);
+    expect($result->id_tahun_pelajaran)->toBe($tahun2026->id);
+    expect($result->deleted_at)->toBeNull();
+});
+
 test('batch job processes multiple projects and enforces anti-idor', function () {
     $tahun2025 = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => false]);
     $tahun2026 = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);

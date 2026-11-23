@@ -8,6 +8,7 @@ use App\Models\Darci;
 use App\Models\KepalaUnit;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
+use App\Models\Scopes\ActiveTahunPelajaranScope;
 use App\Models\TahunPelajaran;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +28,8 @@ class DuplicateProjectService
     {
         $targetProjectName = $options['nama_program_kerja'] ?? $source->nama_program_kerja;
 
-        // Guard against duplicate duplication: check if already registered in target year
-        $alreadyExists = ProgramKerja::withoutGlobalScopes()
+        // Guard against duplicate duplication: check if already registered in target year (excluding soft-deleted)
+        $alreadyExists = ProgramKerja::withoutGlobalScope(ActiveTahunPelajaranScope::class)
             ->where('id_tahun_pelajaran', $targetTahunPelajaranId)
             ->where('id_organization', $source->id_organization)
             ->where('nama_program_kerja', $targetProjectName)
