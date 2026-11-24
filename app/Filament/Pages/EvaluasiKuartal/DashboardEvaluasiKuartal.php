@@ -177,7 +177,7 @@ class DashboardEvaluasiKuartal extends Page
                             ->success()
                             ->send();
 
-                        return response()->download($filePath);
+                        return response()->download($filePath)->deleteFileAfterSend(true);
                     } catch (\Throwable $e) {
                         Notification::make()
                             ->title('Gagal Export')

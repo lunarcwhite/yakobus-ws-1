@@ -526,6 +526,33 @@ it('handles reactive filter changes and has export action', function () {
     expect($component->get('filters.quartal'))->toBe('Q2');
 });
 
+it('exports excel successfully with storage path and deleteFileAfterSend', function () {
+    Role::findOrCreate('SUPER_ADMIN');
+    $user = User::create(['name' => 'Admin Export Excel', 'email' => 'admin-export-excel@test.com']);
+    $user->assignRole('SUPER_ADMIN');
+    Auth::login($user);
+
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+        'status_active' => true,
+    ]);
+
+    $component = Livewire::test(DashboardEvaluasiKuartal::class);
+    $action = $component->instance()->getAction('export_excel');
+    expect($action)->not->toBeNull();
+
+    $response = $action->call();
+    expect($response)->toBeInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class);
+    $filePath = $response->getFile()->getPathname();
+    expect(str_replace('\\', '/', $filePath))->toStartWith(str_replace('\\', '/', storage_path('app/exports')));
+    expect(file_exists($filePath))->toBeTrue();
+    @unlink($filePath);
+});
+
 it('initializes the budget filter for old sessions while retaining explicit choices', function () {
     Role::findOrCreate('SUPER_ADMIN');
     $user = User::create(['name' => 'Admin Filter', 'email' => 'filter-session@test.com']);

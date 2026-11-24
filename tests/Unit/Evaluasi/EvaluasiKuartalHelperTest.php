@@ -408,6 +408,7 @@ it('generates valid excel export file', function () {
     $filePath = EvaluasiKuartalHelper::generateExcelFile('Q1', null, $tp->id);
 
     expect(file_exists($filePath))->toBeTrue();
+    expect(str_replace('\\', '/', $filePath))->toStartWith(str_replace('\\', '/', storage_path('app/exports')));
     expect(filesize($filePath))->toBeGreaterThan(0);
 
     if (file_exists($filePath)) {

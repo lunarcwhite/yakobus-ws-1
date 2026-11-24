@@ -1939,46 +1939,36 @@ paths:
     get:
       tags:
       - Single Sign-On (SSO)
-      summary: Ambil Notifikasi Approval & Tugas Tertunda Pengguna
-      parameters:
+      summary: Alias endpoint notifikasi SSO
+      description: >-
+        Menerima X-API-Key atau Authorization Bearer saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
+      parameters: &ssoNotificationParameters
       - name: user_id
         in: query
+        description: ID pengguna lokal WS-1. Tanpa filter, hasil mencakup seluruh penerima yang memenuhi kriteria.
         schema:
           type: integer
-      - name: email
-        in: query
-        schema:
-          type: string
-      responses:
+      responses: &ssoNotificationResponses
         '200':
-          description: Daftar notifikasi pending tugas approval
+          description: Daftar tugas persetujuan aktif
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    type: object
+                type: array
+                items:
+                  $ref: '#/components/schemas/SsoNotification'
+        '401':
+          description: Kunci kosong atau salah saat kunci server dikonfigurasi
   /api/v1/sso/notifications:
     get:
       tags:
       - Single Sign-On (SSO)
-      summary: Alias Endpoint Notifikasi SSO
-      parameters:
-      - name: user_id
-        in: query
-        schema:
-          type: integer
-      - name: email
-        in: query
-        schema:
-          type: string
-      responses:
-        '200':
-          description: Daftar notifikasi pending tugas approval
+      summary: Ambil notifikasi persetujuan aktif WS-1
+      description: >-
+        Endpoint yang diumumkan oleh manifest SSO. Menerima X-API-Key atau Authorization Bearer
+        saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
+      parameters: *ssoNotificationParameters
+      responses: *ssoNotificationResponses
   /api/public/categories:
     get:
       tags:
@@ -2753,6 +2743,51 @@ components:
       name: X-SSO-Signature
       description: HMAC-SHA256 signature payload webhook SSO.
   schemas:
+    SsoNotification:
+      type: object
+      properties:
+        external_id:
+          type: string
+        application_code:
+          type: string
+        notification_type:
+          type: string
+          enum: [approval, warning]
+        recipient:
+          type: object
+          properties:
+            sso_subject:
+              type: string
+            employee_id:
+              type: string
+            local_user_id:
+              type: string
+            role_code:
+              type: string
+            role_label:
+              type: string
+            unit_scope:
+              type: string
+        content:
+          type: object
+          properties:
+            title:
+              type: string
+        schedule:
+          type: object
+          properties:
+            due_at:
+              type: string
+              format: date-time
+              nullable: true
+        action:
+          type: object
+          properties:
+            label:
+              type: string
+            url:
+              type: string
+              format: uri
     SyncSuccessResponse:
       type: object
       properties:

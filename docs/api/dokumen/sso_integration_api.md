@@ -117,38 +117,39 @@ Diterima saat terjadi sinkronisasi atribut profil atau otorisasi dari SSO Portal
 
 ---
 
-### E. SSO Notifications API (`GET /api/sso/v1/notifications`)
-Mengembalikan ringkasan tugas approval yang menunggu tindakan (*pending tasks*) dari pengguna tertentu untuk ditampilkan pada widget lonceng notifikasi di SSO Portal.
+### E. SSO Notifications API (`GET /api/v1/sso/notifications`)
 
-- **URL**: `GET /api/sso/v1/notifications` (atau `/api/v1/sso/notifications`)
-- **Headers**: `X-API-Key: <SSO_API_KEY>`
-- **Query Parameters**:
-  - `user_id` (int, opsional): Filter ID user tertentu
-  - `email` (string, opsional): Filter email user
-- **Contoh Response**:
+Sistem lain dapat mengambil daftar tugas persetujuan aktif WS-1 dari backend.
+Manifest SSO mengumumkan `/api/v1/sso/notifications`. Alias `/api/sso/v1/notifications` memberikan respons yang sama.
+
+- Isi `SSO_NOTIFICATION_API_KEY` pada server WS-1 sebelum membuka akses integrasi. Kirim kunci tersebut melalui `X-API-Key` atau `Authorization: Bearer`. Kunci kosong atau salah menghasilkan HTTP `401` jika kunci server dikonfigurasi. Jika konfigurasi server kosong, pemeriksaan kunci dilewati.
+- `user_id` menerima ID pengguna lokal WS-1. Tanpa parameter ini, hasil mencakup semua penerima yang memenuhi kriteria.
+- HTTP `200` mengembalikan array JSON. Gunakan panjang array untuk menghitung tugas. Jika tidak ada tugas, responsnya `[]`.
+
 ```json
-{
-  "success": true,
-  "data": {
-    "pending_count": 3,
-    "notifications": [
-      {
-        "id": "notif-001",
-        "title": "Approval Proposal Kegiatan",
-        "message": "Proposal 'Pentas Seni SMA' memerlukan persetujuan Kepala Unit.",
-        "category": "APPROVAL_PROPOSAL",
-        "url": "https://ws1.domain.com/admin/proposal-kegiatans/12/edit",
-        "created_at": "2026-08-21T08:30:00+07:00"
-      },
-      {
-        "id": "notif-002",
-        "title": "Approval Pencairan Anggaran",
-        "message": "Pengajuan pencairan 'Lomba OSN' menunggu verifikasi Finance.",
-        "category": "APPROVAL_PENCAIRAN",
-        "url": "https://ws1.domain.com/admin/pencairan-anggarans/8",
-        "created_at": "2026-08-21T10:15:00+07:00"
-      }
-    ]
+[
+  {
+    "external_id": "NOTIF-WS1-LPJ-17-42",
+    "application_code": "WS1",
+    "notification_type": "approval",
+    "recipient": {
+      "sso_subject": "subject-42",
+      "employee_id": "EMP-42",
+      "local_user_id": "42",
+      "role_code": "KEUANGAN",
+      "role_label": "Staf Keuangan",
+      "unit_scope": "SMP"
+    },
+    "content": {
+      "title": "Laporan Pertanggungjawaban (LPJ) 'LDKS SMP' menunggu persetujuan"
+    },
+    "schedule": {
+      "due_at": null
+    },
+    "action": {
+      "label": "Tinjau",
+      "url": "https://ws1.example.com/admin/approval-lpj"
+    }
   }
-}
+]
 ```

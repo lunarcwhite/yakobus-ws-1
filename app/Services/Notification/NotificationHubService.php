@@ -90,7 +90,9 @@ class NotificationHubService
 
         $activeRole = method_exists($user, 'currentActiveRole') ? $user->currentActiveRole() : session('active_role', 'ALL');
         $orgId = $user->organizationId() ?? 0;
-        $cacheKey = "user_notif_items_{$user->id}_{$activeRole}_{$orgId}";
+        $statusRevision = Cache::get('event_status_notification_revision', 0);
+        $orgContext = md5(json_encode([$user->organizationIds(), session('simulated_org_id')]));
+        $cacheKey = "user_notif_items_{$user->id}_{$activeRole}_{$orgId}_{$orgContext}_status_{$statusRevision}";
 
         $allItems = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($user) {
             return $this->getApprovalItems($user)
@@ -115,6 +117,7 @@ class NotificationHubService
     public function getApprovalItems(User $user): Collection
     {
         $items = collect();
+        $nonActiveEvent = $this->nonActiveEvent(...);
 
         // 1. Program Kerja Diajukan (KEPALA_UNIT, PLH, SUPER_ADMIN)
         if ($user->hasRole(['KEPALA_UNIT', 'PLH', 'SUPER_ADMIN']) && Schema::hasTable('program_kerja')) {
@@ -180,6 +183,7 @@ class NotificationHubService
         // 3. Proposal Event Diajukan (KEPALA_UNIT, SUPER_ADMIN)
         if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal') && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
             $propQuery = ApprovalProposal::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->where('status_approved', StatusApprovalProposal::DIAJUKAN)
                 ->with([
                     'tanggalPelaksanaanKegiatan.employee',
@@ -212,6 +216,7 @@ class NotificationHubService
         // 4. Budget Proposal Diajukan (KEUANGAN, SUPER_ADMIN)
         if ($user->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal') && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
             $budgetQuery = ApprovalProposal::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->whereIn('status_approved', StatusApprovalProposal::pendingFinance())
                 ->with([
                     'tanggalPelaksanaanKegiatan.employee',
@@ -240,6 +245,7 @@ class NotificationHubService
         // 5. Perencanaan Diajukan (KEPALA_UNIT, SUPER_ADMIN)
         if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
             $perencanaanQuery = TanggalFrekuensiPelaksanaanProject::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->where('status_perencanaan', StatusPerencanaan::SUBMITTED)
                 ->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',
@@ -271,6 +277,8 @@ class NotificationHubService
         // 6. Pencairan Anggaran Diajukan (KEUANGAN, SUPER_ADMIN)
         if ($user->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && Schema::hasTable('pengajuan_pencairan_anggarans')) {
             $cairQuery = PengajuanPencairanAnggaran::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
+                ->whereDoesntHave('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                 ->with([
                     'tanggalPelaksanaanKegiatan.programKerja.organization',
@@ -299,6 +307,7 @@ class NotificationHubService
         // 7. LPJ Diajukan (KEPALA_UNIT, KEUANGAN, PLH, SUPER_ADMIN)
         if ($user->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'PLH', 'SUPER_ADMIN']) && Schema::hasTable('approval_lpj')) {
             $lpjQuery = ApprovalLpj::query()
+                ->whereDoesntHave('tanggalFrekuensi.tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->with([
                     'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
                     'tanggalFrekuensi.employee',
@@ -345,6 +354,7 @@ class NotificationHubService
         if ($user->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'SUPER_ADMIN']) && Schema::hasTable('honor_non_ekskurs') && Schema::hasTable('pengajuan_honors')) {
             if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN'])) {
                 $honorUnitQuery = HonorNonEkskur::query()
+                    ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                     ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee', 'pengajuanHonor'])
                     ->whereHas('pengajuanHonor', function ($q) {
                         $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
@@ -377,6 +387,11 @@ class NotificationHubService
             if ($user->hasRole(['KEUANGAN', 'SUPER_ADMIN'])) {
                 $honorKeuQuery = PengajuanHonor::query()
                     ->with('honorable')
+                    ->whereNot(fn ($query) => $query->whereHasMorph(
+                        'honorable',
+                        [HonorNonEkskur::class],
+                        fn ($honor) => $honor->whereHas('tanggalPelaksanaanKegiatan', $nonActiveEvent),
+                    ))
                     ->whereHas('honorable')
                     ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
                     ->latest('approved_at');
@@ -403,6 +418,7 @@ class NotificationHubService
         // 9. Undangan Aktivitas Penjadwalan
         if ($user->organizationId() && Schema::hasTable('penjadwalan_aktivitas_approvals')) {
             $actQuery = PenjadwalanAktivitasApproval::query()
+                ->whereDoesntHave('activity.tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->whereHas('activity')
                 ->with(['activity.unit', 'activity.kategori_relation'])
                 ->where('status', 'pending')
@@ -458,6 +474,7 @@ class NotificationHubService
         if (Schema::hasTable('pengajuan_anggaran_tambahans')) {
             if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN'])) {
                 $atKuQuery = PengajuanAnggaranTambahan::query()
+                    ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                     ->where('status_approval', StatusApprovalAnggaranTambahan::DIAJUKAN_KE_KEPALA_UNIT)
                     ->with([
                         'tanggalPelaksanaanKegiatan.programKerja.organization',
@@ -490,6 +507,7 @@ class NotificationHubService
 
             if ($user->hasRole(['PLH', 'SUPER_ADMIN'])) {
                 $atEdQuery = PengajuanAnggaranTambahan::query()
+                    ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                     ->where('status_approval', StatusApprovalAnggaranTambahan::DIAJUKAN_KE_EXECUTIVE_DIRECTOR)
                     ->with([
                         'tanggalPelaksanaanKegiatan.programKerja.organization',
@@ -533,6 +551,10 @@ class NotificationHubService
                 $reviewService = app(ReviewNoteService::class);
                 $unreadReplies = $reviewService->getUnreadRepliesForUser($user);
                 foreach ($unreadReplies->take(15) as $note) {
+                    if ($this->isNoteForNonActiveEvent($note)) {
+                        continue;
+                    }
+
                     $url = $this->resolveNotableUrl($note);
                     $items->push([
                         'id' => "review-note-reply-{$note->id}",
@@ -552,6 +574,10 @@ class NotificationHubService
 
                 $pendingRevisions = $reviewService->getPendingRevisionsForUser($user);
                 foreach ($pendingRevisions->take(15) as $note) {
+                    if ($this->isNoteForNonActiveEvent($note)) {
+                        continue;
+                    }
+
                     $url = $this->resolveNotableUrl($note);
                     $items->push([
                         'id' => "review-note-pending-{$note->id}",
@@ -666,6 +692,7 @@ class NotificationHubService
     public function getRevisionItems(User $user): Collection
     {
         $items = collect();
+        $nonActiveEvent = $this->nonActiveEvent(...);
 
         // 1. Program Kerja Ditolak (PIC, UNIT, KEPALA_UNIT)
         if ($user->hasRole(['PIC', 'UNIT', 'KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('program_kerja')) {
@@ -729,6 +756,7 @@ class NotificationHubService
         // 3. Proposal Event Ditolak (PIC, PIC_EVENT, KEPALA_UNIT)
         if ($user->hasRole(['PIC', 'PIC_EVENT', 'KEPALA_UNIT', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal')) {
             $propReject = ApprovalProposal::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->whereIn('status_approved', [
                     StatusApprovalProposal::DIREJECT_FINANCE,
                     StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
@@ -761,6 +789,7 @@ class NotificationHubService
         // 4. Perencanaan Ditolak (PIC_EVENT)
         if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
             $perReject = TanggalFrekuensiPelaksanaanProject::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->where('status_perencanaan', StatusPerencanaan::REJECTED)
                 ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee']);
 
@@ -789,6 +818,8 @@ class NotificationHubService
         // 5. Pencairan Ditolak (PIC_EVENT)
         if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('pengajuan_pencairan_anggarans')) {
             $cairReject = PengajuanPencairanAnggaran::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
+                ->whereDoesntHave('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
                 ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'tanggalPelaksanaanKegiatan.employee']);
 
@@ -818,6 +849,7 @@ class NotificationHubService
         // 6. LPJ Ditolak (Khusus PIC Event yang ditugaskan)
         if ($user->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && ($user->employee || $user->hasRole('SUPER_ADMIN')) && Schema::hasTable('approval_lpj')) {
             $lpjReject = ApprovalLpj::query()
+                ->whereDoesntHave('tanggalFrekuensi.tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->whereIn('status_approved', StatusApprovalProposal::rejected())
                 ->with([
                     'tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization',
@@ -868,6 +900,7 @@ class NotificationHubService
         // 7. Honor Ditolak (PIC_EVENT)
         if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('honor_non_ekskurs') && Schema::hasTable('pengajuan_honors')) {
             $honorReject = HonorNonEkskur::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee', 'pengajuanHonor'])
                 ->whereHas('pengajuanHonor', fn ($q) => $q->whereIn('status_approval', [
                     StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
@@ -900,6 +933,7 @@ class NotificationHubService
         // 8. Anggaran Tambahan Ditolak (PIC / Creator)
         if (Schema::hasTable('pengajuan_anggaran_tambahans')) {
             $atRejectQuery = PengajuanAnggaranTambahan::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->whereIn('status_approval', [
                     StatusApprovalAnggaranTambahan::DIREJECT_KEPALA_UNIT,
                     StatusApprovalAnggaranTambahan::DIREJECT_EXECUTIVE_DIRECTOR,
@@ -945,6 +979,7 @@ class NotificationHubService
     public function getReminderItems(User $user): Collection
     {
         $items = collect();
+        $nonActiveEvent = $this->nonActiveEvent(...);
 
         // 1. Deadline Submit LPJ (PIC, PIC_EVENT)
         if ($user->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
@@ -952,6 +987,7 @@ class NotificationHubService
             $now = now();
 
             $lpjDeadlineQuery = TanggalFrekuensiPelaksanaanProject::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee'])
                 ->whereNotNull('pelaksanaan_submitted_at')
                 ->where(function ($q) {
@@ -1009,6 +1045,7 @@ class NotificationHubService
         // 2. Proposal Tereskalasi (PLH, YAYASAN, SUPER_ADMIN)
         if ($user->hasRole(['PLH', 'YAYASAN', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal') && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
             $escalatedQuery = ApprovalProposal::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->with(['tanggalPelaksanaanKegiatan.employee', 'programKerja.organization']);
 
             if ($user->hasRole('PLH') && ! $user->hasRole(['YAYASAN', 'SUPER_ADMIN'])) {
@@ -1044,15 +1081,12 @@ class NotificationHubService
         // 3. Hasil Deaktivasi Event untuk PIC (PIC, PIC_EVENT)
         if ($user->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('tanggal_pelaksanaan_kegiatan') && Schema::hasTable('catatan_nonaktif_events') && Schema::hasTable('balasan_catatan_nonaktif_events')) {
             $deactResultQuery = TanggalPelaksanaanKegiatan::query()
-                ->where(function ($q) {
-                    $q->where('is_active', StatusActiveEvent::NON_ACTIVE)
-                        ->where('updated_at', '>=', now()->subDays(7));
-                })
-                ->orWhere(function ($q) {
-                    $q->where('is_active', StatusActiveEvent::ACTIVE)
-                        ->where('updated_at', '>=', now()->subDays(7))
-                        ->whereHas('catatanNonaktifEvents', function ($cc) {
-                            $cc->whereHas('balasanCatatanNonaktifEvent');
+                ->where('updated_at', '>=', now()->subDays(7))
+                ->where(function ($query) {
+                    $query->where('is_active', StatusActiveEvent::NON_ACTIVE)
+                        ->orWhere(function ($rejected) {
+                            $rejected->where('is_active', StatusActiveEvent::ACTIVE)
+                                ->whereHas('catatanNonaktifEvents.balasanCatatanNonaktifEvent');
                         });
                 })
                 ->with(['programKerja.organization', 'catatanNonaktifEvents']);
@@ -1090,6 +1124,7 @@ class NotificationHubService
             if ($activeQuartal) {
                 $quartalQuery = TanggalPelaksanaanKegiatan::query()
                     ->with(['programKerja.organization', 'employee', 'linimasaProgramKerja', 'approvalProposal'])
+                    ->where(fn ($query) => $query->whereNull('is_active')->orWhere('is_active', '!=', StatusActiveEvent::NON_ACTIVE))
                     ->where(function ($q) use ($activeQuartal) {
                         $q->where(function ($aq) use ($activeQuartal) {
                             $aq->whereBetween('tanggal_mulai_kegiatan', [$activeQuartal->tanggal_mulai, $activeQuartal->tanggal_selesai]);
@@ -1271,5 +1306,22 @@ class NotificationHubService
         }
 
         return $c->format('d M Y');
+    }
+
+    private function nonActiveEvent(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->where('is_active', StatusActiveEvent::NON_ACTIVE);
+    }
+
+    private function isNoteForNonActiveEvent(ReviewNote $note): bool
+    {
+        $notable = $note->notable;
+        $event = match (true) {
+            $notable instanceof TanggalPelaksanaanKegiatan => $notable,
+            $notable instanceof ApprovalProposal, $notable instanceof TanggalFrekuensiPelaksanaanProject => $notable->tanggalPelaksanaanKegiatan,
+            default => null,
+        };
+
+        return $event?->is_active === StatusActiveEvent::NON_ACTIVE;
     }
 }

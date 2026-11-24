@@ -16,6 +16,12 @@ class TanggalPelaksanaanKegiatan extends Model
     {
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
 
+        static::updated(function (self $event) {
+            if ($event->wasChanged('is_active')) {
+                \App\Utils\Cache\CacheStd::updateVersionKey('event_status_notification_revision');
+            }
+        });
+
         static::saved(function ($model) {
             $model->unfinishedPlanningActivitiesCache = null;
             \App\Utils\Cache\CacheStd::incrementProjectsCacheVersion();

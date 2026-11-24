@@ -4,6 +4,7 @@ namespace App\Services\Sso;
 
 use App\Enums\StatusActiveEvent;
 use App\Enums\StatusApproval;
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusPerencanaan;
 use App\Models\ApprovalLpj;
@@ -77,7 +78,7 @@ class SsoNotificationService
         $prokers = $query->get();
 
         foreach ($prokers as $proker) {
-            $isForPlh = $proker->status_approval === StatusApproval::DIAJUKAN_KE_PLH->value;
+            $isForPlh = $proker->status_approval === StatusApproval::DIAJUKAN_KE_PLH;
             $roleCode = $isForPlh ? 'PLH' : 'KEPALA_UNIT';
             $roleLabel = $isForPlh ? 'PLH / Direktur Pendidikan' : 'Kepala Unit';
             $recipients = $this->resolveUsersByRoleAndOrg($roleCode, $proker->id_organization);
@@ -169,11 +170,21 @@ class SsoNotificationService
     protected function collectPencairanNotifications(Collection $notifications, ?int $targetUserId): void
     {
         $pencairans = PengajuanPencairanAnggaran::query()
-            ->where('status_approval', 'diajukan_ke_finance')
-            ->with(['programKerja.organization', 'user'])
+            ->where('status_approval', StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+            ->with([
+                'tanggalPelaksanaanKegiatan.programKerja.organization',
+                'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            ])
             ->get();
 
         foreach ($pencairans as $item) {
+            $event = $item->tanggalPelaksanaanKegiatan
+                ?? $item->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
+            $proker = $event?->programKerja;
+            $organization = $proker?->organization ?? $item->getOrganization();
+            $prokerName = $proker?->nama_program_kerja ?? $event?->nama_kegiatan ?? 'Kegiatan';
+            $unitScope = $organization?->nama_organization ?? 'ALL';
+
             $recipients = $this->resolveUsersByRoleAndOrg('KEUANGAN', null);
 
             foreach ($recipients as $recipient) {
@@ -185,8 +196,8 @@ class SsoNotificationService
                     recipient: $recipient,
                     roleCode: 'KEUANGAN',
                     roleLabel: 'Staf Keuangan',
-                    unitScope: $item->programKerja?->organization?->nama_organization ?? 'ALL',
-                    title: "Pengajuan Pencairan Dana '{$item->programKerja?->nama_program_kerja}' menunggu persetujuan Keuangan",
+                    unitScope: $unitScope,
+                    title: "Pengajuan Pencairan Dana '{$prokerName}' menunggu persetujuan Keuangan",
                     dueAt: null,
                     actionUrl: "{$this->baseUrl}/admin/pengajuan-pencairan-anggarans"
                 ));
@@ -199,17 +210,17 @@ class SsoNotificationService
         $lpjs = ApprovalLpj::query()
             ->whereIn('status_approved', [
                 StatusApprovalProposal::DIAJUKAN->value,
-                StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value,
+                StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
                 StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR->value,
             ])
-            ->with(['programKerja.organization', 'tanggalPelaksanaanKegiatan'])
+            ->with('tanggalFrekuensi.tanggalPelaksanaanKegiatan.programKerja.organization')
             ->get();
 
         foreach ($lpjs as $item) {
-            $roleCode = match ((int) $item->status_approved) {
-                StatusApprovalProposal::DIAJUKAN_KE_FINANCE->value => 'KEUANGAN',
-                StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR->value => 'PLH',
-                default => 'KEPALA_UNIT',
+            $roleCode = match ($item->status_approved) {
+                StatusApprovalProposal::DIAJUKAN => 'KEPALA_UNIT',
+                StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT => 'KEUANGAN',
+                StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR => 'PLH',
             };
             $roleLabel = match ($roleCode) {
                 'KEUANGAN' => 'Staf Keuangan',
@@ -217,23 +228,28 @@ class SsoNotificationService
                 default => 'Kepala Unit',
             };
 
-            $orgId = $roleCode === 'KEPALA_UNIT' ? $item->programKerja?->id_organization : null;
+            $event = $item->tanggalFrekuensi?->tanggalPelaksanaanKegiatan;
+            $organization = $event?->programKerja?->organization;
+            if ($event === null || $organization === null) {
+                continue;
+            }
+
+            $orgId = $roleCode === 'KEPALA_UNIT' ? $organization->id : null;
             $recipients = $this->resolveUsersByRoleAndOrg($roleCode, $orgId);
 
             foreach ($recipients as $recipient) {
                 if ($targetUserId && $recipient->id !== $targetUserId) continue;
 
-                $event = $item->tanggalPelaksanaanKegiatan;
                 $notifications->push($this->buildPayload(
                     id: "NOTIF-WS1-LPJ-{$item->id}-{$recipient->id}",
                     type: 'approval',
                     recipient: $recipient,
                     roleCode: $roleCode,
                     roleLabel: $roleLabel,
-                    unitScope: $item->programKerja?->organization?->nama_organization ?? 'ALL',
-                    title: "Laporan Pertanggungjawaban (LPJ) '{$event?->nama_kegiatan}' menunggu persetujuan",
+                    unitScope: $organization->nama_organization,
+                    title: "Laporan Pertanggungjawaban (LPJ) '{$event->nama_kegiatan}' menunggu persetujuan",
                     dueAt: null,
-                    actionUrl: "{$this->baseUrl}/admin/approval-lpjs"
+                    actionUrl: "{$this->baseUrl}/admin/approval-lpj"
                 ));
             }
         }
@@ -300,7 +316,7 @@ class SsoNotificationService
                     unitScope: $event->programKerja?->organization?->nama_organization ?? 'ALL',
                     title: "Pengajuan Nonaktif Event '{$event->nama_kegiatan}' menunggu persetujuan",
                     dueAt: null,
-                    actionUrl: "{$this->baseUrl}/admin/nonaktif-events"
+                    actionUrl: "{$this->baseUrl}/admin/nonaktif-event"
                 ));
             }
         }
@@ -309,11 +325,19 @@ class SsoNotificationService
     protected function collectDefisitNotifications(Collection $notifications, ?int $targetUserId): void
     {
         $defisits = Defisit::query()
-            ->where('status_approval', 'diajukan_ke_finance')
-            ->with(['organization'])
+            ->whereNull('tanggal_pembayaran')
+            ->with([
+                'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            ])
             ->get();
 
         foreach ($defisits as $defisit) {
+            $event = $defisit->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
+            $proker = $event?->programKerja;
+            $organization = $proker?->organization;
+            $identifier = $defisit->no_lpj ?? "DEF-{$defisit->id}";
+            $unitScope = $organization?->nama_organization ?? 'ALL';
+
             $recipients = $this->resolveUsersByRoleAndOrg('KEUANGAN', null);
 
             foreach ($recipients as $recipient) {
@@ -325,8 +349,8 @@ class SsoNotificationService
                     recipient: $recipient,
                     roleCode: 'KEUANGAN',
                     roleLabel: 'Staf Keuangan',
-                    unitScope: $defisit->organization?->nama_organization ?? 'ALL',
-                    title: "Pengajuan Defisit Anggaran ({$defisit->nomor_defisit}) menunggu persetujuan",
+                    unitScope: $unitScope,
+                    title: "Pengajuan Defisit Anggaran ({$identifier}) menunggu pembayaran",
                     dueAt: null,
                     actionUrl: "{$this->baseUrl}/admin/defisits"
                 ));
