@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
+    config(['sso.notification_api_key' => '']);
     Model::unguard();
 
     if (!Schema::hasTable('activity_log')) {
