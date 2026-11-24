@@ -25,6 +25,7 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use App\Models\User;
 use App\Utils\Database\QueryUtils;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -1758,9 +1759,9 @@ class EvaluasiKuartalHelper
         }
 
         // Export folder
-        $exportDir = public_path('exports');
+        $exportDir = storage_path('app/exports');
         if (!file_exists($exportDir)) {
-            mkdir($exportDir, 0755, true);
+            File::ensureDirectoryExists($exportDir);
         }
 
         $fileName = 'Laporan_Evaluasi_Kinerja_' . strtoupper($quartal) . '_' . date('Ymd_His') . '.xlsx';
