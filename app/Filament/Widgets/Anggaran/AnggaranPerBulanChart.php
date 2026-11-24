@@ -4,6 +4,7 @@ namespace App\Filament\Widgets\Anggaran;
 
 use App\Models\Organization;
 use App\Utils\Budget\BudgetPhaseCalculator;
+use App\Utils\Budget\BudgetReconciliation;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Support\RawJs;
@@ -48,30 +49,11 @@ class AnggaranPerBulanChart extends BudgetChartWidget
 
     protected function getHeading(): string
     {
-        $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
-        $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
-        $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
-        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
-        $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
-        $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
-        $exclusions = $this->getExclusions();
+        $filters = BudgetReconciliation::dashboardFilters($this->filters);
+        $phases = $this->budgetPhases('month', $filters);
+        $phase = $filters['strict_planning'] ? 'Approved Planning' : 'Planning';
 
-        $phases = $this->budgetPhases('month', [
-            'organization_id' => $orgId,
-            'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
-            'status_approval' => $statusApproval,
-            'strict_planning' => $strictPlanning,
-            'approved_preparation' => $approvedPreparation,
-            'approved_reporting' => $approvedReporting,
-            'exclude_bos' => $exclusions['exclude_bos'],
-            'exclude_investasi' => $exclusions['exclude_investasi'],
-            'only_bos' => $exclusions['only_bos'] ?? false,
-            'only_investasi' => $exclusions['only_investasi'] ?? false,
-        ]);
-
-        $total = $strictPlanning ? $phases->sum('desain') : $phases->sum('perencanaan');
-
-        return 'Budget Overview : '.FormatAngkaJadiMataUang::rupiah($total);
+        return 'Budget Overview ('.$phase.') : '.FormatAngkaJadiMataUang::rupiah($phases->sum('perencanaan'));
     }
 
     protected function getSubheading(): ?string
@@ -79,36 +61,25 @@ class AnggaranPerBulanChart extends BudgetChartWidget
         $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
 
         if (blank($orgId)) {
-            return 'Distribusi budget unit/division per bulan';
+            return 'Distribusi budget unit/division per bulan dan tahun. Berdasarkan bulan kegiatan; honor berdasarkan bulan pengajuan. Bukan arus kas bulanan. * Di luar periode tahun pelajaran.';
         }
 
         $org = Organization::find($orgId);
 
-        return 'Unit/division: '.($org?->nama_organization ?? 'Seluruh unit');
+        return 'Unit/division: '.($org?->nama_organization ?? 'Seluruh unit').'. Berdasarkan bulan kegiatan; honor berdasarkan bulan pengajuan. Bukan arus kas bulanan. * Di luar periode tahun pelajaran.';
     }
 
     protected function buildBudgetOptions(): array
     {
-        $orgId = BudgetPhaseCalculator::resolveOrganizationId($this->filters['organization_id'] ?? null);
-        $onlyApprovedPlh = (bool) ($this->filters['only_approved_plh'] ?? true);
-        $statusApproval = $onlyApprovedPlh ? \App\Enums\StatusApproval::DIAPPROVE_PLH->value : null;
-        $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
-        $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
-        $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
-        $exclusions = $this->getExclusions();
+        $distribusiBulan = $this->budgetPhases('month', BudgetReconciliation::dashboardFilters($this->filters));
 
-        $distribusiBulan = $this->budgetPhases('month', [
-            'organization_id' => $orgId,
-            'tahun_pelajaran' => $this->filters['tahun_pelajaran'] ?? null,
-            'status_approval' => $statusApproval,
-            'strict_planning' => $strictPlanning,
-            'approved_preparation' => $approvedPreparation,
-            'approved_reporting' => $approvedReporting,
-            'exclude_bos' => $exclusions['exclude_bos'],
-            'exclude_investasi' => $exclusions['exclude_investasi'],
-            'only_bos' => $exclusions['only_bos'] ?? false,
-            'only_investasi' => $exclusions['only_investasi'] ?? false,
-        ]);
+        $distribusiBulan = $distribusiBulan->map(function ($item) {
+            if ($item['outside_academic_period']) {
+                $item['name'] .= ' *';
+            }
+
+            return $item;
+        });
 
         return [
             'chart' => [

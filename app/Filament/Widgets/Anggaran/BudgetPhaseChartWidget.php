@@ -69,9 +69,9 @@ class BudgetPhaseChartWidget extends BudgetChartWidget
 
         \App\Utils\Database\QueryUtils::applyAccessControl($query, 'programKerja');
         $onlyBudgeted = (bool) ($this->filters['only_budgeted'] ?? true);
-        BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
-
         $strictPlanning = (bool) ($this->filters['strict_planning'] ?? false);
+        $selisihBudget = (bool) ($this->filters['selisih_budget'] ?? false);
+        BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi, $selisihBudget, $strictPlanning);
         $approvedPreparation = (bool) ($this->filters['approved_preparation'] ?? true);
         $approvedReporting = (bool) ($this->filters['approved_reporting'] ?? true);
 
@@ -89,6 +89,10 @@ class BudgetPhaseChartWidget extends BudgetChartWidget
         $grouped = $events->groupBy('nama_organization');
 
         $extraHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'status_approval' => $statusApproval,
+            'selisih_budget' => $selisihBudget,
+            'strict_planning' => $strictPlanning,
+            'only_budgeted' => $onlyBudgeted,
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'approved_reporting' => $approvedReporting,
@@ -100,6 +104,10 @@ class BudgetPhaseChartWidget extends BudgetChartWidget
 
         $categories = [];
         $extraPreparationHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'status_approval' => $statusApproval,
+            'selisih_budget' => $selisihBudget,
+            'strict_planning' => $strictPlanning,
+            'only_budgeted' => $onlyBudgeted,
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'approved_reporting' => false,

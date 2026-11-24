@@ -64,9 +64,12 @@ class BudgetScorecardDetailHelper
             $tahunPelajaran = null;
         }
         $onlyBudgeted = (bool) ($filters['only_budgeted'] ?? true);
+        $selisihBudget = (bool) ($filters['selisih_budget'] ?? false);
 
         // Fetch phases breakdown per category
         $phaseLines = BudgetStat::getBudgetPhases([
+            'only_budgeted' => $onlyBudgeted,
+            'selisih_budget' => $selisihBudget,
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'status_approval' => $statusApproval,
@@ -94,6 +97,8 @@ class BudgetScorecardDetailHelper
 
         // Preparation mencakup semua pengajuan selain ditolak; Reporting mengikuti approval aktif.
         $totalHonorSubmissions = in_array($key, ['preparation', 'reporting'], true) ? BudgetStat::getHonorSubmissionsTotal([
+            'only_budgeted' => $onlyBudgeted,
+            'selisih_budget' => $selisihBudget,
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'status_approval' => $statusApproval,
@@ -125,7 +130,7 @@ class BudgetScorecardDetailHelper
         }
 
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-        BudgetPhaseCalculator::applyFilters($eventQuery, $exclusions['exclude_bos'], $exclusions['exclude_investasi'], $onlyBudgeted, $exclusions['only_bos'] ?? false, $exclusions['only_investasi'] ?? false);
+        BudgetPhaseCalculator::applyFilters($eventQuery, $exclusions['exclude_bos'], $exclusions['exclude_investasi'], $onlyBudgeted, $exclusions['only_bos'] ?? false, $exclusions['only_investasi'] ?? false, $selisihBudget, $strictPlanning);
 
         $eventIds = (clone $eventQuery)->pluck('tanggal_pelaksanaan_kegiatan.id')->toArray();
         $cashInStats = BudgetPhaseCalculator::getTotalCashInForEvents($eventIds);
@@ -139,7 +144,7 @@ class BudgetScorecardDetailHelper
         $honorStatus = $key === 'preparation' || ! $approvedReporting ? 'not_rejected_finance' : 'approved_finance';
         $honorPrintUrl = self::honorPrintUrl($orgId, $honorStatus);
 
-        $buildPdfUrl = function (?string $phase = null) use ($orgId, $tahunPelajaran, $currentFilter, $statusApproval, $strictPlanning, $approvedPreparation, $approvedReporting, $onlyBudgeted) {
+        $buildPdfUrl = function (?string $phase = null) use ($orgId, $tahunPelajaran, $currentFilter, $statusApproval, $strictPlanning, $approvedPreparation, $approvedReporting, $onlyBudgeted, $selisihBudget) {
             $params = [];
             if (filled($phase)) {
                 $params['budget_phase'] = $phase;
@@ -168,6 +173,7 @@ class BudgetScorecardDetailHelper
                 $params['approved_reporting'] = 0;
             }
             $params['only_budgeted'] = $onlyBudgeted ? 1 : 0;
+            $params['selisih_budget'] = $selisihBudget ? 1 : 0;
 
             return route('program-kerja.cetak-rekap', $params);
         };
@@ -180,7 +186,8 @@ class BudgetScorecardDetailHelper
             $orgId,
             $statusApproval,
             $tahunPelajaran,
-            $onlyBudgeted
+            $onlyBudgeted,
+            $selisihBudget
         );
 
         $detail = match ($key) {
@@ -298,7 +305,8 @@ class BudgetScorecardDetailHelper
         int|string|null $orgId = null,
         ?string $statusApproval = null,
         int|string|null $tahunPelajaran = null,
-        bool $onlyBudgeted = true
+        bool $onlyBudgeted = true,
+        bool $selisihBudget = false
     ): \Illuminate\Support\Collection {
         if ($orgId === 'all' || blank($orgId)) {
             $orgId = null;
@@ -340,7 +348,7 @@ class BudgetScorecardDetailHelper
         }
 
         QueryUtils::applyAccessControl($query, 'programKerja');
-        BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
+        BudgetPhaseCalculator::applyFilters($query, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi, $selisihBudget, $strictPlanning);
 
         $events = $query
             ->addSelect([
@@ -357,6 +365,10 @@ class BudgetScorecardDetailHelper
         $cashFlow = BudgetPhaseCalculator::getCashFlowBreakdownByEvent($events->pluck('id')->all());
 
         $extraHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'status_approval' => $statusApproval,
+            'only_budgeted' => $onlyBudgeted,
+            'selisih_budget' => $selisihBudget,
+            'strict_planning' => $strictPlanning,
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'approved_reporting' => $approvedReporting,
@@ -367,6 +379,10 @@ class BudgetScorecardDetailHelper
         ]);
 
         $extraPreparationHonorsByUnit = BudgetStat::getNonEventHonorBudgetPhasesPerUnit([
+            'status_approval' => $statusApproval,
+            'only_budgeted' => $onlyBudgeted,
+            'selisih_budget' => $selisihBudget,
+            'strict_planning' => $strictPlanning,
             'organization_id' => $orgId,
             'tahun_pelajaran' => $tahunPelajaran,
             'approved_reporting' => false,

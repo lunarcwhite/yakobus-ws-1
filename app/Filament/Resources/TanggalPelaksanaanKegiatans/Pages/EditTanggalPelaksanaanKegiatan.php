@@ -285,10 +285,17 @@ class EditTanggalPelaksanaanKegiatan extends EditRecord
             //         'status' => 1
             //     ]);
 
-            $record->tanggalFrekuensiPelaksanaanProject()->whereNull('id_employee')
-                ->update([
-                    'id_employee' => $record->id_employee
-                ]);
+            $record->tanggalFrekuensiPelaksanaanProject()
+                ->where(function ($query) use ($record) {
+                    $query->whereNull('id_employee')
+                        ->orWhere('id_employee', '!=', $record->id_employee);
+                })
+                ->get()
+                ->each(function ($frekuensi) use ($record) {
+                    $frekuensi->update([
+                        'id_employee' => $record->id_employee,
+                    ]);
+                });
         }
 
         if ($record->kegiatanOutputKunci()->exists()) {

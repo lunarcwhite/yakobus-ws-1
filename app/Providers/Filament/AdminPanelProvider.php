@@ -212,7 +212,9 @@ class AdminPanelProvider extends PanelProvider
                     ->pluralModelLabel('Hak Akses')
                     ->navigationLabel('Hak Akses')
                     ->navigationSort(999),
-                FilamentSpatieLaravelBackupPlugin::make()->authorize(fn() => Auth::check() && Auth::user()->hasRole('SUPER_ADMIN')),
+                FilamentSpatieLaravelBackupPlugin::make()
+                    ->timeout((int) env('BACKUP_JOB_TIMEOUT', 600))
+                    ->authorize(fn() => Auth::check() && Auth::user()->hasRole('SUPER_ADMIN')),
                 FilamentApexChartsPlugin::make(),
             ]);
     }

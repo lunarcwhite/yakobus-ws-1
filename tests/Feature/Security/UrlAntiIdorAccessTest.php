@@ -620,6 +620,16 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('kategori_outcomes')) {
+        Schema::create('kategori_outcomes', function (Blueprint $table) {
+            $table->id();
+            $table->string('kategori_outcome')->nullable();
+            $table->unsignedBigInteger('id_statis')->nullable();
+            $table->string('id_pj_categories')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('tujuan_strategis')) {
         Schema::create('tujuan_strategis', function (Blueprint $table) {
             $table->id();

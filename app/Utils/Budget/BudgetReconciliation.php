@@ -16,6 +16,10 @@ class BudgetReconciliation
             'organization_id' => BudgetPhaseCalculator::resolveOrganizationId($filters['organization_id'] ?? null),
             'status_approval' => ($filters['only_approved_plh'] ?? true) ? StatusApproval::DIAPPROVE_PLH->value : null,
             'strict_planning' => (bool) ($filters['strict_planning'] ?? false),
+            'approved_preparation' => (bool) ($filters['approved_preparation'] ?? true),
+            'approved_reporting' => (bool) ($filters['approved_reporting'] ?? true),
+            'only_budgeted' => (bool) ($filters['only_budgeted'] ?? true),
+            'selisih_budget' => (bool) ($filters['selisih_budget'] ?? false),
         ]);
     }
 

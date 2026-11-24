@@ -11,6 +11,7 @@ use App\Utils\ProgramKerja\ColoringNamaProgramKerjaBasedOnPriority;
 use App\Utils\Budget\DisplayBudgetWithJustifyContentHelper;
 use App\Models\BiWeeklyDates;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\Event\EventProgressCalculator;
 use App\Utils\Formater\ProgramKerjaPicPicker;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -358,19 +359,7 @@ class ProgramKerjaTabs
             ->schema([
                 TextEntry::make('planning_data_explanation')
                     ->hiddenLabel()
-                    ->state('Planning menampilkan data terkini setelah pembaruan dan menjadi acuan fase selanjutnya. Data yang tampil belum tentu proposalnya sudah disetujui. Filter Proposal Disetujui hanya membatasi daftar event di tab ini; bukan penanda seluruh perencanaan per periode telah selesai.'),
-                \Filament\Schemas\Components\Actions::make([
-                    Action::make('filterApprovedPlanningProposals')
-                        ->label(fn ($livewire) => $livewire->onlyApprovedPlanningProposals
-                            ? 'Proposal Disetujui: Aktif'
-                            : 'Proposal Disetujui: Nonaktif')
-                        ->icon('heroicon-o-funnel')
-                        ->color(fn ($livewire) => $livewire->onlyApprovedPlanningProposals ? 'primary' : 'gray')
-                        ->visible(fn ($livewire) => $livewire instanceof \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja)
-                        ->action(function ($livewire): void {
-                            $livewire->onlyApprovedPlanningProposals = !$livewire->onlyApprovedPlanningProposals;
-                        }),
-                ]),
+                    ->state('Perencanaan menampilkan data terkini seluruh event project. Fase event dan status proposal tampil di header setiap event.'),
                 Group::make()->schema([
                     TextEntry::make('tanggal_mulai_rentang_program')
                         ->label('Project start date')
@@ -382,17 +371,9 @@ class ProgramKerjaTabs
 
                 RepeatableEntry::make('tanggalPelaksanaanKegiatan')
                     ->hiddenLabel()
-                    ->state(function ($record, $livewire) {
-                        $query = $record->tanggalPelaksanaanKegiatan();
-
-                        if ($livewire instanceof \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja
-                            && $livewire->onlyApprovedPlanningProposals) {
-                            $query->whereHas('approvalProposal', fn ($proposal) => $proposal
-                                ->whereIn('status_approved', \App\Enums\StatusApprovalProposal::readyForPersiapan()));
-                        }
-
-                        return $query->get();
-                    })
+                    ->state(fn ($record) => $record->tanggalPelaksanaanKegiatan()
+                        ->with('approvalProposal')
+                        ->get())
                     ->schema([
                         Section::make(function ($record) {
                             $budget = '';
@@ -404,6 +385,18 @@ class ProgramKerjaTabs
                             }
                             return ($record?->nama_kegiatan ?? 'Event') . $budget;
                         })
+                            ->afterHeader([
+                                TextEntry::make('fase_event')
+                                    ->label('Fase event')
+                                    ->state(fn (TanggalPelaksanaanKegiatan $record) => EventProgressCalculator::getFaseBerjalanForEvent($record))
+                                    ->badge()
+                                    ->color(fn (string $state) => EventProgressCalculator::getFaseColor($state)),
+                                TextEntry::make('status_proposal')
+                                    ->label('Status proposal')
+                                    ->state(fn (TanggalPelaksanaanKegiatan $record) => $record->approvalProposal?->status_approved)
+                                    ->placeholder('Belum ada proposal')
+                                    ->badge(),
+                            ])
                             ->collapsed()
                             ->collapsible()
                             ->schema([
@@ -539,10 +532,7 @@ class ProgramKerjaTabs
                             ]),
                     ])
                     ->label('')
-                    ->placeholder(fn ($livewire) => $livewire instanceof \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja
-                        && $livewire->onlyApprovedPlanningProposals
-                            ? 'Tidak ada event dengan proposal yang sudah disetujui.'
-                            : 'Project tidak memiliki tanggal pelaksanaan event'),
+                    ->placeholder('Project tidak memiliki tanggal pelaksanaan event'),
             ]);
     }
 

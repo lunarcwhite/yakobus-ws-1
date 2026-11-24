@@ -8,7 +8,9 @@ use App\Services\Budget\RekapBudgetDetails;
 use App\Utils\Budget\BudgetAmount;
 
 use App\Enums\StatusApproval;
+use App\Models\KategoriOutcome;
 use App\Models\Organization;
+use App\Models\Outcome;
 use App\Models\ProgramKerja;
 use App\Models\TahunPelajaran;
 use App\Slug\PicProject;
@@ -100,14 +102,7 @@ class CetakProgramKerjaController extends Controller
                 'tanggalPelaksanaanKegiatan' => function ($q) use ($excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi, $selisihBudget, $strictPlanning) {
                     $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
                     \App\Utils\Database\QueryUtils::applyAccessControl($q, 'programKerja');
-                    \App\Utils\Budget\BudgetPhaseCalculator::applyFilters($q, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi);
-                    if ($selisihBudget) {
-                        $design = \App\Utils\Budget\BudgetPhaseCalculator::getDesignBudgetSubquery($excludeBos, $onlyBos);
-                        $planning = \App\Utils\Budget\BudgetPhaseCalculator::getPlanningBudgetSubquery($excludeBos, $strictPlanning, $onlyBos);
-                        $q->whereRaw("({$design->toSql()}) != ({$planning->toSql()})", [
-                            ...$design->getBindings(), ...$planning->getBindings(),
-                        ]);
-                    }
+                    \App\Utils\Budget\BudgetPhaseCalculator::applyFilters($q, $excludeBos, $excludeInvestasi, $onlyBudgeted, $onlyBos, $onlyInvestasi, $selisihBudget, $strictPlanning);
                 },
             ]);
 
@@ -149,6 +144,11 @@ class CetakProgramKerjaController extends Controller
         );
         // Ambil honor ekskur per project dengan resolusi bentrok transport yang sinkron dengan scorecard
         $ekskurHonorFilters = [
+            'selisih_budget' => $selisihBudget,
+            'strict_planning' => $strictPlanning,
+            'only_budgeted' => $onlyBudgeted,
+            'exclude_bos' => $excludeBos,
+            'exclude_investasi' => $excludeInvestasi,
             'tahun_pelajaran' => $filterTahunAjaran !== 'all' ? $filterTahunAjaran : null,
             'organization_id' => $filterOrganization !== 'all' ? (int) $filterOrganization : null,
             'status_approval' => (filled($filterStatus) && $filterStatus !== 'all') ? $filterStatus : null,
@@ -382,6 +382,7 @@ class CetakProgramKerjaController extends Controller
             $organizations = Organization::yangDitampilkan()->whereIn('id', $user->organizationIds())->get();
         }
         $statusApproval = StatusApproval::getOptions();
+        $kategoriOutcomes = KategoriOutcome::orderBy('id', 'asc')->get();
 
         // Ambil nilai filter dari request (tanpa filterInvestasi & filterBudgetPhase)
         $filterOrganization = $request->input('organization', 'all');
@@ -397,8 +398,20 @@ class CetakProgramKerjaController extends Controller
         $filterStatus = $request->input('status_approval', StatusApproval::DIAPPROVE_PLH->value);
         $showStatusApproval = $request->boolean('show_status_approval', false);
 
+        $filterKategoriOutcome = $request->input('kategori_outcome', 'all');
+        abort_unless(
+            $filterKategoriOutcome === 'all' || (is_scalar($filterKategoriOutcome)
+                && preg_match('/^[1-9][0-9]*$/D', (string) $filterKategoriOutcome)
+                && $kategoriOutcomes->contains('id', (int) $filterKategoriOutcome)),
+            404,
+            'Kategori outcome yang dipilih tidak valid.'
+        );
+        $showOutcome = $request->boolean('show_outcome', false);
+
         $query = ProgramKerja::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->with([
             'organization',
+            'kategoriOutcome',
+            'outcome' => fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class),
             'aktor.employee',
             'aktor.darci',
         ]);
@@ -418,6 +431,11 @@ class CetakProgramKerjaController extends Controller
         // Apply filter status jika ada
         if (filled($filterStatus) && $filterStatus != 'all') {
             $query->where('status_approval', $filterStatus);
+        }
+
+        // Apply filter kategori outcome jika ada
+        if (filled($filterKategoriOutcome) && $filterKategoriOutcome != 'all') {
+            $query->where('id_kategori_outcome', (int) $filterKategoriOutcome);
         }
 
         // Subquery untuk mendapatkan nama organization
@@ -446,6 +464,7 @@ class CetakProgramKerjaController extends Controller
                 'tahunAjaran' => $selectedTahunAjaran,
                 'filterTahunAjaran' => $filterTahunAjaran,
                 'showStatusApproval' => $showStatusApproval,
+                'showOutcome' => $showOutcome,
             ];
 
             $pdf = Pdf::loadView('pdf.rekap-program-kerja-latar-belakang', $data)
@@ -473,6 +492,14 @@ class CetakProgramKerjaController extends Controller
                 $selectedStatusLabel = $statusApproval[$filterStatus];
             }
 
+            $selectedKategoriOutcomeLabel = 'Semua Kategori Outcome';
+            if (filled($filterKategoriOutcome) && $filterKategoriOutcome != 'all') {
+                $katObj = $kategoriOutcomes->firstWhere('id', (int) $filterKategoriOutcome);
+                if ($katObj) {
+                    $selectedKategoriOutcomeLabel = $katObj->kategori_outcome;
+                }
+            }
+
             $data = [
                 'programKerjas' => $programKerjas,
                 'organization' => $organizations,
@@ -481,7 +508,9 @@ class CetakProgramKerjaController extends Controller
                 'filterTahunAjaran' => $filterTahunAjaran,
                 'selectedOrganizationName' => $selectedOrgName,
                 'selectedStatusLabel' => $selectedStatusLabel,
+                'selectedKategoriOutcomeLabel' => $selectedKategoriOutcomeLabel,
                 'showStatusApproval' => $showStatusApproval,
+                'showOutcome' => $showOutcome,
             ];
 
             return Excel::download(new RekapProgramKerjaLatarBelakangExport($data), 'Rekap_Latar_Belakang_Project_' . date('Y-m-d') . '.xlsx');
@@ -491,12 +520,15 @@ class CetakProgramKerjaController extends Controller
         return view('cetak.rekap-program-kerja-latar-belakang', [
             'tahunAjarans' => $tahunAjarans,
             'organizations' => $organizations,
+            'kategoriOutcomes' => $kategoriOutcomes,
             'programKerjas' => $programKerjas,
             'filterOrganization' => $filterOrganization,
             'filterTahunAjaran' => $filterTahunAjaran,
             'filterStatus' => $filterStatus,
+            'filterKategoriOutcome' => $filterKategoriOutcome,
             'statusApproval' => $statusApproval,
             'showStatusApproval' => $showStatusApproval,
+            'showOutcome' => $showOutcome,
         ]);
     }
 

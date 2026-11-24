@@ -22,6 +22,18 @@ class SyncLinimasa
         if ($makePicEvent) {
             $record->update(['id_employee' => $employeeId]);
             app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picEvent: true);
+
+            $record->tanggalFrekuensiPelaksanaanProject()
+                ->where(function ($query) use ($employeeId) {
+                    $query->whereNull('id_employee')
+                        ->orWhere('id_employee', '!=', $employeeId);
+                })
+                ->get()
+                ->each(function ($frekuensi) use ($employeeId) {
+                    $frekuensi->update([
+                        'id_employee' => $employeeId,
+                    ]);
+                });
         }
 
         app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);

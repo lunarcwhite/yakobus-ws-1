@@ -199,13 +199,27 @@ beforeEach(function () {
         });
     }
 
+    if (! Schema::hasTable('kategori_outcomes')) {
+        Schema::create('kategori_outcomes', function (Blueprint $table) {
+            $table->id();
+            $table->string('kategori_outcome');
+            $table->unsignedBigInteger('id_statis')->nullable();
+            $table->string('id_pj_categories')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (! Schema::hasTable('program_kerja')) {
         Schema::create('program_kerja', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_organization')->nullable();
             $table->unsignedBigInteger('id_tahun_pelajaran')->nullable();
+            $table->unsignedBigInteger('id_kategori_outcome')->nullable();
             $table->string('nama_program_kerja')->nullable();
             $table->string('kode_program_kerja')->nullable();
+            $table->text('latar_belakang_kebutuhan_isu')->nullable();
+            $table->date('tanggal_mulai_rentang_program')->nullable();
+            $table->date('tanggal_selesai_rentang_program')->nullable();
             $table->integer('status_approval')->default(1);
             $table->integer('status_input_project')->default(1);
             $table->boolean('is_investasi')->default(false);
@@ -218,6 +232,9 @@ beforeEach(function () {
         Schema::create('outcome', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->string('kode_outcome')->nullable();
+            $table->string('outcome')->nullable();
+            $table->text('keterangan')->nullable();
             $table->timestamps();
         });
     }

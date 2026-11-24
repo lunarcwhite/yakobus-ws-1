@@ -318,6 +318,26 @@
                     </div>
 
                     <div class="form-group">
+                        <label for="kategori_outcome">Kategori Outcome</label>
+                        <select name="kategori_outcome" id="kategori_outcome">
+                            <option value="all" {{ $filterKategoriOutcome == 'all' ? 'selected' : '' }}>Semua Kategori Outcome</option>
+                            @foreach ($kategoriOutcomes as $kat)
+                            <option value="{{ $kat->id }}" {{ $filterKategoriOutcome == $kat->id ? 'selected' : '' }}>
+                                {{ $kat->kategori_outcome }}
+                            </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="show_outcome">Tampilkan Kategori & Outcome di Kolom Baru?</label>
+                        <select name="show_outcome" id="show_outcome">
+                            <option value="0" {{ !$showOutcome ? 'selected' : '' }}>Tidak (Sembunyikan)</option>
+                            <option value="1" {{ $showOutcome ? 'selected' : '' }}>Ya (Tampilkan Kolom Kategori & Outcome)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
                         <label for="show_status_approval">Tampilkan Status Approval di Kolom Baru?</label>
                         <select name="show_status_approval" id="show_status_approval">
                             <option value="0" {{ !$showStatusApproval ? 'selected' : '' }}>Tidak (Sembunyikan)</option>
@@ -376,6 +396,10 @@
                             <th style="width: 50px;">No</th>
                             <th style="width: 130px;">Unit / Divisi</th>
                             <th style="width: 220px;">Project</th>
+                            @if($showOutcome)
+                            <th style="width: 140px;">Kategori Outcome</th>
+                            <th style="width: 220px;">Outcome</th>
+                            @endif
                             <th>Latar Belakang Kebutuhan Isu</th>
                             <th style="width: 110px;">Tanggal Mulai</th>
                             <th style="width: 110px;">Tanggal Selesai</th>
@@ -400,6 +424,10 @@
                             <td>
                                 <a href="{{ $viewUrl }}" style="color: #667eea; text-decoration: none; font-weight: 600;" onclick="event.stopPropagation();"><strong>{{ $programKerja->nama_program_kerja }}</strong></a>
                             </td>
+                            @if($showOutcome)
+                            <td>{{ $programKerja->kategoriOutcome->kategori_outcome ?? '-' }}</td>
+                            <td style="white-space: pre-line; text-align: left;">{!! nl2br(e(App\Utils\Formater\OutcomeFormatter::format($programKerja))) !!}</td>
+                            @endif
                             <td style="white-space: pre-line; text-align: justify; text-align-last: left;">{{ $programKerja->latar_belakang_kebutuhan_isu ?? '-' }}</td>
                             <td class="text-center">
                                 {{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}
@@ -421,8 +449,11 @@
                             @endif
                         </tr>
                         @empty
+                        @php
+                            $colspan = 7 + ($showOutcome ? 2 : 0) + ($showStatusApproval ? 1 : 0);
+                        @endphp
                         <tr>
-                            <td colspan="{{ $showStatusApproval ? 8 : 7 }}" class="text-center">Tidak ada data untuk ditampilkan</td>
+                            <td colspan="{{ $colspan }}" class="text-center">Tidak ada data untuk ditampilkan</td>
                         </tr>
                         @endforelse
                     </tbody>

@@ -5,7 +5,7 @@
 </head>
 <body>
     @php
-        $cols = ($showStatusApproval ?? false) ? 8 : 7;
+        $cols = 7 + (($showOutcome ?? false) ? 2 : 0) + (($showStatusApproval ?? false) ? 1 : 0);
     @endphp
     <table>
         <thead>
@@ -32,13 +32,17 @@
                 <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Unit / Divisi:</td>
                 <td colspan="2" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $selectedOrganizationName ?? 'Semua Unit/Divisi' }}</td>
                 <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Status Approval:</td>
-                <td colspan="{{ ($showStatusApproval ?? false) ? 4 : 3 }}" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $selectedStatusLabel ?? 'Semua Status' }}</td>
+                <td colspan="{{ max(1, $cols - 4) }}" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $selectedStatusLabel ?? 'Semua Status' }}</td>
             </tr>
             <tr>
                 <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Tahun Ajaran:</td>
                 <td colspan="2" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $tahunAjaran }}</td>
+                <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Kategori Outcome:</td>
+                <td colspan="{{ max(1, $cols - 4) }}" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ $selectedKategoriOutcomeLabel ?? 'Semua Kategori Outcome' }}</td>
+            </tr>
+            <tr>
                 <td style="font-weight: bold; background-color: #F7FAFC; border: 1px solid #E2E8F0;">• Tanggal Cetak:</td>
-                <td colspan="{{ ($showStatusApproval ?? false) ? 4 : 3 }}" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ now()->translatedFormat('d F Y H:i') }}</td>
+                <td colspan="{{ $cols - 1 }}" style="background-color: #F7FAFC; border: 1px solid #E2E8F0;">{{ now()->translatedFormat('d F Y H:i') }}</td>
             </tr>
             <tr><th colspan="{{ $cols }}"></th></tr>
 
@@ -47,6 +51,10 @@
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle; height: 28px;">No</th>
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Unit / Divisi</th>
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Project</th>
+                @if($showOutcome ?? false)
+                <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Kategori Outcome</th>
+                <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Outcome</th>
+                @endif
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Latar Belakang Kebutuhan Isu</th>
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Mulai</th>
                 <th style="font-weight: bold; border: 1px solid #2B6CB0; background-color: #3182CE; color: #FFFFFF; text-align: center; vertical-align: middle;">Selesai</th>
@@ -62,11 +70,17 @@
                 $isu = $programKerja->latar_belakang_kebutuhan_isu ?? '-';
                 $isuClean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $isu);
                 $bgColor = ($index % 2 == 0) ? '#FFFFFF' : '#F7FAFC';
+                $outcomeText = App\Utils\Formater\OutcomeFormatter::format($programKerja);
+                $outcomeClean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $outcomeText);
             @endphp
             <tr>
                 <td style="border: 1px solid #CBD5E0; text-align: center; vertical-align: top; background-color: {{ $bgColor }};">{{ $index + 1 }}</td>
                 <td style="border: 1px solid #CBD5E0; vertical-align: top; background-color: {{ $bgColor }};">{{ $programKerja->organization->nama_organization ?? '-' }}</td>
                 <td style="border: 1px solid #CBD5E0; font-weight: bold; vertical-align: top; background-color: {{ $bgColor }};">{{ $programKerja->nama_program_kerja }}</td>
+                @if($showOutcome ?? false)
+                <td style="border: 1px solid #CBD5E0; vertical-align: top; background-color: {{ $bgColor }};">{{ $programKerja->kategoriOutcome->kategori_outcome ?? '-' }}</td>
+                <td style="border: 1px solid #CBD5E0; vertical-align: top; text-align: left; background-color: {{ $bgColor }};">{!! nl2br(e($outcomeClean)) !!}</td>
+                @endif
                 <td style="border: 1px solid #CBD5E0; vertical-align: top; text-align: left; background-color: {{ $bgColor }};">{!! nl2br(e($isuClean)) !!}</td>
                 <td style="border: 1px solid #CBD5E0; text-align: center; vertical-align: top; background-color: {{ $bgColor }};">{{ $programKerja->tanggal_mulai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_mulai_rentang_program)->format('d M Y') : '-' }}</td>
                 <td style="border: 1px solid #CBD5E0; text-align: center; vertical-align: top; background-color: {{ $bgColor }};">{{ $programKerja->tanggal_selesai_rentang_program ? \Carbon\Carbon::parse($programKerja->tanggal_selesai_rentang_program)->format('d M Y') : '-' }}</td>

@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\StatusApprovalProposal;
+use App\Enums\StatusPerencanaan;
 use App\Filament\Components\Tabs\ProgramKerjaTabs;
 use App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja;
 use App\Models\ProgramKerja;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema as FilamentSchema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -24,12 +26,20 @@ beforeEach(function () {
         $table->string('nama_program_kerja')->nullable();
         $table->unsignedBigInteger('id_tahun_pelajaran')->nullable();
         $table->unsignedBigInteger('id_organization')->nullable();
+        $table->string('latar_belakang_kebutuhan_isu')->nullable();
         $table->softDeletes();
     });
     Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
         $table->id();
         $table->unsignedBigInteger('id_program_kerja')->nullable();
         $table->string('nama_kegiatan')->nullable();
+    });
+    Schema::create('tanggal_frekuensi_pelaksanaan_projects', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan');
+        $table->date('tanggal_mulai')->nullable();
+        $table->integer('status_perencanaan')->nullable();
+        $table->integer('status_persiapan')->nullable();
     });
     Schema::create('approval_proposal', function (Blueprint $table) {
         $table->id();
@@ -40,26 +50,25 @@ beforeEach(function () {
             ->on('tanggal_pelaksanaan_kegiatan')->cascadeOnDelete()->cascadeOnUpdate();
     });
     DB::table('program_kerja')->insert([
-        ['id' => 1, 'nama_program_kerja' => 'Project A', 'id_organization' => 1],
-        ['id' => 2, 'nama_program_kerja' => 'Project B', 'id_organization' => 2],
+        ['id' => 1, 'nama_program_kerja' => 'Project A', 'id_organization' => 1, 'latar_belakang_kebutuhan_isu' => 'Input dari Manajemen'],
+        ['id' => 2, 'nama_program_kerja' => 'Project B', 'id_organization' => 2, 'latar_belakang_kebutuhan_isu' => null],
     ]);
 });
 
-function planningFilterSchema(ProgramKerja $project): array
+function planningEventSchema(ProgramKerja $project): array
 {
-    $page = new ViewProgramKerja();
     $tab = ProgramKerjaTabs::tabs()[3];
-    FilamentSchema::make($page)->record($project)->components([$tab])->getComponents();
-    $components = $tab->getChildComponents();
-    $entry = collect($components)->first(fn ($component) => $component instanceof RepeatableEntry);
-    $actions = collect($components)->first(fn ($component) => $component instanceof Actions);
-    $action = $actions->getChildComponents()[0];
+    FilamentSchema::make(new ViewProgramKerja())->record($project)->components([$tab])->getComponents();
+    $components = collect($tab->getChildComponents());
 
-    return [$page, $entry, $action, $components[0]];
+    return [
+        $components->first(fn ($component) => $component instanceof RepeatableEntry),
+        $components->first(fn ($component) => $component instanceof Actions),
+    ];
 }
 
-it('toggles the real Planning infolist between all proposals and final approvals within the project', function () {
-    $approvedIds = [];
+it('shows every project event with its current phase and proposal status in the collapsed header', function () {
+    $expectedProposals = [];
     foreach (StatusApprovalProposal::cases() as $status) {
         $eventId = DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
             'id_program_kerja' => 1, 'nama_kegiatan' => 'Event ' . $status->name,
@@ -68,48 +77,45 @@ it('toggles the real Planning infolist between all proposals and final approvals
             'id_program_kerja' => 1, 'id_tanggal_pelaksanaan_kegiatan' => $eventId,
             'status_approved' => $status->value,
         ]);
-        if (in_array($status, StatusApprovalProposal::readyForPersiapan(), true)) {
-            $approvedIds[] = $eventId;
-        }
+        $expectedProposals[$eventId] = $status;
     }
     $noProposalId = DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
         'id_program_kerja' => 1, 'nama_kegiatan' => 'Belum ada proposal',
     ]);
+    $expectedProposals[$noProposalId] = null;
+    DB::table('tanggal_frekuensi_pelaksanaan_projects')->insert([
+        'id_tanggal_pelaksanaan_kegiatan' => $noProposalId,
+        'status_perencanaan' => StatusPerencanaan::APPROVED->value,
+        'status_persiapan' => 1,
+    ]);
     $otherEventId = DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
         'id_program_kerja' => 2, 'nama_kegiatan' => 'Unit lain',
     ]);
-    DB::table('approval_proposal')->insert([
-        'id_program_kerja' => 2, 'id_tanggal_pelaksanaan_kegiatan' => $otherEventId,
-        'status_approved' => StatusApprovalProposal::DIAPPROVE_FINANCE->value,
-    ]);
-    [$page, $entry, $action, $explanation] = planningFilterSchema(ProgramKerja::findOrFail(1));
-    $before = DB::table('approval_proposal')->get()->toJson();
 
-    expect($page->onlyApprovedPlanningProposals)->toBeFalse()
-        ->and($action->getLabel())->toBe('Proposal Disetujui: Nonaktif')
-        ->and($action->isVisible())->toBeTrue()
-        ->and($entry->getState())->toHaveCount(count(StatusApprovalProposal::cases()) + 1)
-        ->and($entry->getState()->pluck('id')->all())->toContain($noProposalId)->not->toContain($otherEventId)
-        ->and($explanation->getState())->toContain('belum tentu proposalnya sudah disetujui');
+    [$entry, $actions] = planningEventSchema(ProgramKerja::findOrFail(1));
 
-    $action->evaluate($action->getActionFunction());
-    expect($action->getLabel())->toBe('Proposal Disetujui: Aktif')
-        ->and($entry->getState()->pluck('id')->all())->toBe($approvedIds);
+    expect($actions)->toBeNull()
+        ->and($entry->getState()->pluck('id')->all())->toEqualCanonicalizing(array_keys($expectedProposals))
+        ->and($entry->getState()->pluck('id')->all())->not->toContain($otherEventId);
 
-    $action->evaluate($action->getActionFunction());
-    expect($entry->getState())->toHaveCount(count(StatusApprovalProposal::cases()) + 1)
-        ->and(DB::table('approval_proposal')->get()->toJson())->toBe($before);
+    foreach ($entry->getItems() as $item) {
+        $event = $item->getRecord();
+        $section = $item->getComponents()[0];
+        expect($section->isCollapsed())->toBeTrue();
+
+        [$phase, $proposal] = $section->getChildSchema(Section::AFTER_HEADER_SCHEMA_KEY)->getComponents();
+        expect($phase->getState())->toBe($event->id === $noProposalId ? 'Pelaksanaan' : 'Perencanaan')
+            ->and($proposal->getState())->toBe($expectedProposals[$event->id]);
+
+        if ($event->id === $noProposalId) {
+            expect($proposal->getPlaceholder())->toBe('Belum ada proposal');
+        }
+    }
 });
 
-it('shows an empty result without substituting another project and keeps filter state when rebuilding tabs', function () {
-    [$page, $entry, $action] = planningFilterSchema(ProgramKerja::findOrFail(1));
-    $action->evaluate($action->getActionFunction());
-    expect($entry->getState())->toBeEmpty();
-    expect($entry->getPlaceholder())->toBe('Tidak ada event dengan proposal yang sudah disetujui.');
+it('shows the project empty state when there are no events', function () {
+    [$entry] = planningEventSchema(ProgramKerja::findOrFail(1));
 
-    $tab = ProgramKerjaTabs::tabs()[3];
-    FilamentSchema::make($page)->record(ProgramKerja::findOrFail(1))->components([$tab])->getComponents();
-    $entry = collect($tab->getChildComponents())->first(fn ($component) => $component instanceof RepeatableEntry);
-    expect($page->onlyApprovedPlanningProposals)->toBeTrue()
-        ->and($entry->getState())->toBeEmpty();
+    expect($entry->getState())->toBeEmpty()
+        ->and($entry->getPlaceholder())->toBe('Project tidak memiliki tanggal pelaksanaan event');
 });

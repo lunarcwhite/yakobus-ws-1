@@ -74,6 +74,22 @@ class BudgetStat
             });
         }
 
+        return self::applyEventSelectionToLines($query, $filters);
+    }
+
+    private static function applyEventSelectionToLines(Builder $query, array $filters): Builder
+    {
+        if (array_key_exists('only_budgeted', $filters) || !empty($filters['selisih_budget'])) {
+            $query->whereHas('tanggalPelaksanaanKegiatan', function ($events) use ($filters) {
+                $events->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                BudgetPhaseCalculator::applyFilters($events,
+                    (bool) ($filters['exclude_bos'] ?? true), (bool) ($filters['exclude_investasi'] ?? true),
+                    (bool) ($filters['only_budgeted'] ?? false), (bool) ($filters['only_bos'] ?? false),
+                    (bool) ($filters['only_investasi'] ?? false), (bool) ($filters['selisih_budget'] ?? false),
+                    (bool) ($filters['strict_planning'] ?? false));
+            });
+        }
+
         return $query;
     }
 
@@ -266,7 +282,7 @@ class BudgetStat
             });
         }
 
-        return $query;
+        return self::applyEventSelectionToLines($query, $filters);
     }
 
     public static function getBudgetPhases(array $filters = []): Collection
@@ -369,6 +385,8 @@ class BudgetStat
             $date = $line->tanggal_mulai_kegiatan;
             $eventMonthName = $date ? Carbon::parse($date)->translatedFormat('F') : 'Tidak Diketahui';
             $eventMonthNum = $date ? (int) Carbon::parse($date)->format('m') : 99;
+            $eventYearNum = $date ? (int) Carbon::parse($date)->format('Y') : null;
+            $eventPeriod = json_encode([$eventYearNum, $eventMonthNum]);
 
             // Group honors by their administrative month
             $honorsByMonth = $line->honorNonEkskurs
@@ -382,19 +400,19 @@ class BudgetStat
                     }
                     return $submission->status_approval !== \App\Enums\StatusApprovalProposal::DIREJECT_FINANCE;
                 })
-                ->groupBy(fn($h) => (int) ($h->pengajuanHonor?->bulan ?? 0));
+                ->groupBy(fn($h) => json_encode([$h->pengajuanHonor->tahun, (int) $h->pengajuanHonor->bulan]));
 
             $results = [];
 
             // 1. Base event month record
             $eventMonthApprovedHonor = 0.0;
             $eventMonthReportingHonor = 0.0;
-            if ($honorsByMonth->has($eventMonthNum)) {
-                $eventMonthApprovedHonor = (float) $honorsByMonth->get($eventMonthNum)->sum(fn ($honor) => $honor->pengajuanHonor->total_amount);
-                $eventMonthReportingHonor = (float) $honorsByMonth->get($eventMonthNum)
+            if ($honorsByMonth->has($eventPeriod)) {
+                $eventMonthApprovedHonor = (float) $honorsByMonth->get($eventPeriod)->sum(fn ($honor) => $honor->pengajuanHonor->total_amount);
+                $eventMonthReportingHonor = (float) $honorsByMonth->get($eventPeriod)
                     ->filter(fn ($honor) => !$approvedReporting || $honor->pengajuanHonor->status_approval === \App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE)
                     ->sum(fn ($honor) => $honor->pengajuanHonor->total_amount);
-                $honorsByMonth->forget($eventMonthNum);
+                $honorsByMonth->forget($eventPeriod);
             }
 
             $results[] = [
@@ -403,6 +421,7 @@ class BudgetStat
                 'category' => $categoryName,
                 'month_name' => $eventMonthName,
                 'month_num' => $eventMonthNum,
+                'year_num' => $eventYearNum,
                 'desain' => 0.0,
                 'perencanaan' => $planning,
                 'persiapan' => $persiapanSql + $eventMonthApprovedHonor,
@@ -411,7 +430,8 @@ class BudgetStat
             ];
 
             // 2. Extra records for other months that have approved honors
-            foreach ($honorsByMonth as $monthNum => $honors) {
+            foreach ($honorsByMonth as $period => $honors) {
+                [$yearNum, $monthNum] = json_decode($period, true, flags: JSON_THROW_ON_ERROR);
                 if ($monthNum <= 0 || $monthNum > 12) {
                     continue;
                 }
@@ -423,6 +443,7 @@ class BudgetStat
                     'category' => $categoryName,
                     'month_name' => $monthName,
                     'month_num' => $monthNum,
+                    'year_num' => $yearNum,
                     'desain' => 0.0,
                     'perencanaan' => 0.0,
                     'persiapan' => $honorAmount,
@@ -479,7 +500,7 @@ class BudgetStat
         // categories/sources, including snapshot lines deleted during Planning.
         $snapshotLines = self::getDeletedBackupLines($filters, false)
             ->with([
-                'tanggalPelaksanaanKegiatan',
+                'tanggalPelaksanaanKegiatan' => fn ($events) => $events->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class),
                 'itemAnggaran.kategoriItemAnggaran',
             ])
             ->get();
@@ -491,7 +512,7 @@ class BudgetStat
                     ->whereColumn('design_snapshot.id_tgl_event', 'anggaran_program_kerja.id_tanggal_pelaksanaan_kegiatan')
                     ->whereRaw('(CASE WHEN design_snapshot.id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = ?) THEN 1 ELSE 0 END) = (CASE WHEN anggaran_program_kerja.id_sumber_dana IN (SELECT id FROM sumber_danas WHERE slug = ?) THEN 1 ELSE 0 END)', ['bos', 'bos']);
             })
-            ->with(['tanggalPelaksanaanKegiatan', 'itemAnggaran.kategoriItemAnggaran'])->get();
+            ->with(['tanggalPelaksanaanKegiatan' => fn ($events) => $events->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class), 'itemAnggaran.kategoriItemAnggaran'])->get();
 
         return $snapshotLines->concat($activeDesignLines)->map(function ($line) {
             $categoryName = $line->itemAnggaran?->kategoriItemAnggaran?->nama_kategori_item_anggaran ?? 'Lainnya';
@@ -505,6 +526,7 @@ class BudgetStat
                 'category' => $categoryName,
                 'month_name' => $eventMonthName,
                 'month_num' => $eventMonthNum,
+                'year_num' => $date ? (int) Carbon::parse($date)->format('Y') : null,
                 'desain' => (float) $line->total_budget_line,
                 'perencanaan' => 0.0,
                 'persiapan' => 0.0,
@@ -577,6 +599,18 @@ class BudgetStat
         if (isset($filters['status_approval']) && $filters['status_approval'] !== '' && $filters['status_approval'] !== 'all') {
             $query->whereHas('programKerja', function ($q) use ($filters) {
                 $q->where('status_approval', $filters['status_approval']);
+            });
+        }
+
+        // Ekskur belongs to a project, not to a specific event. Match the existing
+        // rekap contract: include it only when that project has a selected event.
+        if (!empty($filters['selisih_budget'])) {
+            $query->whereHas('programKerja.tanggalPelaksanaanKegiatan', function ($events) use ($filters) {
+                $events->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class);
+                BudgetPhaseCalculator::applyFilters($events,
+                    (bool) ($filters['exclude_bos'] ?? true), (bool) ($filters['exclude_investasi'] ?? true),
+                    (bool) ($filters['only_budgeted'] ?? false), (bool) ($filters['only_bos'] ?? false),
+                    (bool) ($filters['only_investasi'] ?? false), true, (bool) ($filters['strict_planning'] ?? false));
             });
         }
 
@@ -756,19 +790,20 @@ class BudgetStat
 
         return $filteredHonors->groupBy(function ($h) {
             $b = $h->pengajuanHonor?->bulan ?? $h->bulan;
+            $year = $h->pengajuanHonor?->tahun;
             if (is_numeric($b)) {
-                return (int) $b;
+                return json_encode([$year, (int) $b]);
             }
             if (is_string($b)) {
                 foreach (\App\Enums\Bulan::cases() as $case) {
                     if (strcasecmp($case->name, $b) === 0 || strcasecmp($case->getLabel(), $b) === 0) {
-                        return $case->value;
+                        return json_encode([$year, $case->value]);
                     }
                 }
             }
-            return (int) $b;
-        })->map(function ($group, $monthNum) use ($categoryName, $reportingHonors) {
-            $monthNum = (int) $monthNum;
+            return json_encode([$year, (int) $b]);
+        })->map(function ($group, $period) use ($categoryName, $reportingHonors) {
+            [$yearNum, $monthNum] = json_decode($period, true, flags: JSON_THROW_ON_ERROR);
             $monthName = ($monthNum >= 1 && $monthNum <= 12)
                 ? Carbon::create()->month($monthNum)->translatedFormat('F')
                 : 'Tidak Diketahui';
@@ -781,6 +816,7 @@ class BudgetStat
                 'category' => $categoryName,
                 'month_name' => $monthName,
                 'month_num' => $monthNum,
+                'year_num' => $yearNum,
                 'desain' => 0.0,
                 'perencanaan' => 0.0,
                 'persiapan' => $totalAmount,
@@ -829,7 +865,7 @@ class BudgetStat
             return collect();
         }
 
-        if (!empty($filters['id_program_kerja'])) {
+        if (!empty($filters['id_program_kerja']) || !empty($filters['selisih_budget'])) {
             return collect();
         }
 
@@ -894,18 +930,18 @@ class BudgetStat
         return $honors->groupBy(function ($h) {
             $b = $h->bulan;
             if (is_numeric($b)) {
-                return (int) $b;
+                return json_encode([$h->tahun, (int) $b]);
             }
             if (is_string($b)) {
                 foreach (\App\Enums\Bulan::cases() as $case) {
                     if (strcasecmp($case->name, $b) === 0 || strcasecmp($case->getLabel(), $b) === 0) {
-                        return $case->value;
+                        return json_encode([$h->tahun, $case->value]);
                     }
                 }
             }
-            return (int) $b;
-        })->map(function ($group, $monthNum) use ($categoryName, $approvedReporting) {
-            $monthNum = (int) $monthNum;
+            return json_encode([$h->tahun, (int) $b]);
+        })->map(function ($group, $period) use ($categoryName, $approvedReporting) {
+            [$yearNum, $monthNum] = json_decode($period, true, flags: JSON_THROW_ON_ERROR);
             $monthName = ($monthNum >= 1 && $monthNum <= 12)
                 ? Carbon::create()->month($monthNum)->translatedFormat('F')
                 : 'Tidak Diketahui';
@@ -918,6 +954,7 @@ class BudgetStat
                 'category' => $categoryName,
                 'month_name' => $monthName,
                 'month_num' => $monthNum,
+                'year_num' => $yearNum,
                 'desain' => 0.0,
                 'perencanaan' => 0.0,
                 'persiapan' => $totalAmount,
@@ -963,7 +1000,7 @@ class BudgetStat
         $user = auth()->user();
         $isPurePic = $user && $user->hasActiveRole('PIC') && !$user->hasActiveRole(['KEPALA_UNIT', 'UNIT', 'PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN']);
 
-        if (!$isPurePic && empty($filters['id_program_kerja'])) {
+        if (!$isPurePic && empty($filters['id_program_kerja']) && empty($filters['selisih_budget'])) {
             $extraSources = [
                 'Bina Prestasi Akademik',
                 'Bina Prestasi Non-Akademik',
@@ -1097,18 +1134,34 @@ class BudgetStat
 
     public static function getBudgetPhasesPerMonth(array $filters = []): Collection
     {
+        $yearId = $filters['tahun_pelajaran'] ?? null;
+        $academicYear = $yearId === 'all' ? null : ($yearId
+            ? \App\Models\TahunPelajaran::withoutGlobalScopes()->findOrFail($yearId)
+            : \App\Models\TahunPelajaran::current());
+        $startPeriod = $academicYear ? $academicYear->getStartYear() * 100 + 7 : null;
+        $endPeriod = $academicYear ? $academicYear->getEndYear() * 100 + 6 : null;
+
         return self::getBudgetPhases($filters)
-            ->groupBy('month_name')
-            ->map(fn($group, $monthName) => [
-                'name' => $monthName,
+            ->groupBy(fn ($item) => json_encode([$item['year_num'], $item['month_num']]))
+            ->map(fn($group) => [
+                'name' => $group->first()['month_name'].' '.($group->first()['year_num'] === null ? '(tahun belum diisi)' : $group->first()['year_num']),
                 'month_num' => $group->first()['month_num'],
+                'year_num' => $group->first()['year_num'],
                 'desain' => $group->sum('desain'),
                 'perencanaan' => $group->sum('perencanaan'),
                 'persiapan' => $group->sum('persiapan'),
                 'pelaksanaan' => $group->sum('pelaksanaan'),
                 'pelaporan' => $group->sum('pelaporan'),
             ])
-            ->sortBy(fn($item) => \App\Enums\Bulan::tryFrom($item['month_num'])?->getUrutanTahunAjaran() ?? 99)
+            ->map(function ($item) use ($startPeriod, $endPeriod) {
+                $period = $item['year_num'] === null ? null : $item['year_num'] * 100 + $item['month_num'];
+                $item['outside_academic_period'] = $period !== null && $startPeriod !== null
+                    && ($period < $startPeriod || $period > $endPeriod);
+
+                return $item;
+            })
+            // Undated historical rows stay visible after the dated periods; never invent a year.
+            ->sortBy(fn($item) => [$item['year_num'] === null, $item['year_num'], $item['month_num']])
             ->values();
     }
 }
