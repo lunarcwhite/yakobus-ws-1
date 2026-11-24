@@ -354,9 +354,17 @@ class TanggalPelaksanaanKegiatanForm
                             ->collapsed()
                             ->heading(function (Get $get) {
 
-                                $items = $get('sasaran_Peserta');
+                                $items = $get('sasaran_Peserta') ?? [];
 
-                                $total = collect($items)->sum('jumlah_peserta');
+                                $total = collect($items)->sum(function ($item) {
+                                    if (is_array($item)) {
+                                        return (int) ($item['jumlah_peserta'] ?? 0);
+                                    }
+                                    if (is_object($item)) {
+                                        return (int) ($item->jumlah_peserta ?? 0);
+                                    }
+                                    return 0;
+                                });
 
                                 return "Total peserta: {$total} Peserta";
                             })
@@ -389,10 +397,13 @@ class TanggalPelaksanaanKegiatanForm
                                         TextInput::make('jumlah_peserta')
                                             ->label('Jumlah peserta')
                                             ->numeric()
+                                            ->default(0)
                                             ->live(true),
                                     ])
                                     ->itemNumbers()
-                                    ->itemLabel(fn(array $state): ?string => $state['jumlah_peserta'] . " Peserta" . ' - Peserta nomor - ' ?? 'Peserta nomor - '),
+                                    ->itemLabel(fn(array $state): ?string => (($state['jumlah_peserta'] ?? null) !== null && ($state['jumlah_peserta'] ?? '') !== '')
+                                        ? ($state['jumlah_peserta'] . ' Peserta - Peserta nomor - ')
+                                        : 'Peserta nomor - '),
                             ]),
                     ])
                     ->collapsible()
