@@ -451,7 +451,7 @@ test('QuartalEventNotificationHelper sends toast notification when appropriate',
     expect(true)->toBeTrue();
 });
 
-test('NotificationHubService includes quartal change reminder for pending events', function () {
+test('NotificationHubService replaces quartal and LPJ reminders with the result of deactivation', function () {
     Carbon::setTestNow('2026-09-01');
 
     $org = Organization::create(['nama_organization' => 'Unit SMA']);
@@ -483,8 +483,16 @@ test('NotificationHubService includes quartal change reminder for pending events
         'tanggal_mulai_kegiatan' => '2026-10-25',
     ]);
 
+    (require database_path('migrations/2026_06_22_100650_create_catatan_nonaktif_events_tables.php'))->up();
+    \Illuminate\Support\Facades\DB::table('tanggal_frekuensi_pelaksanaan_projects')->insertGetId([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_employee' => $emp->id,
+        'tanggal_selesai' => now()->subDay(),
+        'pelaksanaan_submitted_at' => now(),
+    ]);
+
     $service = new NotificationHubService();
-    $reminders = $service->getReminderItems($user);
+    $reminders = $service->getItems($user, 'reminder');
 
     $quartalReminder = $reminders->firstWhere('id', "quartal-change-{$event->id}");
 
@@ -494,6 +502,24 @@ test('NotificationHubService includes quartal change reminder for pending events
     expect($quartalReminder['title'])->toBe('Pentas Budaya Q2');
     expect($quartalReminder['url'])->toContain('/' . $event->id);
     expect($quartalReminder['action_label'])->toBe('Buka Perencanaan');
+    expect($reminders->contains('type_label', 'Pengingat Submit LPJ'))->toBeTrue();
+
+    $event->update(['is_active' => \App\Enums\StatusActiveEvent::NON_ACTIVE]);
+
+    $reminders = $service->getItems($user, 'reminder');
+    expect($reminders->pluck('id')->all())->toBe(["deact-result-{$event->id}"]);
+    expect($reminders->first()['status_label'])->toBe('Nonaktif Disetujui');
+    expect($service->getCounts($user)['reminder'])->toBe(1);
+
+    TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $pk->id,
+        'nama_kegiatan' => 'Event nonaktif milik PIC lain',
+        'is_active' => \App\Enums\StatusActiveEvent::NON_ACTIVE,
+    ]);
+    expect($service->getReminderItems($user)->pluck('id')->all())->toBe(["deact-result-{$event->id}"]);
+
+    $event->update(['is_active' => \App\Enums\StatusActiveEvent::ACTIVE]);
+    expect($service->getItems($user, 'reminder')->contains('id', "quartal-change-{$event->id}"))->toBeTrue();
 });
 
 test('EditTanggalPelaksanaanKegiatan notifies when event date moves across quarters', function () {

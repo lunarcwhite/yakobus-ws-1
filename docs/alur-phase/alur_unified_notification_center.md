@@ -49,12 +49,15 @@ graph TD
     Drawer --> CTA[Tombol CTA Langsung ke Resource View / Edit]
 ```
 
+Untuk event berstatus **Nonaktif**, Pusat Notifikasi hanya menampilkan kartu **Status Nonaktif Event** kepada PIC terkait atau Super Admin sesuai cakupan yang berlaku. Kartu ini berlaku selama tujuh hari berdasarkan waktu terakhir event diperbarui. Persetujuan, perbaikan, diskusi, dan pengingat operasional yang terkait langsung dengan event tersebut disembunyikan.
+
 ### Karakteristik Utama Arsitektur:
 - **Zero-Latency Client-Side Interaction (Bebas Loading Server)**:
   - Buka/tutup drawer dan perpindahan tab kategori (**Semua**, **Persetujuan**, **Catatan & Diskusi**, **Perlu Perbaikan**, **Pengingat**) berlangsung **100% instan di browser via Alpine.js** dalam hitungan 0 milidetik tanpa round-trip HTTP atau animasi loading yang memperlambat.
   - Kartu notifikasi disaring secara dinamis menggunakan ekspresi Alpine `x-show="activeTab === 'all' || activeTab === item.category"`.
 - **Caching Terpusat (Shared Cache 30 Detik)**:
   - Seluruh notifikasi dikumpulkan dan disimpan dalam cache berbasis user, active role, dan organisasi (`user_notif_items_{id}_{role}_{org}`) selama 30 detik.
+  - Setelah perubahan status event tersimpan, revisi cache ikut berubah agar refresh drawer dan badge membaca status terbaru.
   - Nilai hitungan badge (`getCounts`) dihitung langsung dari koleksi cache yang sama, sehingga tidak terjadi eksekusi query SQL berulang.
 - **Tombol Refresh Manual**:
   - Disediakan tombol refresh di header drawer dengan animasi spin yang halus untuk menyinkronkan data secara langsung dari server saat diperlukan.
