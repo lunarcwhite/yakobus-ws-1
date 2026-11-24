@@ -944,3 +944,66 @@ test('ApprovalAnggaranTambahanResource table readability applies wrap and toggle
         ->and($columns['transferInfo.nama_bank']->isToggledHiddenByDefault())->toBeFalse();
 });
 
+test('PengajuanAnggaranTambahanRelationManager can only be viewed by super admin, executive director, and keuangan', function () {
+    $roleSa = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
+    $rolePlh = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
+    $roleEd = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'EXECUTIVE_DIRECTOR', 'guard_name' => 'web']);
+    $roleKeuangan = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
+    $rolePic = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
+    $roleKu = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
+    $roleYayasan = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'YAYASAN', 'guard_name' => 'web']);
+
+    $userSa = User::create(['name' => 'Super Admin RM', 'email' => 'sa_rm@mail.com', 'password' => 'secret']);
+    $userSa->assignRole($roleSa);
+
+    $userPlh = User::create(['name' => 'Executive Director PLH', 'email' => 'plh_rm@mail.com', 'password' => 'secret']);
+    $userPlh->assignRole($rolePlh);
+
+    $userEd = User::create(['name' => 'Executive Director ED', 'email' => 'ed_rm@mail.com', 'password' => 'secret']);
+    $userEd->assignRole($roleEd);
+
+    $userKeuangan = User::create(['name' => 'Keuangan User', 'email' => 'keu_rm@mail.com', 'password' => 'secret']);
+    $userKeuangan->assignRole($roleKeuangan);
+
+    $userPic = User::create(['name' => 'PIC User', 'email' => 'pic_rm@mail.com', 'password' => 'secret']);
+    $userPic->assignRole($rolePic);
+
+    $userKu = User::create(['name' => 'KU User', 'email' => 'ku_rm@mail.com', 'password' => 'secret']);
+    $userKu->assignRole($roleKu);
+
+    $userYayasan = User::create(['name' => 'Yayasan User', 'email' => 'yayasan_rm@mail.com', 'password' => 'secret']);
+    $userYayasan->assignRole($roleYayasan);
+
+    $tpk = TanggalPelaksanaanKegiatan::first() ?? TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Pengujian RM',
+    ]);
+
+    // Guest / Unauthenticated
+    \Illuminate\Support\Facades\Auth::logout();
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::canViewForRecord($tpk, \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan::class))->toBeFalse();
+
+    // Authorized roles: Super Admin, PLH (Executive Director), EXECUTIVE_DIRECTOR, Keuangan
+    \Illuminate\Support\Facades\Auth::login($userSa);
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::canViewForRecord($tpk, \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan::class))->toBeTrue();
+
+    \Illuminate\Support\Facades\Auth::login($userPlh);
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::canViewForRecord($tpk, \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan::class))->toBeTrue();
+
+    \Illuminate\Support\Facades\Auth::login($userEd);
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::canViewForRecord($tpk, \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan::class))->toBeTrue();
+
+    \Illuminate\Support\Facades\Auth::login($userKeuangan);
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::canViewForRecord($tpk, \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan::class))->toBeTrue();
+
+    // Unauthorized roles: PIC, KEPALA_UNIT, YAYASAN
+    \Illuminate\Support\Facades\Auth::login($userPic);
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::canViewForRecord($tpk, \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan::class))->toBeFalse();
+
+    \Illuminate\Support\Facades\Auth::login($userKu);
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::canViewForRecord($tpk, \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan::class))->toBeFalse();
+
+    \Illuminate\Support\Facades\Auth::login($userYayasan);
+    expect(\App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanAnggaranTambahanRelationManager::canViewForRecord($tpk, \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewPencairan::class))->toBeFalse();
+});
+
+

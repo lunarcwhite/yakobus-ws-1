@@ -31,6 +31,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,6 +43,16 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
     protected static string $relationship = 'pengajuanAnggaranTambahan';
 
     protected static ?string $title = 'Anggaran Tambahan (Luar Proposal)';
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        $user = auth()->user();
+        if (!$user) {
+            return false;
+        }
+
+        return $user->hasRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'EXECUTIVE_DIRECTOR']);
+    }
 
     public function isReadOnly(): bool
     {
@@ -346,7 +357,7 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                     ->label('Total Nominal')
                     ->alignRight(),
             ])
-            ->tap(fn (Table $table) => \App\Filament\Tables\TableReadability::apply(
+            ->tap(fn(Table $table) => \App\Filament\Tables\TableReadability::apply(
                 $table,
                 textColumns: [
                     'keterangan_kebutuhan',

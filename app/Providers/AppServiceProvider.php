@@ -308,6 +308,44 @@ class AppServiceProvider extends ServiceProvider
                 return $record->trashed();
             });
         });
+
+        // Defensive guard for Repeater cloneAction to prevent Undefined array key crashes on stale/unsynced state
+        \Filament\Forms\Components\Repeater::configureUsing(function (\Filament\Forms\Components\Repeater $repeater): void {
+            $repeater->cloneAction(function (\Filament\Actions\Action $action) use ($repeater): \Filament\Actions\Action {
+                return $action->action(function (array $arguments, ?\Filament\Forms\Components\Repeater $component = null) use ($repeater): void {
+                    $component ??= $repeater;
+                    $items = $component->getRawState();
+
+                    if (! is_array($items)) {
+                        return;
+                    }
+
+                    $targetKey = $arguments['item'] ?? null;
+
+                    if ($targetKey === null || ! array_key_exists($targetKey, $items)) {
+                        return;
+                    }
+
+                    $newUuid = $component->generateUuid();
+
+                    if ($newUuid) {
+                        $items[$newUuid] = $items[$targetKey];
+                    } else {
+                        $items[] = $items[$targetKey];
+                    }
+
+                    $component->rawState($items);
+
+                    $component->collapsed(false, shouldMakeComponentCollapsible: false);
+
+                    $component->callAfterStateUpdated();
+
+                    if ($component->shouldPartiallyRenderAfterActionsCalled()) {
+                        $component->partiallyRender();
+                    }
+                });
+            });
+        });
     }
 
     /**
