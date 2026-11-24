@@ -350,6 +350,7 @@ class TanggalPelaksanaanKegiatanForm
                             ])
                             ->columnSpanFull(),
                         Section::make()
+                            ->key('section_target_peserta')
                             ->collapsible()
                             ->collapsed()
                             ->heading(function (Get $get) {

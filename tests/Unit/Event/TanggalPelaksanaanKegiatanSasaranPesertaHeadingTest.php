@@ -106,6 +106,7 @@ test('Section heading handles empty strings, nulls, and non-numeric values witho
     [$section] = getSasaranPesertaSectionAndRepeater();
 
     expect($section)->not->toBeNull();
+    expect($section->getKey())->toBe('section_target_peserta');
 
     // Skenario state sasaran_Peserta yang memicu TypeError int + string di PHP 8.x
     $testCases = [
