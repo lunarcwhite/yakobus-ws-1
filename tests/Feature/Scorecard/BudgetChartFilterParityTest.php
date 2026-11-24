@@ -84,6 +84,7 @@ test('difference filter reaches actual chart updates cards modal reconciliation 
     $filters = $base + ['selisih_budget' => true];
     $monitor = new MonitoringBudget;
     $monitor->pageFilters = $filters;
+    $monitor->tableFilters = ['selisih_budget' => ['isActive' => true]];
     expect($monitor->getTable()->getQuery()->withoutEagerLoads()->get()->pluck('id')->all())->toBe([$f['event']->id]);
     $stats = new BudgetStatsOverview;
     $stats->pageFilters = $filters;
