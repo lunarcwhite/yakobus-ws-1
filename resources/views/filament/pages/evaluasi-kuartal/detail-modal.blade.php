@@ -593,6 +593,7 @@
                         <th>Nama Kegiatan Selesai</th>
                         <th style="width: 6rem;">Unit</th>
                         <th style="width: 7.5rem;">Event Selesai</th>
+                        <th class="table-readable-measure" style="width: 8.5rem; text-align: right;">Dana Dicairkan</th>
                         <th style="width: 7.5rem;">Tenggat H+30</th>
                         <th style="width: 7.5rem;">Tgl Submit LPJ</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
@@ -898,6 +899,14 @@
                                 @endif
                             </td>
                             <td>{{ $item['tgl_selesai'] }}</td>
+                            <td style="text-align: right; font-family: monospace; font-weight: 600;" class="table-readable-measure">
+                                <div>{{ $item['pencairan_nominal'] ?? '-' }}</div>
+                                @if(!empty($item['pencairan_status_label']))
+                                    <span class="badge-status badge-{{ $item['pencairan_status_color'] ?? 'muted' }}" style="font-size: 0.65rem;">
+                                        {{ $item['pencairan_status_label'] }}
+                                    </span>
+                                @endif
+                            </td>
                             <td>{{ $item['tgl_deadline'] }}</td>
                             <td>{{ $item['tgl_submit'] }}</td>
                             <td>
