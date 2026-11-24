@@ -33,7 +33,6 @@ class CreateAnggaranProgramKerja extends CreateRecord
 
             $idProgram = $this->idProgramKerja;
             $events = $data['tanggalPelaksanaanKegiatan'] ?? [];
-            $recordsToInsert = [];
 
             foreach ($events as $event) {
                 $idEvent = $event['id_tanggal_pelaksanaan_kegiatan'] ?? null;
@@ -48,30 +47,31 @@ class CreateAnggaranProgramKerja extends CreateRecord
                         $budgetLines = $item['budgetLine'] ?? [];
 
                         foreach ($budgetLines as $budgetLine) {
+                            $rawHarga = $budgetLine['harga_satuan'] ?? 0;
+                            $cleanHarga = is_string($rawHarga) ? (float) str_replace(',', '', $rawHarga) : (float) $rawHarga;
+                            $q1 = (float) ($budgetLine['q1_kuantitas'] ?? 1);
+                            $q2 = (float) ($budgetLine['q2_frekuensi'] ?? 1);
+                            $q3 = (float) ($budgetLine['q3_volume'] ?? 1);
 
-                            $recordsToInsert[] = [
-                                'id_program_kerja'    => $idProgram,
-                                'id_item_anggaran'    => $idItemAnggaran,
-                                'id_sumber_dana'      => $idSumberDana,
-                                'id_tanggal_pelaksanaan_kegiatan'    => $idEvent,
-                                'keterangan'          => $budgetLine['keterangan'] ?? null,
-                                'q1_kuantitas'        => $budgetLine['q1_kuantitas'] ?? 1,
-                                'id_satuan_kuantitas' => $budgetLine['id_satuan_kuantitas'] ?? null,
-                                'q2_frekuensi'        => $budgetLine['q2_frekuensi'] ?? 1,
-                                'id_satuan_frekuensi' => $budgetLine['id_satuan_frekuensi'] ?? null,
-                                'q3_volume'           => $budgetLine['q3_volume'] ?? 1,
-                                'id_satuan_volume'    => $budgetLine['id_satuan_volume'] ?? null,
-                                'harga_satuan'        => $budgetLine['harga_satuan'] ?? 1,
-                                'created_at'          => now(),
-                                'updated_at'          => now(),
-                            ];
+                            AnggaranProgramKerja::create([
+                                'id_program_kerja'                => $idProgram,
+                                'id_item_anggaran'                => $idItemAnggaran,
+                                'id_sumber_dana'                  => $idSumberDana,
+                                'id_tanggal_pelaksanaan_kegiatan' => $idEvent,
+                                'keterangan'                      => $budgetLine['keterangan'] ?? null,
+                                'q1_kuantitas'                    => $q1,
+                                'id_satuan_kuantitas'             => $budgetLine['id_satuan_kuantitas'] ?? null,
+                                'q2_frekuensi'                    => $q2,
+                                'id_satuan_frekuensi'             => $budgetLine['id_satuan_frekuensi'] ?? null,
+                                'q3_volume'                       => $q3,
+                                'id_satuan_volume'                => $budgetLine['id_satuan_volume'] ?? null,
+                                'harga_satuan'                    => $cleanHarga,
+                                'total_budget_line'               => $q1 * $q2 * $q3 * $cleanHarga,
+                                'input_phase'                     => 'Planning',
+                            ]);
                         }
                     }
                 }
-            }
-
-            if (!empty($recordsToInsert)) {
-                AnggaranProgramKerja::insert($recordsToInsert);
             }
 
             return AnggaranProgramKerja::where('id_program_kerja', $idProgram)->first() ?? new AnggaranProgramKerja;

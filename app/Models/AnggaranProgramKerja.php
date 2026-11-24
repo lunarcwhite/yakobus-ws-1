@@ -22,6 +22,7 @@ class AnggaranProgramKerja extends Model
         'id_tanggal_pelaksanaan_kegiatan',
         'id_sumber_dana',
         'input_phase',
+        'total_budget_line',
     ];
 
     protected static function booted()
@@ -66,6 +67,20 @@ class AnggaranProgramKerja extends Model
                 }
             }
         });
+    }
+
+    public function getTotalBudgetLineAttribute($value): float
+    {
+        if ($value !== null && is_numeric($value)) {
+            return (float) $value;
+        }
+
+        $q1 = (float) ($this->attributes['q1_kuantitas'] ?? 1);
+        $q2 = (float) ($this->attributes['q2_frekuensi'] ?? 1);
+        $q3 = (float) ($this->attributes['q3_volume'] ?? 1);
+        $harga = (float) ($this->attributes['harga_satuan'] ?? 0);
+
+        return (float) ($q1 * $q2 * $q3 * $harga);
     }
 
     public function programKerja()
