@@ -50,15 +50,16 @@ Mengembalikan metadata identitas, kapabilitas, role, dan spesifikasi integrasi a
 ---
 
 ### B. SSO Launch & Token Exchange (`GET|POST /api/sso/v1/launch`)
-Menangani redirect login otomatis saat user mengklik aplikasi WS-1 dari dashboard SSO Portal.
+Menangani redirect login otomatis saat user mengklik aplikasi WS-1 atau notifikasi dari dashboard SSO Portal.
 
-- **URL**: `GET /api/sso/v1/launch` atau `POST /api/sso/v1/launch`
+- **URL**: `GET /api/sso/v1/launch` atau `POST /api/sso/v1/launch` (alias web: `/sso/launch`, `/sso/v1/launch`, `/launch`)
 - **Query / Body Parameters**:
   - `code` (string, wajib): Single-use authorization code dari SSO Portal.
+  - `redirect` / `redirect_to` / `target` (string, opsional): URL tujuan tindakan (*direct redirection*) setelah login berhasil; juga mendukung `$data['redirect_url']` dari respons exchange SSO Portal.
 - **Alur Kerja**:
   1. WS-1 menukar `code` dengan detail identitas user ke SSO Portal (`SSO_PORTAL_URL/api/v1/sso/token`).
-  2. Mencocokkan akun lokal pengguna di database WS-1.
-  3. Memulai session login pengguna dan mengarahkan ke dashboard Filament (`/admin`).
+  2. Mencocokkan akun lokal pengguna di database WS-1 dan memverifikasi status penautan `ACTIVE`.
+  3. Memulai session login pengguna, menyetel `active_role`, lalu mengarahkan ke path tujuan jika valid/aman (mengekstrak path untuk host WS-1 terkonfigurasi) atau fallback ke dashboard Filament (`/admin`).
 
 ---
 
@@ -117,14 +118,18 @@ Diterima saat terjadi sinkronisasi atribut profil atau otorisasi dari SSO Portal
 
 ---
 
-### E. SSO Notifications API (`GET /api/v1/sso/notifications`)
+### E. SSO Notifications API (Push ke Portal & Pull Endpoint WS-1)
 
-Sistem lain dapat mengambil daftar tugas persetujuan aktif WS-1 dari backend.
-Manifest SSO mengumumkan `/api/v1/sso/notifications`. Alias `/api/sso/v1/notifications` memberikan respons yang sama.
+WS-1 mendukung **dua mekanisme** notifikasi SSO yang selaras dengan [SSO_Notifications_API.postman_collection.json](../collections/Notifikasi-SSO/SSO_Notifications_API.postman_collection.json):
 
-- Isi `SSO_NOTIFICATION_API_KEY` pada server WS-1 sebelum membuka akses integrasi. Kirim kunci tersebut melalui `X-API-Key` atau `Authorization: Bearer`. Kunci kosong atau salah menghasilkan HTTP `401` jika kunci server dikonfigurasi. Jika konfigurasi server kosong, pemeriksaan kunci dilewati.
-- `user_id` menerima ID pengguna lokal WS-1. Tanpa parameter ini, hasil mencakup semua penerima yang memenuhi kriteria.
-- HTTP `200` mengembalikan array JSON. Gunakan panjang array untuk menghitung tugas. Jika tidak ada tugas, responsnya `[]`.
+1. **Push Terjadwal ke SSO Server (`POST {SSO_PORTAL_URL}/api/integration/v1/notifications`)**:
+   - Dijalankan otomatis tiap 5 menit oleh scheduler `sso:sync-notifications` (aktif bila `SSO_NOTIFICATION_PUSH_ENABLED=true`).
+   - Mengirim **1 objek JSON tunggal per request** (bukan array batch) dengan header OIDC Client (`X-API-Key`, `Authorization: Bearer`, atau `X-Client-ID`) bernilai `SSO_CLIENT_TOKEN` (atau `SSO_NOTIFICATION_CLIENT_ID`).
+   - Status pengiriman dan perubahan payload dilacak di tabel `sso_notification_pushes` (`PENDING`, `SENT`, `FAILED`, `RESOLVED`) dengan kenaikan `version` saat konten berubah.
+2. **Pull Endpoint WS-1 (`GET /api/v1/sso/notifications`, alias `/api/sso/v1/notifications`, `/admin/api/v1/sso/notifications`)**:
+   - Isi `SSO_NOTIFICATION_API_KEY` pada server WS-1 sebelum membuka akses integrasi. Kirim kunci tersebut melalui `X-API-Key`, `Authorization: Bearer`, atau `X-Client-ID`. Kunci kosong atau salah menghasilkan HTTP `401` (`UNAUTHORIZED_CLIENT`) jika kunci server dikonfigurasi.
+   - `user_id` opsional menerima bilangan bulat positif ID pengguna lokal WS-1 (nilai tidak valid ditolak HTTP `422` `VALIDATION_ERROR`).
+   - HTTP `200` mengembalikan array JSON dengan struktur item identik payload push (`notification_type`: `approval` / `task` / `info` / `warning`, `content.title` & `content.summary`, `recipient.employee_id`, `action` opsional):
 
 ```json
 [
@@ -141,7 +146,8 @@ Manifest SSO mengumumkan `/api/v1/sso/notifications`. Alias `/api/sso/v1/notific
       "unit_scope": "SMP"
     },
     "content": {
-      "title": "Laporan Pertanggungjawaban (LPJ) 'LDKS SMP' menunggu persetujuan"
+      "title": "Laporan Pertanggungjawaban (LPJ) 'LDKS SMP' menunggu persetujuan",
+      "summary": "Pengajuan LPJ kegiatan 'LDKS SMP' unit SMP membutuhkan review dan persetujuan dari Staf Keuangan."
     },
     "schedule": {
       "due_at": null

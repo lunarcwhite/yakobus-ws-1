@@ -194,8 +194,18 @@ class SsoLaunchController extends Controller
                 ->duration(6000)
                 ->send();
 
-            return redirect()->intended('/admin')
-                ->header('Referrer-Policy', 'no-referrer');
+            $rawTargetUrl = $request->input('redirect')
+                ?? $request->input('redirect_to')
+                ?? $request->input('target')
+                ?? $request->query('redirect')
+                ?? $request->query('redirect_to')
+                ?? $request->query('target')
+                ?? ($data['redirect_url'] ?? null);
+
+            return $this->resolveRedirectResponse(
+                $request,
+                is_string($rawTargetUrl) ? trim($rawTargetUrl) : null
+            )->header('Referrer-Policy', 'no-referrer');
         } catch (\Throwable $e) {
             $reason = "Kesalahan sistem saat memproses login SSO: {$e->getMessage()}";
             $this->logSsoFailure($reason, $request, [
@@ -308,5 +318,92 @@ class SsoLaunchController extends Controller
         return redirect()->back()->withErrors([
             'sso' => $result['message'] ?? 'Gagal menghubungi Portal SSO untuk penautan akun.',
         ]);
+    }
+
+    /**
+     * Memvalidasi target redirect hasil launch SSO dan mengarahkan ke path lokal atau host tepercaya.
+     */
+    protected function resolveRedirectResponse(Request $request, ?string $targetUrl): \Illuminate\Http\RedirectResponse
+    {
+        if ($targetUrl === null || $targetUrl === '') {
+            return redirect()->intended('/admin');
+        }
+
+        if (str_starts_with($targetUrl, '//')) {
+            Log::warning('SSO launch blocked protocol-relative redirect URL', [
+                'target_url' => $targetUrl,
+                'ip' => $request->ip(),
+            ]);
+
+            return redirect()->intended('/admin');
+        }
+
+        $parsed = parse_url($targetUrl);
+        if ($parsed === false) {
+            Log::warning('SSO launch blocked malformed redirect URL', [
+                'target_url' => $targetUrl,
+                'ip' => $request->ip(),
+            ]);
+
+            return redirect()->intended('/admin');
+        }
+
+        $scheme = isset($parsed['scheme']) ? strtolower((string) $parsed['scheme']) : null;
+        if ($scheme !== null && ! in_array($scheme, ['http', 'https'], true)) {
+            Log::warning('SSO launch blocked unsafe redirect scheme', [
+                'scheme' => $scheme,
+                'ip' => $request->ip(),
+            ]);
+
+            return redirect()->intended('/admin');
+        }
+
+        $path = $parsed['path'] ?? '/';
+        if (! str_starts_with($path, '/')) {
+            $path = '/' . $path;
+        }
+        $targetPath = $path
+            . (isset($parsed['query']) ? '?' . $parsed['query'] : '')
+            . (isset($parsed['fragment']) ? '#' . $parsed['fragment'] : '');
+
+        if (empty($parsed['host'])) {
+            return redirect()->to($targetPath);
+        }
+
+        $targetHost = strtolower((string) $parsed['host']);
+        $localHosts = array_values(array_filter(array_map(
+            static fn (?string $host): ?string => $host !== null && $host !== '' ? strtolower($host) : null,
+            [
+                $request->getHost(),
+                parse_url((string) config('app.url'), PHP_URL_HOST) ?: null,
+                parse_url((string) config('sso.action_base_url'), PHP_URL_HOST) ?: null,
+                parse_url((string) config('sso.callback_base_url'), PHP_URL_HOST) ?: null,
+            ]
+        )));
+
+        if (in_array($targetHost, $localHosts, true)) {
+            return redirect()->to($targetPath);
+        }
+
+        $extraHosts = array_filter(array_map(
+            static fn (string $host): string => strtolower(trim($host)),
+            explode(',', (string) config('sso.allowed_redirect_hosts', ''))
+        ));
+        $portalHost = parse_url((string) config('sso.portal_url'), PHP_URL_HOST);
+        $allowedExternalHosts = array_values(array_filter(array_merge(
+            $portalHost ? [strtolower($portalHost)] : [],
+            $extraHosts
+        )));
+
+        if (in_array($targetHost, $allowedExternalHosts, true)) {
+            return redirect()->away($targetUrl);
+        }
+
+        Log::warning('SSO launch blocked untrusted external redirect host', [
+            'host' => $targetHost,
+            'ip' => $request->ip(),
+        ]);
+
+        return redirect()->intended('/admin');
     }
 }

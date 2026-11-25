@@ -18,6 +18,7 @@ class GlobalActivityObserver
         ActivityLogSetting::class,
         \App\Models\Session::class,
         \App\Models\Export::class,
+        \App\Models\SsoNotificationPush::class,
     ];
 
     /**

@@ -14,6 +14,7 @@ Dokumen ini merupakan panduan terpadu mengenai seluruh berkas koleksi API (*API 
 | [`ws_1ekskur_honor_api.json`](ws_1ekskur_honor_api.json) | **Postman Collection v2.1** | Finance & Integrasi WS-2 | Endpoint konsumsi data honor pelatih, verifikasi presensi, master tarif fee & transport, dan rekapitulasi gaji bulanan. |
 | [`ws2_ekskur_binpres.yml`](ws2_ekskur_binpres.yml) | **OpenAPI 3.0 / Bruno (YAML)** | Integrasi WS-2 (Ekskul & Binpres) | Spesifikasi webhook sinkronisasi dua arah untuk kegiatan Ekstrakurikuler dan Bina Prestasi (Akademik & Non-Akademik). |
 | [`HR Yakobus.postman_collection.json`](HR%20Yakobus.postman_collection.json) | **Postman Collection v2.1** | Integrasi WS-4 (HR & Kepegawaian) | Koleksi endpoint untuk pengujian data pegawai, multi-unit cabang, penugasan MPP, dan wali kelas dari sistem HR. |
+| [`Notifikasi-SSO/SSO_Notifications_API.postman_collection.json`](Notifikasi-SSO/SSO_Notifications_API.postman_collection.json) | **Postman Collection v2.1** | Integrasi Notifikasi SSO Portal | Koleksi endpoint ingestion notifikasi SSO Portal (`POST /api/integration/v1/notifications`) beserta catatan dukungan redirect URL pada SSO Launch ([`redirect-url-support.md`](Notifikasi-SSO/redirect-url-support.md)). |
 | [`Yakobus Kurikulum API.yml`](Yakobus%20Kurikulum%20API.yml) | **OpenAPI 3.0 (YAML)** | Kurikulum & Akademik | Spesifikasi teknis perhitungan Jam Pelajaran (JP), Jam Istirahat, dan Penjadwalan Efektif Kelas. |
 
 ---

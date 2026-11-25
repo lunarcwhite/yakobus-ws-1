@@ -37,6 +37,11 @@ Schedule::command('backup:monitor')
 // Cleanup file export background yang berumur > 24 jam
 Schedule::command('exports:cleanup')->dailyAt('02:30');
 
+// Sinkronisasi push notifikasi approval & tugas aktif ke Portal SSO
+Schedule::command('sso:sync-notifications')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
 // System Health Checks & Scheduler Heartbeat
 Schedule::command(\Spatie\Health\Commands\RunHealthChecksCommand::class)->everyMinute();
 Schedule::command(\Spatie\Health\Commands\ScheduleCheckHeartbeatCommand::class)->everyMinute();
