@@ -50,10 +50,7 @@ class MonitoringScorecardDetailHelper
      */
     protected static function getFilteredFrequencyIds(array $filters): array
     {
-        $orgId = $filters['id_organization'] ?? $filters['organization_id'] ?? null;
-        if ($orgId === '') {
-            $orgId = null;
-        }
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($filters['id_organization'] ?? $filters['organization_id'] ?? null);
 
         $tahunPelajaran = $filters['tahun_pelajaran'] ?? null;
         $eventFilter = $filters['event_filter'] ?? 'all';
@@ -69,8 +66,8 @@ class MonitoringScorecardDetailHelper
                 });
         }
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-        if ($orgId) {
-            $eventQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+        if ($orgIds !== null) {
+            $eventQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $orgIds));
         }
 
         $eventIds = $eventQuery->pluck('id');
@@ -129,16 +126,13 @@ class MonitoringScorecardDetailHelper
      */
     protected static function getTotalProjectDetail(array $filters): array
     {
-        $orgId = $filters['id_organization'] ?? $filters['organization_id'] ?? null;
-        if ($orgId === '') {
-            $orgId = null;
-        }
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($filters['id_organization'] ?? $filters['organization_id'] ?? null);
 
         $tahunPelajaran = $filters['tahun_pelajaran'] ?? null;
 
         $projectQuery = ProgramKerjaStat::getProgramKerjaStats(['tahun_pelajaran' => $tahunPelajaran]);
-        if ($orgId) {
-            $projectQuery->where('id_organization', $orgId);
+        if ($orgIds !== null) {
+            $projectQuery->whereIn('id_organization', $orgIds);
         }
 
         $projects = $projectQuery->with(['organization', 'tanggalPelaksanaanKegiatan', 'outcome.indikatorOutcome'])->get();
@@ -213,11 +207,6 @@ class MonitoringScorecardDetailHelper
      */
     protected static function getTotalEventDetail(array $filters): array
     {
-        $orgId = $filters['id_organization'] ?? $filters['organization_id'] ?? null;
-        if ($orgId === '') {
-            $orgId = null;
-        }
-
         $tahunPelajaran = $filters['tahun_pelajaran'] ?? null;
 
         $eventQuery = TanggalPelaksanaanKegiatan::query();
@@ -229,9 +218,7 @@ class MonitoringScorecardDetailHelper
                 });
         }
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-        if ($orgId) {
-            $eventQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
-        }
+        \App\Utils\Monitoring\MonitoringOrgFilter::applyWhereHas($eventQuery, $filters['id_organization'] ?? $filters['organization_id'] ?? null, 'programKerja');
 
         $statusSelesai = $filters['status_selesai'] ?? 'all';
         $eventFilter = $filters['event_filter'] ?? 'all';
@@ -549,11 +536,6 @@ class MonitoringScorecardDetailHelper
      */
     protected static function getSebaranFaseDetail(array $filters): array
     {
-        $orgId = $filters['id_organization'] ?? $filters['organization_id'] ?? null;
-        if ($orgId === '') {
-            $orgId = null;
-        }
-
         $tahunPelajaran = $filters['tahun_pelajaran'] ?? null;
 
         $eventQuery = TanggalPelaksanaanKegiatan::query()
@@ -567,9 +549,7 @@ class MonitoringScorecardDetailHelper
                 });
         }
         QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-        if ($orgId) {
-            $eventQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
-        }
+        \App\Utils\Monitoring\MonitoringOrgFilter::applyWhereHas($eventQuery, $filters['id_organization'] ?? $filters['organization_id'] ?? null, 'programKerja');
 
         $statusSelesai = $filters['status_selesai'] ?? 'all';
         $eventFilter = $filters['event_filter'] ?? 'all';
@@ -704,11 +684,6 @@ class MonitoringScorecardDetailHelper
      */
     protected static function getKeterlibatanPanitiaDetail(array $filters): array
     {
-        $orgId = $filters['id_organization'] ?? $filters['organization_id'] ?? null;
-        if ($orgId === '') {
-            $orgId = null;
-        }
-
         $tahunPelajaran = $filters['tahun_pelajaran'] ?? null;
 
         $panitiaQuery = PanitiaEventFrekuensi::query()
@@ -725,11 +700,7 @@ class MonitoringScorecardDetailHelper
                       ->where('id_tahun_pelajaran', $tahunPelajaran);
                 });
         }
-        if ($orgId) {
-            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
-                $q->where('id_organization', $orgId);
-            });
-        }
+        \App\Utils\Monitoring\MonitoringOrgFilter::applyWhereHas($panitiaQuery, $filters['id_organization'] ?? $filters['organization_id'] ?? null, 'tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja');
 
         $statusSelesai = $filters['status_selesai'] ?? 'all';
         $eventFilter = $filters['event_filter'] ?? 'all';

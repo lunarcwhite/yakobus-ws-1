@@ -32,15 +32,16 @@ class DashboardMonitoringStatsOverview extends BaseWidget
 
     protected function getStats(): array
     {
-        $orgId = $this->filters['id_organization'] ?? null;
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($this->filters['id_organization'] ?? null);
+        $orgCacheSuffix = \App\Utils\Monitoring\MonitoringOrgFilter::cacheSuffix($this->filters['id_organization'] ?? null);
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
-        $cacheKey = CacheStd::key('monitoring_stats', auth()->id(), $orgId ?? 'all', $tahunPelajaran ?? 'all');
-        [$totalProjects, $totalEvents] = CacheStd::remember($cacheKey, function () use ($orgId, $tahunPelajaran) {
+        $cacheKey = CacheStd::key('monitoring_stats', auth()->id(), $orgCacheSuffix, $tahunPelajaran ?? 'all');
+        [$totalProjects, $totalEvents] = CacheStd::remember($cacheKey, function () use ($orgIds, $tahunPelajaran) {
             // 1. Total Project / Program Kerja dengan Access Control
             $projectQuery = ProgramKerjaStat::getProgramKerjaStats(['tahun_pelajaran' => $tahunPelajaran]);
-            if ($orgId) {
-                $projectQuery->where('id_organization', $orgId);
+            if ($orgIds !== null) {
+                $projectQuery->whereIn('id_organization', $orgIds);
             }
             $totalProjects = $projectQuery->count();
 
@@ -54,10 +55,8 @@ class DashboardMonitoringStatsOverview extends BaseWidget
                     });
             }
             QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-            if ($orgId) {
-                $eventQuery->whereHas('programKerja', function ($q) use ($orgId) {
-                    $q->where('id_organization', $orgId);
-                });
+            if ($orgIds !== null) {
+                $eventQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $orgIds));
             }
             $totalEvents = $eventQuery->count();
 

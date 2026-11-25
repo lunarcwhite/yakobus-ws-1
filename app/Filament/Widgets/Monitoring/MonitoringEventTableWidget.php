@@ -162,10 +162,10 @@ class MonitoringEventTableWidget extends TableWidget
             })
             ->orderBy('tanggal_mulai', 'asc');
 
-        $orgId = $this->filters['id_organization'] ?? null;
-        if ($orgId) {
-            $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
-                $q->where('id_organization', $orgId);
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($this->filters['id_organization'] ?? null);
+        if ($orgIds !== null) {
+            $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgIds) {
+                $q->whereIn('id_organization', $orgIds);
             });
         }
 

@@ -48,7 +48,7 @@ class ProgresIndikatorEventTableWidget extends TableWidget
 
     public function table(Table $table): Table
     {
-        $orgId = $this->filters['id_organization'] ?? null;
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($this->filters['id_organization'] ?? null);
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
         $statusSelesai = $this->filters['status_selesai'] ?? 'all';
         $faseFilter = $this->filters['fase_filter'] ?? null;
@@ -108,9 +108,9 @@ class ProgresIndikatorEventTableWidget extends TableWidget
             })
             ->orderBy('tanggal_mulai', 'asc');
 
-        if ($orgId) {
-            $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
-                $q->where('id_organization', $orgId);
+        if ($orgIds !== null) {
+            $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgIds) {
+                $q->whereIn('id_organization', $orgIds);
             });
         }
 

@@ -76,10 +76,8 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
 
     protected function getStats(): array
     {
-        $orgId = $this->filters['id_organization'] ?? $this->filters['organization_id'] ?? null;
-        if ($orgId === '') {
-            $orgId = null;
-        }
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($this->filters['id_organization'] ?? $this->filters['organization_id'] ?? null);
+        $orgCacheSuffix = \App\Utils\Monitoring\MonitoringOrgFilter::cacheSuffix($this->filters['id_organization'] ?? $this->filters['organization_id'] ?? null);
 
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
@@ -90,7 +88,7 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
         $cacheKey = CacheStd::key(
             'monitoring_scorecard_overview',
             auth()->id(),
-            $orgId ?? 'all',
+            $orgCacheSuffix,
             $tahunPelajaran ?? 'all',
             $eventFilter,
             $statusSelesai,
@@ -98,11 +96,11 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
             $monthFilter ?? 'all'
         );
 
-        return CacheStd::remember($cacheKey, function () use ($orgId, $tahunPelajaran, $eventFilter, $statusSelesai, $faseFilter, $monthFilter) {
+        return CacheStd::remember($cacheKey, function () use ($orgIds, $tahunPelajaran, $eventFilter, $statusSelesai, $faseFilter, $monthFilter) {
             // 1. Total Project
             $projectQuery = ProgramKerjaStat::getProgramKerjaStats(['tahun_pelajaran' => $tahunPelajaran]);
-            if ($orgId) {
-                $projectQuery->where('id_organization', $orgId);
+            if ($orgIds !== null) {
+                $projectQuery->whereIn('id_organization', $orgIds);
             }
             $totalProjects = $projectQuery->count();
 
@@ -116,8 +114,8 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
                     });
             }
             QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-            if ($orgId) {
-                $eventQuery->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId));
+            if ($orgIds !== null) {
+                $eventQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $orgIds));
             }
             if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
                 $eventQuery->whereHas('tanggalFrekuensiPelaksanaanProject', fn($q) => $q->whereNull('lpj_submitted_at'));
@@ -259,8 +257,8 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
                           ->where('id_tahun_pelajaran', $tahunPelajaran);
                     });
             }
-            if ($orgId) {
-                $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
+            if ($orgIds !== null) {
+                $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->whereIn('id_organization', $orgIds));
             }
             if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
                 $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi', fn($q) => $q->whereNull('lpj_submitted_at'));
@@ -280,8 +278,8 @@ class MonitoringStatsOverview extends BaseWidget implements HasActions, HasForms
                     $userBasePanitiaQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
                         ->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->where('id_tahun_pelajaran', $tahunPelajaran));
                 }
-                if ($orgId) {
-                    $userBasePanitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->where('id_organization', $orgId));
+                if ($orgIds !== null) {
+                    $userBasePanitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', fn($q) => $q->whereIn('id_organization', $orgIds));
                 }
                 if ($statusSelesai === 'belum_selesai' || $eventFilter === 'incomplete') {
                     $userBasePanitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi', fn($q) => $q->whereNull('lpj_submitted_at'));

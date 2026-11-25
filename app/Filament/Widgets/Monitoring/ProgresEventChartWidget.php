@@ -60,11 +60,12 @@ class ProgresEventChartWidget extends ApexChartWidget
     {
         $currentFilter = $this->filters['event_filter'] ?? 'recent_10';
         $statusSelesai = $this->filters['status_selesai'] ?? 'all';
-        $orgId = $this->filters['id_organization'] ?? null;
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($this->filters['id_organization'] ?? null);
+        $orgCacheSuffix = \App\Utils\Monitoring\MonitoringOrgFilter::cacheSuffix($this->filters['id_organization'] ?? null);
         $tahunPelajaran = $this->filters['tahun_pelajaran'] ?? null;
 
-        $cacheKey = CacheStd::key('progress_chart', auth()->id(), $orgId ?? 'all', $currentFilter, $statusSelesai, $this->filters['fase_filter'] ?? 'all', $tahunPelajaran ?? 'all');
-        [$eventNames, $progressData] = CacheStd::remember($cacheKey, function () use ($currentFilter, $statusSelesai, $orgId, $tahunPelajaran) {
+        $cacheKey = CacheStd::key('progress_chart', auth()->id(), $orgCacheSuffix, $currentFilter, $statusSelesai, $this->filters['fase_filter'] ?? 'all', $tahunPelajaran ?? 'all');
+        [$eventNames, $progressData] = CacheStd::remember($cacheKey, function () use ($currentFilter, $statusSelesai, $orgIds, $tahunPelajaran) {
             // 1. Dapatkan daftar event yang sudah divalidasi oleh Access Control
             $eventQuery = TanggalPelaksanaanKegiatan::query();
             if ($tahunPelajaran) {
@@ -75,10 +76,8 @@ class ProgresEventChartWidget extends ApexChartWidget
                     });
             }
             QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-            if ($orgId) {
-                $eventQuery->whereHas('programKerja', function ($q) use ($orgId) {
-                    $q->where('id_organization', $orgId);
-                });
+            if ($orgIds !== null) {
+                $eventQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $orgIds));
             }
             $eventIds = $eventQuery->pluck('id');
 

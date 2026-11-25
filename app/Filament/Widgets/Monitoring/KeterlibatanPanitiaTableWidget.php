@@ -99,10 +99,10 @@ class KeterlibatanPanitiaTableWidget extends TableWidget
                 });
         }
 
-        $orgId = $this->filters['id_organization'] ?? null;
-        if ($orgId) {
-            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
-                $q->where('id_organization', $orgId);
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($this->filters['id_organization'] ?? null);
+        if ($orgIds !== null) {
+            $panitiaQuery->whereHas('tanggalPelaksanaanKegiatanFrekuensi.tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgIds) {
+                $q->whereIn('id_organization', $orgIds);
             });
         }
 

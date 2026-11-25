@@ -36,10 +36,10 @@ class CetakKalenderKeterlibatanController extends Controller
             ->orderBy('tanggal_mulai', 'asc');
 
         // Apply Request Filters if passed from Dashboard
-        $orgId = $request->query('id_organization');
-        if ($orgId) {
-            $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
-                $q->where('id_organization', $orgId);
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($request->query('id_organization'));
+        if ($orgIds !== null) {
+            $freqQuery->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgIds) {
+                $q->whereIn('id_organization', $orgIds);
             });
         }
 

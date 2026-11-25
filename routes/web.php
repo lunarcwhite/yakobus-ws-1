@@ -101,12 +101,15 @@ Route::middleware(['web', 'auth'])->group(function () {
 
     Route::get('/export/sebaran-fase-event', function () {
         $user = auth()->user();
-        $orgId = request()->query('id_organization');
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize(request()->query('id_organization'));
 
         // Validasi Anti-IDOR: Non-admin tidak boleh sembarang query organisasi lain
-        if ($orgId && $user && ! $user->hasRole(['SUPER_ADMIN', 'PLH'])) {
-            if (! in_array((int) $orgId, array_map('intval', $user->organizationIds()))) {
-                $orgId = $user->organizationId();
+        if ($orgIds !== null && $user && ! $user->hasRole(['SUPER_ADMIN', 'PLH'])) {
+            $allowed = array_map('intval', $user->organizationIds());
+            $orgIds = array_values(array_intersect($orgIds, $allowed));
+            if ($orgIds === []) {
+                $fallback = $user->organizationId();
+                $orgIds = $fallback ? [(int) $fallback] : [];
             }
         }
 
@@ -114,9 +117,9 @@ Route::middleware(['web', 'auth'])->group(function () {
             ->with(['programKerja.organization', 'tanggalFrekuensiPelaksanaanProject.linimasaProgramKerja']);
 
         \App\Utils\Database\QueryUtils::applyAccessControl($eventQuery, 'programKerja');
-        if ($orgId) {
-            $eventQuery->whereHas('programKerja', function ($q) use ($orgId) {
-                $q->where('id_organization', $orgId);
+        if ($orgIds !== null) {
+            $eventQuery->whereHas('programKerja', function ($q) use ($orgIds) {
+                $q->whereIn('id_organization', $orgIds);
             });
         }
         $events = $eventQuery->get();
@@ -160,9 +163,11 @@ Route::middleware(['web', 'auth'])->group(function () {
         }
 
         $unitFilterName = 'Semua Unit/Divisi';
-        if ($orgId) {
-            $org = \App\Models\Organization::find($orgId);
-            $unitFilterName = $org ? $org->nama_organization : 'Semua Unit/Divisi';
+        if ($orgIds !== null && $orgIds !== []) {
+            $names = \App\Models\Organization::whereIn('id', $orgIds)->pluck('nama_organization')->toArray();
+            if ($names !== []) {
+                $unitFilterName = count($names) === 1 ? $names[0] : (count($names) . ' Unit (' . implode(', ', $names) . ')');
+            }
         }
 
         return \Maatwebsite\Excel\Facades\Excel::download(
