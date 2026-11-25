@@ -15,6 +15,9 @@ class SsoPortalClient
     protected string $integrationClientSecret;
     protected string $clientToken;
     protected string $callbackBaseUrl;
+    protected string $notificationPushEndpoint;
+    protected string $notificationClientId;
+    protected string $notificationPushAuthHeader;
     protected int $timeout;
     protected int $retry;
 
@@ -31,6 +34,9 @@ class SsoPortalClient
         // payload link request lalu dikirim dengan callback_url relatif
         // ("/link-callback") dan ditolak validasi portal ("must be a valid URL").
         $this->callbackBaseUrl = rtrim(config('sso.callback_base_url') ?: url('/api/sso/v1'), '/');
+        $this->notificationPushEndpoint = '/' . ltrim((string) config('sso.notification_push_endpoint', '/api/integration/v1/notifications'), '/');
+        $this->notificationClientId = (string) config('sso.notification_client_id', '');
+        $this->notificationPushAuthHeader = (string) config('sso.notification_push_auth_header', 'X-API-Key');
         $this->timeout = config('sso.http_timeout', 10);
         $this->retry = config('sso.http_retry', 3);
     }
@@ -62,7 +68,7 @@ class SsoPortalClient
                 'role_labels' => array_map(fn($r) => User::getRoleLabel($r), $user->getAvailableRoles()),
                 'unit_code' => $unit?->nama_organization ?? 'ALL',
                 'unit_name' => $unit?->nama_organization ?? 'Semua Unit',
-                'employee_id' => $employee?->id_employee ?? null,
+                'employee_id' => $employee?->employee_id ?? null,
             ],
             'callback_url' => $callbackUrl,
             'return_url' => $returnUrl,
@@ -225,5 +231,110 @@ class SsoPortalClient
         }
 
         return $this->integrationClientId;
+    }
+
+    /**
+     * Mengirim satu payload notifikasi ke Portal SSO (POST /api/integration/v1/notifications).
+     */
+    public function pushNotification(array $payload): array
+    {
+        if ($payload === [] || array_is_list($payload)) {
+            throw new \InvalidArgumentException('Payload notifikasi SSO harus berupa 1 objek JSON tunggal (non-batch).');
+        }
+
+        $type = strtolower(trim((string) ($payload['notification_type'] ?? '')));
+        if (! in_array($type, ['approval', 'task', 'info', 'warning'], true)) {
+            throw new \InvalidArgumentException("Nilai notification_type tidak valid: {$type}");
+        }
+
+        $recipient = $payload['recipient'] ?? null;
+        if (! is_array($recipient) || (
+            blank($recipient['sso_subject'] ?? null)
+            && blank($recipient['employee_id'] ?? null)
+            && blank($recipient['local_user_id'] ?? null)
+        )) {
+            throw new \InvalidArgumentException('Field recipient wajib diisi minimal salah satu dari sso_subject, employee_id, atau local_user_id.');
+        }
+
+        $clientId = $this->notificationClientId ?: $this->clientToken;
+        if (empty($clientId)) {
+            Log::error('SSO notification push dibatalkan: SSO_CLIENT_TOKEN / SSO_NOTIFICATION_CLIENT_ID belum dikonfigurasi.');
+
+            return [
+                'success' => false,
+                'status' => 0,
+                'message' => 'Konfigurasi SSO_CLIENT_TOKEN / SSO_NOTIFICATION_CLIENT_ID belum diisi pada sistem WS1.',
+            ];
+        }
+
+        $authHeader = $this->resolveNotificationAuthHeader($clientId);
+        $url = "{$this->portalUrl}{$this->notificationPushEndpoint}";
+
+        try {
+            $response = Http::withHeaders(array_merge([
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+            ], $authHeader))
+                ->timeout($this->timeout)
+                ->retry(
+                    $this->retry,
+                    100,
+                    static fn (\Throwable $exception): bool => $exception instanceof \Illuminate\Http\Client\ConnectionException
+                        || ($exception instanceof \Illuminate\Http\Client\RequestException
+                            && ($exception->response->status() === 429 || $exception->response->status() >= 500)),
+                    false
+                )
+                ->post($url, $payload);
+
+            if (! $response->successful()) {
+                Log::warning("SSO notification push failed [HTTP {$response->status()}]", [
+                    'external_id' => $payload['external_id'] ?? null,
+                    'application' => $this->applicationCode,
+                    'status' => $response->status(),
+                    'response' => $response->json(),
+                ]);
+
+                return [
+                    'success' => false,
+                    'status' => $response->status(),
+                    'error_code' => $response->json('error_code') ?? $response->json('code'),
+                    'message' => $response->json('message') ?? 'Gagal mengirim notifikasi ke Portal SSO.',
+                    'data' => $response->json(),
+                ];
+            }
+
+            return [
+                'success' => true,
+                'status' => $response->status(),
+                'data' => $response->json() ?? [],
+            ];
+        } catch (\Throwable $e) {
+            Log::error("SSO notification push exception: {$e->getMessage()}", [
+                'external_id' => $payload['external_id'] ?? null,
+                'application' => $this->applicationCode,
+            ]);
+
+            return [
+                'success' => false,
+                'status' => 0,
+                'message' => 'Terjadi kesalahan jaringan saat mengirim notifikasi ke Portal SSO.',
+            ];
+        }
+    }
+
+    /**
+     * Membentuk header autentikasi OIDC Client yang didukung Portal SSO
+     * (X-API-Key, Authorization: Bearer, atau X-Client-ID).
+     *
+     * @return array<string, string>
+     */
+    protected function resolveNotificationAuthHeader(string $clientId): array
+    {
+        return match (strtolower(trim($this->notificationPushAuthHeader))) {
+            'x-api-key', '' => ['X-API-Key' => $clientId],
+            'authorization', 'bearer', 'authorization: bearer' => ['Authorization' => "Bearer {$clientId}"],
+            'x-client-id' => ['X-Client-ID' => $clientId],
+            default => throw new \InvalidArgumentException("Header autentikasi notifikasi SSO tidak didukung: {$this->notificationPushAuthHeader}"),
+        };
     }
 }

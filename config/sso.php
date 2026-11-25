@@ -33,12 +33,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Endpoint Notifikasi Terpusat
+    | Endpoint Notifikasi Terpusat (Pull) & Integrasi Push Portal SSO
     |--------------------------------------------------------------------------
     |
-    | Kunci autentikasi opsional untuk melindungi endpoint notifikasi
-    | saat di-scrape / di-poll oleh Portal SSO.
+    | Kunci autentikasi opsional untuk melindungi endpoint notifikasi pull
+    | saat di-scrape / di-poll oleh Portal SSO, serta konfigurasi push
+    | notifikasi ke endpoint ingest Portal SSO.
     |
     */
     'notification_api_key' => env('SSO_NOTIFICATION_API_KEY', ''),
+
+    'action_base_url' => env('SSO_ACTION_BASE_URL', ''),
+
+    'allowed_redirect_hosts' => env('SSO_ALLOWED_REDIRECT_HOSTS', ''),
+
+    'notification_push_enabled' => (bool) env('SSO_NOTIFICATION_PUSH_ENABLED', false),
+
+    'notification_push_endpoint' => env('SSO_NOTIFICATION_PUSH_ENDPOINT', '/api/integration/v1/notifications'),
+
+    'notification_client_id' => env('SSO_NOTIFICATION_CLIENT_ID', ''),
+
+    'notification_push_auth_header' => env('SSO_NOTIFICATION_PUSH_AUTH_HEADER', 'X-API-Key'),
 ];

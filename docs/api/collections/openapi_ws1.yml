@@ -1797,9 +1797,25 @@ paths:
         required: true
         schema:
           type: string
+      - name: redirect
+        in: query
+        required: false
+        description: Target path/URL redirect setelah login SSO berhasil.
+        schema:
+          type: string
+      - name: redirect_to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: target
+        in: query
+        required: false
+        schema:
+          type: string
       responses:
         '302':
-          description: Redirect ke Dashboard Admin Filament setelah login otomatis
+          description: Redirect ke target URL (jika valid) atau Dashboard Admin Filament setelah login otomatis
     post:
       tags:
       - Single Sign-On (SSO)
@@ -1815,9 +1831,15 @@ paths:
               properties:
                 code:
                   type: string
+                redirect:
+                  type: string
+                redirect_to:
+                  type: string
+                target:
+                  type: string
       responses:
         '302':
-          description: Redirect ke Dashboard Admin Filament setelah login otomatis
+          description: Redirect ke target URL (jika valid) atau Dashboard Admin Filament setelah login otomatis
       parameters: []
   /api/sso/v1/launch-callback:
     get:
@@ -1941,11 +1963,11 @@ paths:
       - Single Sign-On (SSO)
       summary: Alias endpoint notifikasi SSO
       description: >-
-        Menerima X-API-Key atau Authorization Bearer saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
+        Menerima X-API-Key, Authorization Bearer, atau X-Client-ID saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
       parameters: &ssoNotificationParameters
       - name: user_id
         in: query
-        description: ID pengguna lokal WS-1. Tanpa filter, hasil mencakup seluruh penerima yang memenuhi kriteria.
+        description: ID pengguna lokal WS-1 (bilangan bulat positif). Tanpa filter, hasil mencakup seluruh penerima yang memenuhi kriteria.
         schema:
           type: integer
       responses: &ssoNotificationResponses
@@ -1959,14 +1981,16 @@ paths:
                   $ref: '#/components/schemas/SsoNotification'
         '401':
           description: Kunci kosong atau salah saat kunci server dikonfigurasi
+        '422':
+          description: Parameter user_id tidak valid
   /api/v1/sso/notifications:
     get:
       tags:
       - Single Sign-On (SSO)
       summary: Ambil notifikasi persetujuan aktif WS-1
       description: >-
-        Endpoint yang diumumkan oleh manifest SSO. Menerima X-API-Key atau Authorization Bearer
-        saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
+        Endpoint yang diumumkan oleh manifest SSO. Menerima X-API-Key, Authorization Bearer,
+        atau X-Client-ID saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
       parameters: *ssoNotificationParameters
       responses: *ssoNotificationResponses
   /api/public/categories:
@@ -2752,7 +2776,10 @@ components:
           type: string
         notification_type:
           type: string
-          enum: [approval, warning]
+          enum: [approval, task, info, warning]
+        version:
+          type: integer
+          nullable: true
         recipient:
           type: object
           properties:
@@ -2772,6 +2799,8 @@ components:
           type: object
           properties:
             title:
+              type: string
+            summary:
               type: string
         schedule:
           type: object

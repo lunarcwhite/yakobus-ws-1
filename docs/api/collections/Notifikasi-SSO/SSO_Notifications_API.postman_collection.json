@@ -1,0 +1,519 @@
+{
+	"info": {
+		"_postman_id": "a5e9f82d-1144-42b7-8d96-3c07e0c7a123",
+		"name": "SSO Portal Yakobus - Notification Ingestion API",
+		"description": "Collection untuk testing push notifikasi dari Client Application (e.g. WS1, WS2, dsb) ke SSO Server Yakobus.\n\nEndpoint Utama yang Direkomendasikan:\n**`POST /api/integration/v1/notifications`** (Server-to-Server Integration)\n\nTarget Penerima Notifikasi: **AMY DIAZ ABITRIA** (`EMP-00020` / `sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078`).\n\nCatatan Penting:\n1. Endpoint menerima **1 notifikasi per request** (format Single JSON Object `{...}`).\n2. Field `notification_type` **wajib diisi** (`APPROVAL`, `TASK`, `INFO`, `WARNING`).\n3. Field `recipient` **wajib diisi** (minimal salah satu: `sso_subject`, `employee_id`, atau `local_user_id`).\n4. Jika key `action` tidak diisi (tanpa action_url), UI dashboard & list **tidak akan memunculkan tombol 'Tinjau'**.\n5. Header autentikasi OIDC Client yang didukung: `X-API-Key`, `Authorization: Bearer`, atau `X-Client-ID`.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://127.0.0.1:8000",
+			"type": "string"
+		},
+		{
+			"key": "client_id",
+			"value": "ws1-secret-token-123",
+			"type": "string",
+			"description": "OIDC Client ID dari aplikasi (sesuai kolom oidc_client_id pada tabel applications)"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Push Notification (Approval) - AMY DIAZ ABITRIA",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					},
+					{
+						"key": "X-API-Key",
+						"value": "{{client_id}}",
+						"description": "OIDC Client ID aplikasi pengirim"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"external_id\": \"NOTIF-WS1-LPJ-17-AMY\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"approval\",\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\",\n    \"employee_id\": \"EMP-00020\",\n    \"local_user_id\": \"128\",\n    \"role_code\": \"KEUANGAN\",\n    \"role_label\": \"Staf Keuangan\",\n    \"unit_scope\": \"SMP\"\n  },\n  \"content\": {\n    \"title\": \"Laporan Pertanggungjawaban (LPJ) 'LDKS SMP' menunggu persetujuan AMY DIAZ ABITRIA\",\n    \"summary\": \"Pengajuan LPJ oleh Seksi Kesiswaan SMP membutuhkan review dan persetujuan dari AMY DIAZ ABITRIA (Staf Keuangan).\"\n  },\n  \"schedule\": {\n    \"due_at\": null\n  },\n  \"action\": {\n    \"label\": \"Tinjau\",\n    \"url\": \"https://ws1.example.com/admin/approval-lpj\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/integration/v1/notifications",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"integration",
+						"v1",
+						"notifications"
+					]
+				},
+				"description": "[UTAMA] Mengirimkan 1 notifikasi tipe APPROVAL ke endpoint utama /api/integration/v1/notifications untuk AMY DIAZ ABITRIA."
+			},
+			"response": []
+		},
+		{
+			"name": "2. Push Notification (Task) - AMY DIAZ ABITRIA",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					},
+					{
+						"key": "Authorization",
+						"value": "Bearer {{client_id}}",
+						"description": "Header Authorization Bearer dengan OIDC Client ID"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"external_id\": \"NOTIF-WS1-TASK-18-AMY\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"task\",\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\",\n    \"employee_id\": \"EMP-00020\",\n    \"local_user_id\": \"128\",\n    \"role_code\": \"GURU\",\n    \"role_label\": \"Wali Kelas\",\n    \"unit_scope\": \"SMP\"\n  },\n  \"content\": {\n    \"title\": \"Lengkapi Rencana Anggaran Kegiatan (RKA) Kelas 8A\",\n    \"summary\": \"Batas pengumpulan usulan anggaran kegiatan sekolah semester genap untuk AMY DIAZ ABITRIA.\"\n  },\n  \"schedule\": {\n    \"due_at\": \"2026-12-05 17:00:00\"\n  },\n  \"action\": {\n    \"label\": \"Buka RKA\",\n    \"url\": \"https://ws1.example.com/admin/rka/kelas-8a\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/integration/v1/notifications",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"integration",
+						"v1",
+						"notifications"
+					]
+				},
+				"description": "[UTAMA] Mengirimkan 1 notifikasi tipe TASK ke endpoint utama /api/integration/v1/notifications menggunakan Authorization: Bearer."
+			},
+			"response": []
+		},
+		{
+			"name": "3. Push Notification (Info) - AMY DIAZ ABITRIA",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					},
+					{
+						"key": "X-Client-ID",
+						"value": "{{client_id}}",
+						"description": "Header X-Client-ID alternatif"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"external_id\": \"NOTIF-WS1-INFO-99-AMY\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"info\",\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\",\n    \"employee_id\": \"EMP-00020\",\n    \"local_user_id\": \"128\",\n    \"role_label\": \"AMY DIAZ ABITRIA\"\n  },\n  \"content\": {\n    \"title\": \"Pencairan Dana LPJ 'LDKS SMP' telah berhasil diproses\",\n    \"summary\": \"Pemberitahuan untuk AMY DIAZ ABITRIA bahwa transfer dana telah berhasil dibukukan ke rekening unit SMP.\"\n  },\n  \"action\": {\n    \"label\": \"Lihat Bukti Transfer\",\n    \"url\": \"https://ws1.example.com/admin/transaksi/tr-12345\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/integration/v1/notifications",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"integration",
+						"v1",
+						"notifications"
+					]
+				},
+				"description": "[UTAMA] Mengirimkan 1 notifikasi tipe INFO ke endpoint utama /api/integration/v1/notifications."
+			},
+			"response": []
+		},
+		{
+			"name": "4. Push Notification Tanpa Action (Info Murni - Tanpa Tombol Tinjau)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Accept",
+						"value": "application/json"
+					},
+					{
+						"key": "X-API-Key",
+						"value": "{{client_id}}"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"external_id\": \"NOTIF-WS1-INFO-NO-ACTION\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"info\",\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\",\n    \"employee_id\": \"EMP-00020\",\n    \"local_user_id\": \"128\"\n  },\n  \"content\": {\n    \"title\": \"Informasi: Pemeliharaan Sistem Telah Selesai\",\n    \"summary\": \"Sistem pengelolaan program dan anggaran WS1 telah dapat diakses kembali secara normal.\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/integration/v1/notifications",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"integration",
+						"v1",
+						"notifications"
+					]
+				},
+				"description": "[UTAMA] Menguji notifikasi tanpa key action. Di dashboard maupun modal notifikasi, tidak akan ada tombol 'Tinjau' sama sekali (hanya tombol Tandai Dibaca)."
+			},
+			"response": []
+		},
+		{
+			"name": "Alternative Endpoints",
+			"item": [
+				{
+					"name": "Push via Standard REST (/api/v1/notifications)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "X-API-Key",
+								"value": "{{client_id}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"external_id\": \"NOTIF-WS1-REST-ALT-01\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"approval\",\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\",\n    \"employee_id\": \"EMP-00020\",\n    \"local_user_id\": \"128\",\n    \"role_label\": \"AMY DIAZ ABITRIA\"\n  },\n  \"content\": {\n    \"title\": \"Notifikasi via Endpoint REST Alternatif (/api/v1/notifications)\"\n  },\n  \"action\": {\n    \"label\": \"Tinjau\",\n    \"url\": \"https://ws1.example.com/admin/approval\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/notifications",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"notifications"
+							]
+						},
+						"description": "[ALTERNATIF] Mengirimkan 1 notifikasi menggunakan rute standar REST /api/v1/notifications."
+					},
+					"response": []
+				},
+				{
+					"name": "Push via Explicit Upsert Route (/api/integration/v1/notifications/upsert)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "X-API-Key",
+								"value": "{{client_id}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"external_id\": \"NOTIF-WS1-UPSERT-AMY-01\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"task\",\n  \"version\": 2,\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\",\n    \"employee_id\": \"EMP-00020\",\n    \"local_user_id\": \"128\"\n  },\n  \"content\": {\n    \"title\": \"Tugas AMY DIAZ ABITRIA telah di-update versinya (v2)\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/integration/v1/notifications/upsert",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"integration",
+								"v1",
+								"notifications",
+								"upsert"
+							]
+						},
+						"description": "[ALTERNATIF] Mengirimkan pembaruan data menggunakan rute eksplisit RPC /upsert."
+					},
+					"response": []
+				}
+			],
+			"description": "Folder berisi endpoint alternatif yang juga sukses menerima notifikasi (REST /v1 dan RPC /upsert)."
+		},
+		{
+			"name": "Error & Validation Tests",
+			"item": [
+				{
+					"name": "Test Error - Missing recipient (422 VALIDATION_ERROR)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "X-API-Key",
+								"value": "{{client_id}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"external_id\": \"NOTIF-MISSING-REC-01\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"approval\",\n  \"content\": {\n    \"title\": \"Test Missing recipient\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/integration/v1/notifications",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"integration",
+								"v1",
+								"notifications"
+							]
+						},
+						"description": "Menguji validasi kewajiban field recipient. Ekspektasi: HTTP 422 VALIDATION_ERROR ('Field recipient wajib diisi')."
+					},
+					"response": []
+				},
+				{
+					"name": "Test Error - Empty recipient identifiers (422 VALIDATION_ERROR)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "X-API-Key",
+								"value": "{{client_id}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"external_id\": \"NOTIF-EMPTY-REC-ID\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"approval\",\n  \"recipient\": {\n    \"role_label\": \"Staff Keuangan\"\n  },\n  \"content\": {\n    \"title\": \"Test Empty recipient identifiers\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/integration/v1/notifications",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"integration",
+								"v1",
+								"notifications"
+							]
+						},
+						"description": "Menguji validasi jika recipient tidak memiliki identifier user (sso_subject, employee_id, local_user_id). Ekspektasi: HTTP 422 VALIDATION_ERROR."
+					},
+					"response": []
+				},
+				{
+					"name": "Test Error - Missing notification_type (422 VALIDATION_ERROR)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "X-API-Key",
+								"value": "{{client_id}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"external_id\": \"NOTIF-MISSING-TYPE\",\n  \"application_code\": \"WS1\",\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\"\n  },\n  \"content\": {\n    \"title\": \"Test Missing notification_type\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/integration/v1/notifications",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"integration",
+								"v1",
+								"notifications"
+							]
+						},
+						"description": "Menguji validasi kewajiban notification_type. Ekspektasi: HTTP 422 VALIDATION_ERROR."
+					},
+					"response": []
+				},
+				{
+					"name": "Test Error - Invalid notification_type (422 VALIDATION_ERROR)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "X-API-Key",
+								"value": "{{client_id}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"external_id\": \"NOTIF-BAD-TYPE\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"TIDAK_VALID\",\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\"\n  },\n  \"content\": {\n    \"title\": \"Test Bad notification_type\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/integration/v1/notifications",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"integration",
+								"v1",
+								"notifications"
+							]
+						},
+						"description": "Menguji validasi nilai notification_type yang tidak terdaftar. Ekspektasi: HTTP 422 VALIDATION_ERROR."
+					},
+					"response": []
+				},
+				{
+					"name": "Test Error - Batch Rejected (422 BATCH_NOT_SUPPORTED)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "X-API-Key",
+								"value": "{{client_id}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "[\n  {\n    \"external_id\": \"NOTIF-BATCH-01\",\n    \"notification_type\": \"info\",\n    \"recipient\": {\n      \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\"\n    },\n    \"content\": { \"title\": \"Item 1\" }\n  }\n]"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/integration/v1/notifications",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"integration",
+								"v1",
+								"notifications"
+							]
+						},
+						"description": "Menguji penolakan jika client mengirim format array batch. Ekspektasi: HTTP 422 BATCH_NOT_SUPPORTED."
+					},
+					"response": []
+				},
+				{
+					"name": "Test Error - 401 Unauthorized (Client ID Salah)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "X-API-Key",
+								"value": "client-id-ngawur-12345"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"external_id\": \"NOTIF-UNAUTH-01\",\n  \"application_code\": \"WS1\",\n  \"notification_type\": \"approval\",\n  \"recipient\": {\n    \"sso_subject\": \"sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078\"\n  },\n  \"content\": {\n    \"title\": \"Test Unauthorized\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/integration/v1/notifications",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"integration",
+								"v1",
+								"notifications"
+							]
+						},
+						"description": "Ekspektasi: HTTP 401 UNAUTHORIZED_CLIENT / INVALID_CLIENT."
+					},
+					"response": []
+				}
+			],
+			"description": "Folder skenario pengujian error dan validasi endpoint."
+		},
+		{
+			"name": "5. Get User Notifications (Browser / Web Session Verification)",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Accept",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "{{base_url}}/api/v1/notifications",
+					"host": [
+						"{{base_url}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"notifications"
+					]
+				},
+				"description": "Endpoint GET yang dipanggil oleh Dashboard Web SSO (membutuhkan session login web AMY DIAZ ABITRIA) untuk memverifikasi list notifikasi yang masuk."
+			},
+			"response": []
+		}
+	]
+}

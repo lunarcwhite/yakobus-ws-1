@@ -134,6 +134,7 @@ beforeEach(function () {
     Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
 });
 
 it('executes successful SSO code exchange and auto login', function () {
@@ -682,5 +683,121 @@ it('records warning log and user activity log when linked account is inactive', 
     expect($activity->causer_id)->toBe($user->id);
     expect($activity->properties['method'])->toBe('sso');
     expect($activity->description)->toContain('UNLINKED');
+});
+
+it('redirects to query redirect target path after successful sso launch', function () {
+    $user = User::create([
+        'name' => 'Redirect Query User',
+        'email' => 'redirect_query@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('KEPALA_UNIT');
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'redirect_query_code',
+                'user_id' => 'sso-redirect-1',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->get('/sso/launch?code=redirect_query_code&redirect=' . urlencode('/admin/approval-lpj?tab=submitted#top'));
+
+    $response->assertRedirect('/admin/approval-lpj?tab=submitted#top');
+    $response->assertHeader('Referrer-Policy', 'no-referrer');
+    expect(Auth::id())->toBe($user->id);
+});
+
+it('extracts path from full same-environment action url in redirect_to or exchange redirect_url', function () {
+    config(['sso.action_base_url' => 'https://ws1-yakobus.theprime.id']);
+
+    $user = User::create([
+        'name' => 'Redirect Action User',
+        'email' => 'redirect_action@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('KEUANGAN');
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'redirect_payload_code',
+                'user_id' => 'sso-redirect-2',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+                'redirect_url' => 'https://ws1-yakobus.theprime.id/admin/pengajuan-pencairan-anggarans?activeTab=Submitted',
+            ],
+        ], 200),
+    ]);
+
+    // 1. Dari $data['redirect_url']
+    $response = $this->get('/sso/launch?code=redirect_payload_code');
+    $response->assertRedirect('/admin/pengajuan-pencairan-anggarans?activeTab=Submitted');
+
+    // 2. Parameter ?target= meng-override redirect_url
+    $response2 = $this->get('/sso/launch?code=redirect_payload_code&target=' . urlencode('/admin/defisits'));
+    $response2->assertRedirect('/admin/defisits');
+
+    // 3. Parameter ?redirect_to= dengan full URL action_base_url mengekstrak path lokal
+    $response3 = $this->get('/sso/launch?code=redirect_payload_code&redirect_to=' . urlencode('https://ws1-yakobus.theprime.id/admin/approval-honor-keuangan'));
+    $response3->assertRedirect('/admin/approval-honor-keuangan');
+});
+
+it('blocks untrusted external or unsafe redirect urls and falls back to admin dashboard', function () {
+    $user = User::create([
+        'name' => 'Redirect Guard User',
+        'email' => 'redirect_guard@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'redirect_unsafe_code',
+                'user_id' => 'sso-redirect-3',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=redirect_unsafe_code&redirect=' . urlencode('https://evil.example.com/phishing'))
+        ->assertRedirect('/admin');
+
+    $this->get('/sso/launch?code=redirect_unsafe_code&redirect=' . urlencode('//evil.example.com/phishing'))
+        ->assertRedirect('/admin');
+
+    $this->get('/sso/launch?code=redirect_unsafe_code&redirect=' . urlencode('javascript:alert(1)'))
+        ->assertRedirect('/admin');
+});
+
+it('allows redirect away to configured portal host', function () {
+    $user = User::create([
+        'name' => 'Redirect Portal User',
+        'email' => 'redirect_portal@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'redirect_portal_code',
+                'user_id' => 'sso-redirect-4',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+                'redirect_url' => 'https://sso-portal.test/notifications',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=redirect_portal_code')
+        ->assertRedirect('https://sso-portal.test/notifications');
 });
 

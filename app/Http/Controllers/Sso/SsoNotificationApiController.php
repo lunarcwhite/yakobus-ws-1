@@ -21,19 +21,37 @@ class SsoNotificationApiController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        // Proteksi API Key jika diset pada konfigurasi
-        $requiredKey = config('sso.notification_api_key');
-        if (!empty($requiredKey)) {
-            $apiKey = $request->header('X-API-Key') ?: $request->bearerToken();
-            if ($apiKey !== $requiredKey) {
+        // Proteksi API Key jika diset pada konfigurasi (mendukung X-API-Key, Authorization: Bearer, atau X-Client-ID)
+        $requiredKey = (string) config('sso.notification_api_key', '');
+        if ($requiredKey !== '') {
+            $apiKey = $request->header('X-API-Key')
+                ?: $request->bearerToken()
+                ?: $request->header('X-Client-ID');
+
+            if (! is_string($apiKey) || $apiKey === '' || ! hash_equals($requiredKey, $apiKey)) {
                 return response()->json([
                     'success' => false,
+                    'error_code' => 'UNAUTHORIZED_CLIENT',
                     'message' => 'Unauthorized access: Invalid or missing API key.',
                 ], 401);
             }
         }
 
-        $userId = $request->query('user_id') ? (int) $request->query('user_id') : null;
+        $rawUserId = $request->query('user_id');
+        $userId = null;
+
+        if ($rawUserId !== null && $rawUserId !== '') {
+            if (! ctype_digit((string) $rawUserId) || (int) $rawUserId <= 0) {
+                return response()->json([
+                    'success' => false,
+                    'error_code' => 'VALIDATION_ERROR',
+                    'message' => 'Parameter user_id harus berupa bilangan bulat positif.',
+                ], 422);
+            }
+
+            $userId = (int) $rawUserId;
+        }
+
         $notifications = $this->notificationService->getActiveNotifications($userId);
 
         return response()->json($notifications, 200, [

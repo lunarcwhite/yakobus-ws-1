@@ -90,6 +90,7 @@ beforeEach(function () {
     if (!Schema::hasTable('employee')) {
         Schema::create('employee', function (Blueprint $table) {
             $table->id();
+            $table->string('employee_id')->unique()->nullable();
             $table->string('nama')->nullable();
             $table->unsignedBigInteger('user_id')->nullable();
             $table->string('email')->nullable();
@@ -175,7 +176,7 @@ beforeEach(function () {
             $table->id();
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->string('nama_sub_kegiatan')->nullable();
-            $table->integer('frekuensi')->default(1);
+            $table->date('tanggal_mulai')->nullable();
             $table->integer('status_perencanaan')->default(1);
             $table->timestamps();
         });
@@ -188,6 +189,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
             $table->unsignedBigInteger('id_tgl_frekuensi')->nullable();
             $table->unsignedBigInteger('id_user')->nullable();
+            $table->date('tanggal_dibutuhkan')->nullable();
             $table->string('status_approval')->default('pending');
             $table->timestamps();
         });
@@ -206,9 +208,12 @@ beforeEach(function () {
         Schema::create('pengajuan_honors', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('unit')->nullable();
             $table->string('kegiatan')->nullable();
             $table->string('bulan')->nullable();
             $table->integer('status_approval')->default(0);
+            $table->dateTime('submitted_at')->nullable();
             $table->timestamps();
         });
     }
@@ -235,6 +240,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_employee')->nullable();
             $table->string('nama_kegiatan')->nullable();
             $table->date('tanggal_mulai_kegiatan')->nullable();
+            $table->integer('frekuensi')->nullable();
             $table->integer('is_active')->default(1);
             $table->timestamps();
         });
@@ -293,6 +299,7 @@ it('returns valid payload format on sso notifications endpoint', function () {
             ],
             'content' => [
                 'title',
+                'summary',
             ],
             'schedule' => [
                 'due_at',
@@ -494,5 +501,138 @@ it('routes defisit notifications with proper relations without column error', fu
     expect($defisitNotif['recipient']['role_code'])->toBe('KEUANGAN');
     expect($defisitNotif['recipient']['unit_scope'])->toBe('Unit TK');
     expect($defisitNotif['content']['title'])->toContain('LPJ/TK/2026/001');
+});
+
+it('populates employee_id, sso_subject, content summary, and supports X-Client-ID / Bearer headers', function () {
+    config(['sso.notification_api_key' => 'oidc-client-secret-123']);
+
+    $org = Organization::create(['nama_organization' => 'SMP']);
+    $year = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+
+    $kuUser = User::create([
+        'name' => 'AMY DIAZ ABITRIA',
+        'email' => 'amy@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $kuUser->assignRole('KEPALA_UNIT');
+    $kuUser->organizations()->attach($org->id);
+
+    DB::table('employee')->insert([
+        'employee_id' => 'EMP-00020',
+        'nama' => 'AMY DIAZ ABITRIA',
+        'user_id' => $kuUser->id,
+    ]);
+
+    DB::table('sso_linked_accounts')->insert([
+        'local_user_id' => $kuUser->id,
+        'application_code' => 'WS1',
+        'subject' => 'sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078',
+        'status' => 'ACTIVE',
+    ]);
+
+    ProgramKerja::create([
+        'nama_program_kerja' => 'LDKS SMP',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $year->id,
+        'id_user' => $kuUser->id,
+        'status_approval' => StatusApproval::DIAJUKAN->value,
+    ]);
+
+    // X-Client-ID & Authorization Bearer diterima
+    $this->getJson('/api/v1/sso/notifications', ['X-Client-ID' => 'oidc-client-secret-123'])
+        ->assertOk()
+        ->assertJsonPath('0.recipient.employee_id', 'EMP-00020')
+        ->assertJsonPath('0.recipient.sso_subject', 'sso-user-67d85e27-bad7-4237-b3bb-5f5269f56078')
+        ->assertJsonPath('0.recipient.local_user_id', (string) $kuUser->id);
+
+    $this->getJson('/api/v1/sso/notifications', ['Authorization' => 'Bearer oidc-client-secret-123'])
+        ->assertOk();
+
+    // Header salah ditolak 401
+    $this->getJson('/api/v1/sso/notifications', ['X-Client-ID' => 'salah'])
+        ->assertStatus(401)
+        ->assertJsonPath('error_code', 'UNAUTHORIZED_CLIENT');
+
+    // Parameter user_id non-numerik ditolak 422 (tanpa silent filter bypass)
+    $this->getJson('/api/v1/sso/notifications?user_id=abc', ['X-API-Key' => 'oidc-client-secret-123'])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'VALIDATION_ERROR');
+});
+
+it('routes honor notifications with accurate statuses and admin approval urls and reads parent frekuensi', function () {
+    $org = Organization::create(['nama_organization' => 'SMA']);
+    $year = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+
+    $kuUser = User::factory()->create();
+    $kuUser->assignRole('KEPALA_UNIT');
+    $kuUser->organizations()->attach($org->id);
+
+    $financeUser = User::factory()->create();
+    $financeUser->assignRole('KEUANGAN');
+
+    // Draft honor (submitted_at null) tidak dikirim
+    DB::table('pengajuan_honors')->insert([
+        'id_organization' => $org->id,
+        'kegiatan' => 'Honor Draft',
+        'bulan' => 'November',
+        'status_approval' => StatusApprovalProposal::DIAJUKAN->value,
+        'submitted_at' => null,
+    ]);
+
+    // Honor diajukan ke Kepala Unit
+    $kuHonorId = DB::table('pengajuan_honors')->insertGetId([
+        'id_organization' => $org->id,
+        'kegiatan' => 'Olimpiade Fisika',
+        'bulan' => 'November',
+        'status_approval' => StatusApprovalProposal::DIAJUKAN->value,
+        'submitted_at' => now(),
+    ]);
+
+    // Honor disetujui Kepala Unit -> menunggu Keuangan
+    $finHonorId = DB::table('pengajuan_honors')->insertGetId([
+        'id_organization' => $org->id,
+        'kegiatan' => 'Ekskur Basket',
+        'bulan' => 'November',
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT->value,
+        'submitted_at' => now(),
+    ]);
+
+    // Frekuensi perencanaan submitted membaca frekuensi dari parent event
+    $program = ProgramKerja::create([
+        'nama_program_kerja' => 'Program Rutin SMA',
+        'id_organization' => $org->id,
+        'id_tahun_pelajaran' => $year->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH,
+    ]);
+    $eventId = DB::table('tanggal_pelaksanaan_kegiatan')->insertGetId([
+        'id_program_kerja' => $program->id,
+        'nama_kegiatan' => 'Koordinasi Bulanan',
+        'frekuensi' => \App\Enums\StatusFrekuensi::Bulanan->value,
+        'is_active' => \App\Enums\StatusActiveEvent::ACTIVE->value,
+    ]);
+    $freqId = DB::table('tanggal_frekuensi_pelaksanaan_projects')->insertGetId([
+        'id_tanggal_pelaksanaan_kegiatan' => $eventId,
+        'nama_sub_kegiatan' => 'Rapat November',
+        'status_perencanaan' => StatusPerencanaan::SUBMITTED->value,
+    ]);
+
+    $response = $this->getJson('/api/v1/sso/notifications')->assertOk();
+    $items = collect($response->json());
+
+    expect($items)->toHaveCount(3);
+
+    $kuNotif = $items->firstWhere('external_id', "NOTIF-WS1-HONOR-{$kuHonorId}-{$kuUser->id}");
+    expect($kuNotif)->not->toBeNull();
+    expect(parse_url($kuNotif['action']['url'], PHP_URL_PATH))->toBe('/admin/approval-honor-kepala-unit');
+
+    $finNotif = $items->firstWhere('external_id', "NOTIF-WS1-HONOR-{$finHonorId}-{$financeUser->id}");
+    expect($finNotif)->not->toBeNull();
+    expect(parse_url($finNotif['action']['url'], PHP_URL_PATH))->toBe('/admin/approval-honor-keuangan');
+
+    $freqNotif = $items->firstWhere('external_id', "NOTIF-WS1-FREQ-{$freqId}-{$kuUser->id}");
+    expect($freqNotif)->not->toBeNull();
+    expect($freqNotif['content']['title'])->toContain('Bulanan');
+    expect($freqNotif['content']['title'])->toContain('Rapat November');
+    expect($freqNotif['content']['summary'])->not->toBeEmpty();
 });
 
