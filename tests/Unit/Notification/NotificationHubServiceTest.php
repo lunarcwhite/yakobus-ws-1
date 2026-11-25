@@ -159,6 +159,8 @@ beforeEach(function () {
     Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PIC_EVENT', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
 });
 
 test('it returns zero counts for unauthenticated guest', function () {
@@ -318,4 +320,33 @@ test('it does not show rejected lpj items to a pic who is not assigned to the ev
 
     $rejectedLpj = $items->firstWhere('type_label', 'LPJ Ditolak');
     expect($rejectedLpj)->toBeNull();
+});
+
+test('it surfaces program kerja diajukan_ke_plh to plh and super_admin', function () {
+    $org = Organization::create(['nama_organization' => 'Unit GA1']);
+
+    $plh = User::factory()->create();
+    $plh->assignRole('PLH');
+    $plh->organizations()->attach($org->id);
+
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole('SUPER_ADMIN');
+    $superAdmin->organizations()->attach($org->id);
+
+    ProgramKerja::create([
+        'nama_program_kerja' => 'RKT Fast Track GA1',
+        'id_organization' => $org->id,
+        'status_approval' => StatusApproval::DIAJUKAN_KE_PLH,
+    ]);
+
+    $service = new NotificationHubService();
+
+    $plhItems = $service->getApprovalItems($plh);
+    $plhProker = $plhItems->firstWhere('title', 'RKT Fast Track GA1');
+    expect($plhProker)->not->toBeNull();
+    expect($plhProker['category'])->toBe('approval');
+    expect($plhProker['id'])->toContain('proker-diajukan-');
+
+    $saItems = $service->getApprovalItems($superAdmin);
+    expect($saItems->firstWhere('title', 'RKT Fast Track GA1'))->not->toBeNull();
 });

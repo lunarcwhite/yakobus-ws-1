@@ -120,9 +120,10 @@ class NotificationHubService
         $nonActiveEvent = $this->nonActiveEvent(...);
 
         // 1. Program Kerja Diajukan (KEPALA_UNIT, PLH, SUPER_ADMIN)
+        // Mencakup DIAJUKAN (ke Kepala Unit) dan DIAJUKAN_KE_PLH (fast-track GA1/GA2 / eskalasi ke ED)
         if ($user->hasRole(['KEPALA_UNIT', 'PLH', 'SUPER_ADMIN']) && Schema::hasTable('program_kerja')) {
             $prokerQuery = ProgramKerja::query()
-                ->where('status_approval', StatusApproval::DIAJUKAN)
+                ->whereIn('status_approval', [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH])
                 ->with(['organization']);
 
             QueryUtils::applyAccessControl($prokerQuery);
@@ -133,7 +134,7 @@ class NotificationHubService
                     'category' => 'approval',
                     'type_label' => 'Program Kerja',
                     'title' => $p->nama_program_kerja ?? 'Program Kerja',
-                    'subtitle' => 'Unit: ' . ($p->organization->nama_organization ?? '-'),
+                    'subtitle' => 'Unit: ' . ($p->organization?->nama_organization ?? '-'),
                     'status_label' => 'Menunggu Approval',
                     'status_color' => 'warning',
                     'icon' => 'heroicon-o-folder',
