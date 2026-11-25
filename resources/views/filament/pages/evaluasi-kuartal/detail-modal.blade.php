@@ -560,6 +560,7 @@
                     @if($pillar === 'proposal')
                         <th>Nama Kegiatan & Project</th>
                         <th style="width: 5.5rem;">Unit</th>
+                        <th style="width: 8.5rem;">PIC Event</th>
                         <th style="width: 7rem;">Tgl Event</th>
                         <th style="width: 8rem; text-align: right;">Pagu Anggaran</th>
                         <th style="width: 9rem;">Tgl Submit Proposal</th>
@@ -569,6 +570,7 @@
                     @elseif($pillar === 'budget')
                         <th>Nama Kegiatan & Project</th>
                         <th style="width: 5.5rem;">Unit</th>
+                        <th style="width: 8.5rem;">PIC Event</th>
                         <th class="table-readable-measure" style="width: 8rem; text-align: right;">Pagu Desain</th>
                         <th class="table-readable-measure" style="width: 8.5rem; text-align: right;">Pagu Perencanaan</th>
                         <th class="table-readable-measure" style="width: 8rem; text-align: right;">Selisih</th>
@@ -578,6 +580,7 @@
                         <th>Indikator / Output / Target</th>
                         <th>Nama Kegiatan &amp; Project</th>
                         <th style="width: 6rem;">Unit</th>
+                        <th style="width: 8.5rem;">PIC Event</th>
                         <th style="width: 11rem;">Realisasi / Dokumen</th>
                         <th style="width: 11rem;">Status Kepatuhan</th>
                         <th class="table-action-heading" style="width: 6rem; text-align: center;">Aksi</th>
@@ -585,6 +588,7 @@
                         <th>Task Checklist Linimasa</th>
                         <th>Event Pelaksanaan</th>
                         <th style="width: 6rem;">Unit</th>
+                        <th style="width: 8.5rem;">PIC Event</th>
                         <th style="width: 7.5rem;">Target Selesai</th>
                         <th style="width: 7.5rem;">Aktual Selesai</th>
                         <th style="width: 11rem;">Status Linimasa</th>
@@ -592,6 +596,7 @@
                     @elseif($pillar === 'lpj')
                         <th>Nama Kegiatan Selesai</th>
                         <th style="width: 6rem;">Unit</th>
+                        <th style="width: 8.5rem;">PIC Event</th>
                         <th style="width: 7.5rem;">Event Selesai</th>
                         <th class="table-readable-measure" style="width: 8.5rem; text-align: right;">Dana Dicairkan</th>
                         <th style="width: 7.5rem;">Tenggat H+30</th>
@@ -651,6 +656,7 @@
                                     <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
                                 @endif
                             </td>
+                            <td class="table-readable-text">{{ $item['pic_event'] ?? '-' }}</td>
                             <td>{{ $item['tgl_event'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 600;" class="table-readable-measure">
                                 {{ $item['pagu_info'] ?? '-' }}
@@ -714,6 +720,7 @@
                                     <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
                                 @endif
                             </td>
+                            <td class="table-readable-text">{{ $item['pic_event'] ?? '-' }}</td>
                             <td style="text-align: right; font-family: monospace;" class="table-readable-measure">{{ $item['anggaran_desain'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 700;" class="table-readable-measure">{{ $item['anggaran_perencanaan'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 700;" class="table-readable-measure">
@@ -786,6 +793,7 @@
                                     <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
                                 @endif
                             </td>
+                            <td class="table-readable-text">{{ $item['pic_event'] ?? '-' }}</td>
                             <td>
                                 <div style="font-weight: 600; font-family: monospace; font-size: 0.75rem;">
                                     {{ $item['realisasi_info'] }}
@@ -845,6 +853,7 @@
                                     <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
                                 @endif
                             </td>
+                            <td class="table-readable-text">{{ $item['pic_event'] ?? '-' }}</td>
                             <td>{{ $item['target_date'] }}</td>
                             <td>{{ $item['actual_date'] }}</td>
                             <td>
@@ -898,6 +907,7 @@
                                     <span class="badge-status badge-muted">{{ $item['unit'] }}</span>
                                 @endif
                             </td>
+                            <td class="table-readable-text">{{ $item['pic_event'] ?? '-' }}</td>
                             <td>{{ $item['tgl_selesai'] }}</td>
                             <td style="text-align: right; font-family: monospace; font-weight: 600;" class="table-readable-measure">
                                 <div>{{ $item['pencairan_nominal'] ?? '-' }}</div>
@@ -928,7 +938,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="10" class="eval-empty-state">
+                        <td colspan="11" class="eval-empty-state">
                             Tidak ada data rekaman pada periode ini.
                         </td>
                     </tr>
