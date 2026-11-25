@@ -134,10 +134,19 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('employee')) {
+        Schema::create('employee', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
         Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
             $table->string('nama_kegiatan')->nullable();
             $table->date('tanggal_mulai_kegiatan')->nullable();
             $table->date('tanggal_selesai_kegiatan')->nullable();
@@ -1071,10 +1080,13 @@ it('exports comprehensive multi-sheet excel covering all 5 pillars, per-event de
     $prokerSma = ProgramKerja::create(['nama_program_kerja' => 'Proker Akademik SMA', 'id_organization' => $orgSma->id, 'id_tahun_pelajaran' => $tp->id]);
     $prokerTk = ProgramKerja::create(['nama_program_kerja' => 'Proker Seni TK', 'id_organization' => $orgTk->id, 'id_tahun_pelajaran' => $tp->id]);
 
+    $picSma = \App\Models\Employee::create(['nama' => 'Budi Santoso']);
+
     // Event 1 (SMA, beranggaran, formula-like name to verify literal string safety)
     $evSma = TanggalPelaksanaanKegiatan::create([
         'nama_kegiatan' => '=SUM(A1:A2) Olimpiade Sains SMA',
         'id_program_kerja' => $prokerSma->id,
+        'id_employee' => $picSma->id,
         'tanggal_mulai_kegiatan' => '2026-07-10',
         'tanggal_selesai_kegiatan' => '2026-07-11',
     ]);
@@ -1188,45 +1200,51 @@ it('exports comprehensive multi-sheet excel covering all 5 pillars, per-event de
     $nameCell = $eventSheet->getCell('D5');
     expect($nameCell->getValue())->toBe('=SUM(A1:A2) Olimpiade Sains SMA');
     expect($nameCell->getDataType())->toBe(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-    expect((float) $eventSheet->getCell('J5')->getValue())->toBe(1000000.0); // Pagu Desain
-    expect((float) $eventSheet->getCell('K5')->getValue())->toBe(1250000.0); // Pagu Perencanaan
-    expect((float) $eventSheet->getCell('L5')->getValue())->toBe(250000.0); // Selisih
-    expect((float) $eventSheet->getCell('X5')->getValue())->toBe(900000.0); // Dana Dicairkan
+    expect($eventSheet->getCell('E5')->getValue())->toBe('Budi Santoso'); // PIC Event
+    expect((float) $eventSheet->getCell('K5')->getValue())->toBe(1000000.0); // Pagu Desain
+    expect((float) $eventSheet->getCell('L5')->getValue())->toBe(1250000.0); // Pagu Perencanaan
+    expect((float) $eventSheet->getCell('M5')->getValue())->toBe(250000.0); // Selisih
+    expect((float) $eventSheet->getCell('Y5')->getValue())->toBe(900000.0); // Dana Dicairkan
     expect($eventSheet->getCell('B6')->getValue())->toBe('TOTAL KESELURUHAN');
     expect($eventSheet->getCell('D6')->getValue())->toBe('1 Event');
 
     // 4. Detail Proposal
     $propSheet = $workbook->getSheetByName('Detail Proposal');
     expect($propSheet->getCell('D5')->getValue())->toBe('=SUM(A1:A2) Olimpiade Sains SMA');
-    expect((float) $propSheet->getCell('G5')->getValue())->toBe(1250000.0);
+    expect($propSheet->getCell('E5')->getValue())->toBe('Budi Santoso');
+    expect((float) $propSheet->getCell('H5')->getValue())->toBe(1250000.0);
     expect($propSheet->getCell('B6')->getValue())->toBe('TOTAL KESELURUHAN');
 
     // 5. Detail Anggaran
     $budgetSheet = $workbook->getSheetByName('Detail Anggaran');
-    expect((float) $budgetSheet->getCell('F5')->getValue())->toBe(1000000.0);
-    expect((float) $budgetSheet->getCell('G5')->getValue())->toBe(1250000.0);
-    expect((float) $budgetSheet->getCell('H5')->getValue())->toBe(250000.0);
-    expect((float) $budgetSheet->getCell('H6')->getValue())->toBe(250000.0);
+    expect($budgetSheet->getCell('E5')->getValue())->toBe('Budi Santoso');
+    expect((float) $budgetSheet->getCell('G5')->getValue())->toBe(1000000.0);
+    expect((float) $budgetSheet->getCell('H5')->getValue())->toBe(1250000.0);
+    expect((float) $budgetSheet->getCell('I5')->getValue())->toBe(250000.0);
+    expect((float) $budgetSheet->getCell('I6')->getValue())->toBe(250000.0);
 
     // 6. Detail Output & Partisipasi
     $outputSheet = $workbook->getSheetByName('Detail Output & Partisipasi');
     expect($outputSheet->getHighestRow())->toBeGreaterThanOrEqual(6); // header + min 2 rows (presensi + output)
+    expect($outputSheet->getCell('E5')->getValue())->toBe('Budi Santoso');
     $outputTexts = [];
     for ($r = 5; $r <= $outputSheet->getHighestRow(); $r++) {
-        $outputTexts[] = (string) $outputSheet->getCell("G{$r}")->getValue();
+        $outputTexts[] = (string) $outputSheet->getCell("H{$r}")->getValue();
     }
     expect($outputTexts)->toContain('Laporan Hasil Lomba');
 
     // 7. Detail Linimasa
     $linimasaSheet = $workbook->getSheetByName('Detail Linimasa');
     expect($linimasaSheet->getCell('C5')->getValue())->toBe('Proker Akademik SMA');
-    expect($linimasaSheet->getCell('E5')->getValue())->toBe('Persiapan Soal Olimpiade');
+    expect($linimasaSheet->getCell('E5')->getValue())->toBe('Budi Santoso');
+    expect($linimasaSheet->getCell('F5')->getValue())->toBe('Persiapan Soal Olimpiade');
 
     // 8. Detail LPJ (H+30)
     $lpjSheet = $workbook->getSheetByName('Detail LPJ (H+30)');
-    expect((float) $lpjSheet->getCell('G5')->getValue())->toBe(900000.0);
-    expect($lpjSheet->getCell('H5')->getValue())->toBe('Disetujui Keuangan');
-    expect((float) $lpjSheet->getCell('G6')->getValue())->toBe(900000.0);
+    expect($lpjSheet->getCell('E5')->getValue())->toBe('Budi Santoso');
+    expect((float) $lpjSheet->getCell('H5')->getValue())->toBe(900000.0);
+    expect($lpjSheet->getCell('I5')->getValue())->toBe('Disetujui Keuangan');
+    expect((float) $lpjSheet->getCell('H6')->getValue())->toBe(900000.0);
 
     // 9. Pastikan seluruh sheet tanpa freeze pane dan kolom No (A) rapi & ringkas (width = 6)
     foreach ($workbook->getAllSheets() as $sheet) {

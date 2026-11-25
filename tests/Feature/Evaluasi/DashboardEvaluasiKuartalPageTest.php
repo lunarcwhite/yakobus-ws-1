@@ -188,10 +188,19 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('employee')) {
+        Schema::create('employee', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
         Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('id_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
             $table->string('nama_kegiatan')->nullable();
             $table->date('tanggal_mulai_kegiatan')->nullable();
             $table->date('tanggal_selesai_kegiatan')->nullable();
@@ -789,8 +798,10 @@ it('mounts viewDetail action and renders modal with audit source, accountability
         'id_tahun_pelajaran' => $tp->id,
     ]);
 
+    $pic = \App\Models\Employee::create(['nama' => 'Siti Rahma']);
     $event = \App\Models\TanggalPelaksanaanKegiatan::create([
         'id_program_kerja' => $proker->id,
+        'id_employee' => $pic->id,
         'nama_kegiatan' => 'Kompetisi Robotik Nasional',
         'tanggal_mulai_kegiatan' => '2026-08-10',
         'tanggal_selesai_kegiatan' => '2026-08-11',
@@ -824,6 +835,8 @@ it('mounts viewDetail action and renders modal with audit source, accountability
     expect($modalHtml)->toContain('Tabel Database Acuan:');
     expect($modalHtml)->toContain('approval_proposal');
     expect($modalHtml)->toContain('Kompetisi Robotik Nasional');
+    expect($modalHtml)->toContain('PIC Event');
+    expect($modalHtml)->toContain('Siti Rahma');
     expect($modalHtml)->toContain('Memenuhi batas kepatuhan perencanaan');
 
     // Verify output pillar modal rendering with string percentage stat without TypeError

@@ -387,13 +387,14 @@ class EvaluasiKuartalExcelBuilder
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Detail Per Event');
 
-        self::writeSheetHeader($sheet, "RINCIAN EVALUASI LENGKAP PER EVENT — {$period['label']}", $metaLine, 27);
+        self::writeSheetHeader($sheet, "RINCIAN EVALUASI LENGKAP PER EVENT — {$period['label']}", $metaLine, 28);
 
         $headers = [
             'No',
             'Unit / Divisi',
             'Program Kerja',
             'Nama Kegiatan / Event',
+            'PIC Event',
             'Tgl Mulai Event',
             'Tgl Selesai Event',
             'Status Proposal',
@@ -420,7 +421,7 @@ class EvaluasiKuartalExcelBuilder
         ];
         $widths = self::writeTableHeaderRow($sheet, 4, $headers);
 
-        $currencyCols = [10, 11, 12, 24];
+        $currencyCols = [11, 12, 13, 25];
         $row = 5;
         $no = 1;
 
@@ -445,6 +446,7 @@ class EvaluasiKuartalExcelBuilder
                 $ev['unit'],
                 $ev['nama_proker'],
                 $ev['nama_kegiatan'],
+                $ev['pic_event'] ?? '-',
                 $ev['tgl_mulai'],
                 $ev['tgl_selesai'],
                 $ev['proposal_status'],
@@ -472,7 +474,7 @@ class EvaluasiKuartalExcelBuilder
 
             self::writeRow($sheet, $row, $values, $widths);
             if ($row % 2 === 0) {
-                $sheet->getStyle("A{$row}:AA{$row}")->applyFromArray(self::ZEBRA_FILL);
+                $sheet->getStyle("A{$row}:AB{$row}")->applyFromArray(self::ZEBRA_FILL);
             }
 
             $totals['design'] += (float) $ev['pagu_desain'];
@@ -495,8 +497,8 @@ class EvaluasiKuartalExcelBuilder
                 $sheet,
                 5,
                 $row - 1,
-                27,
-                [1, 5, 6, 8, 9, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 27],
+                28,
+                [1, 6, 7, 9, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 27, 28],
                 $currencyCols,
                 [],
                 $currencyCols
@@ -511,6 +513,7 @@ class EvaluasiKuartalExcelBuilder
                 'TOTAL KESELURUHAN',
                 '',
                 ($no - 1) . ' Event',
+                '',
                 '',
                 '',
                 '',
@@ -536,16 +539,16 @@ class EvaluasiKuartalExcelBuilder
                 '',
             ];
             self::writeRow($sheet, $row, $totalRow, $widths);
-            self::styleTotalRow($sheet, $row, 27, [15, 16, 17, 18, 19, 20, 21, 22, 23], $currencyCols, $currencyCols);
+            self::styleTotalRow($sheet, $row, 28, [16, 17, 18, 19, 20, 21, 22, 23, 24], $currencyCols, $currencyCols);
             $lastRow = $row;
         } else {
-            self::writeEmptyRow($sheet, 5, 27);
+            self::writeEmptyRow($sheet, 5, 28);
             $lastRow = 5;
         }
 
-        $sheet->getStyle("A4:AA{$lastRow}")->applyFromArray(self::BORDER_ALL);
-        $sheet->setAutoFilter("A4:AA{$lastRow}");
-        self::applyWidths($sheet, 27, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 34, 7 => 26, 13 => 22, 25 => 26]);
+        $sheet->getStyle("A4:AB{$lastRow}")->applyFromArray(self::BORDER_ALL);
+        $sheet->setAutoFilter("A4:AB{$lastRow}");
+        self::applyWidths($sheet, 28, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 34, 5 => 24, 8 => 26, 14 => 22, 26 => 26]);
     }
 
     /**
@@ -556,13 +559,14 @@ class EvaluasiKuartalExcelBuilder
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Detail Proposal');
 
-        self::writeSheetHeader($sheet, "DETAIL AUDIT PENGAJUAN PROPOSAL — {$period['label']}", $metaLine, 12);
+        self::writeSheetHeader($sheet, "DETAIL AUDIT PENGAJUAN PROPOSAL — {$period['label']}", $metaLine, 13);
 
         $headers = [
             'No',
             'Unit / Divisi',
             'Program Kerja',
             'Nama Kegiatan',
+            'PIC Event',
             'Tgl Mulai Event',
             'Tgl Selesai Event',
             'Pagu Anggaran (Rp)',
@@ -575,7 +579,7 @@ class EvaluasiKuartalExcelBuilder
         $widths = self::writeTableHeaderRow($sheet, 4, $headers);
 
         $items = $drilldown['items'] ?? [];
-        $currencyCols = [7];
+        $currencyCols = [8];
         $row = 5;
         $no = 1;
         $totalPagu = 0.0;
@@ -589,6 +593,7 @@ class EvaluasiKuartalExcelBuilder
                 $item['unit'] ?? 'N/A',
                 $item['nama_proker'] ?? '-',
                 $item['nama_kegiatan'] ?? '-',
+                $item['pic_event'] ?? '-',
                 $item['tgl_event'] ?? '-',
                 $item['tgl_selesai_event'] ?? '-',
                 $pagu,
@@ -600,18 +605,19 @@ class EvaluasiKuartalExcelBuilder
             ], $widths);
 
             if ($row % 2 === 0) {
-                $sheet->getStyle("A{$row}:L{$row}")->applyFromArray(self::ZEBRA_FILL);
+                $sheet->getStyle("A{$row}:M{$row}")->applyFromArray(self::ZEBRA_FILL);
             }
             $row++;
         }
 
         if ($row > 5) {
-            self::styleDetailRange($sheet, 5, $row - 1, 12, [1, 5, 6, 8, 9, 11], $currencyCols, [12], $currencyCols);
+            self::styleDetailRange($sheet, 5, $row - 1, 13, [1, 6, 7, 9, 10, 12], $currencyCols, [13], $currencyCols);
             self::writeRow($sheet, $row, [
                 '',
                 'TOTAL KESELURUHAN',
                 '',
                 ($no - 1) . ' Event',
+                '',
                 '',
                 '',
                 $totalPagu,
@@ -621,16 +627,16 @@ class EvaluasiKuartalExcelBuilder
                 '',
                 '',
             ], $widths);
-            self::styleTotalRow($sheet, $row, 12, [], $currencyCols, $currencyCols);
+            self::styleTotalRow($sheet, $row, 13, [], $currencyCols, $currencyCols);
             $lastRow = $row;
         } else {
-            self::writeEmptyRow($sheet, 5, 12);
+            self::writeEmptyRow($sheet, 5, 13);
             $lastRow = 5;
         }
 
-        $sheet->getStyle("A4:L{$lastRow}")->applyFromArray(self::BORDER_ALL);
-        $sheet->setAutoFilter("A4:L{$lastRow}");
-        self::applyWidths($sheet, 12, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 34, 10 => 28, 11 => 20, 12 => 54]);
+        $sheet->getStyle("A4:M{$lastRow}")->applyFromArray(self::BORDER_ALL);
+        $sheet->setAutoFilter("A4:M{$lastRow}");
+        self::applyWidths($sheet, 13, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 34, 5 => 24, 11 => 28, 12 => 20, 13 => 54]);
     }
 
     /**
@@ -641,13 +647,14 @@ class EvaluasiKuartalExcelBuilder
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Detail Anggaran');
 
-        self::writeSheetHeader($sheet, "DETAIL AUDIT STABILITAS ANGGARAN (DESAIN VS PERENCANAAN) — {$period['label']}", $metaLine, 13);
+        self::writeSheetHeader($sheet, "DETAIL AUDIT STABILITAS ANGGARAN (DESAIN VS PERENCANAAN) — {$period['label']}", $metaLine, 14);
 
         $headers = [
             'No',
             'Unit / Divisi',
             'Program Kerja',
             'Nama Kegiatan',
+            'PIC Event',
             'Tgl Mulai Event',
             'Pagu Desain (Rp)',
             'Pagu Perencanaan (Rp)',
@@ -661,7 +668,7 @@ class EvaluasiKuartalExcelBuilder
         $widths = self::writeTableHeaderRow($sheet, 4, $headers);
 
         $items = $drilldown['items'] ?? [];
-        $currencyCols = [6, 7, 8];
+        $currencyCols = [7, 8, 9];
         $row = 5;
         $no = 1;
         $sumDesign = 0.0;
@@ -682,6 +689,7 @@ class EvaluasiKuartalExcelBuilder
                 $item['unit'] ?? 'N/A',
                 $item['nama_proker'] ?? '-',
                 $item['nama_kegiatan'] ?? '-',
+                $item['pic_event'] ?? '-',
                 $item['tgl_event'] ?? '-',
                 $design,
                 $plan,
@@ -694,19 +702,20 @@ class EvaluasiKuartalExcelBuilder
             ], $widths);
 
             if ($row % 2 === 0) {
-                $sheet->getStyle("A{$row}:M{$row}")->applyFromArray(self::ZEBRA_FILL);
+                $sheet->getStyle("A{$row}:N{$row}")->applyFromArray(self::ZEBRA_FILL);
             }
             $row++;
         }
 
         if ($row > 5) {
-            self::styleDetailRange($sheet, 5, $row - 1, 13, [1, 5, 9, 11, 12], $currencyCols, [13], $currencyCols);
+            self::styleDetailRange($sheet, 5, $row - 1, 14, [1, 6, 10, 12, 13], $currencyCols, [14], $currencyCols);
             $totalPct = $sumDesign > 0 ? round(($sumDiff / $sumDesign) * 100, 1) . '%' : '0%';
             self::writeRow($sheet, $row, [
                 '',
                 'TOTAL KESELURUHAN',
                 '',
                 ($no - 1) . ' Event',
+                '',
                 '',
                 $sumDesign,
                 $sumPlan,
@@ -717,16 +726,16 @@ class EvaluasiKuartalExcelBuilder
                 '',
                 '',
             ], $widths);
-            self::styleTotalRow($sheet, $row, 13, [9], $currencyCols, $currencyCols);
+            self::styleTotalRow($sheet, $row, 14, [10], $currencyCols, $currencyCols);
             $lastRow = $row;
         } else {
-            self::writeEmptyRow($sheet, 5, 13);
+            self::writeEmptyRow($sheet, 5, 14);
             $lastRow = 5;
         }
 
-        $sheet->getStyle("A4:M{$lastRow}")->applyFromArray(self::BORDER_ALL);
-        $sheet->setAutoFilter("A4:M{$lastRow}");
-        self::applyWidths($sheet, 13, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 34, 10 => 24, 11 => 20, 12 => 20, 13 => 54]);
+        $sheet->getStyle("A4:N{$lastRow}")->applyFromArray(self::BORDER_ALL);
+        $sheet->setAutoFilter("A4:N{$lastRow}");
+        self::applyWidths($sheet, 14, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 34, 5 => 24, 11 => 24, 12 => 20, 13 => 20, 14 => 54]);
     }
 
     /**
@@ -737,13 +746,14 @@ class EvaluasiKuartalExcelBuilder
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Detail Output & Partisipasi');
 
-        self::writeSheetHeader($sheet, "DETAIL CAPAIAN OUTPUT & PARTISIPASI PESERTA — {$period['label']}", $metaLine, 12);
+        self::writeSheetHeader($sheet, "DETAIL CAPAIAN OUTPUT & PARTISIPASI PESERTA — {$period['label']}", $metaLine, 13);
 
         $headers = [
             'No',
             'Unit / Divisi',
             'Program Kerja',
             'Nama Kegiatan',
+            'PIC Event',
             'Tgl Pelaksanaan / Log',
             'Kategori Audit',
             'Indikator / Output / Item',
@@ -769,6 +779,7 @@ class EvaluasiKuartalExcelBuilder
                 $item['unit'] ?? 'N/A',
                 $item['nama_proker'] ?? '-',
                 $item['nama_kegiatan'] ?? '-',
+                $item['pic_event'] ?? '-',
                 $item['tgl_pelaksanaan'] ?? '-',
                 $item['kategori_audit'] ?? '-',
                 $item['nama_item'] ?? '-',
@@ -780,22 +791,22 @@ class EvaluasiKuartalExcelBuilder
             ], $widths);
 
             if ($row % 2 === 0) {
-                $sheet->getStyle("A{$row}:L{$row}")->applyFromArray(self::ZEBRA_FILL);
+                $sheet->getStyle("A{$row}:M{$row}")->applyFromArray(self::ZEBRA_FILL);
             }
             $row++;
         }
 
         if ($row === 5) {
-            self::writeEmptyRow($sheet, 5, 12);
+            self::writeEmptyRow($sheet, 5, 13);
             $lastRow = 5;
         } else {
             $lastRow = $row - 1;
-            self::styleDetailRange($sheet, 5, $lastRow, 12, [1, 5, 11], [], [7, 12]);
+            self::styleDetailRange($sheet, 5, $lastRow, 13, [1, 6, 12], [], [8, 13]);
         }
 
-        $sheet->getStyle("A4:L{$lastRow}")->applyFromArray(self::BORDER_ALL);
-        $sheet->setAutoFilter("A4:L{$lastRow}");
-        self::applyWidths($sheet, 12, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 32, 6 => 22, 7 => 32, 9 => 26, 10 => 24, 11 => 22, 12 => 54]);
+        $sheet->getStyle("A4:M{$lastRow}")->applyFromArray(self::BORDER_ALL);
+        $sheet->setAutoFilter("A4:M{$lastRow}");
+        self::applyWidths($sheet, 13, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 32, 5 => 24, 7 => 22, 8 => 32, 10 => 26, 11 => 24, 12 => 22, 13 => 54]);
     }
 
     /**
@@ -806,13 +817,14 @@ class EvaluasiKuartalExcelBuilder
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Detail Linimasa');
 
-        self::writeSheetHeader($sheet, "DETAIL AUDIT KEDISIPLINAN LINIMASA TASK — {$period['label']}", $metaLine, 11);
+        self::writeSheetHeader($sheet, "DETAIL AUDIT KEDISIPLINAN LINIMASA TASK — {$period['label']}", $metaLine, 12);
 
         $headers = [
             'No',
             'Unit / Divisi',
             'Program Kerja',
             'Nama Kegiatan',
+            'PIC Event',
             'Task Checklist Linimasa',
             'Target Selesai',
             'Aktual Selesai',
@@ -833,6 +845,7 @@ class EvaluasiKuartalExcelBuilder
                 $item['unit'] ?? 'N/A',
                 $item['nama_proker'] ?? '-',
                 $item['nama_kegiatan'] ?? '-',
+                $item['pic_event'] ?? '-',
                 $item['task_name'] ?? '-',
                 $item['target_date'] ?? '-',
                 $item['actual_date'] ?? '-',
@@ -843,22 +856,22 @@ class EvaluasiKuartalExcelBuilder
             ], $widths);
 
             if ($row % 2 === 0) {
-                $sheet->getStyle("A{$row}:K{$row}")->applyFromArray(self::ZEBRA_FILL);
+                $sheet->getStyle("A{$row}:L{$row}")->applyFromArray(self::ZEBRA_FILL);
             }
             $row++;
         }
 
         if ($row === 5) {
-            self::writeEmptyRow($sheet, 5, 11);
+            self::writeEmptyRow($sheet, 5, 12);
             $lastRow = 5;
         } else {
             $lastRow = $row - 1;
-            self::styleDetailRange($sheet, 5, $lastRow, 11, [1, 6, 7, 8, 10], [], [5, 11]);
+            self::styleDetailRange($sheet, 5, $lastRow, 12, [1, 7, 8, 9, 11], [], [6, 12]);
         }
 
-        $sheet->getStyle("A4:K{$lastRow}")->applyFromArray(self::BORDER_ALL);
-        $sheet->setAutoFilter("A4:K{$lastRow}");
-        self::applyWidths($sheet, 11, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 32, 5 => 34, 9 => 24, 10 => 20, 11 => 54]);
+        $sheet->getStyle("A4:L{$lastRow}")->applyFromArray(self::BORDER_ALL);
+        $sheet->setAutoFilter("A4:L{$lastRow}");
+        self::applyWidths($sheet, 12, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 32, 5 => 24, 6 => 34, 10 => 24, 11 => 20, 12 => 54]);
     }
 
     /**
@@ -869,13 +882,14 @@ class EvaluasiKuartalExcelBuilder
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Detail LPJ (H+30)');
 
-        self::writeSheetHeader($sheet, "DETAIL AUDIT KEPATUHAN PENYELESAIAN LPJ (TENGGAT H+30) — {$period['label']}", $metaLine, 13);
+        self::writeSheetHeader($sheet, "DETAIL AUDIT KEPATUHAN PENYELESAIAN LPJ (TENGGAT H+30) — {$period['label']}", $metaLine, 14);
 
         $headers = [
             'No',
             'Unit / Divisi',
             'Program Kerja',
             'Nama Kegiatan',
+            'PIC Event',
             'Tgl Mulai Event',
             'Event Selesai',
             'Dana Dicairkan (Rp)',
@@ -889,7 +903,7 @@ class EvaluasiKuartalExcelBuilder
         $widths = self::writeTableHeaderRow($sheet, 4, $headers);
 
         $items = $drilldown['items'] ?? [];
-        $currencyCols = [7];
+        $currencyCols = [8];
         $row = 5;
         $no = 1;
         $totalPencairan = 0.0;
@@ -906,6 +920,7 @@ class EvaluasiKuartalExcelBuilder
                 $item['unit'] ?? 'N/A',
                 $item['nama_proker'] ?? '-',
                 $item['nama_kegiatan'] ?? '-',
+                $item['pic_event'] ?? '-',
                 $item['tgl_mulai'] ?? '-',
                 $item['tgl_selesai'] ?? '-',
                 $pencairan,
@@ -918,18 +933,19 @@ class EvaluasiKuartalExcelBuilder
             ], $widths);
 
             if ($row % 2 === 0) {
-                $sheet->getStyle("A{$row}:M{$row}")->applyFromArray(self::ZEBRA_FILL);
+                $sheet->getStyle("A{$row}:N{$row}")->applyFromArray(self::ZEBRA_FILL);
             }
             $row++;
         }
 
         if ($row > 5) {
-            self::styleDetailRange($sheet, 5, $row - 1, 13, [1, 5, 6, 9, 10, 11], $currencyCols, [13], $currencyCols);
+            self::styleDetailRange($sheet, 5, $row - 1, 14, [1, 6, 7, 10, 11, 12], $currencyCols, [14], $currencyCols);
             self::writeRow($sheet, $row, [
                 '',
                 'TOTAL KESELURUHAN',
                 '',
                 ($no - 1) . ' Event Wajib LPJ',
+                '',
                 '',
                 '',
                 $totalPencairan,
@@ -940,16 +956,16 @@ class EvaluasiKuartalExcelBuilder
                 '',
                 '',
             ], $widths);
-            self::styleTotalRow($sheet, $row, 13, [9], $currencyCols, $currencyCols);
+            self::styleTotalRow($sheet, $row, 14, [10], $currencyCols, $currencyCols);
             $lastRow = $row;
         } else {
-            self::writeEmptyRow($sheet, 5, 13);
+            self::writeEmptyRow($sheet, 5, 14);
             $lastRow = 5;
         }
 
-        $sheet->getStyle("A4:M{$lastRow}")->applyFromArray(self::BORDER_ALL);
-        $sheet->setAutoFilter("A4:M{$lastRow}");
-        self::applyWidths($sheet, 13, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 34, 8 => 22, 12 => 26, 13 => 54]);
+        $sheet->getStyle("A4:N{$lastRow}")->applyFromArray(self::BORDER_ALL);
+        $sheet->setAutoFilter("A4:N{$lastRow}");
+        self::applyWidths($sheet, 14, $widths, [1 => 6, 2 => 18, 3 => 28, 4 => 34, 5 => 24, 9 => 22, 13 => 26, 14 => 54]);
     }
 
     private static function writeSheetHeader(Worksheet $sheet, string $title, string $metaLine, int $totalCols): void

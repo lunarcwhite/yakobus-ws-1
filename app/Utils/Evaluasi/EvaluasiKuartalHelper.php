@@ -23,6 +23,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class EvaluasiKuartalHelper
 {
@@ -256,12 +257,17 @@ class EvaluasiKuartalHelper
             QueryUtils::applyAccessControl($eventsQuery, 'programKerja');
         }
 
-        $relations = array_values(array_unique(array_merge([
+        $baseRelations = [
             'approvalProposal',
             'tanggalFrekuensiPelaksanaanProject.pengajuanPencairanAnggaran',
             'pengajuanPencairanAnggaran',
             'programKerja.organization',
-        ], $extraRelations)));
+        ];
+        if (Schema::hasTable('employee') && Schema::hasColumn('tanggal_pelaksanaan_kegiatan', 'id_employee')) {
+            $baseRelations[] = 'employee';
+        }
+
+        $relations = array_values(array_unique(array_merge($baseRelations, $extraRelations)));
 
         $events = $eventsQuery->with($relations)->get();
         $budgets = self::batchResolveBudgets($events);
@@ -278,6 +284,17 @@ class EvaluasiKuartalHelper
             'events' => $events,
             'budgets' => $budgets,
         ];
+    }
+
+    protected static function resolvePicEventName(?TanggalPelaksanaanKegiatan $ev): string
+    {
+        if (! $ev || ! $ev->relationLoaded('employee')) {
+            return '-';
+        }
+
+        $nama = trim((string) ($ev->employee?->nama ?? ''));
+
+        return $nama !== '' ? $nama : '-';
     }
 
     /**
@@ -870,6 +887,7 @@ class EvaluasiKuartalHelper
                             'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                             'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                            'pic_event' => self::resolvePicEventName($ev),
                             'tgl_event' => Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y'),
                             'tgl_selesai_event' => $ev->tanggal_selesai_kegiatan ? Carbon::parse($ev->tanggal_selesai_kegiatan)->format('d M Y') : '-',
                             'pagu_info' => $effectiveBudget > 0 ? 'Rp ' . number_format($effectiveBudget, 0, ',', '.') : 'Rp 0 (Non-Biaya)',
@@ -912,6 +930,7 @@ class EvaluasiKuartalHelper
                             'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                             'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                            'pic_event' => self::resolvePicEventName($ev),
                             'tgl_event' => Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y'),
                             'tgl_selesai_event' => $ev->tanggal_selesai_kegiatan ? Carbon::parse($ev->tanggal_selesai_kegiatan)->format('d M Y') : '-',
                             'pagu_info' => $effectiveBudget > 0 ? 'Rp ' . number_format($effectiveBudget, 0, ',', '.') : 'Rp 0',
@@ -995,6 +1014,7 @@ class EvaluasiKuartalHelper
                             'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                             'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                            'pic_event' => self::resolvePicEventName($ev),
                             'tgl_event' => $ev->tanggal_mulai_kegiatan ? Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y') : '-',
                             'anggaran_desain' => 'Rp 0',
                             'anggaran_perencanaan' => 'Rp 0',
@@ -1050,6 +1070,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'pic_event' => self::resolvePicEventName($ev),
                         'tgl_event' => $ev->tanggal_mulai_kegiatan ? Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y') : '-',
                         'anggaran_desain' => 'Rp ' . number_format($design, 0, ',', '.'),
                         'anggaran_perencanaan' => 'Rp ' . number_format($plan, 0, ',', '.'),
@@ -1170,6 +1191,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'pic_event' => self::resolvePicEventName($ev),
                         'tgl_pelaksanaan' => $tglDisplay,
                         'realisasi_info' => "Hadir: {$hadirPeserta} / {$targetPeserta} ({$pctF}%)",
                         'status_label' => $statusLabel,
@@ -1221,6 +1243,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'pic_event' => self::resolvePicEventName($ev),
                         'tgl_pelaksanaan' => $f?->tanggal_mulai ? Carbon::parse($f->tanggal_mulai)->format('d M Y') : '-',
                         'realisasi_info' => $realisasiInfo,
                         'status_label' => $statusLabel,
@@ -1267,6 +1290,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $evObj?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $evObj?->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'pic_event' => self::resolvePicEventName($evObj),
                         'tgl_pelaksanaan' => Carbon::parse($dl['created_at'])->format('d M Y H:i'),
                         'realisasi_info' => 'Dihapus dari Perencanaan',
                         'status_label' => 'Dihapus Pasca-Desain ⚠️',
@@ -1389,6 +1413,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev?->nama_kegiatan ?? '-',
                         'nama_proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'pic_event' => self::resolvePicEventName($ev),
                         'target_date' => $target ? $target->format('d M Y') : '-',
                         'actual_date' => $actual ? $actual->format('d M Y') : 'Belum Selesai',
                         'days_variance' => $daysVariance,
@@ -1535,6 +1560,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'pic_event' => self::resolvePicEventName($ev),
                         'tgl_mulai' => $ev->tanggal_mulai_kegiatan ? Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y') : '-',
                         'tgl_selesai' => $endEv->format('d M Y'),
                         'tgl_deadline' => $deadline->format('d M Y'),
@@ -2001,6 +2027,7 @@ class EvaluasiKuartalHelper
                 'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
                 'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                 'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                'pic_event' => self::resolvePicEventName($ev),
                 'tgl_mulai' => $ev->tanggal_mulai_kegiatan ? Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y') : '-',
                 'tgl_selesai' => $ev->tanggal_selesai_kegiatan ? Carbon::parse($ev->tanggal_selesai_kegiatan)->format('d M Y') : '-',
                 'proposal_status' => $propStatus,
