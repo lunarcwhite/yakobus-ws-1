@@ -2,6 +2,7 @@
 
 namespace App\Utils\Evaluasi;
 
+use App\Enums\StatusActiveEvent;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Models\ApprovalProposal;
 use App\Models\KegiatanOutputKunci;
@@ -15,19 +16,13 @@ use App\Models\SasaranPesertaEventFrekuensi;
 use App\Models\TahunPelajaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Models\User;
 use App\Utils\Budget\BudgetPhaseCalculator;
+use App\Utils\Database\QueryUtils;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\Alignment;
-use PhpOffice\PhpSpreadsheet\Style\Border;
-use App\Models\User;
-use App\Utils\Database\QueryUtils;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\File;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Illuminate\Support\Facades\DB;
 
 class EvaluasiKuartalHelper
 {
@@ -116,10 +111,114 @@ class EvaluasiKuartalHelper
     }
 
     /**
-     * Menghitung 5 metrik ringkasan eksekutif dengan pengawalan ACL QueryUtils.
+     * Menghitung budget Desain dan Perencanaan seluruh event sekaligus secara bulk (3 query SQL).
+     * Mengembalikan nilai yang identik dengan BudgetPhaseCalculator::getDesignBudget(..., excludeBos: false)
+     * dan BudgetPhaseCalculator::getPlanningBudget(..., excludeBos: false).
+     *
+     * @return array{design: array<int, float>, planning: array<int, float>}
      */
-    public static function getSummaryMetrics(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null, bool $budgetedOnly = false): array
+    protected static function batchResolveBudgets(Collection $events): array
     {
+        $design = [];
+        $planning = [];
+        if ($events->isEmpty()) {
+            return ['design' => $design, 'planning' => $planning];
+        }
+
+        $eventIds = $events->pluck('id')->map(fn($id) => (int) $id)->values()->all();
+        foreach ($eventIds as $id) {
+            $design[$id] = 0.0;
+            $planning[$id] = 0.0;
+        }
+
+        $bosIds = array_flip(
+            DB::table('sumber_danas')->where('slug', 'bos')->pluck('id')->map(fn($id) => (int) $id)->all()
+        );
+
+        $backupNonBos = [];
+        $backupHasNonBos = [];
+        $backupBos = [];
+        $backupHasBos = [];
+
+        $backupRows = DB::table('update_anggaran_program_kerja')
+            ->whereIn('id_tgl_event', $eventIds)
+            ->select(['id_tgl_event', 'id_sumber_dana', 'total_budget_line'])
+            ->get();
+
+        foreach ($backupRows as $r) {
+            $evId = (int) $r->id_tgl_event;
+            $amt = (float) $r->total_budget_line;
+            $isBos = $r->id_sumber_dana !== null && isset($bosIds[(int) $r->id_sumber_dana]);
+            if ($isBos) {
+                $backupHasBos[$evId] = true;
+                $backupBos[$evId] = ($backupBos[$evId] ?? 0.0) + $amt;
+            } else {
+                $backupHasNonBos[$evId] = true;
+                $backupNonBos[$evId] = ($backupNonBos[$evId] ?? 0.0) + $amt;
+            }
+        }
+
+        $activeDesignNonBos = [];
+        $activeDesignBos = [];
+        $activePlanning = [];
+
+        $activeRows = DB::table('anggaran_program_kerja')
+            ->whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+            ->select(['id_tanggal_pelaksanaan_kegiatan', 'id_sumber_dana', 'input_phase', 'total_budget_line'])
+            ->get();
+
+        foreach ($activeRows as $r) {
+            $evId = (int) $r->id_tanggal_pelaksanaan_kegiatan;
+            $amt = (float) $r->total_budget_line;
+            $activePlanning[$evId] = ($activePlanning[$evId] ?? 0.0) + $amt;
+
+            if ($r->input_phase === null || $r->input_phase !== 'Planning') {
+                $isBos = $r->id_sumber_dana !== null && isset($bosIds[(int) $r->id_sumber_dana]);
+                if ($isBos) {
+                    $activeDesignBos[$evId] = ($activeDesignBos[$evId] ?? 0.0) + $amt;
+                } else {
+                    $activeDesignNonBos[$evId] = ($activeDesignNonBos[$evId] ?? 0.0) + $amt;
+                }
+            }
+        }
+
+        foreach ($events as $ev) {
+            $evId = (int) $ev->id;
+            $nonBosPart = isset($backupHasNonBos[$evId]) ? $backupNonBos[$evId] : ($activeDesignNonBos[$evId] ?? 0.0);
+            $bosPart = isset($backupHasBos[$evId]) ? $backupBos[$evId] : ($activeDesignBos[$evId] ?? 0.0);
+            $design[$evId] = $nonBosPart + $bosPart;
+
+            $rawActive = $ev->is_active instanceof StatusActiveEvent
+                ? $ev->is_active->value
+                : (int) $ev->is_active;
+            $planning[$evId] = $rawActive !== StatusActiveEvent::NON_ACTIVE->value
+                ? ($activePlanning[$evId] ?? 0.0)
+                : 0.0;
+        }
+
+        return ['design' => $design, 'planning' => $planning];
+    }
+
+    /**
+     * Resolusi daftar ID organisasi target dan event yang diizinkan berdasarkan ACL user & filter aktif.
+     *
+     * @param  array<string>  $extraRelations
+     * @return array{
+     *     allowedOrgIds: array<int>|null,
+     *     targetOrgIds: array<int>,
+     *     period: array{start: string, end: string, label: string, name: string},
+     *     events: Collection,
+     *     budgets: array{design: array<int, float>, planning: array<int, float>}
+     * }
+     */
+    protected static function resolveScopedContext(
+        string $quartal = 'Q1',
+        array|int|null $orgId = null,
+        ?int $tpId = null,
+        ?User $user = null,
+        bool $budgetedOnly = false,
+        array $extraRelations = []
+    ): array {
         $user = $user ?? Auth::user();
         $allowedOrgIds = self::resolveAllowedOrgIds($user);
 
@@ -139,7 +238,6 @@ class EvaluasiKuartalHelper
         $period = self::getQuartalPeriod($quartal, $tpId);
         $start = $period['start'];
         $end = $period['end'];
-        $now = now();
 
         $eventsQuery = TanggalPelaksanaanKegiatan::query()
             ->whereBetween('tanggal_mulai_kegiatan', [$start, $end]);
@@ -158,19 +256,173 @@ class EvaluasiKuartalHelper
             QueryUtils::applyAccessControl($eventsQuery, 'programKerja');
         }
 
-        $events = $eventsQuery->with([
+        $relations = array_values(array_unique(array_merge([
             'approvalProposal',
             'tanggalFrekuensiPelaksanaanProject.pengajuanPencairanAnggaran',
             'pengajuanPencairanAnggaran',
             'programKerja.organization',
-        ])->get();
+        ], $extraRelations)));
+
+        $events = $eventsQuery->with($relations)->get();
+        $budgets = self::batchResolveBudgets($events);
 
         if ($budgetedOnly) {
-            $events = $events->filter(fn ($event) => BudgetPhaseCalculator::getDesignBudget($event, excludeBos: false) > 0
-                || BudgetPhaseCalculator::getPlanningBudget($event, excludeBos: false) > 0);
+            $events = $events->filter(fn($event) => ($budgets['design'][$event->id] ?? 0.0) > 0
+                || ($budgets['planning'][$event->id] ?? 0.0) > 0)->values();
         }
 
-        $eventIds = $events->pluck('id')->toArray();
+        return [
+            'allowedOrgIds' => $allowedOrgIds,
+            'targetOrgIds' => $targetOrgIds,
+            'period' => $period,
+            'events' => $events,
+            'budgets' => $budgets,
+        ];
+    }
+
+    /**
+     * Memuat seluruh dataset pendukung (frekuensi, task linimasa, output aktif/terhapus) dalam satu kali query pass.
+     */
+    protected static function preloadSharedDataset(array $context): array
+    {
+        $events = $context['events'];
+        $eventIds = $events->pluck('id')->map(fn($id) => (int) $id)->all();
+
+        if (empty($eventIds)) {
+            return array_merge($context, [
+                'allFreqs' => collect(),
+                'freqsByEvent' => collect(),
+                'submittedFreqs' => collect(),
+                'submittedEventIds' => [],
+                'activeOutputsCount' => 0,
+                'pelaksanaanOutputs' => collect(),
+                'deletedOutputLogs' => [],
+                'tasks' => collect(),
+                'tasksByEvent' => collect(),
+            ]);
+        }
+
+        $allFreqs = $events->flatMap(function ($ev) {
+            $freks = $ev->tanggalFrekuensiPelaksanaanProject;
+            foreach ($freks as $f) {
+                $f->setRelation('tanggalPelaksanaanKegiatan', $ev);
+            }
+
+            return $freks;
+        })->values();
+
+        $freqsByEvent = $allFreqs->groupBy('id_tanggal_pelaksanaan_kegiatan');
+        $submittedFreqs = $allFreqs->filter(fn($freq) => !empty($freq->pelaksanaan_submitted_at) || !empty($freq->lpj_submitted_at))->values();
+        $submittedEventIds = $submittedFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->map(fn($id) => (int) $id)->unique()->values()->all();
+
+        $activeOutputsCount = !empty($submittedEventIds)
+            ? (int) KegiatanOutputKunci::whereIn('id_tgl_event', $submittedEventIds)->count()
+            : 0;
+
+        $pelaksanaanOutputs = $submittedFreqs->flatMap(function ($f) {
+            $outs = $f->outputKunciFrekuensiKegiatan;
+            foreach ($outs as $o) {
+                $o->setRelation('tanggalFrekuensiPelaksanaanProject', $f);
+            }
+
+            return $outs;
+        })->values();
+
+        $deletedOutputLogs = [];
+        if (!empty($submittedEventIds)) {
+            $submittedEventMap = array_flip($submittedEventIds);
+            $rawLogs = DB::table('activity_log')
+                ->where('subject_type', KegiatanOutputKunci::class)
+                ->where('event', 'deleted')
+                ->get();
+
+            $candidateEntries = [];
+            $missingOutcomeIds = [];
+            foreach ($rawLogs as $dl) {
+                $props = json_decode($dl->properties, true);
+                $old = $props['old'] ?? $props['attributes'] ?? [];
+                $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
+                if ($evLogId && isset($submittedEventMap[(int) $evLogId])) {
+                    $outputName = trim($old['Output Outcome'] ?? $old['output_outcome'] ?? $old['Output Kunci'] ?? $old['output_kunci'] ?? '');
+                    if ($outputName === '' && !empty($old['id_output_outcome'])) {
+                        $missingOutcomeIds[] = (int) $old['id_output_outcome'];
+                    }
+                    $candidateEntries[] = [
+                        'dl' => $dl,
+                        'old' => $old,
+                        'event_id' => (int) $evLogId,
+                        'output_name' => $outputName,
+                    ];
+                }
+            }
+
+            $outcomeMap = !empty($missingOutcomeIds)
+                ? OutputOutcome::whereIn('id', array_unique($missingOutcomeIds))->get()->keyBy('id')
+                : collect();
+
+            foreach ($candidateEntries as $entry) {
+                $outputName = $entry['output_name'];
+                $old = $entry['old'];
+                $dl = $entry['dl'];
+                if ($outputName === '' && !empty($old['id_output_outcome'])) {
+                    $outputName = $outcomeMap->get((int) $old['id_output_outcome'])?->output_kunci ?? '';
+                }
+                if ($outputName === '') {
+                    $outputName = 'Output #' . ($old['Id'] ?? $dl->subject_id ?? 'Unknown');
+                }
+                $deletedOutputLogs[] = [
+                    'event_id' => $entry['event_id'],
+                    'output_name' => $outputName,
+                    'target' => $old['Target'] ?? $old['target'] ?? null,
+                    'created_at' => $dl->created_at,
+                ];
+            }
+        }
+
+        $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->get();
+        $eventsById = $events->keyBy('id');
+        foreach ($tasks as $t) {
+            if ($ev = $eventsById->get((int) $t->id_tanggal_pelaksanaan_kegiatan)) {
+                $t->setRelation('tanggalPelaksanaanKegiatan', $ev);
+            }
+        }
+        $tasksByEvent = $tasks->groupBy('id_tanggal_pelaksanaan_kegiatan');
+
+        return array_merge($context, [
+            'allFreqs' => $allFreqs,
+            'freqsByEvent' => $freqsByEvent,
+            'submittedFreqs' => $submittedFreqs,
+            'submittedEventIds' => $submittedEventIds,
+            'activeOutputsCount' => $activeOutputsCount,
+            'pelaksanaanOutputs' => $pelaksanaanOutputs,
+            'deletedOutputLogs' => $deletedOutputLogs,
+            'tasks' => $tasks,
+            'tasksByEvent' => $tasksByEvent,
+        ]);
+    }
+
+    /**
+     * Menghitung 5 metrik ringkasan eksekutif dengan pengawalan ACL QueryUtils.
+     */
+    public static function getSummaryMetrics(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null, bool $budgetedOnly = false): array
+    {
+        $context = self::resolveScopedContext($quartal, $orgId, $tpId, $user, $budgetedOnly, [
+            'tanggalFrekuensiPelaksanaanProject.rincianPeserta',
+            'tanggalFrekuensiPelaksanaanProject.sasaranPeserta',
+            'tanggalFrekuensiPelaksanaanProject.outputKunciFrekuensiKegiatan',
+        ]);
+        $dataset = self::preloadSharedDataset($context);
+
+        return self::computeSummaryMetricsFromDataset($dataset);
+    }
+
+    protected static function computeSummaryMetricsFromDataset(array $dataset): array
+    {
+        $period = $dataset['period'];
+        $end = $period['end'];
+        $now = now();
+        $events = $dataset['events'];
+        $budgets = $dataset['budgets'];
         $totalEvents = $events->count();
 
         // 1. PROPOSAL
@@ -183,8 +435,8 @@ class EvaluasiKuartalHelper
 
         foreach ($events as $ev) {
             $p = $ev->approvalProposal;
-            $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
-            $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+            $design = $budgets['design'][$ev->id] ?? 0.0;
+            $plan = $budgets['planning'][$ev->id] ?? 0.0;
             $isBudgeted = ($design > 0 || $plan > 0);
 
             if ($p) {
@@ -218,8 +470,8 @@ class EvaluasiKuartalHelper
         $budgetZero = 0;
 
         foreach ($events as $ev) {
-            $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
-            $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+            $design = $budgets['design'][$ev->id] ?? 0.0;
+            $plan = $budgets['planning'][$ev->id] ?? 0.0;
             if ($design == 0 && $plan == 0) {
                 $budgetZero++;
                 continue;
@@ -237,53 +489,25 @@ class EvaluasiKuartalHelper
         }
 
         // 3. CAPAIAN BERBASIS OUTPUT
-        $allFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
-            ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan'])
-            ->get();
-
-        // Sumber perhitungan HANYA dari frekuensi/event yang telah berstatus submit pelaksanaan
-        $submittedFreqs = $allFreqs->filter(function ($freq) {
-            return !empty($freq->pelaksanaan_submitted_at) || !empty($freq->lpj_submitted_at);
-        });
-
-        $submittedFreqIds = $submittedFreqs->pluck('id')->toArray();
-        $submittedEventIds = $submittedFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->unique()->values()->toArray();
+        $submittedFreqs = $dataset['submittedFreqs'];
+        $submittedEventIds = $dataset['submittedEventIds'];
         $submittedEventsCount = count($submittedEventIds);
 
         // A. Output yang Dihapus (Hanya dari event yang sudah submit pelaksanaan)
-        $activeOutputs = KegiatanOutputKunci::whereIn('id_tgl_event', $submittedEventIds)->get();
-        $activeOutputsCount = $activeOutputs->count();
+        $activeOutputsCount = $dataset['activeOutputsCount'];
+        $eventsById = $events->keyBy('id');
 
         $deletedOutputCount = 0;
         $deletedOutputsList = [];
-        if (!empty($submittedEventIds)) {
-            $deletedLogs = DB::table('activity_log')
-                ->where('subject_type', KegiatanOutputKunci::class)
-                ->where('event', 'deleted')
-                ->get();
-
-            foreach ($deletedLogs as $dl) {
-                $props = json_decode($dl->properties, true);
-                $old = $props['old'] ?? $props['attributes'] ?? [];
-                $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
-                if ($evLogId && in_array((int) $evLogId, $submittedEventIds)) {
-                    $deletedOutputCount++;
-                    $evObj = $events->firstWhere('id', (int) $evLogId);
-                    $outputName = trim($old['Output Outcome'] ?? $old['output_outcome'] ?? $old['Output Kunci'] ?? $old['output_kunci'] ?? '');
-                    if ($outputName === '' && !empty($old['id_output_outcome'])) {
-                        $outputName = OutputOutcome::find($old['id_output_outcome'])?->output_kunci ?? '';
-                    }
-                    if ($outputName === '') {
-                        $outputName = 'Output #' . ($old['Id'] ?? $dl->subject_id ?? 'Unknown');
-                    }
-                    $deletedOutputsList[] = [
-                        'nama_output' => $outputName,
-                        'nama_kegiatan' => $evObj?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
-                        'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
-                        'target' => $old['Target'] ?? $old['target'] ?? null,
-                    ];
-                }
-            }
+        foreach ($dataset['deletedOutputLogs'] as $dl) {
+            $deletedOutputCount++;
+            $evObj = $eventsById->get($dl['event_id']);
+            $deletedOutputsList[] = [
+                'nama_output' => $dl['output_name'],
+                'nama_kegiatan' => $evObj?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
+                'target' => $dl['target'],
+            ];
         }
         $totalRegisteredOutputs = $activeOutputsCount + $deletedOutputCount;
         $pctDeleted = $totalRegisteredOutputs > 0 ? round(($deletedOutputCount / $totalRegisteredOutputs) * 100, 1) : 0.0;
@@ -303,7 +527,7 @@ class EvaluasiKuartalHelper
         }
 
         // B. Output Tersubmit Tanpa Dokumen Luaran (Khusus frekuensi yang telah submit pelaksanaan)
-        $pelaksanaanOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $submittedFreqIds)->get();
+        $pelaksanaanOutputs = $dataset['pelaksanaanOutputs'];
         $totalOutputs = $pelaksanaanOutputs->count();
         $unattachedOutputsCount = $pelaksanaanOutputs->filter(fn($o) => empty($o->attachment))->count();
         $attachedOutputsCount = $totalOutputs - $unattachedOutputsCount;
@@ -329,7 +553,7 @@ class EvaluasiKuartalHelper
         $pctKehadiran = $totalTargetPeserta > 0 ? round(($totalHadirPeserta / $totalTargetPeserta) * 100, 1) : 0.0;
 
         // 4. LINIMASA
-        $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->get();
+        $tasks = $dataset['tasks'];
         $tasksTotal = $tasks->count();
         $tasksDone = 0;
         $tasksOnTime = 0;
@@ -542,54 +766,26 @@ class EvaluasiKuartalHelper
         ?User $user = null,
         bool $budgetedOnly = false
     ): array {
-        $user = $user ?? Auth::user();
-        $allowedOrgIds = self::resolveAllowedOrgIds($user);
+        $extraRelations = $pillar === 'output'
+            ? ['tanggalFrekuensiPelaksanaanProject.rincianPeserta', 'tanggalFrekuensiPelaksanaanProject.sasaranPeserta', 'tanggalFrekuensiPelaksanaanProject.outputKunciFrekuensiKegiatan']
+            : [];
+        $context = self::resolveScopedContext($quartal, $orgId, $tpId, $user, $budgetedOnly, $extraRelations);
 
-        $targetOrgIds = is_array($orgId)
-            ? array_values(array_filter(array_map('intval', $orgId)))
-            : ($orgId && $orgId > 0 ? [(int) $orgId] : []);
+        return self::buildDrillDownFromContext($pillar, $filterType, $context, null, true);
+    }
 
-        if ($allowedOrgIds !== null) {
-            if (!empty($targetOrgIds)) {
-                $targetOrgIds = array_values(array_intersect($targetOrgIds, $allowedOrgIds));
-            } else {
-                $targetOrgIds = $allowedOrgIds;
-            }
-        }
-
-        $period = self::getQuartalPeriod($quartal, $tpId);
-        $start = $period['start'];
+    protected static function buildDrillDownFromContext(
+        string $pillar,
+        string $filterType,
+        array $context,
+        ?array $sharedDataset = null,
+        bool $withUrls = true
+    ): array {
+        $period = $context['period'];
         $end = $period['end'];
         $now = now();
-
-        $eventsQuery = TanggalPelaksanaanKegiatan::query()
-            ->whereBetween('tanggal_mulai_kegiatan', [$start, $end]);
-
-        if (!empty($targetOrgIds)) {
-            $eventsQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $targetOrgIds));
-        } elseif ($allowedOrgIds !== null) {
-            if (!empty($allowedOrgIds)) {
-                $eventsQuery->whereHas('programKerja', fn($q) => $q->whereIn('id_organization', $allowedOrgIds));
-            } else {
-                $eventsQuery->whereRaw('1 = 0');
-            }
-        }
-
-        if ($user) {
-            QueryUtils::applyAccessControl($eventsQuery, 'programKerja');
-        }
-
-        $events = $eventsQuery->with([
-            'approvalProposal',
-            'tanggalFrekuensiPelaksanaanProject.pengajuanPencairanAnggaran',
-            'pengajuanPencairanAnggaran',
-            'programKerja.organization',
-        ])->get();
-
-        if ($budgetedOnly) {
-            $events = $events->filter(fn ($event) => BudgetPhaseCalculator::getDesignBudget($event, excludeBos: false) > 0
-                || BudgetPhaseCalculator::getPlanningBudget($event, excludeBos: false) > 0);
-        }
+        $events = $context['events'];
+        $budgets = $context['budgets'];
 
         $eventIds = $events->pluck('id')->toArray();
 
@@ -622,8 +818,8 @@ class EvaluasiKuartalHelper
 
                 foreach ($events as $ev) {
                     $p = $ev->approvalProposal;
-                    $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
-                    $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+                    $design = $budgets['design'][$ev->id] ?? 0.0;
+                    $plan = $budgets['planning'][$ev->id] ?? 0.0;
                     $effectiveBudget = $plan > 0 ? $plan : $design;
                     $isBudgeted = ($design > 0 || $plan > 0);
 
@@ -634,9 +830,9 @@ class EvaluasiKuartalHelper
                     }
                     $isLpjSubmitted = !empty($lpjSubmitted);
 
-                    $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
-                    $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
-                    $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+                    $eventUrl = $withUrls ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = ($withUrls && $ev->id_program_kerja) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = ($withUrls && $ev->programKerja?->organization?->nama_organization) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
 
                     if ($p) {
                         $sub = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
@@ -664,7 +860,7 @@ class EvaluasiKuartalHelper
                             $cntAfter++;
                         }
 
-                        $proposalUrl = $p->id ? self::safeUrl(fn() => \App\Filament\Resources\ApprovalProposals\ApprovalProposalResource::getUrl('view', ['record' => $p->id])) : null;
+                        $proposalUrl = ($withUrls && $p->id) ? self::safeUrl(fn() => \App\Filament\Resources\ApprovalProposals\ApprovalProposalResource::getUrl('view', ['record' => $p->id])) : null;
 
                         $items[] = [
                             'type' => $type,
@@ -675,8 +871,11 @@ class EvaluasiKuartalHelper
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                             'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
                             'tgl_event' => Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y'),
+                            'tgl_selesai_event' => $ev->tanggal_selesai_kegiatan ? Carbon::parse($ev->tanggal_selesai_kegiatan)->format('d M Y') : '-',
                             'pagu_info' => $effectiveBudget > 0 ? 'Rp ' . number_format($effectiveBudget, 0, ',', '.') : 'Rp 0 (Non-Biaya)',
+                            'pagu_raw' => (float) $effectiveBudget,
                             'tgl_submit' => $sub->format('d M Y H:i'),
+                            'diff_days' => (int) $diff,
                             'diff_text' => $diff >= 0 ? "H-{$diff} hari" : "H+{$absDiff} hari (terlambat)",
                             'status_label' => $statusLabel,
                             'status_color' => $statusColor,
@@ -714,8 +913,11 @@ class EvaluasiKuartalHelper
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                             'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
                             'tgl_event' => Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y'),
+                            'tgl_selesai_event' => $ev->tanggal_selesai_kegiatan ? Carbon::parse($ev->tanggal_selesai_kegiatan)->format('d M Y') : '-',
                             'pagu_info' => $effectiveBudget > 0 ? 'Rp ' . number_format($effectiveBudget, 0, ',', '.') : 'Rp 0',
+                            'pagu_raw' => (float) $effectiveBudget,
                             'tgl_submit' => 'Belum Diajukan',
+                            'diff_days' => null,
                             'diff_text' => $diffText,
                             'status_label' => $statusLabel,
                             'status_color' => $statusColor,
@@ -768,8 +970,8 @@ class EvaluasiKuartalHelper
                 $cntTetap = 0; $cntTambah = 0; $cntKurang = 0; $cntZero = 0;
 
                 foreach ($events as $ev) {
-                    $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
-                    $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+                    $design = $budgets['design'][$ev->id] ?? 0.0;
+                    $plan = $budgets['planning'][$ev->id] ?? 0.0;
                     $hasProposal = $ev->approvalProposal !== null;
 
                     $freks = $ev->tanggalFrekuensiPelaksanaanProject;
@@ -779,9 +981,9 @@ class EvaluasiKuartalHelper
                     }
                     $isLpjSubmitted = !empty($lpjSubmitted);
 
-                    $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
-                    $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
-                    $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+                    $eventUrl = $withUrls ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = ($withUrls && $ev->id_program_kerja) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = ($withUrls && $ev->programKerja?->organization?->nama_organization) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
 
                     if ($design == 0 && $plan == 0) {
                         $cntZero++;
@@ -793,10 +995,15 @@ class EvaluasiKuartalHelper
                             'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                             'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                             'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                            'tgl_event' => $ev->tanggal_mulai_kegiatan ? Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y') : '-',
                             'anggaran_desain' => 'Rp 0',
                             'anggaran_perencanaan' => 'Rp 0',
                             'selisih_nominal' => 'Rp 0',
                             'selisih_pct' => '0%',
+                            'anggaran_desain_raw' => 0.0,
+                            'anggaran_perencanaan_raw' => 0.0,
+                            'selisih_raw' => 0.0,
+                            'selisih_pct_raw' => 0.0,
                             'status_label' => 'Non-Anggaran (Rp 0)',
                             'status_color' => 'muted',
                             'audit_reason' => 'Kegiatan rutin/internal non-anggaran tanpa alokasi pembiayaan yayasan.' . ($hasProposal ? ' (Mengajukan proposal administratif non-dana).' : ''),
@@ -843,10 +1050,15 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'tgl_event' => $ev->tanggal_mulai_kegiatan ? Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y') : '-',
                         'anggaran_desain' => 'Rp ' . number_format($design, 0, ',', '.'),
                         'anggaran_perencanaan' => 'Rp ' . number_format($plan, 0, ',', '.'),
                         'selisih_nominal' => ($diff >= 0 ? '+Rp ' : '-Rp ') . number_format(abs($diff), 0, ',', '.'),
                         'selisih_pct' => ($diff >= 0 ? "+{$diffPct}%" : "{$diffPct}%"),
+                        'anggaran_desain_raw' => (float) $design,
+                        'anggaran_perencanaan_raw' => (float) $plan,
+                        'selisih_raw' => (float) $diff,
+                        'selisih_pct_raw' => (float) $diffPct,
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
@@ -890,16 +1102,18 @@ class EvaluasiKuartalHelper
                     'rumus' => 'Hanya menghitung event/frekuensi yang telah berstatus Submit Pelaksanaan (pelaksanaan_submitted_at tidak kosong). 1. Kehadiran: (Peserta Hadir / Target Peserta) × 100%. 2. Output Tersubmit Tanpa Dokumen Luaran: Output pada event yang telah submit pelaksanaan namun belum mengunggah berkas PDF lampiran luaran (upload file attachment kosong). 3. Output Dihapus: Output kunci yang dihapus tercatat di log audit sistem pada event yang bersangkutan.',
                 ];
 
-                $allFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
-                    ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan', 'tanggalPelaksanaanKegiatan.programKerja.organization'])
-                    ->get();
-
-                $submittedFreqs = $allFreqs->filter(function ($freq) {
-                    return !empty($freq->pelaksanaan_submitted_at) || !empty($freq->lpj_submitted_at);
-                });
-
-                $submittedFreqIds = $submittedFreqs->pluck('id')->toArray();
-                $submittedEventIds = $submittedFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->unique()->values()->toArray();
+                if ($sharedDataset !== null) {
+                    $submittedFreqs = $sharedDataset['submittedFreqs'];
+                    $submittedEventIds = $sharedDataset['submittedEventIds'];
+                    $pelaksanaanOutputs = $sharedDataset['pelaksanaanOutputs'];
+                    $deletedOutputLogs = $sharedDataset['deletedOutputLogs'];
+                } else {
+                    $dataset = self::preloadSharedDataset($context);
+                    $submittedFreqs = $dataset['submittedFreqs'];
+                    $submittedEventIds = $dataset['submittedEventIds'];
+                    $pelaksanaanOutputs = $dataset['pelaksanaanOutputs'];
+                    $deletedOutputLogs = $dataset['deletedOutputLogs'];
+                }
                 $submittedEventsCount = count($submittedEventIds);
 
                 $items = [];
@@ -940,12 +1154,12 @@ class EvaluasiKuartalHelper
                     $statusColor = $pctF >= 80 ? 'success' : ($pctF >= 60 ? 'warning' : 'danger');
                     $tglDisplay = $f->tanggal_mulai ? Carbon::parse($f->tanggal_mulai)->format('d M Y') : '-';
 
-                    $pelaksanaanBase = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $f->id])) : null;
+                    $pelaksanaanBase = ($withUrls && $f) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $f->id])) : null;
                     $pelaksanaanUrl = $pelaksanaanBase ? "{$pelaksanaanBase}?relation=kehadiran_peserta" : null;
-                    $frekUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id])) : null;
-                    $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
-                    $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
-                    $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+                    $frekUrl = ($withUrls && $f) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id])) : null;
+                    $eventUrl = ($withUrls && $ev) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = ($withUrls && $ev?->id_program_kerja) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = ($withUrls && $ev?->programKerja?->organization?->nama_organization) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
 
                     $items[] = [
                         'type' => 'kehadiran',
@@ -956,6 +1170,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'tgl_pelaksanaan' => $tglDisplay,
                         'realisasi_info' => "Hadir: {$hadirPeserta} / {$targetPeserta} ({$pctF}%)",
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
@@ -971,10 +1186,6 @@ class EvaluasiKuartalHelper
                 }
 
                 // 2. Data Output Tersubmit Pelaksanaan (Tanpa Dokumen vs Lengkap)
-                $pelaksanaanOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $submittedFreqIds)
-                    ->with('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization')
-                    ->get();
-
                 foreach ($pelaksanaanOutputs as $lo) {
                     $f = $lo->tanggalFrekuensiPelaksanaanProject;
                     $ev = $f?->tanggalPelaksanaanKegiatan;
@@ -993,13 +1204,13 @@ class EvaluasiKuartalHelper
                         $realisasiInfo = 'File Attachment Terunggah';
                     }
 
-                    $lpjUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $f->id])) : null;
-                    $frekUrl = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id])) : null;
-                    $pelaksanaanBase = $f ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $f->id])) : null;
+                    $lpjUrl = ($withUrls && $f) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $f->id])) : null;
+                    $frekUrl = ($withUrls && $f) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $f->id])) : null;
+                    $pelaksanaanBase = ($withUrls && $f) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $f->id])) : null;
                     $pelaksanaanUrl = $pelaksanaanBase ? "{$pelaksanaanBase}?relation=output_kunci" : null;
-                    $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
-                    $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
-                    $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+                    $eventUrl = ($withUrls && $ev) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = ($withUrls && $ev?->id_program_kerja) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = ($withUrls && $ev?->programKerja?->organization?->nama_organization) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
 
                     $items[] = [
                         'type' => $isUnattached ? 'tanpa_dokumen' : 'berdokumen',
@@ -1010,6 +1221,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'tgl_pelaksanaan' => $f?->tanggal_mulai ? Carbon::parse($f->tanggal_mulai)->format('d M Y') : '-',
                         'realisasi_info' => $realisasiInfo,
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
@@ -1026,66 +1238,49 @@ class EvaluasiKuartalHelper
                 }
 
                 // 3. Data Output yang Dihapus (dari Activity Log, khusus event yang submit pelaksanaan)
-                if (!empty($submittedEventIds)) {
-                    $deletedLogs = DB::table('activity_log')
-                        ->where('subject_type', KegiatanOutputKunci::class)
-                        ->where('event', 'deleted')
-                        ->get();
+                $eventsById = $events->keyBy('id');
+                foreach ($deletedOutputLogs as $dl) {
+                    $cntDeleted++;
+                    $evObj = $eventsById->get($dl['event_id']);
+                    $freks = $evObj?->tanggalFrekuensiPelaksanaanProject;
+                    $subFrek = $freks?->firstWhere('pelaksanaan_submitted_at', '!=', null) ?? $freks?->first();
+                    $isLpjSubmitted = $freks ? $freks->contains(fn($f) => $f->lpj_submitted_at !== null) : false;
 
-                    foreach ($deletedLogs as $dl) {
-                        $props = json_decode($dl->properties, true);
-                        $old = $props['old'] ?? $props['attributes'] ?? [];
-                        $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
-                        if ($evLogId && in_array((int) $evLogId, $submittedEventIds)) {
-                            $cntDeleted++;
-                            $evObj = $events->firstWhere('id', (int) $evLogId);
-                            $freks = $evObj?->tanggalFrekuensiPelaksanaanProject;
-                            $subFrek = $freks?->firstWhere('pelaksanaan_submitted_at', '!=', null) ?? $freks?->first();
-                            $isLpjSubmitted = $freks ? $freks->contains(fn($f) => $f->lpj_submitted_at !== null) : false;
+                    $pelaksanaanBase = ($withUrls && $subFrek) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $subFrek->id])) : null;
+                    $pelaksanaanUrl = $pelaksanaanBase ? "{$pelaksanaanBase}?relation=output_kunci" : null;
+                    $frekUrl = ($withUrls && $subFrek) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $subFrek->id])) : null;
+                    $lpjUrl = ($withUrls && $subFrek) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $subFrek->id])) : null;
+                    $eventUrl = ($withUrls && $evObj) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $evObj->id])) : null;
+                    $prokerUrl = ($withUrls && $evObj?->id_program_kerja) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $evObj->id_program_kerja])) : null;
+                    $unitUrl = ($withUrls && $evObj?->programKerja?->organization?->nama_organization) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $evObj->programKerja->organization->nama_organization])) : null;
 
-                            $pelaksanaanBase = $subFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-pelaksanaan', ['record' => $subFrek->id])) : null;
-                            $pelaksanaanUrl = $pelaksanaanBase ? "{$pelaksanaanBase}?relation=output_kunci" : null;
-                            $frekUrl = $subFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $subFrek->id])) : null;
-                            $lpjUrl = $subFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $subFrek->id])) : null;
-                            $eventUrl = $evObj ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $evObj->id])) : null;
-                            $prokerUrl = $evObj?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $evObj->id_program_kerja])) : null;
-                            $unitUrl = $evObj?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $evObj->programKerja->organization->nama_organization])) : null;
+                    $outputName = $dl['output_name'];
+                    $targetVal = $dl['target'];
+                    $targetInfo = !empty($targetVal) ? "Target: {$targetVal}" : '-';
 
-                            $outputName = trim($old['Output Outcome'] ?? $old['output_outcome'] ?? $old['Output Kunci'] ?? $old['output_kunci'] ?? '');
-                            if ($outputName === '' && !empty($old['id_output_outcome'])) {
-                                $outputName = OutputOutcome::find($old['id_output_outcome'])?->output_kunci ?? '';
-                            }
-                            if ($outputName === '') {
-                                $outputName = 'Output #' . ($old['Id'] ?? $dl->subject_id ?? 'Unknown');
-                            }
-
-                            $targetVal = $old['Target'] ?? $old['target'] ?? null;
-                            $targetInfo = !empty($targetVal) ? "Target: {$targetVal}" : '-';
-
-                            $items[] = [
-                                'type' => 'dihapus',
-                                'is_lpj_submitted' => (bool) $isLpjSubmitted,
-                                'kategori_audit' => 'Output Dihapus',
-                                'nama_item' => $outputName,
-                                'target_info' => $targetInfo,
-                                'nama_kegiatan' => $evObj?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
-                                'nama_proker' => $evObj?->programKerja?->nama_program_kerja ?? '-',
-                                'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
-                                'realisasi_info' => 'Dihapus dari Perencanaan',
-                                'status_label' => 'Dihapus Pasca-Desain ⚠️',
-                                'status_color' => 'danger',
-                                'audit_reason' => "Terekam penghapusan output '{$outputName}' dari event '{$evObj?->nama_kegiatan}' pada riwayat aktivitas tanggal " . Carbon::parse($dl->created_at)->format('d M Y H:i') . '.',
-                                'url' => $pelaksanaanUrl ?? $eventUrl ?? $prokerUrl,
-                                'event_url' => $eventUrl,
-                                'frekuensi_url' => $frekUrl,
-                                'pelaksanaan_url' => $pelaksanaanUrl,
-                                'lpj_url' => $lpjUrl,
-                                'proker_url' => $prokerUrl,
-                                'unit_url' => $unitUrl,
-                                'action_label' => $pelaksanaanUrl ? 'Lihat Output Kunci' : 'Lihat Event',
-                            ];
-                        }
-                    }
+                    $items[] = [
+                        'type' => 'dihapus',
+                        'is_lpj_submitted' => (bool) $isLpjSubmitted,
+                        'kategori_audit' => 'Output Dihapus',
+                        'nama_item' => $outputName,
+                        'target_info' => $targetInfo,
+                        'nama_kegiatan' => $evObj?->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                        'nama_proker' => $evObj?->programKerja?->nama_program_kerja ?? '-',
+                        'unit' => $evObj?->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'tgl_pelaksanaan' => Carbon::parse($dl['created_at'])->format('d M Y H:i'),
+                        'realisasi_info' => 'Dihapus dari Perencanaan',
+                        'status_label' => 'Dihapus Pasca-Desain ⚠️',
+                        'status_color' => 'danger',
+                        'audit_reason' => "Terekam penghapusan output '{$outputName}' dari event '{$evObj?->nama_kegiatan}' pada riwayat aktivitas tanggal " . Carbon::parse($dl['created_at'])->format('d M Y H:i') . '.',
+                        'url' => $pelaksanaanUrl ?? $eventUrl ?? $prokerUrl,
+                        'event_url' => $eventUrl,
+                        'frekuensi_url' => $frekUrl,
+                        'pelaksanaan_url' => $pelaksanaanUrl,
+                        'lpj_url' => $lpjUrl,
+                        'proker_url' => $prokerUrl,
+                        'unit_url' => $unitUrl,
+                        'action_label' => $pelaksanaanUrl ? 'Lihat Output Kunci' : 'Lihat Event',
+                    ];
                 }
 
                 $rerataKehadiran = $totalTargetPeserta > 0 ? round(($totalHadirPeserta / $totalTargetPeserta) * 100, 1) : 0;
@@ -1123,12 +1318,14 @@ class EvaluasiKuartalHelper
                     'ongoing' => 'Sedang Berjalan',
                 ];
 
-                $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
-                    ->with([
-                        'tanggalPelaksanaanKegiatan.programKerja.organization',
-                        'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject',
-                    ])
-                    ->get();
+                $tasks = $sharedDataset !== null
+                    ? $sharedDataset['tasks']
+                    : LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
+                        ->with([
+                            'tanggalPelaksanaanKegiatan.programKerja.organization',
+                            'tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject',
+                        ])
+                        ->get();
 
                 $items = [];
                 $cntOnTime = 0; $cntLate = 0; $cntOverdue = 0; $cntOngoing = 0;
@@ -1150,6 +1347,7 @@ class EvaluasiKuartalHelper
                             $type = 'on_time';
                             $statusLabel = 'Selesai On-Time';
                             $statusColor = 'success';
+                            $daysVariance = 'Tepat Waktu';
                             $auditReason = 'Task diselesaikan tepat waktu sesuai jadwal target (' . $actual->format('d M Y') . ').';
                             $cntOnTime++;
                         } else {
@@ -1157,6 +1355,7 @@ class EvaluasiKuartalHelper
                             $daysLate = ($target && $actual) ? $target->startOfDay()->diffInDays($actual->startOfDay()) : 0;
                             $statusLabel = 'Selesai Terlambat';
                             $statusColor = 'warning';
+                            $daysVariance = $daysLate > 0 ? "Terlambat {$daysLate} hari" : 'Tanpa Target/Aktual';
                             $auditReason = "Task diselesaikan pada {$actual?->format('d M Y')}, terlambat {$daysLate} hari dari target ({$target?->format('d M Y')}).";
                             $cntLate++;
                         }
@@ -1166,29 +1365,33 @@ class EvaluasiKuartalHelper
                             $overdueDays = $target->startOfDay()->diffInDays($now->startOfDay());
                             $statusLabel = 'Belum Selesai (Overdue) ⚠️';
                             $statusColor = 'danger';
+                            $daysVariance = "Overdue {$overdueDays} hari";
                             $auditReason = "Task belum diselesaikan padahal tenggat ({$target->format('d M Y')}) sudah terlewati {$overdueDays} hari lalu. Perlu tindak lanjut.";
                             $cntOverdue++;
                         } else {
                             $type = 'ongoing';
                             $statusLabel = 'Sedang Berjalan';
                             $statusColor = 'info';
+                            $daysVariance = 'Dalam Tenggat';
                             $auditReason = 'Task masih dalam rentang masa pengerjaan normal.';
                             $cntOngoing++;
                         }
                     }
 
-                    $eventUrl = $ev ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
-                    $prokerUrl = $ev?->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
-                    $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+                    $eventUrl = ($withUrls && $ev) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = ($withUrls && $ev?->id_program_kerja) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = ($withUrls && $ev?->programKerja?->organization?->nama_organization) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
 
                     $items[] = [
                         'type' => $type,
                         'is_lpj_submitted' => (bool) $isLpjSubmitted,
                         'task_name' => $t->kegiatan ?? 'Task Linimasa',
                         'nama_kegiatan' => $ev?->nama_kegiatan ?? '-',
+                        'nama_proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev?->programKerja?->organization?->nama_organization ?? 'N/A',
                         'target_date' => $target ? $target->format('d M Y') : '-',
                         'actual_date' => $actual ? $actual->format('d M Y') : 'Belum Selesai',
+                        'days_variance' => $daysVariance,
                         'status_label' => $statusLabel,
                         'status_color' => $statusColor,
                         'audit_reason' => $auditReason,
@@ -1320,11 +1523,11 @@ class EvaluasiKuartalHelper
                     }
 
                     $firstFrek = $freks->first();
-                    $lpjUrl = $firstFrek ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $firstFrek->id])) : null;
-                    $pencairanUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', ['record' => $ev->id]));
-                    $eventUrl = self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id]));
-                    $prokerUrl = $ev->id_program_kerja ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
-                    $unitUrl = $ev->programKerja?->organization?->nama_organization ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
+                    $lpjUrl = ($withUrls && $firstFrek) ? self::safeUrl(fn() => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $firstFrek->id])) : null;
+                    $pencairanUrl = $withUrls ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', ['record' => $ev->id])) : null;
+                    $eventUrl = $withUrls ? self::safeUrl(fn() => \App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $ev->id])) : null;
+                    $prokerUrl = ($withUrls && $ev->id_program_kerja) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('view', ['record' => $ev->id_program_kerja])) : null;
+                    $unitUrl = ($withUrls && $ev->programKerja?->organization?->nama_organization) ? self::safeUrl(fn() => \App\Filament\Resources\ProgramKerjas\ProgramKerjaResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
 
                     $items[] = [
                         'type' => $type,
@@ -1332,6 +1535,7 @@ class EvaluasiKuartalHelper
                         'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
                         'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
                         'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                        'tgl_mulai' => $ev->tanggal_mulai_kegiatan ? Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y') : '-',
                         'tgl_selesai' => $endEv->format('d M Y'),
                         'tgl_deadline' => $deadline->format('d M Y'),
                         'tgl_submit' => $subText,
@@ -1382,6 +1586,27 @@ class EvaluasiKuartalHelper
     public static function getRekapPerUnit(string $quartal = 'Q1', ?int $tpId = null, array|int|null $allowedOrgIds = null, ?User $user = null, bool $budgetedOnly = false): array
     {
         $user = $user ?? Auth::user();
+        $resolvedAllowed = self::resolveRekapAllowedOrgIds($allowedOrgIds, $user);
+
+        if ($resolvedAllowed !== null && empty($resolvedAllowed)) {
+            return [];
+        }
+
+        $context = self::resolveScopedContext($quartal, $resolvedAllowed, $tpId, $user, $budgetedOnly, [
+            'tanggalFrekuensiPelaksanaanProject.rincianPeserta',
+            'tanggalFrekuensiPelaksanaanProject.sasaranPeserta',
+            'tanggalFrekuensiPelaksanaanProject.outputKunciFrekuensiKegiatan',
+        ]);
+        $dataset = self::preloadSharedDataset($context);
+
+        return self::computeRekapPerUnitFromDataset($dataset, $resolvedAllowed);
+    }
+
+    /**
+     * @return array<int>|null
+     */
+    protected static function resolveRekapAllowedOrgIds(array|int|null $allowedOrgIds, ?User $user): ?array
+    {
         $userAllowed = self::resolveAllowedOrgIds($user);
 
         $targetOrgIds = is_array($allowedOrgIds)
@@ -1390,64 +1615,69 @@ class EvaluasiKuartalHelper
 
         if ($userAllowed !== null) {
             if ($targetOrgIds !== null && !empty($targetOrgIds)) {
-                $resolvedAllowed = array_values(array_intersect($targetOrgIds, $userAllowed));
-            } else {
-                $resolvedAllowed = $userAllowed;
+                return array_values(array_intersect($targetOrgIds, $userAllowed));
             }
-        } else {
-            $resolvedAllowed = $targetOrgIds;
+
+            return $userAllowed;
         }
 
-        $period = self::getQuartalPeriod($quartal, $tpId);
-        $start = $period['start'];
-        $end = $period['end'];
-        $now = now();
+        return $targetOrgIds;
+    }
+
+    /**
+     * @param  array<int>|null  $resolvedAllowed
+     */
+    protected static function computeRekapPerUnitFromDataset(array $dataset, ?array $resolvedAllowed): array
+    {
+        if ($resolvedAllowed !== null && empty($resolvedAllowed)) {
+            return [];
+        }
 
         $orgsQuery = Organization::yangDitampilkan()->orderBy('id');
         if ($resolvedAllowed !== null) {
-            if (!empty($resolvedAllowed)) {
-                $orgsQuery->whereIn('id', $resolvedAllowed);
-            } else {
-                $orgsQuery->whereRaw('1 = 0');
-            }
+            $orgsQuery->whereIn('id', $resolvedAllowed);
         }
         $orgs = $orgsQuery->get();
-        $rekap = [];
 
+        $period = $dataset['period'];
+        $end = $period['end'];
+        $now = now();
+        $budgets = $dataset['budgets'];
+
+        $eventsByOrg = $dataset['events']->groupBy(fn($ev) => (int) ($ev->programKerja?->id_organization ?? 0));
+        $submittedFreqsByOrg = $dataset['submittedFreqs']->groupBy(fn($f) => (int) ($f->tanggalPelaksanaanKegiatan?->programKerja?->id_organization ?? 0));
+        $outputsByOrg = $dataset['pelaksanaanOutputs']->groupBy(fn($o) => (int) ($o->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan?->programKerja?->id_organization ?? 0));
+        $tasksByOrg = $dataset['tasks']->groupBy(fn($t) => (int) ($t->tanggalPelaksanaanKegiatan?->programKerja?->id_organization ?? 0));
+
+        $eventsById = $dataset['events']->keyBy('id');
+        $deletedCountByOrg = [];
+        foreach ($dataset['deletedOutputLogs'] as $dl) {
+            $evObj = $eventsById->get($dl['event_id']);
+            $orgIdKey = (int) ($evObj?->programKerja?->id_organization ?? 0);
+            if ($orgIdKey > 0) {
+                $deletedCountByOrg[$orgIdKey] = ($deletedCountByOrg[$orgIdKey] ?? 0) + 1;
+            }
+        }
+
+        $rekap = [];
         foreach ($orgs as $org) {
-            $orgId = $org->id;
+            $orgId = (int) $org->id;
             $orgName = $org->nama_organization;
 
-            $eventsQuery = TanggalPelaksanaanKegiatan::query()
-                ->whereBetween('tanggal_mulai_kegiatan', [$start, $end])
-                ->whereHas('programKerja', fn($q) => $q->where('id_organization', $orgId))
-                ->with([
-                    'approvalProposal',
-                    'tanggalFrekuensiPelaksanaanProject.pengajuanPencairanAnggaran',
-                    'pengajuanPencairanAnggaran',
-                ]);
-
-            if ($user) {
-                QueryUtils::applyAccessControl($eventsQuery, 'programKerja');
-            }
-
-            $events = $eventsQuery->get();
-            if ($budgetedOnly) {
-                $events = $events->filter(fn ($event) => BudgetPhaseCalculator::getDesignBudget($event, excludeBos: false) > 0
-                    || BudgetPhaseCalculator::getPlanningBudget($event, excludeBos: false) > 0);
-            }
-
-            $eventIds = $events->pluck('id')->toArray();
+            $events = $eventsByOrg->get($orgId, collect());
             $totalEvents = $events->count();
-
-            if ($totalEvents === 0) continue;
+            if ($totalEvents === 0) {
+                continue;
+            }
 
             $propMore2W = 0; $propLess2W = 0; $propAfter = 0; $totalProp = 0;
             $propUnsubmittedBudget = 0; $propNoProposalFree = 0;
+            $budgetEventsCount = 0; $budgetTambah = 0; $budgetKurang = 0; $budgetTetap = 0; $budgetZero = 0;
+
             foreach ($events as $ev) {
                 $p = $ev->approvalProposal;
-                $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
-                $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
+                $design = $budgets['design'][$ev->id] ?? 0.0;
+                $plan = $budgets['planning'][$ev->id] ?? 0.0;
                 $isBudgeted = ($design > 0 || $plan > 0);
 
                 if ($p) {
@@ -1465,29 +1695,20 @@ class EvaluasiKuartalHelper
                         $propNoProposalFree++;
                     }
                 }
-            }
 
-            $budgetEventsCount = 0; $budgetTambah = 0; $budgetKurang = 0; $budgetTetap = 0; $budgetZero = 0;
-            foreach ($events as $ev) {
-                $design = BudgetPhaseCalculator::getDesignBudget($ev, excludeBos: false);
-                $plan = BudgetPhaseCalculator::getPlanningBudget($ev, excludeBos: false);
                 if ($design == 0 && $plan == 0) {
                     $budgetZero++;
-                    continue;
+                } else {
+                    $budgetEventsCount++;
+                    $diffB = $plan - $design;
+                    if (abs($diffB) < 0.01) $budgetTetap++;
+                    elseif ($diffB > 0) $budgetTambah++;
+                    else $budgetKurang++;
                 }
-                $budgetEventsCount++;
-                $diff = $plan - $design;
-                if (abs($diff) < 0.01) $budgetTetap++;
-                elseif ($diff > 0) $budgetTambah++;
-                else $budgetKurang++;
             }
 
             // 3. CAPAIAN BERBASIS OUTPUT (Khusus event submit pelaksanaan)
-            $unitFreqs = TanggalFrekuensiPelaksanaanProject::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)
-                ->with(['rincianPeserta', 'sasaranPeserta', 'outputKunciFrekuensiKegiatan'])
-                ->get();
-
-            $unitSubmittedFreqs = $unitFreqs->filter(fn($f) => !empty($f->pelaksanaan_submitted_at) || !empty($f->lpj_submitted_at));
+            $unitSubmittedFreqs = $submittedFreqsByOrg->get($orgId, collect());
             $unitSubmittedEventIds = $unitSubmittedFreqs->pluck('id_tanggal_pelaksanaan_kegiatan')->unique()->values()->toArray();
 
             $unitTargetPeserta = 0;
@@ -1507,27 +1728,11 @@ class EvaluasiKuartalHelper
             }
             $unitKehadiranPct = $unitTargetPeserta > 0 ? round(($unitHadirPeserta / $unitTargetPeserta) * 100) : 0;
 
-            $unitPelaksanaanOutputs = OutputKunciFrekuensiKegiatan::whereIn('id_tgl_frekuensi', $unitSubmittedFreqs->pluck('id'))->get();
+            $unitPelaksanaanOutputs = $outputsByOrg->get($orgId, collect());
             $unitUnattachedOutputs = $unitPelaksanaanOutputs->filter(fn($o) => empty($o->attachment))->count();
+            $unitDeletedOutputs = $deletedCountByOrg[$orgId] ?? 0;
 
-            $unitDeletedOutputs = 0;
-            if (!empty($unitSubmittedEventIds)) {
-                $deletedLogsUnit = DB::table('activity_log')
-                    ->where('subject_type', KegiatanOutputKunci::class)
-                    ->where('event', 'deleted')
-                    ->get();
-
-                foreach ($deletedLogsUnit as $dl) {
-                    $props = json_decode($dl->properties, true);
-                    $old = $props['old'] ?? $props['attributes'] ?? [];
-                    $evLogId = $old['Tgl Event'] ?? $old['id_tgl_event'] ?? null;
-                    if ($evLogId && in_array((int) $evLogId, $unitSubmittedEventIds)) {
-                        $unitDeletedOutputs++;
-                    }
-                }
-            }
-
-            $tasks = LinimasaProgramKerja::whereIn('id_tanggal_pelaksanaan_kegiatan', $eventIds)->get();
+            $tasks = $tasksByOrg->get($orgId, collect());
             $tasksDone = 0; $tasksDoneOnTime = 0; $tasksDoneLate = 0; $tasksOverdue = 0;
             foreach ($tasks as $t) {
                 $target = $t->rencana_selesai ? Carbon::parse($t->rencana_selesai)->endOfDay() : null;
@@ -1559,8 +1764,6 @@ class EvaluasiKuartalHelper
                 $validPencairan = self::getValidPencairanForEvent($ev);
                 $hasPencairan = $validPencairan->isNotEmpty();
 
-                // Sesuai prinsip bisnis: Hanya event yang mengajukan pencairan anggaran
-                // yang wajib ditagih LPJ-nya, atau event yang telah secara nyata menyerahkan LPJ.
                 if (!$hasPencairan && !$isLpjSubmitted) {
                     continue;
                 }
@@ -1618,158 +1821,278 @@ class EvaluasiKuartalHelper
     }
 
     /**
-     * Generate file Excel laporan kuartal secara dinamis dan mengembalikan path file.
+     * Mengambil ringkasan evaluasi 360 derajat per event untuk kebutuhan ekspor detail Excel.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function getPerEventEvaluasiDetails(
+        string $quartal = 'Q1',
+        array|int|null $orgId = null,
+        ?int $tpId = null,
+        ?User $user = null,
+        bool $budgetedOnly = false
+    ): array {
+        $context = self::resolveScopedContext($quartal, $orgId, $tpId, $user, $budgetedOnly, [
+            'tanggalFrekuensiPelaksanaanProject.rincianPeserta',
+            'tanggalFrekuensiPelaksanaanProject.sasaranPeserta',
+            'tanggalFrekuensiPelaksanaanProject.outputKunciFrekuensiKegiatan',
+        ]);
+        $dataset = self::preloadSharedDataset($context);
+
+        return self::computePerEventDetailsFromDataset($dataset);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected static function computePerEventDetailsFromDataset(array $dataset): array
+    {
+        $events = $dataset['events'];
+        $end = $dataset['period']['end'];
+        $now = now();
+
+        if ($events->isEmpty()) {
+            return [];
+        }
+
+        $budgets = $dataset['budgets'];
+        $freqsByEvent = $dataset['freqsByEvent'];
+        $tasksByEvent = $dataset['tasksByEvent'];
+
+        $deletedCountsByEvent = [];
+        foreach ($dataset['deletedOutputLogs'] as $dl) {
+            $evLogId = $dl['event_id'];
+            $deletedCountsByEvent[$evLogId] = ($deletedCountsByEvent[$evLogId] ?? 0) + 1;
+        }
+
+        $details = [];
+        foreach ($events as $ev) {
+            $design = $budgets['design'][$ev->id] ?? 0.0;
+            $plan = $budgets['planning'][$ev->id] ?? 0.0;
+            $isBudgeted = ($design > 0 || $plan > 0);
+            $diffBudget = $plan - $design;
+
+            if (! $isBudgeted) {
+                $budgetStatus = 'Non-Anggaran (Rp 0)';
+            } elseif (abs($diffBudget) < 0.01) {
+                $budgetStatus = 'Pagu Tetap';
+            } elseif ($diffBudget > 0) {
+                $budgetStatus = 'Menambah Anggaran';
+            } else {
+                $budgetStatus = 'Memangkas Anggaran';
+            }
+
+            // 1. Proposal
+            $p = $ev->approvalProposal;
+            if ($p) {
+                $subProp = $p->stamp_diajukan_ke_kepala_unit ? Carbon::parse($p->stamp_diajukan_ke_kepala_unit) : Carbon::parse($p->created_at);
+                $evStart = Carbon::parse($ev->tanggal_mulai_kegiatan)->startOfDay();
+                $diffDays = Carbon::parse($subProp)->startOfDay()->diffInDays($evStart, false);
+
+                $propSubmittedAt = $subProp->format('d M Y H:i');
+                if ($diffDays > 14) {
+                    $propStatus = '> 2 Minggu Sebelum Event';
+                    $propDiff = "H-{$diffDays} hari";
+                } elseif ($diffDays >= 0) {
+                    $propStatus = '≤ 2 Minggu (Mepet)';
+                    $propDiff = "H-{$diffDays} hari";
+                } else {
+                    $propStatus = 'Pasca-Event Dimulai';
+                    $propDiff = 'H+' . abs($diffDays) . ' hari (terlambat)';
+                }
+            } else {
+                $propSubmittedAt = 'Belum Diajukan';
+                $propStatus = $isBudgeted ? 'Belum Diajukan (Wajib Dana)' : 'Kegiatan Non-Biaya (Rp 0)';
+                $propDiff = $isBudgeted ? 'Tertahan (Butuh Proposal)' : 'Tanpa Dana';
+            }
+
+            // 3. Output & Partisipasi (khusus frekuensi submit pelaksanaan)
+            $evFreqs = $freqsByEvent->get($ev->id, collect());
+            $submittedFreqs = $evFreqs->filter(fn($f) => ! empty($f->pelaksanaan_submitted_at) || ! empty($f->lpj_submitted_at));
+            $submittedCount = $submittedFreqs->count();
+            $totalFreqCount = $evFreqs->count();
+
+            $pelaksanaanStatus = $submittedCount > 0
+                ? ($totalFreqCount > 0 ? "Sudah ({$submittedCount}/{$totalFreqCount} frek)" : 'Sudah')
+                : 'Belum';
+
+            $targetPeserta = 0;
+            $hadirPeserta = 0;
+            $unattachedOutputs = 0;
+            foreach ($submittedFreqs as $f) {
+                $pesertas = $f->rincianPeserta;
+                if ($pesertas && $pesertas->isNotEmpty()) {
+                    $targetPeserta += $pesertas->count();
+                    $hadirPeserta += $pesertas->where('kehadiran', 1)->count();
+                } else {
+                    $sasarans = $f->sasaranPeserta;
+                    if ($sasarans && $sasarans->isNotEmpty()) {
+                        $targetPeserta += (int) $sasarans->sum('jumlah_peserta');
+                        $hadirPeserta += (int) $sasarans->sum(fn($s) => $s->realisasi_peserta ?? 0);
+                    }
+                }
+                $unattachedOutputs += $f->outputKunciFrekuensiKegiatan->filter(fn($o) => empty($o->attachment))->count();
+            }
+
+            $pctKehadiran = $targetPeserta > 0
+                ? round(($hadirPeserta / $targetPeserta) * 100, 1) . '%'
+                : '-';
+            $deletedOutputs = $submittedCount > 0 ? ($deletedCountsByEvent[$ev->id] ?? 0) : 0;
+
+            // 4. Linimasa
+            $evTasks = $tasksByEvent->get($ev->id, collect());
+            $tasksOnTime = 0;
+            $tasksLate = 0;
+            $tasksOverdue = 0;
+            foreach ($evTasks as $t) {
+                $target = $t->rencana_selesai ? Carbon::parse($t->rencana_selesai)->endOfDay() : null;
+                $actual = $t->aktual_selesai ? Carbon::parse($t->aktual_selesai) : null;
+                if ($t->status == 1) {
+                    if ($target && $actual && $actual->startOfDay()->lte($target->startOfDay())) {
+                        $tasksOnTime++;
+                    } else {
+                        $tasksLate++;
+                    }
+                } elseif ($target && $now->gt($target)) {
+                    $tasksOverdue++;
+                }
+            }
+
+            // 5. LPJ (H+30)
+            $freksForLpj = $ev->tanggalFrekuensiPelaksanaanProject;
+            $validPencairan = self::getValidPencairanForEvent($ev);
+            $pencairanNominal = (float) $validPencairan->sum('total_pencairan');
+            $hasPencairan = $validPencairan->isNotEmpty();
+
+            $subLpj = $freksForLpj->whereNotNull('lpj_submitted_at')->min('lpj_submitted_at');
+            if (! $subLpj && method_exists($ev, 'approvalLpj')) {
+                $subLpj = $ev->approvalLpj?->stamp_diajukan_ke_kepala_unit;
+            }
+            $isLpjSubmitted = ! empty($subLpj);
+
+            $lastEndDate = $freksForLpj->max('tanggal_selesai') ?? $ev->tanggal_selesai_kegiatan;
+            $lpjDeadline = '-';
+            $lpjSubmittedAt = $subLpj ? Carbon::parse($subLpj)->format('d M Y') : 'Belum Diserahkan';
+
+            if (! $lastEndDate || $lastEndDate > $end) {
+                $lpjStatus = 'Di Luar Batas Selesai Kuartal';
+            } else {
+                $endEv = Carbon::parse($lastEndDate)->endOfDay();
+                if ($now->lte($endEv)) {
+                    $lpjStatus = 'Event Belum Selesai';
+                } elseif (! $hasPencairan && ! $isLpjSubmitted) {
+                    $lpjStatus = 'Tidak Wajib LPJ (Tanpa Pencairan)';
+                } else {
+                    $deadline = $endEv->copy()->addDays(30)->endOfDay();
+                    $lpjDeadline = $deadline->format('d M Y');
+                    if ($subLpj) {
+                        $lpjStatus = Carbon::parse($subLpj)->lte($deadline)
+                            ? 'Submit Tepat Waktu (≤ 30 hr)'
+                            : 'Submit Terlambat (> 30 hr)';
+                    } else {
+                        $lpjStatus = $now->gt($deadline)
+                            ? 'Belum Setor (Overdue)'
+                            : 'Masa Toleransi (≤ 30 hr)';
+                    }
+                }
+            }
+
+            $details[] = [
+                'unit' => $ev->programKerja?->organization?->nama_organization ?? 'N/A',
+                'nama_proker' => $ev->programKerja?->nama_program_kerja ?? '-',
+                'nama_kegiatan' => $ev->nama_kegiatan ?? 'Kegiatan Tanpa Nama',
+                'tgl_mulai' => $ev->tanggal_mulai_kegiatan ? Carbon::parse($ev->tanggal_mulai_kegiatan)->format('d M Y') : '-',
+                'tgl_selesai' => $ev->tanggal_selesai_kegiatan ? Carbon::parse($ev->tanggal_selesai_kegiatan)->format('d M Y') : '-',
+                'proposal_status' => $propStatus,
+                'proposal_submitted_at' => $propSubmittedAt,
+                'proposal_diff' => $propDiff,
+                'pagu_desain' => (float) $design,
+                'pagu_perencanaan' => (float) $plan,
+                'selisih_anggaran' => (float) $diffBudget,
+                'budget_status' => $budgetStatus,
+                'pelaksanaan_status' => $pelaksanaanStatus,
+                'target_peserta' => $targetPeserta,
+                'hadir_peserta' => $hadirPeserta,
+                'pct_kehadiran' => $pctKehadiran,
+                'output_unattached' => $unattachedOutputs,
+                'output_deleted' => $deletedOutputs,
+                'tasks_total' => $evTasks->count(),
+                'tasks_on_time' => $tasksOnTime,
+                'tasks_late' => $tasksLate,
+                'tasks_overdue' => $tasksOverdue,
+                'pencairan_nominal' => $pencairanNominal,
+                'lpj_status' => $lpjStatus,
+                'lpj_deadline' => $lpjDeadline,
+                'lpj_submitted_at' => $lpjSubmittedAt,
+            ];
+        }
+
+        return $details;
+    }
+
+    /**
+     * Resolusi label cakupan unit untuk header metadata ekspor Excel.
+     *
+     * @param  array<int>  $targetOrgIds
+     * @param  array<int>|null  $allowedOrgIds
+     */
+    protected static function resolveUnitScopeLabel(array $targetOrgIds, ?array $allowedOrgIds): string
+    {
+        $ids = ! empty($targetOrgIds) ? $targetOrgIds : ($allowedOrgIds ?? []);
+        if (empty($ids)) {
+            return $allowedOrgIds === null ? 'Semua Unit Organisasi' : 'Tidak Ada Unit Terotorisasi';
+        }
+
+        $names = Organization::whereIn('id', $ids)
+            ->orderBy('nama_organization')
+            ->pluck('nama_organization')
+            ->filter()
+            ->values()
+            ->all();
+
+        return ! empty($names) ? implode(', ', $names) : 'Semua Unit Organisasi';
+    }
+
+    /**
+     * Generate file Excel laporan kuartal multi-sheet dalam satu query pass dan mengembalikan path file.
      */
     public static function generateExcelFile(string $quartal = 'Q1', array|int|null $orgId = null, ?int $tpId = null, ?User $user = null, bool $budgetedOnly = false): string
     {
         $user = $user ?? Auth::user();
-        $allowedOrgIds = self::resolveAllowedOrgIds($user);
+        $context = self::resolveScopedContext($quartal, $orgId, $tpId, $user, $budgetedOnly, [
+            'tanggalFrekuensiPelaksanaanProject.rincianPeserta',
+            'tanggalFrekuensiPelaksanaanProject.sasaranPeserta',
+            'tanggalFrekuensiPelaksanaanProject.outputKunciFrekuensiKegiatan',
+        ]);
+        $dataset = self::preloadSharedDataset($context);
 
-        $targetOrgIds = is_array($orgId)
-            ? array_values(array_filter(array_map('intval', $orgId)))
-            : ($orgId && $orgId > 0 ? [(int) $orgId] : []);
-
-        if ($allowedOrgIds !== null) {
-            if (!empty($targetOrgIds)) {
-                $targetOrgIds = array_values(array_intersect($targetOrgIds, $allowedOrgIds));
-            } else {
-                $targetOrgIds = $allowedOrgIds;
-            }
-        }
+        $allowedOrgIds = $dataset['allowedOrgIds'];
+        $targetOrgIds = $dataset['targetOrgIds'];
 
         $tpId ??= TahunPelajaran::currentId();
         $tp = TahunPelajaran::find($tpId);
         $tpName = $tp ? $tp->tahun_pelajaran : '2026/2027';
 
-        $period = self::getQuartalPeriod($quartal, $tpId);
-        $start = $period['start'];
-        $end = $period['end'];
-        $now = now();
+        $unitFilterForRekap = ! empty($targetOrgIds) ? $targetOrgIds : $allowedOrgIds;
+        $resolvedRekapAllowed = self::resolveRekapAllowedOrgIds($unitFilterForRekap, $user);
 
-        $spreadsheet = new Spreadsheet();
-        $spreadsheet->removeSheetByIndex(0);
-
-        $headerStyle = [
-            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E3A8A']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
-        ];
-
-        $subHeaderStyle = [
-            'font' => ['bold' => true, 'color' => ['rgb' => '1E293B'], 'size' => 10],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2E8F0']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
-        ];
-
-        $titleStyle = [
-            'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1E293B']],
-        ];
-
-        $subtitleStyle = [
-            'font' => ['italic' => true, 'size' => 10, 'color' => ['rgb' => '64748B']],
-        ];
-
-        $borderAll = [
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
-        ];
-
-        // SHEET 1: REKAPITULASI
-        $sheetRekap = $spreadsheet->createSheet();
-        $sheetRekap->setTitle('Rekapitulasi Per Unit');
-        $sheetRekap->setCellValue('A1', "MATRIKS EVALUASI & KINERJA OPERASIONAL PER UNIT — {$period['label']}");
-        $sheetRekap->setCellValue('A2', "Tahun Pelajaran: {$tpName} | Rentang: {$start} s/d {$end} | Dibuat: " . $now->translatedFormat('d F Y H:i'));
-        $sheetRekap->getStyle('A1')->applyFromArray($titleStyle);
-        $sheetRekap->getStyle('A2')->applyFromArray($subtitleStyle);
-
-        $sheetRekap->mergeCells('A4:A5'); $sheetRekap->setCellValue('A4', 'No');
-        $sheetRekap->mergeCells('B4:B5'); $sheetRekap->setCellValue('B4', 'Unit / Divisi');
-        $sheetRekap->mergeCells('C4:C5'); $sheetRekap->setCellValue('C4', 'Total Event');
-
-        $sheetRekap->mergeCells('D4:G4'); $sheetRekap->setCellValue('D4', '1. Waktu Pengajuan Proposal');
-        $sheetRekap->setCellValue('D5', 'Total Prop');
-        $sheetRekap->setCellValue('E5', '> 2 Minggu');
-        $sheetRekap->setCellValue('F5', '≤ 2 Minggu');
-        $sheetRekap->setCellValue('G5', 'Setelah Event');
-
-        $sheetRekap->mergeCells('H4:K4'); $sheetRekap->setCellValue('H4', '2. Perubahan Anggaran (Plan vs Desain)');
-        $sheetRekap->setCellValue('H5', 'Beranggaran');
-        $sheetRekap->setCellValue('I5', 'Tetap');
-        $sheetRekap->setCellValue('J5', 'Menambah');
-        $sheetRekap->setCellValue('K5', 'Mengurangi');
-
-        $sheetRekap->mergeCells('L4:N4'); $sheetRekap->setCellValue('L4', '3. Capaian Berbasis Output (Submit Pelaksanaan)');
-        $sheetRekap->setCellValue('L5', '% Kehadiran');
-        $sheetRekap->setCellValue('M5', 'Tanpa Dokumen Luaran');
-        $sheetRekap->setCellValue('N5', 'Output Dihapus');
-
-        $sheetRekap->mergeCells('O4:R4'); $sheetRekap->setCellValue('O4', '4. Disiplin Linimasa Task');
-        $sheetRekap->setCellValue('O5', 'Total Task');
-        $sheetRekap->setCellValue('P5', 'Selesai On-Time');
-        $sheetRekap->setCellValue('Q5', 'Selesai Telat');
-        $sheetRekap->setCellValue('R5', 'Overdue');
-
-        $sheetRekap->mergeCells('S4:V4'); $sheetRekap->setCellValue('S4', '5. Kepatuhan LPJ (H+30 Pencairan)');
-        $sheetRekap->setCellValue('S5', 'Event Wajib');
-        $sheetRekap->setCellValue('T5', 'LPJ On-Time');
-        $sheetRekap->setCellValue('U5', 'LPJ Telat');
-        $sheetRekap->setCellValue('V5', 'Belum Setor (Overdue)');
-
-        $sheetRekap->getStyle('A4:V4')->applyFromArray($headerStyle);
-        $sheetRekap->getStyle('A5:V5')->applyFromArray($subHeaderStyle);
-
-        $rekap = self::getRekapPerUnit($quartal, $tpId, !empty($targetOrgIds) ? $targetOrgIds : $allowedOrgIds, $user, $budgetedOnly);
-        $row = 6;
-        $no = 1;
-        foreach ($rekap as $u) {
-            $sheetRekap->fromArray([
-                $no++,
-                $u['nama'],
-                $u['total_event'],
-                $u['prop_total'],
-                $u['prop_more_2w'] . ' (' . round(($u['prop_more_2w']/max(1,$u['prop_total']))*100) . '%)',
-                $u['prop_less_2w'] . ' (' . round(($u['prop_less_2w']/max(1,$u['prop_total']))*100) . '%)',
-                $u['prop_after'] . ' (' . round(($u['prop_after']/max(1,$u['prop_total']))*100) . '%)',
-                $u['budget_events'],
-                $u['budget_tetap'],
-                $u['budget_tambah'],
-                $u['budget_kurang'],
-                $u['output_kehadiran_pct'] . '%',
-                $u['output_unattached'],
-                $u['output_deleted'],
-                $u['tasks_total'],
-                $u['tasks_on_time'] . ' (' . round(($u['tasks_on_time']/max(1,$u['tasks_done']))*100) . '%)',
-                $u['tasks_late'] . ' (' . round(($u['tasks_late']/max(1,$u['tasks_done']))*100) . '%)',
-                $u['tasks_overdue'],
-                $u['lpj_total'],
-                $u['lpj_on_time'],
-                $u['lpj_late_submitted'],
-                $u['lpj_overdue']
-            ], null, "A$row");
-
-            $sheetRekap->getStyle("A$row")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheetRekap->getStyle("B$row")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
-            $sheetRekap->getStyle("C$row:V$row")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $row++;
-        }
-        $sheetRekap->getStyle("A4:V" . ($row - 1))->applyFromArray($borderAll);
-        foreach ($sheetRekap->getColumnIterator() as $col) {
-            $sheetRekap->getColumnDimension($col->getColumnIndex())->setAutoSize(true);
-        }
-
-        // Export folder
-        $exportDir = storage_path('app/exports');
-        if (!file_exists($exportDir)) {
-            File::ensureDirectoryExists($exportDir);
-        }
-
-        $fileName = 'Laporan_Evaluasi_Kinerja_' . strtoupper($quartal) . '_' . date('Ymd_His') . '.xlsx';
-        $fullPath = $exportDir . DIRECTORY_SEPARATOR . $fileName;
-
-        $writer = new Xlsx($spreadsheet);
-        $writer->save($fullPath);
-
-        return $fullPath;
+        return EvaluasiKuartalExcelBuilder::build([
+            'quartal' => $quartal,
+            'tpName' => $tpName,
+            'period' => $dataset['period'],
+            'unitScopeLabel' => self::resolveUnitScopeLabel($targetOrgIds, $allowedOrgIds),
+            'budgetedOnly' => $budgetedOnly,
+            'now' => now(),
+            'summary' => self::computeSummaryMetricsFromDataset($dataset),
+            'rekap' => self::computeRekapPerUnitFromDataset($dataset, $resolvedRekapAllowed),
+            'eventDetails' => self::computePerEventDetailsFromDataset($dataset),
+            'drilldowns' => [
+                'proposal' => self::buildDrillDownFromContext('proposal', 'all', $dataset, $dataset, false),
+                'budget' => self::buildDrillDownFromContext('budget', 'all', $dataset, $dataset, false),
+                'output' => self::buildDrillDownFromContext('output', 'all', $dataset, $dataset, false),
+                'linimasa' => self::buildDrillDownFromContext('linimasa', 'all', $dataset, $dataset, false),
+                'lpj' => self::buildDrillDownFromContext('lpj', 'all', $dataset, $dataset, false),
+            ],
+        ]);
     }
 }

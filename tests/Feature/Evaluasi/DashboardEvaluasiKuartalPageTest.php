@@ -550,6 +550,94 @@ it('exports excel successfully with storage path and deleteFileAfterSend', funct
     $filePath = $response->getFile()->getPathname();
     expect(str_replace('\\', '/', $filePath))->toStartWith(str_replace('\\', '/', storage_path('app/exports')));
     expect(file_exists($filePath))->toBeTrue();
+
+    $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
+    expect($workbook->getSheetNames())->toBe([
+        'Rekapitulasi Per Unit',
+        'Ringkasan KPI 5 Pilar',
+        'Detail Per Event',
+        'Detail Proposal',
+        'Detail Anggaran',
+        'Detail Output & Partisipasi',
+        'Detail Linimasa',
+        'Detail LPJ (H+30)',
+    ]);
+    @unlink($filePath);
+});
+
+it('enforces unit ACL and active filters across all sheets when exporting via DashboardEvaluasiKuartal', function () {
+    Role::findOrCreate('KEPALA_UNIT');
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+        'status_active' => true,
+    ]);
+
+    $orgSma = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+    $orgTk = Organization::create(['nama_organization' => 'Unit TK', 'is_active' => true, 'is_tampilkan' => true]);
+
+    $prokerSma = \App\Models\ProgramKerja::create(['nama_program_kerja' => 'Proker SMA', 'id_organization' => $orgSma->id, 'id_tahun_pelajaran' => $tp->id]);
+    $prokerTk = \App\Models\ProgramKerja::create(['nama_program_kerja' => 'Proker TK', 'id_organization' => $orgTk->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    $evSma = \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $prokerSma->id,
+        'nama_kegiatan' => 'Event Beranggaran SMA',
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-11',
+    ]);
+    \App\Models\AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evSma->id,
+        'harga_satuan' => 200000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'total_budget_line' => 200000,
+    ]);
+
+    $evTk = \App\Models\TanggalPelaksanaanKegiatan::create([
+        'id_program_kerja' => $prokerTk->id,
+        'nama_kegiatan' => 'Event Rahasia TK',
+        'tanggal_mulai_kegiatan' => '2026-08-10',
+        'tanggal_selesai_kegiatan' => '2026-08-11',
+    ]);
+    \App\Models\AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evTk->id,
+        'harga_satuan' => 300000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'total_budget_line' => 300000,
+    ]);
+
+    $userSma = User::create(['name' => 'Kepala Unit SMA', 'email' => 'ku-export-acl@test.com']);
+    $userSma->assignRole('KEPALA_UNIT');
+    $userSma->organizations()->attach($orgSma->id);
+    Auth::login($userSma);
+
+    $component = Livewire::test(DashboardEvaluasiKuartal::class);
+    $response = $component->instance()->getAction('export_excel')->call();
+    $filePath = $response->getFile()->getPathname();
+
+    $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
+    $detailEventSheet = $workbook->getSheetByName('Detail Per Event');
+    $detailPropSheet = $workbook->getSheetByName('Detail Proposal');
+    $detailBudgetSheet = $workbook->getSheetByName('Detail Anggaran');
+
+    expect($detailEventSheet->getCell('D5')->getValue())->toBe('Event Beranggaran SMA');
+    expect($detailEventSheet->getCell('D6')->getValue())->toBe('1 Event');
+    expect($detailPropSheet->getCell('D5')->getValue())->toBe('Event Beranggaran SMA');
+    expect($detailBudgetSheet->getCell('D5')->getValue())->toBe('Event Beranggaran SMA');
+
+    // Pastikan tidak ada record Unit TK bocor di sheet mana pun
+    foreach ($workbook->getAllSheets() as $sheet) {
+        foreach ($sheet->toArray() as $row) {
+            expect(implode(' ', array_map('strval', $row)))->not->toContain('Event Rahasia TK');
+        }
+    }
+
     @unlink($filePath);
 });
 

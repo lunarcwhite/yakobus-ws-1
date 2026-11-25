@@ -1056,3 +1056,195 @@ it('only evaluates finished events with submitted or approved pencairan (or subm
     @unlink($excel);
 });
 
+it('exports comprehensive multi-sheet excel covering all 5 pillars, per-event details, filters, and formula safety', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2026/2027', 'is_active' => true]);
+    QuartalDate::create([
+        'id_tahun_pelajaran' => $tp->id,
+        'nama_quartal' => 'Q1',
+        'tanggal_mulai' => '2026-07-01',
+        'tanggal_selesai' => '2026-09-30',
+    ]);
+
+    $orgSma = Organization::create(['nama_organization' => 'Unit SMA', 'is_active' => true, 'is_tampilkan' => true]);
+    $orgTk = Organization::create(['nama_organization' => 'Unit TK', 'is_active' => true, 'is_tampilkan' => true]);
+
+    $prokerSma = ProgramKerja::create(['nama_program_kerja' => 'Proker Akademik SMA', 'id_organization' => $orgSma->id, 'id_tahun_pelajaran' => $tp->id]);
+    $prokerTk = ProgramKerja::create(['nama_program_kerja' => 'Proker Seni TK', 'id_organization' => $orgTk->id, 'id_tahun_pelajaran' => $tp->id]);
+
+    // Event 1 (SMA, beranggaran, formula-like name to verify literal string safety)
+    $evSma = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => '=SUM(A1:A2) Olimpiade Sains SMA',
+        'id_program_kerja' => $prokerSma->id,
+        'tanggal_mulai_kegiatan' => '2026-07-10',
+        'tanggal_selesai_kegiatan' => '2026-07-11',
+    ]);
+    ApprovalProposal::create([
+        'id_program_kerja' => $prokerSma->id,
+        'id_tanggal_pelaksanaan_kegiatan' => $evSma->id,
+        'stamp_diajukan_ke_kepala_unit' => '2026-06-20 09:00:00',
+    ]);
+    \App\Models\UpdateAnggaranProgramKerja::create([
+        'id_tgl_event' => $evSma->id,
+        'harga_satuan' => 1000000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'total_budget_line' => 1000000,
+    ]);
+    \App\Models\AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evSma->id,
+        'harga_satuan' => 1250000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'total_budget_line' => 1250000,
+    ]);
+
+    $freqSma = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evSma->id,
+        'tanggal_mulai' => '2026-07-10',
+        'tanggal_selesai' => '2026-07-11',
+        'pelaksanaan_submitted_at' => '2026-07-12 10:00:00',
+        'lpj_submitted_at' => '2026-07-20 14:00:00',
+    ]);
+    OutputKunciFrekuensiKegiatan::create([
+        'id_tgl_frekuensi' => $freqSma->id,
+        'output_kunci' => 'Laporan Hasil Lomba',
+        'target' => '1 Dokumen',
+        'attachment' => null,
+    ]);
+    RincianPesertaEventFrekuensi::create([
+        'id_tgl_frekuensi' => $freqSma->id,
+        'nama_peserta' => 'Siswa A',
+        'kehadiran' => true,
+    ]);
+    LinimasaProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evSma->id,
+        'kegiatan' => 'Persiapan Soal Olimpiade',
+        'rencana_selesai' => '2026-07-05',
+        'aktual_selesai' => '2026-07-04 10:00:00',
+        'status' => 1,
+    ]);
+    \App\Models\PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evSma->id,
+        'total_pencairan' => 900000,
+        'status_approval' => \App\Enums\StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE->value,
+    ]);
+
+    // Event 2 (SMA, non-anggaran Rp 0 - harus tersaring saat budgetedOnly = true)
+    TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Rapat Internal Non Biaya',
+        'id_program_kerja' => $prokerSma->id,
+        'tanggal_mulai_kegiatan' => '2026-08-05',
+        'tanggal_selesai_kegiatan' => '2026-08-05',
+    ]);
+
+    // Event 3 (TK, beranggaran - harus tersaring saat orgId = [$orgSma->id])
+    $evTk = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Pentas Seni TK',
+        'id_program_kerja' => $prokerTk->id,
+        'tanggal_mulai_kegiatan' => '2026-08-12',
+        'tanggal_selesai_kegiatan' => '2026-08-12',
+    ]);
+    \App\Models\AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $evTk->id,
+        'harga_satuan' => 500000,
+        'q1_kuantitas' => 1,
+        'q2_frekuensi' => 1,
+        'q3_volume' => 1,
+        'total_budget_line' => 500000,
+    ]);
+
+    // Generate filtered multi-sheet export: Unit SMA only, budgetedOnly = true
+    $filePath = EvaluasiKuartalHelper::generateExcelFile('Q1', [$orgSma->id], $tp->id, null, true);
+    expect(file_exists($filePath))->toBeTrue();
+
+    $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
+    $expectedSheets = [
+        'Rekapitulasi Per Unit',
+        'Ringkasan KPI 5 Pilar',
+        'Detail Per Event',
+        'Detail Proposal',
+        'Detail Anggaran',
+        'Detail Output & Partisipasi',
+        'Detail Linimasa',
+        'Detail LPJ (H+30)',
+    ];
+    expect($workbook->getSheetNames())->toBe($expectedSheets);
+
+    // 1. Rekapitulasi Per Unit + Total Row + Filter Metadata
+    $rekapSheet = $workbook->getSheetByName('Rekapitulasi Per Unit');
+    expect($rekapSheet->getCell('A2')->getValue())->toContain('Unit SMA')->toContain('Hanya Event Beranggaran');
+    expect((int) $rekapSheet->getCell('C6')->getValue())->toBe(1);
+    expect((int) $rekapSheet->getCell('J6')->getValue())->toBe(1);
+    expect($rekapSheet->getCell('B7')->getValue())->toBe('TOTAL / AGREGAT KESELURUHAN');
+
+    // 2. Ringkasan KPI 5 Pilar
+    $kpiSheet = $workbook->getSheetByName('Ringkasan KPI 5 Pilar');
+    expect((int) $kpiSheet->getCell('C5')->getValue())->toBe(1); // Total Event Terdaftar
+
+    // 3. Detail Per Event (hanya memuat Olimpiade Sains SMA; tidak bocor Non Biaya / Pentas Seni TK)
+    $eventSheet = $workbook->getSheetByName('Detail Per Event');
+    $nameCell = $eventSheet->getCell('D5');
+    expect($nameCell->getValue())->toBe('=SUM(A1:A2) Olimpiade Sains SMA');
+    expect($nameCell->getDataType())->toBe(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+    expect((float) $eventSheet->getCell('J5')->getValue())->toBe(1000000.0); // Pagu Desain
+    expect((float) $eventSheet->getCell('K5')->getValue())->toBe(1250000.0); // Pagu Perencanaan
+    expect((float) $eventSheet->getCell('L5')->getValue())->toBe(250000.0); // Selisih
+    expect((float) $eventSheet->getCell('X5')->getValue())->toBe(900000.0); // Dana Dicairkan
+    expect($eventSheet->getCell('B6')->getValue())->toBe('TOTAL KESELURUHAN');
+    expect($eventSheet->getCell('D6')->getValue())->toBe('1 Event');
+
+    // 4. Detail Proposal
+    $propSheet = $workbook->getSheetByName('Detail Proposal');
+    expect($propSheet->getCell('D5')->getValue())->toBe('=SUM(A1:A2) Olimpiade Sains SMA');
+    expect((float) $propSheet->getCell('G5')->getValue())->toBe(1250000.0);
+    expect($propSheet->getCell('B6')->getValue())->toBe('TOTAL KESELURUHAN');
+
+    // 5. Detail Anggaran
+    $budgetSheet = $workbook->getSheetByName('Detail Anggaran');
+    expect((float) $budgetSheet->getCell('F5')->getValue())->toBe(1000000.0);
+    expect((float) $budgetSheet->getCell('G5')->getValue())->toBe(1250000.0);
+    expect((float) $budgetSheet->getCell('H5')->getValue())->toBe(250000.0);
+    expect((float) $budgetSheet->getCell('H6')->getValue())->toBe(250000.0);
+
+    // 6. Detail Output & Partisipasi
+    $outputSheet = $workbook->getSheetByName('Detail Output & Partisipasi');
+    expect($outputSheet->getHighestRow())->toBeGreaterThanOrEqual(6); // header + min 2 rows (presensi + output)
+    $outputTexts = [];
+    for ($r = 5; $r <= $outputSheet->getHighestRow(); $r++) {
+        $outputTexts[] = (string) $outputSheet->getCell("G{$r}")->getValue();
+    }
+    expect($outputTexts)->toContain('Laporan Hasil Lomba');
+
+    // 7. Detail Linimasa
+    $linimasaSheet = $workbook->getSheetByName('Detail Linimasa');
+    expect($linimasaSheet->getCell('C5')->getValue())->toBe('Proker Akademik SMA');
+    expect($linimasaSheet->getCell('E5')->getValue())->toBe('Persiapan Soal Olimpiade');
+
+    // 8. Detail LPJ (H+30)
+    $lpjSheet = $workbook->getSheetByName('Detail LPJ (H+30)');
+    expect((float) $lpjSheet->getCell('G5')->getValue())->toBe(900000.0);
+    expect($lpjSheet->getCell('H5')->getValue())->toBe('Disetujui Keuangan');
+    expect((float) $lpjSheet->getCell('G6')->getValue())->toBe(900000.0);
+
+    // 9. Pastikan seluruh sheet tanpa freeze pane dan kolom No (A) rapi & ringkas (width = 6)
+    foreach ($workbook->getAllSheets() as $sheet) {
+        expect($sheet->getFreezePane())->toBeNull();
+        if ($sheet->getTitle() !== 'Ringkasan KPI 5 Pilar') {
+            expect($sheet->getColumnDimension('A')->getWidth())->toBe(6.0);
+        }
+    }
+
+    // 10. Verifikasi efisiensi query single-pass (tidak ada N+1 per event/unit saat generateExcelFile)
+    \Illuminate\Support\Facades\DB::flushQueryLog();
+    \Illuminate\Support\Facades\DB::enableQueryLog();
+    $fastPath = EvaluasiKuartalHelper::generateExcelFile('Q1', null, $tp->id, null, false);
+    $queryCount = count(\Illuminate\Support\Facades\DB::getQueryLog());
+    \Illuminate\Support\Facades\DB::disableQueryLog();
+    expect($queryCount)->toBeLessThanOrEqual(25);
+
+    @unlink($fastPath);
+    @unlink($filePath);
+});
+
