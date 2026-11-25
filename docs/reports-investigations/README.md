@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-11-25 | [Investigasi notifikasi Ziarah & BKSN](2026-11-25-investigasi-notifikasi-ziarah-bksn.md) | Ziarah Sep-Okt baru muncul 24 Nov; BKSN nonaktif sudah di-approve masih muncul | Analisis kode selesai; 7 tes notifikasi lulus; menunggu data production & konfirmasi PIC |
 | 2026-11-18 | [Label kosong pada Select Filament](2026-11-18-investigasi-label-null-select-filament.md) | Dropdown gagal dirender saat label opsi bernilai NULL | 2.158 tes lulus; pemicu spesifik di production belum diketahui |
 | 2026-11-17 | [Informasi cek pencairan](2026-11-17-informasi-cek-pencairan.md) | Nomor/tanggal cek cash dan filter tipe Approved | 2.156 test / 13.827 assertion lulus; visual/deployment belum diverifikasi |
 | 2026-11-13 | [Koreksi tanggal pencairan](2026-11-13-investigasi-koreksi-tanggal-pencairan.md) | Koreksi periode pengajuan approved, perlindungan LPJ dan jejak aktivitas | 2.127 tes lulus; data event 603 tidak diubah |
