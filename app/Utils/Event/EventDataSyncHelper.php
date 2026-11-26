@@ -2,6 +2,7 @@
 
 namespace App\Utils\Event;
 
+use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusPerencanaan;
 use App\Enums\StatusFrekuensi;
 use App\Models\BiWeeklyDates;
@@ -57,16 +58,11 @@ class EventDataSyncHelper
     }
 
     /**
-     * Copy data from TanggalPelaksanaanKegiatan to its first TanggalFrekuensiPelaksanaanProject.
+     * Definisi relasi perencanaan yang disalin dari event induk ke frekuensi pertama.
      */
-    public static function copyDataToFirstFrekuensi(TanggalPelaksanaanKegiatan $event): void
+    private static function planningRelationsConfig(): array
     {
-        $firstFrekuensi = $event->tanggalFrekuensiPelaksanaanProject()->orderBy('id')->first();
-        if (!$firstFrekuensi) {
-            return;
-        }
-
-        $relationsConfig = [
+        return [
             'daftarMateri' => [
                 'materi',
                 'deskripsi',
@@ -95,110 +91,321 @@ class EventDataSyncHelper
                     'aktorSdmBukanPanitia' => ['nama'],
                 ],
             ],
-            'linimasaProgramKerja' => [
-                'id_aktivitas_kunci',
-                'id_employee',
-                'rencana_mulai',
-                'rencana_selesai',
-                'kegiatan',
-                'output',
-                'aktual_selesai',
-                'url_file',
-                'status',
-                'input_phase',
-                'slug',
-            ],
         ];
+    }
 
-        $foreignKeyMappings = [
-            'id_daftar_materi' => 'daftarMateri'
-        ];
+    /**
+     * Copy data from TanggalPelaksanaanKegiatan to its first TanggalFrekuensiPelaksanaanProject.
+     */
+    public static function copyDataToFirstFrekuensi(TanggalPelaksanaanKegiatan $event): void
+    {
+        $firstFrekuensi = $event->tanggalFrekuensiPelaksanaanProject()->orderBy('id')->first();
+        if (!$firstFrekuensi) {
+            return;
+        }
 
-        DB::transaction(function () use ($event, $firstFrekuensi, $relationsConfig, $foreignKeyMappings) {
+        DB::transaction(function () use ($event, $firstFrekuensi) {
             $firstFrekuensi->update([
                 'id_employee' => $event->id_employee ?? null,
                 'lokasi_kegiatan' => $event->lokasi_kegiatan ?? null,
                 'nama_sub_kegiatan' => $event->nama_sub_kegiatan ?? null,
                 'status_perencanaan' => StatusPerencanaan::APPROVED
             ]);
-            $idMapping = [];
 
-            foreach ($relationsConfig as $relation => $config) {
-                if ($event->{$relation}->isEmpty()) {
-                    continue;
+            self::copyEventRelationsToFrequency($event, $firstFrekuensi, onlyWhenTargetEmpty: false);
+            self::copyLinimasaFromBlueprint($event, $firstFrekuensi, onlyMissing: false);
+            self::copyPlanningToPreparation($firstFrekuensi);
+        });
+    }
+
+    /**
+     * Sinkronisasi aman untuk frekuensi pertama event yang proposalnya sudah DIAPPROVE_FINANCE
+     * tanpa menghapus atau mereset progres linimasa maupun pelaksanaan yang sudah berjalan.
+     */
+    public static function syncApprovedFirstFrequency(TanggalPelaksanaanKegiatan $event): bool
+    {
+        if (! Schema::hasTable('approval_proposal') || ! Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')) {
+            return false;
+        }
+
+        $isApproved = $event->approvalProposal()
+            ->withoutGlobalScopes()
+            ->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE->value)
+            ->exists();
+
+        if (! $isApproved) {
+            return false;
+        }
+
+        $firstFrekuensi = $event->tanggalFrekuensiPelaksanaanProject()
+            ->withoutGlobalScopes()
+            ->orderBy('id')
+            ->first();
+
+        if (! $firstFrekuensi) {
+            return false;
+        }
+
+        $changed = false;
+
+        DB::transaction(function () use ($event, $firstFrekuensi, &$changed) {
+            $updates = [];
+
+            if ($firstFrekuensi->status_perencanaan !== StatusPerencanaan::APPROVED) {
+                $updates['status_perencanaan'] = StatusPerencanaan::APPROVED;
+            }
+            if ($firstFrekuensi->id_employee === null && $event->id_employee !== null) {
+                $updates['id_employee'] = $event->id_employee;
+            }
+            if ($firstFrekuensi->lokasi_kegiatan === null && $event->lokasi_kegiatan !== null) {
+                $updates['lokasi_kegiatan'] = $event->lokasi_kegiatan;
+            }
+            if ($firstFrekuensi->nama_sub_kegiatan === null && $event->nama_sub_kegiatan !== null) {
+                $updates['nama_sub_kegiatan'] = $event->nama_sub_kegiatan;
+            }
+
+            if ($updates !== []) {
+                $firstFrekuensi->update($updates);
+                $changed = true;
+            }
+
+            if (self::copyEventRelationsToFrequency($event, $firstFrekuensi, onlyWhenTargetEmpty: true)) {
+                $changed = true;
+            }
+
+            if (! self::hasAnyPreparationData($firstFrekuensi) && self::hasAnyPlanningData($firstFrekuensi)) {
+                self::copyPlanningToPreparation($firstFrekuensi, preserveExistingTimeline: true);
+                $changed = true;
+            }
+
+            // Jangan sisipkan task status=0 baru jika pelaksanaan/LPJ sudah disubmit,
+            // agar hook LinimasaEventFrekuensi tidak mereset pelaksanaan_submitted_at.
+            if ($firstFrekuensi->pelaksanaan_submitted_at === null && $firstFrekuensi->lpj_submitted_at === null) {
+                if (self::copyLinimasaFromBlueprint($event, $firstFrekuensi, onlyMissing: true)) {
+                    $changed = true;
                 }
 
-                // Hapus data lama di frekuensi pertama jika ada
+                if (self::seedPreparationTasks($firstFrekuensi, $firstFrekuensi->id_employee, overwriteExisting: false) > 0) {
+                    $changed = true;
+                }
+
+                if (self::seedPelaksanaanTasks($firstFrekuensi, $firstFrekuensi->id_employee) > 0) {
+                    $changed = true;
+                }
+            }
+        });
+
+        return $changed;
+    }
+
+    /**
+     * Sinkronkan seluruh event yang proposalnya DIAPPROVE_FINANCE namun frekuensi pertamanya belum APPROVED.
+     */
+    public static function syncAllApprovedFirstFrequencies(): int
+    {
+        if (
+            ! Schema::hasTable('approval_proposal')
+            || ! Schema::hasTable('tanggal_pelaksanaan_kegiatan')
+            || ! Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')
+        ) {
+            return 0;
+        }
+
+        $events = TanggalPelaksanaanKegiatan::withoutGlobalScopes()
+            ->whereHas('approvalProposal', function ($q) {
+                $q->withoutGlobalScopes()
+                    ->where('status_approved', StatusApprovalProposal::DIAPPROVE_FINANCE->value);
+            })
+            ->whereHas('tanggalFrekuensiPelaksanaanProject', function ($q) {
+                $q->withoutGlobalScopes()
+                    ->whereRaw('tanggal_frekuensi_pelaksanaan_projects.id = (SELECT MIN(tf2.id) FROM tanggal_frekuensi_pelaksanaan_projects tf2 WHERE tf2.id_tanggal_pelaksanaan_kegiatan = tanggal_frekuensi_pelaksanaan_projects.id_tanggal_pelaksanaan_kegiatan)')
+                    ->where(function ($sq) {
+                        $sq->whereNull('status_perencanaan')
+                            ->orWhere('status_perencanaan', '!=', StatusPerencanaan::APPROVED->value);
+                    });
+            })
+            ->get();
+
+        $syncedCount = 0;
+        foreach ($events as $event) {
+            if (self::syncApprovedFirstFrequency($event)) {
+                $syncedCount++;
+            }
+        }
+
+        return $syncedCount;
+    }
+
+    private static function copyEventRelationsToFrequency(
+        TanggalPelaksanaanKegiatan $event,
+        TanggalFrekuensiPelaksanaanProject $firstFrekuensi,
+        bool $onlyWhenTargetEmpty = false
+    ): bool {
+        $relationsConfig = self::planningRelationsConfig();
+        $foreignKeyMappings = [
+            'id_daftar_materi' => 'daftarMateri',
+        ];
+
+        $idMapping = [];
+        $copiedAny = false;
+
+        if ($onlyWhenTargetEmpty && $firstFrekuensi->daftarMateri()->exists()) {
+            $existingMaterialsByName = $firstFrekuensi->daftarMateri()
+                ->get()
+                ->keyBy('materi');
+
+            foreach ($event->daftarMateri as $sourceMaterial) {
+                if (isset($existingMaterialsByName[$sourceMaterial->materi])) {
+                    $idMapping['daftarMateri'][$sourceMaterial->id] = $existingMaterialsByName[$sourceMaterial->materi]->id;
+                }
+            }
+        }
+
+        foreach ($relationsConfig as $relation => $config) {
+            if ($event->{$relation}->isEmpty()) {
+                continue;
+            }
+
+            if ($onlyWhenTargetEmpty && $firstFrekuensi->{$relation}()->exists()) {
+                continue;
+            }
+
+            if (! $onlyWhenTargetEmpty) {
                 $firstFrekuensi->{$relation}()->delete();
+            }
 
-                $isNested = isset($config['fields']) || isset($config['children']);
+            $isNested = isset($config['fields']) || isset($config['children']);
 
-                if (!$isNested) {
-                    $fields = $config;
-                    foreach ($event->{$relation} as $item) {
-                        $dataInsert = collect($item->toArray())->only($fields)->toArray();
+            if (! $isNested) {
+                $fields = $config;
+                foreach ($event->{$relation} as $item) {
+                    $dataInsert = collect($item->toArray())->only($fields)->toArray();
 
-                        if ($relation === 'linimasaProgramKerja') {
-                            $dataInsert['slug'] = self::normalizeSlugForFrequency(
-                                $item->kegiatan,
-                                $item->input_phase,
-                                $item->slug,
-                                $firstFrekuensi
-                            );
+                    foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
+                        if (array_key_exists($fkCol, $dataInsert) && $dataInsert[$fkCol] !== null) {
+                            $oldId = $dataInsert[$fkCol];
+                            $dataInsert[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
                         }
-
-                        foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
-                            if (array_key_exists($fkCol, $dataInsert) && $dataInsert[$fkCol] !== null) {
-                                $oldId = $dataInsert[$fkCol];
-                                $dataInsert[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
-                            }
-                        }
-
-                        $newChild = $firstFrekuensi->{$relation}()->create($dataInsert);
-                        $idMapping[$relation][$item->id] = $newChild->id;
                     }
-                } else {
-                    $fields = $config['fields'] ?? [];
-                    $children = $config['children'] ?? [];
 
-                    foreach ($event->{$relation} as $item) {
-                        $parentData = collect($item->toArray())->only($fields)->toArray();
+                    $newChild = $firstFrekuensi->{$relation}()->create($dataInsert);
+                    $idMapping[$relation][$item->id] = $newChild->id;
+                    $copiedAny = true;
+                }
+            } else {
+                $fields = $config['fields'] ?? [];
+                $children = $config['children'] ?? [];
 
-                        foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
-                            if (array_key_exists($fkCol, $parentData) && $parentData[$fkCol] !== null) {
-                                $oldId = $parentData[$fkCol];
-                                $parentData[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
-                            }
+                foreach ($event->{$relation} as $item) {
+                    $parentData = collect($item->toArray())->only($fields)->toArray();
+
+                    foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
+                        if (array_key_exists($fkCol, $parentData) && $parentData[$fkCol] !== null) {
+                            $oldId = $parentData[$fkCol];
+                            $parentData[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
+                        }
+                    }
+
+                    $parent = $firstFrekuensi->{$relation}()->create($parentData);
+                    $idMapping[$relation][$item->id] = $parent->id;
+                    $copiedAny = true;
+
+                    foreach ($children as $childRelation => $childFields) {
+                        if (! $item->{$childRelation} || $item->{$childRelation}->isEmpty()) {
+                            continue;
                         }
 
-                        $parent = $firstFrekuensi->{$relation}()->create($parentData);
-                        $idMapping[$relation][$item->id] = $parent->id;
+                        foreach ($item->{$childRelation} as $childItem) {
+                            $childData = collect($childItem->toArray())->only($childFields)->toArray();
 
-                        foreach ($children as $childRelation => $childFields) {
-                            if (!$item->{$childRelation} || $item->{$childRelation}->isEmpty()) {
-                                continue;
-                            }
-
-                            foreach ($item->{$childRelation} as $childItem) {
-                                $childData = collect($childItem->toArray())->only($childFields)->toArray();
-
-                                foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
-                                    if (array_key_exists($fkCol, $childData) && $childData[$fkCol] !== null) {
-                                        $oldId = $childData[$fkCol];
-                                        $childData[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
-                                    }
+                            foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
+                                if (array_key_exists($fkCol, $childData) && $childData[$fkCol] !== null) {
+                                    $oldId = $childData[$fkCol];
+                                    $childData[$fkCol] = $idMapping[$sourceRel][$oldId] ?? null;
                                 }
-
-                                $newNestedChild = $parent->{$childRelation}()->create($childData);
-                                $idMapping[$childRelation][$childItem->id] = $newNestedChild->id;
                             }
+
+                            $newNestedChild = $parent->{$childRelation}()->create($childData);
+                            $idMapping[$childRelation][$childItem->id] = $newNestedChild->id;
                         }
                     }
                 }
             }
+        }
 
-            self::copyPlanningToPreparation($firstFrekuensi);
-        });
+        return $copiedAny;
+    }
+
+    private static function copyLinimasaFromBlueprint(
+        TanggalPelaksanaanKegiatan $event,
+        TanggalFrekuensiPelaksanaanProject $firstFrekuensi,
+        bool $onlyMissing = false
+    ): bool {
+        if ($event->linimasaProgramKerja->isEmpty()) {
+            return false;
+        }
+
+        if (! $onlyMissing) {
+            $firstFrekuensi->linimasaProgramKerja()->delete();
+        }
+
+        $existingKegiatan = $onlyMissing
+            ? $firstFrekuensi->linimasaProgramKerja()->pluck('kegiatan')->all()
+            : [];
+
+        $fields = [
+            'id_aktivitas_kunci',
+            'id_employee',
+            'rencana_mulai',
+            'rencana_selesai',
+            'kegiatan',
+            'output',
+            'aktual_selesai',
+            'url_file',
+            'status',
+            'input_phase',
+            'slug',
+        ];
+
+        $copiedAny = false;
+
+        foreach ($event->linimasaProgramKerja as $item) {
+            if ($onlyMissing && in_array($item->kegiatan, $existingKegiatan, true)) {
+                continue;
+            }
+
+            $dataInsert = collect($item->toArray())->only($fields)->toArray();
+            $dataInsert['slug'] = self::normalizeSlugForFrequency(
+                $item->kegiatan,
+                $item->input_phase,
+                $item->slug,
+                $firstFrekuensi
+            );
+
+            $firstFrekuensi->linimasaProgramKerja()->create($dataInsert);
+            $existingKegiatan[] = $item->kegiatan;
+            $copiedAny = true;
+        }
+
+        return $copiedAny;
+    }
+
+    private static function hasAnyPlanningData(TanggalFrekuensiPelaksanaanProject $frekuensi): bool
+    {
+        return $frekuensi->panitiaEvent()->exists()
+            || $frekuensi->daftarMateri()->exists()
+            || $frekuensi->daftarSdmNonPanitia()->exists()
+            || $frekuensi->kebutuhanEvent()->exists()
+            || $frekuensi->rundownTanggal()->exists();
+    }
+
+    private static function hasAnyPreparationData(TanggalFrekuensiPelaksanaanProject $frekuensi): bool
+    {
+        return $frekuensi->panitiaEventPersiapan()->exists()
+            || $frekuensi->daftarMateriPersiapan()->exists()
+            || $frekuensi->daftarSdmPersiapan()->exists()
+            || $frekuensi->kebutuhanEventPersiapan()->exists()
+            || $frekuensi->rundownPersiapan()->exists();
     }
 
     public static function copyPesertaToDateFrekuensi(TanggalPelaksanaanKegiatan $event): void
@@ -354,112 +561,145 @@ class EventDataSyncHelper
             }
 
             // Sync linimasa preparation
-            $tanggalId = $record->id;
             $employeeId = $record->id_employee
                 ?? $record->tanggalPelaksanaanKegiatan?->id_employee
                 ?? auth()->user()?->employee?->id;
 
-            if ($employeeId) {
-                app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
+            self::seedPreparationTasks($record, $employeeId, overwriteExisting: true);
 
-                if (!$record->id_employee) {
-                    $record->updateQuietly(['id_employee' => $employeeId]);
-                }
+            // Sync task default fase Pelaksanaan (Implementation and Monitoring)
+            self::seedPelaksanaanTasks($record, $employeeId);
+        });
+    }
+
+    /**
+     * Seed preparation tasks (default + blueprint Preparation tasks) onto a frequency record.
+     */
+    public static function seedPreparationTasks(
+        TanggalFrekuensiPelaksanaanProject $record,
+        ?int $employeeId = null,
+        bool $overwriteExisting = true
+    ): int {
+        $tanggalId = $record->id;
+        $employeeId = $employeeId
+            ?? $record->id_employee
+            ?? $record->tanggalPelaksanaanKegiatan?->id_employee
+            ?? auth()->user()?->employee?->id;
+
+        if ($employeeId) {
+            app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
+
+            if (! $record->id_employee) {
+                $record->updateQuietly(['id_employee' => $employeeId]);
+            }
+        }
+
+        $tanggalMulai = $record->tanggal_mulai;
+        $tanggalSelesai = $record->tanggal_selesai;
+
+        $minTanggal = $tanggalMulai ? Carbon::parse($tanggalMulai)->subMonth() : null;
+        $maxTanggal = $tanggalSelesai ? Carbon::parse($tanggalSelesai)->subWeek() : null;
+
+        $tasks = [
+            [
+                'kegiatan' => 'Membuat rincian daftar peserta',
+                'output' => 'Daftar peserta event',
+                'slug' => "{$tanggalId}/persiapan?relation=peserta",
+                'id_aktivitas_kunci' => null,
+            ],
+            [
+                'kegiatan' => 'Validasi daftar panitia',
+                'output' => 'Daftar panitia event',
+                'slug' => "{$tanggalId}/persiapan?relation=panitia",
+                'id_aktivitas_kunci' => null,
+            ],
+            [
+                'kegiatan' => 'Validasi daftar materi event',
+                'output' => 'Materi event',
+                'slug' => "{$tanggalId}/persiapan?relation=materi",
+                'id_aktivitas_kunci' => null,
+            ],
+            [
+                'kegiatan' => 'Validasi daftar SDM non panitia',
+                'output' => 'Daftar SDM non panitia event',
+                'slug' => "{$tanggalId}/persiapan?relation=sdm",
+                'id_aktivitas_kunci' => null,
+            ],
+            [
+                'kegiatan' => 'Validasi daftar kebutuhan',
+                'output' => 'Daftar kebutuhan event',
+                'slug' => "{$tanggalId}/persiapan?relation=kebutuhan",
+                'id_aktivitas_kunci' => null,
+            ],
+            [
+                'kegiatan' => 'Validasi daftar rundown',
+                'output' => 'Daftar rundown event',
+                'slug' => "{$tanggalId}/persiapan?relation=rundown",
+                'id_aktivitas_kunci' => null,
+            ],
+        ];
+
+        $linimasaList = LinimasaProgramKerja::query()
+            ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
+            ->where('input_phase', 'Preparation')
+            ->get();
+
+        foreach ($linimasaList as $linimasa) {
+            $tasks[] = [
+                'kegiatan' => $linimasa->kegiatan,
+                'output' => $linimasa->output ?? null,
+                'slug' => $linimasa->slug ?? null,
+                'id_aktivitas_kunci' => $linimasa->id_aktivitas_kunci ?? null,
+            ];
+        }
+
+        $existingKegiatan = $overwriteExisting
+            ? []
+            : LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+                ->pluck('kegiatan')
+                ->all();
+
+        $createdCount = 0;
+
+        foreach ($tasks as $task) {
+            if (! $overwriteExisting && in_array($task['kegiatan'], $existingKegiatan, true)) {
+                continue;
             }
 
-            $tanggalMulai = $record->tanggal_mulai;
-            $tanggalSelesai = $record->tanggal_selesai;
-
-            $minTanggal = $tanggalMulai ? Carbon::parse($tanggalMulai)->subMonth() : null;
-            $maxTanggal = $tanggalSelesai ? Carbon::parse($tanggalSelesai)->subWeek() : null;
-
-            $additionalTasks = [
-                [
-                    'kegiatan' => 'Membuat rincian daftar peserta',
-                    'output' => 'Daftar peserta event',
-                    'input_phase' => 'Preparation',
-                    'slug' => "{$tanggalId}/persiapan?relation=peserta"
-                ],
-                [
-                    'kegiatan' => 'Validasi daftar panitia',
-                    'output' => 'Daftar panitia event',
-                    'input_phase' => 'Preparation',
-                    'slug' => "{$tanggalId}/persiapan?relation=panitia"
-                ],
-                [
-                    'kegiatan' => 'Validasi daftar materi event',
-                    'output' => 'Materi event',
-                    'input_phase' => 'Preparation',
-                    'slug' => "{$tanggalId}/persiapan?relation=materi"
-                ],
-                [
-                    'kegiatan' => 'Validasi daftar SDM non panitia',
-                    'output' => 'Daftar SDM non panitia event',
-                    'input_phase' => 'Preparation',
-                    'slug' => "{$tanggalId}/persiapan?relation=sdm"
-                ],
-                [
-                    'kegiatan' => 'Validasi daftar kebutuhan',
-                    'output' => 'Daftar kebutuhan event',
-                    'input_phase' => 'Preparation',
-                    'slug' => "{$tanggalId}/persiapan?relation=kebutuhan"
-                ],
-                [
-                    'kegiatan' => 'Validasi daftar rundown',
-                    'output' => 'Daftar rundown event',
-                    'input_phase' => 'Preparation',
-                    'slug' => "{$tanggalId}/persiapan?relation=rundown"
-                ],
+            $payload = [
+                'id_aktivitas_kunci' => $task['id_aktivitas_kunci'],
+                'id_employee' => $employeeId,
+                'rencana_mulai' => $minTanggal,
+                'rencana_selesai' => $maxTanggal,
+                'output' => $task['output'],
+                'status' => 0,
+                'input_phase' => 'Preparation',
+                'slug' => $task['slug'],
             ];
 
-            foreach ($additionalTasks as $task) {
+            if ($overwriteExisting) {
                 LinimasaEventFrekuensi::updateOrCreate(
                     [
                         'kegiatan' => $task['kegiatan'],
                         'id_tgl_frekuensi' => $tanggalId,
                     ],
-                    [
-                        'id_aktivitas_kunci' => null,
-                        'id_employee' => $employeeId,
-                        'rencana_mulai' => $minTanggal,
-                        'rencana_selesai' => $maxTanggal,
-                        'output' => $task['output'],
-                        'status' => 0,
-                        'input_phase' => $task['input_phase'],
-                        'slug' => $task['slug']
-                    ]
+                    $payload
                 );
-            }
-
-            // Sync data dari Aktivitas Kunci (Bawaan Asli)
-            $linimasaList = LinimasaProgramKerja::query()
-                ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
-                ->where('input_phase', 'Preparation')
-                ->get()
-                ->toArray();
-
-            foreach ($linimasaList as $linimasa) {
-                LinimasaEventFrekuensi::updateOrCreate(
+                $createdCount++;
+            } else {
+                LinimasaEventFrekuensi::create(array_merge(
                     [
-                        'kegiatan' => $linimasa['kegiatan'],
+                        'kegiatan' => $task['kegiatan'],
                         'id_tgl_frekuensi' => $tanggalId,
                     ],
-                    [
-                        'id_aktivitas_kunci' => $linimasa['id_aktivitas_kunci'] ?? null,
-                        'id_employee' => $employeeId,
-                        'rencana_mulai' => $minTanggal,
-                        'rencana_selesai' => $maxTanggal,
-                        'output' => $linimasa['output'] ?? null,
-                        'status' => 0,
-                        'input_phase' => 'Preparation',
-                        'slug' => $linimasa['slug'] ?? null
-                    ]
-                );
+                    $payload
+                ));
+                $existingKegiatan[] = $task['kegiatan'];
+                $createdCount++;
             }
+        }
 
-            // Sync task default fase Pelaksanaan (Implementation and Monitoring)
-            self::seedPelaksanaanTasks($record, $employeeId);
-        });
+        return $createdCount;
     }
 
     /**

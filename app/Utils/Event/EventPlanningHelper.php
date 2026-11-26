@@ -219,6 +219,22 @@ class EventPlanningHelper
     }
 
     /**
+     * Sinkronisasi aman untuk frekuensi pertama event yang proposalnya sudah DIAPPROVE_FINANCE.
+     */
+    public static function syncApprovedFirstFrequency(TanggalPelaksanaanKegiatan $event): bool
+    {
+        return EventDataSyncHelper::syncApprovedFirstFrequency($event);
+    }
+
+    /**
+     * Sinkronkan seluruh event yang proposalnya DIAPPROVE_FINANCE namun frekuensi pertamanya belum APPROVED.
+     */
+    public static function syncAllApprovedFirstFrequencies(): int
+    {
+        return EventDataSyncHelper::syncAllApprovedFirstFrequencies();
+    }
+
+    /**
      * Check if budget change exceeds 20%
      */
     public static function checkBudgetRule(TanggalPelaksanaanKegiatan $event): array

@@ -41,6 +41,7 @@ use App\Enums\StatusActiveEvent;
 use App\Imports\StatusWarnaKegiatanImport;
 use App\Services\CreateUserForEmployee;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
+use App\Utils\Event\EventPlanningHelper;
 use EightyNine\ExcelImport\ExcelImportAction;
 
 
@@ -97,6 +98,35 @@ class MonitoringEvent extends Page implements HasTable
                         Notification::make()
                             ->title('Cleansing Selesai')
                             ->body("Berhasil membersihkan frekuensi untuk {$cleanedCount} event.")
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('sinkronisasi_frekuensi_pertama_approved')
+                    ->label('Sinkronisasi Frekuensi Pertama Approved')
+                    ->color('warning')
+                    ->icon('heroicon-o-arrow-path')
+                    ->visible(fn() => auth()->user()?->hasRole('SUPER_ADMIN'))
+                    ->requiresConfirmation()
+                    ->modalHeading('Sinkronisasi Frekuensi Pertama Proposal Approved')
+                    ->modalDescription('Menyinkronkan status_perencanaan menjadi Approved serta melengkapi data perencanaan dan persiapan yang masih kosong pada frekuensi pertama untuk event yang proposalnya sudah Approved Finance, tanpa menimpa progres linimasa atau pelaksanaan yang sudah berjalan.')
+                    ->action(function () {
+                        abort_unless(auth()->user()?->hasRole('SUPER_ADMIN'), 403);
+
+                        $syncedCount = EventPlanningHelper::syncAllApprovedFirstFrequencies();
+
+                        if ($syncedCount === 0) {
+                            Notification::make()
+                                ->title('Sudah Sinkron')
+                                ->body('Seluruh event yang proposalnya sudah Approved Finance sudah sinkron pada frekuensi pertamanya.')
+                                ->info()
+                                ->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title('Sinkronisasi Selesai')
+                            ->body("Berhasil menyinkronkan {$syncedCount} event yang proposalnya sudah Approved Finance.")
                             ->success()
                             ->send();
                     }),
