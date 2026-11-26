@@ -124,7 +124,7 @@ it('registers explicit category groups and preserves direct actions on real page
     ],
     'event monitoring after scheduling merge' => [
         \App\Filament\Pages\Event\MonitoringEvent::class,
-        ['Pemeliharaan' => ['monitoring_duplikat_budget', 'cleansing_frekuensi'], 'Impor / Ekspor' => ['import_status_warna_kegiatan', 'export_status_warna_kegiatan', 'export_jadwal']],
+        ['Pemeliharaan' => ['monitoring_duplikat_budget', 'cleansing_frekuensi', 'sinkronisasi_frekuensi_pertama_approved'], 'Impor / Ekspor' => ['import_status_warna_kegiatan', 'export_status_warna_kegiatan', 'export_jadwal']],
         [],
     ],
     'duplicate budgets' => [\App\Filament\Pages\Event\MonitoringDuplikatBudget::class,
