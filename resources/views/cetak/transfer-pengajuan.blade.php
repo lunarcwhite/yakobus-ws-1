@@ -43,7 +43,7 @@
 
         /* Info Table */
         .info-table {
-            width: 50%;
+            width: 100%;
             border-collapse: collapse;
             margin-bottom: 10px;
         }
@@ -109,10 +109,24 @@
         }
 
         /* Signatures */
+        .signatures-container {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
         .signatures-table {
             width: 100%;
             margin-top: 15px;
             border-collapse: collapse;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .signatures-table tr,
+        .signatures-table td,
+        .signatures-table th {
+            page-break-inside: avoid;
+            break-inside: avoid;
         }
 
         .signatures-table th {
@@ -247,33 +261,35 @@
     </table>
 
 
-    <table class="signatures-table">
-        <thead>
-            <tr>
-                <th colspan="2" width="40%">YAYASAN</th>
-                <th width="30%">Executive Director</th>
-                <th width="30%">Dibuat Oleh</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td width="20%" style="font-weight: bold; border-bottom: none;">Ketua</td>
-                <td width="20%" style="font-weight: bold; border-bottom: none;">Bendahara</td>
-                <td rowspan="2" class="signature-space"></td>
-                <td rowspan="2" class="signature-space"></td>
-            </tr>
-            <tr>
-                <td class="signature-space"></td>
-                <td class="signature-space"></td>
-            </tr>
-            <tr>
-                <td class="signature-name">Judo Suwidji</td>
-                <td class="signature-name">Dianawati Sugiarto</td>
-                <td class="signature-name">Juliana Chen</td>
-                <td class="signature-name">Theresia Emi</td>
-            </tr>
-        </tbody>
-    </table>
+    <div class="signatures-container">
+        <table class="signatures-table">
+            <thead>
+                <tr>
+                    <th colspan="2" width="40%">YAYASAN</th>
+                    <th width="30%">Executive Director</th>
+                    <th width="30%">Dibuat Oleh</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td width="20%" style="font-weight: bold; border-bottom: none;">Ketua</td>
+                    <td width="20%" style="font-weight: bold; border-bottom: none;">Bendahara</td>
+                    <td rowspan="2" class="signature-space"></td>
+                    <td rowspan="2" class="signature-space"></td>
+                </tr>
+                <tr>
+                    <td class="signature-space"></td>
+                    <td class="signature-space"></td>
+                </tr>
+                <tr>
+                    <td class="signature-name">Judo Suwidji</td>
+                    <td class="signature-name">Dianawati Sugiarto</td>
+                    <td class="signature-name">Juliana Chen</td>
+                    <td class="signature-name">Theresia Emi</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 </body>
 
 </html>
