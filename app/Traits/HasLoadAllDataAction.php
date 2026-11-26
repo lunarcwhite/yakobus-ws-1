@@ -29,9 +29,19 @@ trait HasLoadAllDataAction
                     ->label('Frekuensi sumber — perencanaan disetujui')
                     ->placeholder('Pilih pelaksanaan sumber')
                     ->options(fn ($livewire) => app(\App\Services\RecurringEventPlanCopy::class)->options($livewire->getRecord()))
+                    ->default(fn ($livewire) => app(\App\Services\RecurringEventPlanCopy::class)->latestOptionId($livewire->getRecord()))
                     ->native(false)
                     ->searchable()
                     ->wrapOptionLabels()
+                    ->live()
+                    ->required(),
+                \Filament\Forms\Components\Radio::make('timeline_date_mode')
+                    ->label('Penyesuaian tanggal linimasa')
+                    ->options([
+                        \App\Services\RecurringEventPlanCopy::DATE_MODE_PERIOD => 'Sesuaikan ke periode event tujuan (otomatis per fase)',
+                        \App\Services\RecurringEventPlanCopy::DATE_MODE_SHIFT => 'Geser sesuai selisih hari dari jadwal sumber',
+                    ])
+                    ->default(\App\Services\RecurringEventPlanCopy::DATE_MODE_PERIOD)
                     ->live()
                     ->required(),
                 \Filament\Forms\Components\Placeholder::make('copy_summary')
@@ -42,8 +52,10 @@ trait HasLoadAllDataAction
                             return view('filament.components.recurring-plan-copy-summary', ['summary' => null]);
                         }
 
+                        $dateMode = $get('timeline_date_mode') ?: \App\Services\RecurringEventPlanCopy::DATE_MODE_PERIOD;
+
                         return view('filament.components.recurring-plan-copy-summary', [
-                            'summary' => app(\App\Services\RecurringEventPlanCopy::class)->summary($livewire->getRecord(), (int) $sourceId),
+                            'summary' => app(\App\Services\RecurringEventPlanCopy::class)->summary($livewire->getRecord(), (int) $sourceId, $dateMode),
                         ]);
                     }),
                 \Filament\Forms\Components\Checkbox::make('confirm_replace')
@@ -54,7 +66,8 @@ trait HasLoadAllDataAction
                 if (($data['confirm_replace'] ?? false) !== true) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['confirm_replace' => 'Konfirmasi penggantian rencana diperlukan.']);
                 }
-                app(\App\Services\RecurringEventPlanCopy::class)->execute($livewire->getRecord(), (int) ($data['source_event'] ?? 0));
+                $dateMode = $data['timeline_date_mode'] ?? \App\Services\RecurringEventPlanCopy::DATE_MODE_PERIOD;
+                app(\App\Services\RecurringEventPlanCopy::class)->execute($livewire->getRecord(), (int) ($data['source_event'] ?? 0), $dateMode);
                 $livewire->getRecord()->refresh();
                 $livewire->dispatch('dataUpdated');
                 $livewire->dispatch('linimasaUpdated');

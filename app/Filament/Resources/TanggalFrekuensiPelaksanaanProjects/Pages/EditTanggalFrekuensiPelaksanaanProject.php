@@ -24,13 +24,9 @@ class EditTanggalFrekuensiPelaksanaanProject extends EditRecord
 
         if ($record->id_employee) {
             app(CreateUserForEmployee::class)->execute($record->id_employee, true);
-            // $record->linimasaProgramKerja()->where('kegiatan', "Menentukan PIC Event")->update(
-            //     [
-            //         'aktual_selesai' => now(),
-            //         'status' => 1
-            //     ]
-            // );
         }
+
+        $record->syncPlanningTaskCompletion(\App\Models\TanggalFrekuensiPelaksanaanProject::EVENT_DATA_PLANNING_TASK);
     }
 
     protected function getRedirectUrl(): string

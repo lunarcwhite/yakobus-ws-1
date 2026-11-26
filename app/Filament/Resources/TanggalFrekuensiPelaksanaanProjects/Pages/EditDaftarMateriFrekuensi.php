@@ -137,4 +137,9 @@ class EditDaftarMateriFrekuensi extends EditRecord
                     ->columnSpanFull(),
             ]);
     }
+
+    protected function afterSave(): void
+    {
+        $this->getRecord()->syncPlanningTaskCompletion('Membuat daftar materi event');
+    }
 }

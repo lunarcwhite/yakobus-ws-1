@@ -43,6 +43,7 @@
     .rpc-summary__label { color: var(--rpc-muted); font-weight: 600; }
     .rpc-summary__date { color: var(--rpc-accent); font-weight: 700; }
     .rpc-summary__name { overflow-wrap: anywhere; }
+    .rpc-summary__stage { font-size: 0.85em; color: var(--rpc-muted); }
     .rpc-summary__section { display: grid; gap: 0.5rem; min-width: 0; }
     .rpc-summary__title { font-size: inherit; font-weight: 700; }
     .rpc-summary__table-wrap { border: 1px solid var(--rpc-border); border-radius: 0.75rem; overflow-x: auto; background: var(--rpc-bg); }
@@ -74,6 +75,9 @@
                 <h3 class="rpc-summary__label">Sumber</h3>
                 <p class="rpc-summary__date">{{ $summary['source']['schedule'] }}</p>
                 <p class="rpc-summary__name">{{ $summary['source']['name'] }}</p>
+                @if (!empty($summary['source']['stage']))
+                    <p class="rpc-summary__stage">Sumber data: {{ $summary['source']['stage'] }}</p>
+                @endif
             </section>
             <section class="rpc-summary__identity" aria-label="Tujuan salinan">
                 <h3 class="rpc-summary__label">Tujuan</h3>
@@ -102,10 +106,16 @@
         <div class="rpc-summary__warning" role="note">
             <strong>Data rencana tujuan akan diganti</strong>
             <p>Bagian sumber yang kosong juga akan mengosongkan bagian rencana tujuan. Lampiran pada linimasa yang diganti tidak dibawa ke baris baru.</p>
+            @if (!empty($summary['rundown_overflow_warning']))
+                <p>{{ $summary['rundown_overflow_warning'] }}</p>
+            @endif
         </div>
         <div class="rpc-summary__notes">
+            @if (!empty($summary['date_mode_label']))
+                <p><strong>Tanggal linimasa:</strong> {{ $summary['date_mode_label'] }}.</p>
+            @endif
             <p><strong>Desain/RKT tetap.</strong> Baris Desain tujuan yang sudah ada tidak diubah.</p>
-            <p>Hanya rencana yang disalin. Status selesai, tanggal aktual, lampiran, persetujuan, transaksi, peserta dan LPJ sumber tidak ikut disalin.</p>
+            <p>Data rencana diambil dari versi Persiapan sumber (jika sudah tersedia) atau Perencanaan sumber, beserta sasaran dan rincian peserta. Status selesai, tanggal aktual, kehadiran, lampiran, persetujuan, transaksi keuangan, realisasi, dan LPJ sumber tidak ikut disalin.</p>
         </div>
     @endif
 </div>

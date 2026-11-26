@@ -28,19 +28,38 @@ beforeEach(function () {
         Schema::table('tanggal_frekuensi_pelaksanaan_projects', fn (Blueprint $t) => $t->timestamp($name)->nullable());
     }
     Schema::table('tanggal_frekuensi_pelaksanaan_projects', fn (Blueprint $t) => $t->integer('status_persiapan')->nullable());
+    if (! Schema::hasColumn('sasaran_peserta_event_frekuensis', 'jumlah_peserta')) {
+        Schema::table('sasaran_peserta_event_frekuensis', function (Blueprint $t) {
+            $t->integer('jumlah_peserta')->nullable();
+            $t->integer('realisasi_peserta')->nullable();
+        });
+    }
     foreach ([
         'aktor_panitia_frekuensis' => ['id_panitia_frekuensi_event', 'id_employee', 'sumber'],
         'rincian_kebutuhan_event_frekuensis' => ['id_kebutuhan_event', 'item_kebutuhan', 'jumlah', 'durasi'],
         'aktor_sdm_event_frekuensis' => ['id_daftar_sdm_bukan_panitia', 'nama', 'sumber'],
         'rundown_event_frekuensis' => ['id_tanggal_rundown', 'jam_mulai', 'jam_selesai', 'aktivitas', 'id_daftar_materi', 'PIC', 'lokasi'],
+        'rincian_peserta_event_frekuensis' => ['id_kategori_aktor', 'id_tgl_frekuensi', 'jenjang', 'nama_peserta', 'unit', 'kehadiran'],
+        'kategori_aktors' => ['nama_kategori'],
+        'panitia_event_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'id_peran_panitia', 'tugas'],
+        'aktor_panitia_frekuensi_persiapans' => ['id_panitia_frekuensi_persiapan', 'id_employee', 'sumber', 'kehadiran'],
+        'daftar_materi_event_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'id_output_outcome', 'materi', 'deskripsi', 'keterangan', 'attachment'],
+        'daftar_sdm_event_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'peran', 'tugas'],
+        'aktor_sdm_event_frekuensi_persiapans' => ['id_daftar_sdm_frekuensi_persiapan', 'nama', 'sumber', 'kehadiran'],
+        'kebutuhan_event_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'penyedia_kebutuhan', 'tanggal_mulai_dibutuhkan'],
+        'rincian_kebutuhan_event_frekuensi_persiapans' => ['id_kebutuhan_event_persiapan', 'item_kebutuhan', 'jumlah', 'durasi', 'status_kesiapan'],
+        'rundown_tanggal_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'tanggal', 'keterangan'],
+        'rundown_event_frekuensi_persiapans' => ['id_tanggal_rundown_persiapan', 'id_daftar_materi_persiapan', 'jam_mulai', 'jam_selesai', 'aktivitas', 'PIC', 'lokasi', 'aktual_mulai', 'aktual_selesai', 'aktual_tanggal', 'materi_tersampaikan'],
     ] as $name => $columns) {
-        Schema::create($name, function (Blueprint $t) use ($columns) {
-            $t->id();
-            foreach ($columns as $column) {
-                $t->string($column)->nullable();
-            }
-            $t->timestamps();
-        });
+        if (! Schema::hasTable($name)) {
+            Schema::create($name, function (Blueprint $t) use ($columns) {
+                $t->id();
+                foreach ($columns as $column) {
+                    $t->string($column)->nullable();
+                }
+                $t->timestamps();
+            });
+        }
     }
     DB::table('tahun_pelajaran')->insert(['id' => 1, 'tahun_pelajaran' => '2026/2027', 'is_active' => 1]);
     DB::table('program_kerja')->insert(['id' => 35, 'id_tahun_pelajaran' => 1, 'id_organization' => 1]);
@@ -56,6 +75,7 @@ beforeEach(function () {
 });
 
 test('source options closure selects approved previous frequencies rather than blueprint ids', function () {
+    $june = Frequency::create(['id_tanggal_pelaksanaan_kegiatan' => $this->event->id, 'tanggal_mulai' => '2026-06-15', 'status_perencanaan' => StatusPerencanaan::APPROVED, 'is_active' => true]);
     $future = Frequency::create(['id_tanggal_pelaksanaan_kegiatan' => $this->event->id, 'tanggal_mulai' => '2026-09-14', 'status_perencanaan' => StatusPerencanaan::APPROVED, 'is_active' => true]);
     $page = new ViewTanggalFrekuensiPelaksanaanProject;
     (new ReflectionProperty($page, 'record'))->setValue($page, $this->august);
@@ -65,12 +85,14 @@ test('source options closure selects approved previous frequencies rather than b
     $components = $schema->getComponents();
     $select = $components[0];
     $options = $select->evaluate((new ReflectionProperty($select, 'options'))->getValue($select), ['livewire' => $page]);
-    expect($options)->toHaveKey($this->july->id)->not->toHaveKey($this->august->id)->not->toHaveKey($future->id);
+    $default = $select->evaluate((new ReflectionProperty($select, 'defaultState'))->getValue($select), ['livewire' => $page]);
+    expect($options)->toHaveKey($this->july->id)->toHaveKey($june->id)->not->toHaveKey($this->august->id)->not->toHaveKey($future->id);
+    expect($default)->toBe($this->july->id);
     expect($options[$this->july->id])->toContain('13')->toContain('2026')->toContain('Forum Kurikulum');
-    $placeholder = $components[1];
-    $page->data = ['source_event' => $this->july->id];
+    $placeholder = $components[2];
+    $page->data = ['source_event' => $this->july->id, 'timeline_date_mode' => RecurringEventPlanCopy::DATE_MODE_PERIOD];
     $summary = $placeholder->getContent();
-    expect((string) $summary)->toContain('Sumber rencana', 'Tujuan salinan', 'Linimasa selain Desain', 'Disalin dari sumber', 'Data tujuan diganti', 'rpc-summary__identities', '.dark .rpc-summary');
+    expect((string) $summary)->toContain('Sumber rencana', 'Tujuan salinan', 'Sasaran peserta', 'Rincian peserta', 'Linimasa selain Desain', 'Sumber data: Perencanaan', 'Sesuaikan ke periode event tujuan', 'Disalin dari sumber', 'Data tujuan diganti', 'rpc-summary__identities', '.dark .rpc-summary');
     expect($options[$this->july->id])->toStartWith('13 Jul 2026');
     expect($action->getModalSubmitActionLabel())->toBe('Salin Rencana');
     expect($action->getModalCancelActionLabel())->toBe('Batal');
@@ -103,14 +125,18 @@ test('real copy action uses July edits across phases and resets completion witho
     $actions = (new ReflectionMethod($page, 'getHeaderActions'))->invoke($page);
     $action = collect($actions)->flatMap(fn ($a) => $a instanceof \Filament\Actions\ActionGroup ? array_values($a->getFlatActions()) : [$a])->first(fn ($a) => $a instanceof Filament\Actions\Action && $a->getName() === 'loadAllEventData');
     $closure = (new ReflectionProperty($action, 'action'))->getValue($action);
-    $closure(['source_event' => $this->july->id, 'confirm_replace' => true], $page);
+    $closure(['source_event' => $this->july->id, 'timeline_date_mode' => RecurringEventPlanCopy::DATE_MODE_SHIFT, 'confirm_replace' => true], $page);
     $rows = $this->august->linimasaProgramKerja()->get();
     expect($rows)->toHaveCount(5)->and($rows->pluck('kegiatan')->all())->not->toContain('Blueprint lama', 'Design Juli');
     expect($design->fresh()->rencana_mulai)->toBe('2026-02-24');
     $copied = $rows->firstWhere('kegiatan', 'Versi Juli');
     expect($copied->rencana_mulai)->toBe('2026-07-29')->and($copied->rencana_selesai)->toBe('2026-08-06');
     foreach ($rows->reject(fn ($r) => $r->id === $design->id) as $row) {
-        expect((int) $row->status)->toBe(0)->and($row->aktual_selesai)->toBeNull()->and($row->url_file)->toBeNull();
+        if ($row->input_phase === 'Planning') {
+            expect((int) $row->status)->toBe(1)->and($row->aktual_selesai)->not->toBeNull()->and($row->url_file)->toBeNull();
+        } else {
+            expect((int) $row->status)->toBe(0)->and($row->aktual_selesai)->toBeNull()->and($row->url_file)->toBeNull();
+        }
         if ($row->slug) {
             expect($row->slug)->toBe($this->august->id.'/pelaksanaan?relation=rundown');
         }
@@ -210,22 +236,6 @@ test('server denies copy and options to unauthorized roles and out of scope targ
 });
 
 test('selected frequency plans survive approval and appear in physical rundown PDF', function () {
-    foreach ([
-        'panitia_event_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'id_peran_panitia', 'tugas'],
-        'daftar_materi_event_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'materi', 'deskripsi'],
-        'daftar_sdm_event_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'peran', 'tugas'],
-        'kebutuhan_event_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'penyedia_kebutuhan', 'tanggal_mulai_dibutuhkan'],
-        'rundown_tanggal_frekuensi_persiapans' => ['id_tgl_frekuensi', 'id_original', 'tanggal', 'keterangan'],
-        'rundown_event_frekuensi_persiapans' => ['id_tanggal_rundown_persiapan', 'id_daftar_materi_persiapan', 'jam_mulai', 'jam_selesai', 'aktivitas', 'PIC', 'lokasi'],
-    ] as $name => $columns) {
-        Schema::create($name, function (Blueprint $t) use ($columns) {
-            $t->id();
-            foreach ($columns as $column) {
-                $t->string($column)->nullable();
-            }
-            $t->timestamps();
-        });
-    }
     $this->event->linimasaProgramKerja()->create(['kegiatan' => 'Versi Juli', 'input_phase' => 'Preparation', 'rencana_mulai' => '2026-02-01']);
     $material = $this->july->daftarMateri()->create(['materi' => 'MateriJuliTerpilih']);
     $rundown = $this->july->rundownTanggal()->create(['tanggal' => '2026-07-13']);
@@ -248,4 +258,160 @@ test('selected frequency plans survive approval and appear in physical rundown P
     $pdf = app(App\Http\Controllers\Cetak\CetakRundownController::class)->cetak($this->august->id);
     expect($pdf->headers->get('Content-Type'))->toBe('application/pdf');
     expect($pdf->getContent())->toStartWith('%PDF-');
+});
+
+test('copy prefers latest preparation edits and participants while resetting actuals and attendance', function () {
+    DB::table('kategori_aktors')->insert(['id' => 1, 'nama_kategori' => 'Siswa']);
+
+    // Old Planning data on July that was superseded during July Persiapan
+    $oldMaterial = $this->july->daftarMateri()->create(['materi' => 'Materi Planning Lama']);
+    $oldRundown = $this->july->rundownTanggal()->create(['tanggal' => '2026-07-13']);
+    $oldRundown->rundownEvent()->create(['aktivitas' => 'Rundown Planning Lama', 'id_daftar_materi' => $oldMaterial->id]);
+
+    // Newer Persiapan data on July with execution actuals/attachments that must not leak
+    $prepMaterial = $this->july->daftarMateriPersiapan()->create([
+        'materi' => 'Materi Persiapan Terbaru',
+        'deskripsi' => 'Revisi final',
+        'keterangan' => 'Catatan final',
+        'id_output_outcome' => 7,
+        'attachment' => 'materi/july-secret.pdf',
+    ]);
+    $prepPanitia = $this->july->panitiaEventPersiapan()->create(['id_peran_panitia' => 3, 'tugas' => 'Koordinator Persiapan']);
+    $prepPanitia->aktorPanitiaPersiapan()->create(['id_employee' => 42, 'sumber' => 'internal', 'kehadiran' => true]);
+    $prepKebutuhan = $this->july->kebutuhanEventPersiapan()->create(['penyedia_kebutuhan' => 'Vendor Persiapan', 'tanggal_mulai_dibutuhkan' => '2026-07-11']);
+    $prepKebutuhan->rincianKebutuhanEventPersiapan()->create(['item_kebutuhan' => 'Proyektor', 'jumlah' => 2, 'durasi' => 4, 'status_kesiapan' => true]);
+    $prepRundown = $this->july->rundownPersiapan()->create(['tanggal' => '2026-07-13', 'keterangan' => 'Hari H']);
+    $prepRundown->rundownEventPersiapan()->create([
+        'jam_mulai' => '09:00:00',
+        'jam_selesai' => '10:30:00',
+        'aktivitas' => 'Sesi Persiapan Terbaru',
+        'id_daftar_materi_persiapan' => $prepMaterial->id,
+        'PIC' => 'Ibu Sari',
+        'lokasi' => 'Aula',
+        'aktual_mulai' => '09:05:00',
+        'aktual_selesai' => '10:35:00',
+        'aktual_tanggal' => '2026-07-13',
+        'materi_tersampaikan' => true,
+    ]);
+    $prepRundown->rundownEventPersiapan()->create([
+        'jam_mulai' => '10:30:00',
+        'jam_selesai' => '11:00:00',
+        'aktivitas' => 'Istirahat Tanpa Materi',
+        'id_daftar_materi_persiapan' => null,
+        'lokasi' => 'Lobby',
+    ]);
+    $prepSdm = $this->july->daftarSdmPersiapan()->create(['peran' => 'Moderator', 'tugas' => 'Memandu sesi']);
+    $prepSdm->aktorSdmPersiapan()->create(['nama' => 'Pak Anton', 'sumber' => 'eksternal', 'kehadiran' => true]);
+
+    // Participants on July (with execution actuals) and stale participant on August
+    $this->july->sasaranPeserta()->create(['id_jenjang' => 2, 'id_satuan_peserta' => 1, 'jumlah_peserta' => 45, 'realisasi_peserta' => 40]);
+    $this->july->rincianPeserta()->create(['id_kategori_aktor' => 1, 'jenjang' => 'SMP', 'nama_peserta' => 'Budi Santoso', 'unit' => 'SMP Yakobus', 'kehadiran' => true]);
+    $this->august->sasaranPeserta()->create(['id_jenjang' => 9, 'id_satuan_peserta' => 9, 'jumlah_peserta' => 5]);
+    $this->august->rincianPeserta()->create(['id_kategori_aktor' => 1, 'jenjang' => 'SD', 'nama_peserta' => 'Peserta Lama', 'unit' => 'SD Yakobus', 'kehadiran' => true]);
+
+    $summary = $this->service->summary($this->august, $this->july->id);
+    expect($summary['source']['stage'])->toBe('Persiapan (data terbaru)');
+    $summaryByLabel = collect($summary['rows'])->keyBy('label');
+    expect($summaryByLabel['Materi']['source'])->toBe(1)
+        ->and($summaryByLabel['Sasaran peserta']['source'])->toBe(1)
+        ->and($summaryByLabel['Rincian peserta']['source'])->toBe(1);
+
+    $this->service->execute($this->august, $this->july->id);
+
+    $copiedMaterial = $this->august->daftarMateri()->firstOrFail();
+    expect($copiedMaterial->materi)->toBe('Materi Persiapan Terbaru')
+        ->and($copiedMaterial->keterangan)->toBe('Catatan final')
+        ->and((int) $copiedMaterial->id_output_outcome)->toBe(7)
+        ->and($this->august->daftarMateri()->count())->toBe(1);
+
+    $copiedPanitia = $this->august->panitiaEvent()->firstOrFail();
+    expect($copiedPanitia->tugas)->toBe('Koordinator Persiapan');
+    expect((int) $copiedPanitia->aktorPanitiaProgramKerja()->firstOrFail()->id_employee)->toBe(42);
+
+    $copiedNeed = $this->august->kebutuhanEvent()->firstOrFail();
+    expect($copiedNeed->penyedia_kebutuhan)->toBe('Vendor Persiapan')
+        ->and($copiedNeed->tanggal_mulai_dibutuhkan)->toBe('2026-08-08')
+        ->and($copiedNeed->rincianKebutuhanEvent()->firstOrFail()->item_kebutuhan)->toBe('Proyektor');
+
+    $copiedRundown = $this->august->rundownTanggal()->firstOrFail();
+    expect($copiedRundown->tanggal)->toBe('2026-08-10');
+    $copiedEvents = $copiedRundown->rundownEvent()->orderBy('id')->get();
+    expect($copiedEvents)->toHaveCount(2);
+    expect($copiedEvents[0]->aktivitas)->toBe('Sesi Persiapan Terbaru')
+        ->and((int) $copiedEvents[0]->id_daftar_materi)->toBe($copiedMaterial->id);
+    expect($copiedEvents[1]->aktivitas)->toBe('Istirahat Tanpa Materi')
+        ->and($copiedEvents[1]->id_daftar_materi)->toBeNull();
+
+    $copiedSdm = $this->august->daftarSdmNonPanitia()->firstOrFail();
+    expect($copiedSdm->peran)->toBe('Moderator')
+        ->and($copiedSdm->aktorSdmBukanPanitia()->firstOrFail()->nama)->toBe('Pak Anton');
+
+    $copiedSasaran = $this->august->sasaranPeserta()->get();
+    expect($copiedSasaran)->toHaveCount(1)
+        ->and((int) $copiedSasaran[0]->jumlah_peserta)->toBe(45)
+        ->and($copiedSasaran[0]->realisasi_peserta)->toBeNull();
+
+    $copiedPeserta = $this->august->rincianPeserta()->get();
+    expect($copiedPeserta)->toHaveCount(1)
+        ->and($copiedPeserta[0]->nama_peserta)->toBe('Budi Santoso')
+        ->and((bool) $copiedPeserta[0]->kehadiran)->toBeFalse();
+
+    $pdf = app(App\Http\Controllers\Cetak\CetakPesertaController::class)->cetak(request(), $this->august->id);
+    expect($pdf->headers->get('Content-Type'))->toBe('application/pdf')
+        ->and($pdf->getContent())->toStartWith('%PDF-');
+});
+
+test('when source has preparation data, cleared preparation section is not revived from old planning rows', function () {
+    // Source has Persiapan material, while rundown was deleted in Persiapan even though Planning still had an old rundown.
+    $this->july->daftarMateriPersiapan()->create(['materi' => 'Materi Persiapan Saja']);
+    $oldRundown = $this->july->rundownTanggal()->create(['tanggal' => '2026-07-13']);
+    $oldRundown->rundownEvent()->create(['aktivitas' => 'Rundown Planning Terhapus di Persiapan']);
+
+    $this->august->rundownTanggal()->create(['tanggal' => '2026-08-10']);
+
+    $this->service->execute($this->august, $this->july->id);
+
+    expect($this->august->daftarMateri()->firstOrFail()->materi)->toBe('Materi Persiapan Saja')
+        ->and($this->august->rundownTanggal()->count())->toBe(0)
+        ->and($this->august->rundownEvent()->count())->toBe(0);
+});
+
+test('default period date mode aligns copied timeline dates across phases to target event period even when source dates are from earlier months', function () {
+    $october = Frequency::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $this->event->id,
+        'tanggal_mulai' => '2026-10-12',
+        'tanggal_selesai' => '2026-10-13',
+        'is_active' => true,
+    ]);
+    $this->july->linimasaProgramKerja()->create(['kegiatan' => 'Planning RKT Awal Tahun', 'input_phase' => 'Planning', 'rencana_mulai' => '2026-02-01', 'rencana_selesai' => '2026-02-15']);
+    $this->july->linimasaProgramKerja()->create(['kegiatan' => 'Pelaksanaan Juli', 'input_phase' => 'Implementation and Monitoring', 'rencana_mulai' => '2026-07-13', 'rencana_selesai' => '2026-07-13']);
+    $this->july->linimasaProgramKerja()->create(['kegiatan' => 'LPJ Juli', 'input_phase' => 'Reporting and Evaluation', 'rencana_mulai' => '2026-07-14', 'rencana_selesai' => '2026-07-28']);
+    $this->july->linimasaProgramKerja()->create(['kegiatan' => 'Nullable Tanggal', 'input_phase' => 'Planning', 'rencana_mulai' => null, 'rencana_selesai' => null]);
+
+    $this->service->execute($october, $this->july->id);
+
+    $planning = $october->linimasaProgramKerja()->where('kegiatan', 'Planning RKT Awal Tahun')->firstOrFail();
+    $prep = $october->linimasaProgramKerja()->where('kegiatan', 'Versi Juli')->firstOrFail();
+    $impl = $october->linimasaProgramKerja()->where('kegiatan', 'Pelaksanaan Juli')->firstOrFail();
+    $lpj = $october->linimasaProgramKerja()->where('kegiatan', 'LPJ Juli')->firstOrFail();
+    $nullable = $october->linimasaProgramKerja()->where('kegiatan', 'Nullable Tanggal')->firstOrFail();
+
+    expect($planning->rencana_mulai)->toBe('2026-09-12')->and($planning->rencana_selesai)->toBe('2026-10-06');
+    expect($prep->rencana_mulai)->toBe('2026-09-12')->and($prep->rencana_selesai)->toBe('2026-10-06');
+    expect($impl->rencana_mulai)->toBe('2026-10-12')->and($impl->rencana_selesai)->toBe('2026-10-13');
+    expect($lpj->rencana_mulai)->toBe('2026-10-14')->and($lpj->rencana_selesai)->toBe('2026-10-27');
+    expect($nullable->rencana_mulai)->toBeNull()->and($nullable->rencana_selesai)->toBeNull();
+});
+
+test('summary warns when shifted rundown exceeds target end date and rejects invalid date mode', function () {
+    $this->july->update(['tanggal_selesai' => '2026-07-15']);
+    $this->july->rundownTanggal()->create(['tanggal' => '2026-07-13']);
+    $this->july->rundownTanggal()->create(['tanggal' => '2026-07-15']);
+
+    $summary = $this->service->summary($this->august, $this->july->id, RecurringEventPlanCopy::DATE_MODE_PERIOD);
+    expect($summary['rundown_overflow_warning'])->not->toBeNull();
+    $html = view('filament.components.recurring-plan-copy-summary', compact('summary'))->render();
+    expect($html)->toContain('melewati tanggal selesai event tujuan');
+
+    expect(fn () => $this->service->execute($this->august, $this->july->id, 'invalid_mode'))->toThrow(ValidationException::class);
 });

@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers;
 
+use App\Enums\StatusPerencanaan;
+use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
+use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\LinimasaEventFrekuensi;
 use App\Models\LinimasaProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
@@ -158,31 +161,17 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
 
                 TextColumn::make('kegiatan')
                     ->action(function ($record, $livewire) {
-                        if ($record->input_phase === 'Planning') {
-                            $tabMapping = [
-                                'Membuat daftar panitia' => 'Daftar Panitia',
-                                'Membuat daftar materi event' => 'Daftar Materi',
-                                'Membuat daftar SDM non panitia' => 'Daftar SDM Non Panitia',
-                                'Membuat daftar kebutuhan' => 'Daftar Kebutuhan',
-                                'Membuat daftar rundown' => 'Rundown event',
-                            ];
-
-                            $tabName = $tabMapping[$record->kegiatan] ?? 'Event';
-                            $url = url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $this->ownerRecord->id . '?tab=' . urlencode($tabName));
-                            return $livewire->redirect($url, navigate: true);
-                        }
-
-                        if ($record->slug) {
-                            $url = url('/admin/tanggal-frekuensi-pelaksanaan-projects/' . $record->slug);
+                        $url = static::resolveActivityRedirectUrl($record, $this->getOwnerRecord());
+                        if ($url !== null) {
                             return $livewire->redirect($url, navigate: true);
                         }
                     })
-                    ->color(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? 'info' : null)
+                    ->color(fn($record) => static::resolveActivityRedirectUrl($record, $this->getOwnerRecord()) !== null ? 'info' : null)
                     // 1. Tambahkan Ikon untuk indikator visual bahwa ini adalah sebuah link/aksi
-                    ->icon(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? 'heroicon-m-arrow-top-right-on-square' : null)
+                    ->icon(fn($record) => static::resolveActivityRedirectUrl($record, $this->getOwnerRecord()) !== null ? 'heroicon-m-arrow-top-right-on-square' : null)
                     ->iconPosition('after')
                     // 2. Tambahkan class CSS untuk memberikan animasi transisi saat kursor diarahkan (hover)
-                    ->extraAttributes(fn($record) => ($record->input_phase === 'Planning' || $record->slug) ? [
+                    ->extraAttributes(fn($record) => static::resolveActivityRedirectUrl($record, $this->getOwnerRecord()) !== null ? [
                         'style' => '
         cursor: pointer;
         text-decoration: none;
@@ -723,6 +712,72 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
         return $record->_daysLeft = (int) Carbon::now()->diffInDays($deadline, false);
     }
 
+    public static function resolveActivityRedirectUrl(LinimasaEventFrekuensi $record, ?TanggalFrekuensiPelaksanaanProject $owner = null): ?string
+    {
+        $owner ??= $record->tanggalFrekuensi;
+        if (! $owner) {
+            return null;
+        }
+
+        if ($record->input_phase === 'Planning') {
+            $isPlanEditable = ($owner->status_perencanaan === null || $owner->status_perencanaan === StatusPerencanaan::REJECTED)
+                && (auth()->user()?->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) ?? false);
+
+            $frequencyPlanningRoutes = [
+                TanggalFrekuensiPelaksanaanProject::EVENT_DATA_PLANNING_TASK => ['route' => 'edit', 'tab' => 'Event'],
+                'Membuat daftar panitia' => ['route' => 'editPanitia', 'tab' => 'Daftar Panitia'],
+                'Membuat daftar materi event' => ['route' => 'editDaftarMateri', 'tab' => 'Daftar Materi'],
+                'Membuat daftar SDM non panitia' => ['route' => 'editSdmNonPanitia', 'tab' => 'Daftar SDM Non Panitia'],
+                'Membuat daftar kebutuhan' => ['route' => 'editDaftarKebutuhan', 'tab' => 'Daftar Kebutuhan'],
+                'Membuat daftar rundown' => ['route' => 'editRundown', 'tab' => 'Rundown event'],
+            ];
+
+            if (array_key_exists($record->kegiatan ?? '', $frequencyPlanningRoutes)) {
+                $target = $frequencyPlanningRoutes[$record->kegiatan];
+
+                return $isPlanEditable
+                    ? TanggalFrekuensiPelaksanaanProjectResource::getUrl($target['route'], ['record' => $owner->id])
+                    : TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $owner->id]) . '?tab=' . urlencode($target['tab']);
+            }
+
+            if ($owner->id_tanggal_pelaksanaan_kegiatan) {
+                if ($record->kegiatan === 'Membuat tujuan event') {
+                    return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $owner->id_tanggal_pelaksanaan_kegiatan]) . '?tab=' . urlencode('Tujuan Event');
+                }
+                if ($record->kegiatan === 'Sinkronisasi budget event') {
+                    return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $owner->id_tanggal_pelaksanaan_kegiatan]) . '?relation=budget';
+                }
+
+                return TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $owner->id_tanggal_pelaksanaan_kegiatan]);
+            }
+
+            return null;
+        }
+
+        if (! $record->slug) {
+            return null;
+        }
+
+        if ((str_contains($record->slug, 'edit/tujuan') || str_contains($record->slug, 'relation=budget')) && $owner->id_tanggal_pelaksanaan_kegiatan) {
+            return str_contains($record->slug, 'relation=budget')
+                ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $owner->id_tanggal_pelaksanaan_kegiatan]) . '?relation=budget'
+                : TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $owner->id_tanggal_pelaksanaan_kegiatan]) . '?tab=' . urlencode('Tujuan Event');
+        }
+
+        $normalized = EventDataSyncHelper::normalizeSlugForFrequency(
+            $record->kegiatan,
+            $record->input_phase,
+            $record->slug,
+            $owner
+        );
+
+        if ($normalized === null) {
+            return null;
+        }
+
+        return rtrim(TanggalFrekuensiPelaksanaanProjectResource::getUrl('index'), '/') . '/' . ltrim($normalized, '/');
+    }
+
     protected function syncStatusFromBlueprint(bool $showNotification = true): int
     {
         $frekuensi = $this->getOwnerRecord();
@@ -738,6 +793,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             return 0;
         }
 
+        $syncedCount = 0;
         $parentTasks = $parent->linimasaProgramKerja()
             ->where(function ($q) {
                 $q->where('status', 1)
@@ -745,17 +801,6 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             })
             ->get();
 
-        if ($parentTasks->isEmpty()) {
-            if ($showNotification) {
-                Notification::make()
-                    ->title('Tidak ada tugas perencanaan yang berstatus selesai di event induk.')
-                    ->info()
-                    ->send();
-            }
-            return 0;
-        }
-
-        $syncedCount = 0;
         $tanggalMulai = $frekuensi->tanggal_mulai;
         $tanggalSelesai = $frekuensi->tanggal_selesai;
 
@@ -768,11 +813,22 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             }
 
             if ($match) {
+                $updates = [];
                 if ($match->status != 1 || empty($match->aktual_selesai)) {
-                    $match->updateQuietly([
-                        'status' => 1,
-                        'aktual_selesai' => $pTask->aktual_selesai ?? now()->toDateString(),
-                    ]);
+                    $updates['status'] = 1;
+                    $updates['aktual_selesai'] = $pTask->aktual_selesai ?? now()->toDateString();
+                }
+                $normalizedSlug = EventDataSyncHelper::normalizeSlugForFrequency(
+                    $match->kegiatan,
+                    $match->input_phase,
+                    $match->slug,
+                    $frekuensi
+                );
+                if ($match->slug !== $normalizedSlug) {
+                    $updates['slug'] = $normalizedSlug;
+                }
+                if (! empty($updates)) {
+                    $match->updateQuietly($updates);
                     $syncedCount++;
                 }
             } else {
@@ -789,11 +845,18 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     'url_file' => $pTask->url_file,
                     'status' => 1,
                     'input_phase' => $pTask->input_phase ?? 'Planning',
-                    'slug' => $pTask->slug,
+                    'slug' => EventDataSyncHelper::normalizeSlugForFrequency(
+                        $pTask->kegiatan,
+                        $pTask->input_phase ?? 'Planning',
+                        $pTask->slug,
+                        $frekuensi
+                    ),
                 ]);
                 $syncedCount++;
             }
         }
+
+        $syncedCount += $frekuensi->syncAllPlanningTasksFromCurrentData();
 
         if ($showNotification) {
             if ($syncedCount > 0) {

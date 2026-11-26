@@ -16,6 +16,46 @@ use Illuminate\Support\Facades\Schema;
 
 class EventDataSyncHelper
 {
+    public static function normalizeSlugForFrequency(
+        ?string $kegiatan,
+        ?string $inputPhase,
+        ?string $rawSlug,
+        TanggalFrekuensiPelaksanaanProject $frekuensi
+    ): ?string {
+        if ($inputPhase === 'Planning') {
+            $planningSlugs = [
+                TanggalFrekuensiPelaksanaanProject::EVENT_DATA_PLANNING_TASK => "{$frekuensi->id}/edit",
+                'Membuat daftar panitia' => "{$frekuensi->id}/edit/panitia",
+                'Membuat daftar materi event' => "{$frekuensi->id}/edit/materi",
+                'Membuat daftar SDM non panitia' => "{$frekuensi->id}/edit/sdm",
+                'Membuat daftar kebutuhan' => "{$frekuensi->id}/edit/kebutuhan",
+                'Membuat daftar rundown' => "{$frekuensi->id}/edit/rundown",
+            ];
+
+            if (array_key_exists($kegiatan ?? '', $planningSlugs)) {
+                return $planningSlugs[$kegiatan];
+            }
+
+            if ($rawSlug !== null && preg_match('/^\d+\/(persiapan|pelaksanaan|lpj)(\?.*)?$/', $rawSlug, $matches)) {
+                return $frekuensi->id . '/' . $matches[1] . ($matches[2] ?? '');
+            }
+
+            return null;
+        }
+
+        if ($rawSlug === null || $rawSlug === '') {
+            return null;
+        }
+
+        if (str_contains($rawSlug, 'edit/tujuan') || str_contains($rawSlug, 'relation=budget')) {
+            return null;
+        }
+
+        $normalized = str_replace('/edit/sdmNonPanitia', '/edit/sdm', $rawSlug);
+
+        return preg_replace('/^\d+(?=\/|\?|$)/', (string) $frekuensi->id, $normalized);
+    }
+
     /**
      * Copy data from TanggalPelaksanaanKegiatan to its first TanggalFrekuensiPelaksanaanProject.
      */
@@ -97,6 +137,15 @@ class EventDataSyncHelper
                     $fields = $config;
                     foreach ($event->{$relation} as $item) {
                         $dataInsert = collect($item->toArray())->only($fields)->toArray();
+
+                        if ($relation === 'linimasaProgramKerja') {
+                            $dataInsert['slug'] = self::normalizeSlugForFrequency(
+                                $item->kegiatan,
+                                $item->input_phase,
+                                $item->slug,
+                                $firstFrekuensi
+                            );
+                        }
 
                         foreach ($foreignKeyMappings as $fkCol => $sourceRel) {
                             if (array_key_exists($fkCol, $dataInsert) && $dataInsert[$fkCol] !== null) {

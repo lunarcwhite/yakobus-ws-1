@@ -293,4 +293,9 @@ class EditPanitiaEventFrekuensi extends EditRecord
                     ->columnSpanFull()
             ]);
     }
+
+    protected function afterSave(): void
+    {
+        $this->getRecord()->syncPlanningTaskCompletion('Membuat daftar panitia');
+    }
 }
