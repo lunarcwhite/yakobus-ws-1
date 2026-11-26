@@ -193,6 +193,13 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 ->modalDescription('Pastikan semua data perencanaan (Panitia, Materi, Kebutuhan, Rundown) sudah lengkap sebelum melakukan submit.')
                 ->action(function (?Model $record = null) {
                     $record = $record ?? $this->getRecord();
+                    $blockReason = $record->getPerencanaanSubmitBlockReason();
+                    if ($blockReason !== null) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'submit_perencanaan' => $blockReason,
+                        ]);
+                    }
+
                     $record->update([
                         'status_perencanaan' => \App\Enums\StatusPerencanaan::SUBMITTED,
                         'submitted_at' => now(),
@@ -205,22 +212,11 @@ class ViewTanggalFrekuensiPelaksanaanProject extends ViewRecord
                 })
                 ->disabled(function (?Model $record = null) {
                     $record = $record ?? $this->getRecord();
-                    $proposal = $record->tanggalPelaksanaanKegiatan?->approvalProposal;
-                    if (!$proposal) {
-                        return true;
-                    }
-                    return !$proposal->status_approved?->isReadyForPersiapan();
+                    return $record->getPerencanaanSubmitBlockReason() !== null;
                 })
                 ->tooltip(function (?Model $record = null) {
                     $record = $record ?? $this->getRecord();
-                    $proposal = $record->tanggalPelaksanaanKegiatan?->approvalProposal;
-                    if (!$proposal) {
-                        return 'Proposal event belum dibuat / diajukan.';
-                    }
-                    if (!$proposal->status_approved?->isReadyForPersiapan()) {
-                        return 'Proposal event belum disetujui (Status: ' . ($proposal->status_approved?->getLabel() ?? 'Belum Diajukan') . ').';
-                    }
-                    return 'Submit Perencanaan';
+                    return $record->getPerencanaanSubmitBlockReason() ?? 'Submit Perencanaan';
                 })
                 ->hidden(fn() => !auth()->user()->hasRole(['PIC', 'PIC_EVENT']))
                 ->visible(function (?Model $record = null) {

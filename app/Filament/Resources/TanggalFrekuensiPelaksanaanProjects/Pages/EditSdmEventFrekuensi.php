@@ -152,4 +152,9 @@ class EditSdmEventFrekuensi extends EditRecord
                     ->columnSpanFull()
             ]);
     }
+
+    protected function afterSave(): void
+    {
+        $this->getRecord()->syncPlanningTaskCompletion('Membuat daftar SDM non panitia');
+    }
 }

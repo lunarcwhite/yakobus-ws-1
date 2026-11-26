@@ -10,6 +10,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class TanggalFrekuensiPelaksanaanProject extends Model
 {
+    public const EVENT_DATA_PLANNING_TASK = 'Melengkapi data event (lokasi, output kunci, dll)';
+
+    public const PLANNING_TASK_RELATIONS = [
+        'Membuat daftar panitia' => 'panitiaEvent',
+        'Membuat daftar materi event' => 'daftarMateri',
+        'Membuat daftar SDM non panitia' => 'daftarSdmNonPanitia',
+        'Membuat daftar kebutuhan' => 'kebutuhanEvent',
+        'Membuat daftar rundown' => 'rundownTanggal',
+    ];
     protected static function booted()
     {
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('tanggalPelaksanaanKegiatan.programKerja'));
@@ -129,6 +138,141 @@ class TanggalFrekuensiPelaksanaanProject extends Model
 
         if ($unfinishedCount > 0) {
             return "Masih ada {$unfinishedCount} tugas persiapan yang belum divalidasi.";
+        }
+
+        return null;
+    }
+
+    public static function isFrequencyEditablePlanningTask(?string $kegiatan): bool
+    {
+        return $kegiatan === self::EVENT_DATA_PLANNING_TASK
+            || array_key_exists($kegiatan ?? '', self::PLANNING_TASK_RELATIONS);
+    }
+
+    public function hasPlanningTaskData(string $kegiatan): bool
+    {
+        if ($kegiatan === self::EVENT_DATA_PLANNING_TASK) {
+            return ! empty($this->lokasi_kegiatan)
+                || $this->sasaranPeserta()->exists()
+                || ! empty($this->tanggal_mulai);
+        }
+
+        if (array_key_exists($kegiatan, self::PLANNING_TASK_RELATIONS)) {
+            $relation = self::PLANNING_TASK_RELATIONS[$kegiatan];
+
+            return $this->{$relation}()->exists();
+        }
+
+        return true;
+    }
+
+    public function syncPlanningTaskCompletion(string $kegiatan, ?string $completedDate = null): int
+    {
+        $isComplete = $this->hasPlanningTaskData($kegiatan);
+
+        if ($isComplete) {
+            return $this->linimasaProgramKerja()
+                ->where('kegiatan', $kegiatan)
+                ->where(function ($query) {
+                    $query->whereNull('status')
+                        ->orWhere('status', '!=', 1)
+                        ->orWhereNull('aktual_selesai');
+                })
+                ->update([
+                    'status' => 1,
+                    'aktual_selesai' => $completedDate ?? now()->toDateString(),
+                ]);
+        }
+
+        return $this->linimasaProgramKerja()
+            ->where('kegiatan', $kegiatan)
+            ->where(function ($query) {
+                $query->where('status', 1)
+                    ->orWhereNotNull('aktual_selesai');
+            })
+            ->update([
+                'status' => 0,
+                'aktual_selesai' => null,
+            ]);
+    }
+
+    public function syncAllPlanningTasksFromCurrentData(): int
+    {
+        $planningTasks = $this->linimasaProgramKerja()
+            ->where('input_phase', 'Planning')
+            ->get();
+
+        if ($planningTasks->isEmpty()) {
+            return 0;
+        }
+
+        $parentTasks = $this->tanggalPelaksanaanKegiatan
+            ? $this->tanggalPelaksanaanKegiatan->linimasaProgramKerja()->get()
+            : collect();
+
+        $updated = 0;
+
+        foreach ($planningTasks as $task) {
+            $normalizedSlug = \App\Utils\Event\EventDataSyncHelper::normalizeSlugForFrequency(
+                $task->kegiatan,
+                $task->input_phase,
+                $task->slug,
+                $this
+            );
+            if ($task->slug !== $normalizedSlug) {
+                $task->updateQuietly(['slug' => $normalizedSlug]);
+                $updated++;
+            }
+
+            if ($task->kegiatan === self::EVENT_DATA_PLANNING_TASK || array_key_exists($task->kegiatan ?? '', self::PLANNING_TASK_RELATIONS)) {
+                $updated += $this->syncPlanningTaskCompletion($task->kegiatan);
+                continue;
+            }
+
+            // Proposal-level Planning task: automatically mark completed on frequency.
+            $parentMatch = $task->id_aktivitas_kunci
+                ? $parentTasks->firstWhere('id_aktivitas_kunci', $task->id_aktivitas_kunci)
+                : $parentTasks->firstWhere('kegiatan', $task->kegiatan);
+            $completedDate = $parentMatch?->aktual_selesai ?? $task->aktual_selesai ?? now()->toDateString();
+
+            if ((int) $task->status !== 1 || $task->aktual_selesai === null) {
+                $task->updateQuietly([
+                    'status' => 1,
+                    'aktual_selesai' => $completedDate,
+                ]);
+                $updated++;
+            }
+        }
+
+        return $updated;
+    }
+
+    public function getPerencanaanSubmitBlockReason(): ?string
+    {
+        $proposal = $this->tanggalPelaksanaanKegiatan?->approvalProposal;
+        if (! $proposal) {
+            return 'Proposal event belum dibuat / diajukan.';
+        }
+
+        if (! $proposal->status_approved?->isReadyForPersiapan()) {
+            return 'Proposal event belum disetujui (Status: ' . ($proposal->status_approved?->getLabel() ?? 'Belum Diajukan') . ').';
+        }
+
+        if ($this->linimasaProgramKerja()->doesntExist()) {
+            return 'Linimasa event belum dibuat / disalin.';
+        }
+
+        $unfinishedCount = $this->linimasaProgramKerja()
+            ->where('input_phase', 'Planning')
+            ->where(function ($query) {
+                $query->whereNull('status')
+                    ->orWhere('status', '!=', 1)
+                    ->orWhereNull('aktual_selesai');
+            })
+            ->count();
+
+        if ($unfinishedCount > 0) {
+            return "Masih ada {$unfinishedCount} tugas Planning pada linimasa yang belum selesai.";
         }
 
         return null;
