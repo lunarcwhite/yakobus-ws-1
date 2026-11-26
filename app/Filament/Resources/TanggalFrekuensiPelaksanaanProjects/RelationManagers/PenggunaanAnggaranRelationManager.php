@@ -239,7 +239,7 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                     ->disabled(fn() => $this->isReadOnly()),
                 TextColumn::make('harga_satuan')
                     ->label('Harga satuan')
-                    ->money('IDR', locale: 'id', decimalPlaces: 5),
+                    ->money('IDR', locale: 'id'),
                 TextColumn::make('jumlah')
                     ->label('Jumlah')
                     ->money('IDR', locale: 'id')

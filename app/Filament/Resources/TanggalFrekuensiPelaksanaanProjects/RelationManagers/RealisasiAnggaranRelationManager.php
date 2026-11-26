@@ -235,7 +235,7 @@ class RealisasiAnggaranRelationManager extends RelationManager
                     ]),
                 TextColumn::make('harga_satuan')
                     ->label('H_SATUAN')
-                    ->money('IDR', locale: 'id', decimalPlaces: 5),
+                    ->money('IDR', locale: 'id'),
                 TextColumn::make('total')
                     ->label('JUMLAH')
                     ->money('IDR', locale: 'id')

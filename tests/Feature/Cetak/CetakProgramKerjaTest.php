@@ -551,6 +551,78 @@ test('official print templates render Executive Director in actual pdf outputs',
     'transfer' => ['cetak.transfer-pengajuan'],
 ]);
 
+test('cetak transfer-pengajuan keeps signature block intact on one page in a5 landscape pdf', function () {
+    $rincian = collect(array_fill(0, 7, (object) [
+        'keterangan' => 'Pelunasan Rumah retret 25.000.000',
+        'anggaranProgramKerja' => (object) [
+            'itemAnggaran' => (object) [
+                'kategoriItemAnggaran' => (object) [
+                    'nama_kategori_item_anggaran' => 'Akomodasi & Perlengkapan',
+                ],
+            ],
+        ],
+    ]));
+
+    $record = (object) [
+        'id' => 408,
+        'tanggal_dibutuhkan' => '2026-11-27',
+        'id_tgl_frekuensi' => null,
+        'id_tanggal_pelaksanaan_kegiatan' => 1,
+        'tanggalPelaksanaanKegiatan' => (object) [
+            'nama_kegiatan' => 'Aku Siap Melangkah Bersama Tuhan dengan menjaga bumi rumah kita bersama.',
+            'programKerja' => (object) [
+                'nama_program_kerja' => 'Retret kelas 6',
+                'organization' => (object) ['nama_organization' => 'SD'],
+            ],
+        ],
+        'rincianItemPencairanAnggaran' => $rincian,
+        'total_pencairan' => 25000000,
+        'ifJenisPengajuanPencairanAnggaranIsTransfer' => (object) [
+            'atas_nama' => 'PENDIDIKAN TINGGI TARAKANITA',
+            'nama_bank' => 'MANDIRI',
+            'no_rekening' => '1330007336993',
+            'pengajuanAnggaranTransfer' => (object) [
+                'bank_sumber' => 'Mandiri',
+                'tanggal_pembayaran' => '2026-11-27',
+            ],
+        ],
+    ];
+
+    $html = view('cetak.transfer-pengajuan', ['record' => $record])->render();
+    expect($html)->toContain('signatures-container');
+
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a5', 'landscape');
+    $bytes = $pdf->output();
+    expect($bytes)->toStartWith('%PDF-');
+
+    $cpdf = $pdf->getDomPDF()->getCanvas()->get_cpdf();
+    $pageStreams = [];
+    foreach ($cpdf->objects as $obj) {
+        if (($obj['t'] ?? '') === 'contents' && isset($obj['c'])) {
+            $pageStreams[] = $obj['c'];
+        }
+    }
+
+    expect(count($pageStreams))->toBe(2);
+
+    $page1Upper = strtoupper($pageStreams[0]);
+    $page2Upper = strtoupper($pageStreams[1]);
+
+    expect($pageStreams[0])->toContain('PENDIDIKAN TINGGI TARAKANITA \(MANDIRI - 1330007336993\)')
+        ->and(substr_count($page1Upper, 'EXECUTIVE'))->toBe(0)
+        ->and(substr_count($page1Upper, 'DIBUAT'))->toBe(0)
+        ->and(str_contains($pageStreams[0], 'Ketua'))->toBeFalse()
+        ->and(str_contains($pageStreams[0], 'Judo Suwidji'))->toBeFalse();
+
+    expect(substr_count($page2Upper, 'YAYASAN'))->toBe(1)
+        ->and(substr_count($page2Upper, 'EXECUTIVE'))->toBe(1)
+        ->and(substr_count($page2Upper, 'DIBUAT'))->toBe(1)
+        ->and(str_contains($pageStreams[1], 'Ketua'))->toBeTrue()
+        ->and(str_contains($pageStreams[1], 'Bendahara'))->toBeTrue()
+        ->and(str_contains($pageStreams[1], 'Judo Suwidji'))->toBeTrue()
+        ->and(str_contains($pageStreams[1], 'Theresia Emi'))->toBeTrue();
+});
+
 test('it redirects unauthenticated user to login for cetak-rekap', function () {
     $response = $this->get(route('program-kerja.cetak-rekap'));
     $response->assertRedirect('/login');

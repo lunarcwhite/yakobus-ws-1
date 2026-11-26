@@ -39,7 +39,8 @@ class ProgresIndikatorStatsOverview extends BaseWidget
 
     protected function getStats(): array
     {
-        $orgId = $this->filters['id_organization'] ?? null;
+        $orgIds = \App\Utils\Monitoring\MonitoringOrgFilter::normalize($this->filters['id_organization'] ?? null);
+        $orgCacheSuffix = \App\Utils\Monitoring\MonitoringOrgFilter::cacheSuffix($this->filters['id_organization'] ?? null);
         $eventFilter = $this->filters['event_filter'] ?? 'recent_10';
         $faseFilter = $this->filters['fase_filter'] ?? null;
         $monthFilter = $this->filters['month_filter'] ?? null;
@@ -48,16 +49,16 @@ class ProgresIndikatorStatsOverview extends BaseWidget
         $cacheKey = CacheStd::key(
             'monitoring_progres_indikator',
             auth()->id(),
-            $orgId ?? 'all',
+            $orgCacheSuffix,
             $eventFilter,
             $faseFilter ?? 'all',
             $monthFilter ?? 'all',
             $tahunPelajaran ?? 'all'
         );
 
-        [$rerataOutcome, $rerataOutput, $rerataPartisipasi] = CacheStd::remember($cacheKey, function () use ($orgId, $eventFilter, $faseFilter, $monthFilter, $tahunPelajaran) {
+        [$rerataOutcome, $rerataOutput, $rerataPartisipasi] = CacheStd::remember($cacheKey, function () use ($orgIds, $eventFilter, $faseFilter, $monthFilter, $tahunPelajaran) {
             // Build base event query
-            $eventIds = $this->getFilteredEventIdQuery($orgId, $eventFilter, $faseFilter, $monthFilter, $tahunPelajaran)
+            $eventIds = $this->getFilteredEventIdQuery($orgIds, $eventFilter, $faseFilter, $monthFilter, $tahunPelajaran)
                 ->pluck('tanggal_frekuensi_pelaksanaan_projects.id')
                 ->toArray();
 
@@ -166,8 +167,11 @@ class ProgresIndikatorStatsOverview extends BaseWidget
     /**
      * Build the filtered event query, mirroring MonitoringEventTableWidget's logic.
      */
-    protected function getFilteredEventIdQuery(?string $orgId, ?string $eventFilter, ?string $faseFilter, ?string $monthFilter, ?string $tahunPelajaran = null)
+    protected function getFilteredEventIdQuery(mixed $orgIds, ?string $eventFilter, ?string $faseFilter, ?string $monthFilter, ?string $tahunPelajaran = null)
     {
+        // $orgIds sudah dinormalisasi oleh getStats(): null = semua unit, array = filter whereIn (termasuk [] fail-closed).
+        $normalizedOrgIds = is_array($orgIds) ? $orgIds : \App\Utils\Monitoring\MonitoringOrgFilter::normalize($orgIds);
+
         $eventQuery = TanggalPelaksanaanKegiatan::query();
         if ($tahunPelajaran) {
             $eventQuery->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
@@ -212,9 +216,9 @@ class ProgresIndikatorStatsOverview extends BaseWidget
                     });
             });
 
-        if ($orgId) {
-            $query->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($orgId) {
-                $q->where('id_organization', $orgId);
+        if ($normalizedOrgIds !== null) {
+            $query->whereHas('tanggalPelaksanaanKegiatan.programKerja', function ($q) use ($normalizedOrgIds) {
+                $q->whereIn('id_organization', $normalizedOrgIds);
             });
         }
 

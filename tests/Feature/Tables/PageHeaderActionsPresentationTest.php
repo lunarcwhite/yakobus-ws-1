@@ -10,7 +10,7 @@ use Tests\Fixtures\PageHeaderActionsPage;
 it('preserves monitoring involvement export filters and new tab destinations', function () {
     $page = new \App\Filament\Pages\MonitoringKeterlibatan\DashboardMonitoring;
     $page->filters = [
-        'id_organization' => 7, 'month_filter' => '2026-10',
+        'id_organization' => [7], 'month_filter' => '2026-10',
         'event_filter' => 'all', 'status_selesai' => 'completed', 'fase_filter' => 'Preparation',
     ];
     $actions = collect((new ReflectionMethod($page, 'getHeaderActions'))->invoke($page))
@@ -19,7 +19,7 @@ it('preserves monitoring involvement export filters and new tab destinations', f
     expect($actions['cetak_kalender_keterlibatan']->getUrl())
         ->toBe(route('monitoring.cetak-kalender-keterlibatan', $page->filters))
         ->and($actions['export_sebaran_fase']->getUrl())
-        ->toBe(route('export.sebaran-fase-event', ['id_organization' => 7]));
+        ->toBe(route('export.sebaran-fase-event', ['id_organization' => [7]]));
     foreach ($actions as $action) {
         expect($action->shouldOpenUrlInNewTab())->toBeTrue();
     }

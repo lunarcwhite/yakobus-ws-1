@@ -101,7 +101,7 @@ class NotificationHubService
                 ->concat($this->getReminderItems($user))
                 ->sortByDesc(fn ($item) => $item['timestamp'] ?? Carbon::minValue())
                 ->values()
-                ->take(50);
+                ->take(100);
         });
 
         if ($category === 'all') {
@@ -128,7 +128,7 @@ class NotificationHubService
 
             QueryUtils::applyAccessControl($prokerQuery);
 
-            foreach ($prokerQuery->latest('updated_at')->take(15)->get() as $p) {
+            foreach ($prokerQuery->latest('updated_at')->take(30)->get() as $p) {
                 $items->push([
                     'id' => "proker-diajukan-{$p->id}",
                     'category' => 'approval',
@@ -163,7 +163,7 @@ class NotificationHubService
 
             QueryUtils::applyAccessControl($reportQuery);
 
-            foreach ($reportQuery->latest('updated_at')->take(15)->get() as $r) {
+            foreach ($reportQuery->latest('updated_at')->take(30)->get() as $r) {
                 $items->push([
                     'id' => "project-report-diajukan-{$r->id}",
                     'category' => 'approval',
@@ -195,7 +195,7 @@ class NotificationHubService
                 $propQuery->whereHas('programKerja', fn ($q) => $q->whereIn('id_organization', $user->organizationIds()));
             }
 
-            foreach ($propQuery->latest('updated_at')->take(15)->get() as $prop) {
+            foreach ($propQuery->latest('updated_at')->take(30)->get() as $prop) {
                 $tpk = $prop->tanggalPelaksanaanKegiatan;
                 $items->push([
                     'id' => "prop-diajukan-{$prop->id}",
@@ -224,7 +224,7 @@ class NotificationHubService
                     'programKerja.organization',
                 ]);
 
-            foreach ($budgetQuery->latest('updated_at')->take(15)->get() as $bp) {
+            foreach ($budgetQuery->latest('updated_at')->take(30)->get() as $bp) {
                 $tpk = $bp->tanggalPelaksanaanKegiatan;
                 $items->push([
                     'id' => "budget-proposal-{$bp->id}",
@@ -257,7 +257,7 @@ class NotificationHubService
                 QueryUtils::applyAccessControl($perencanaanQuery, 'tanggalPelaksanaanKegiatan.programKerja');
             }
 
-            foreach ($perencanaanQuery->latest('submitted_at')->take(15)->get() as $per) {
+            foreach ($perencanaanQuery->latest('submitted_at')->take(30)->get() as $per) {
                 $items->push([
                     'id' => "perencanaan-submitted-{$per->id}",
                     'category' => 'approval',
@@ -286,7 +286,7 @@ class NotificationHubService
                     'tanggalPelaksanaanKegiatan.employee',
                 ]);
 
-            foreach ($cairQuery->latest('submitted_at')->take(15)->get() as $c) {
+            foreach ($cairQuery->latest('submitted_at')->take(30)->get() as $c) {
                 $tpk = $c->tanggalPelaksanaanKegiatan;
                 $items->push([
                     'id' => "pencairan-diajukan-{$c->id}",
@@ -331,7 +331,7 @@ class NotificationHubService
                 ]);
             }
 
-            foreach ($lpjQuery->latest('updated_at')->take(15)->get() as $lpj) {
+            foreach ($lpjQuery->latest('updated_at')->take(30)->get() as $lpj) {
                 $freq = $lpj->tanggalFrekuensi;
                 $tpk = $freq?->tanggalPelaksanaanKegiatan;
                 $items->push([
@@ -366,7 +366,7 @@ class NotificationHubService
                     QueryUtils::applyAccessControl($honorUnitQuery, 'tanggalPelaksanaanKegiatan.programKerja');
                 }
 
-                foreach ($honorUnitQuery->take(15)->get() as $hn) {
+                foreach ($honorUnitQuery->take(30)->get() as $hn) {
                     $tpk = $hn->tanggalPelaksanaanKegiatan;
                     $items->push([
                         'id' => "honor-unit-{$hn->id}",
@@ -397,7 +397,7 @@ class NotificationHubService
                     ->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT)
                     ->latest('approved_at');
 
-                foreach ($honorKeuQuery->take(15)->get() as $hk) {
+                foreach ($honorKeuQuery->take(30)->get() as $hk) {
                     $items->push([
                         'id' => "honor-keu-{$hk->id}",
                         'category' => 'approval',
@@ -425,7 +425,7 @@ class NotificationHubService
                 ->where('status', 'pending')
                 ->where('unit_id', $user->organizationId());
 
-            foreach ($actQuery->latest()->take(10)->get() as $act) {
+            foreach ($actQuery->latest()->take(20)->get() as $act) {
                 $items->push([
                     'id' => "act-approval-{$act->id}",
                     'category' => 'approval',
@@ -453,7 +453,7 @@ class NotificationHubService
                 $deactQuery->whereHas('programKerja', fn ($q) => $q->whereIn('id_organization', $user->organizationIds()));
             }
 
-            foreach ($deactQuery->latest('updated_at')->take(10)->get() as $deact) {
+            foreach ($deactQuery->latest('updated_at')->take(20)->get() as $deact) {
                 $items->push([
                     'id' => "deact-need-approval-{$deact->id}",
                     'category' => 'approval',
@@ -487,7 +487,7 @@ class NotificationHubService
                     QueryUtils::applyAccessControl($atKuQuery, 'tanggalPelaksanaanKegiatan.programKerja');
                 }
 
-                foreach ($atKuQuery->latest('submitted_at')->take(10)->get() as $at) {
+                foreach ($atKuQuery->latest('submitted_at')->take(20)->get() as $at) {
                     $tpk = $at->tanggalPelaksanaanKegiatan;
                     $items->push([
                         'id' => "at-ku-{$at->id}",
@@ -516,7 +516,7 @@ class NotificationHubService
                         'creator',
                     ]);
 
-                foreach ($atEdQuery->latest('approved_kepala_unit_at')->take(10)->get() as $at) {
+                foreach ($atEdQuery->latest('approved_kepala_unit_at')->take(20)->get() as $at) {
                     $tpk = $at->tanggalPelaksanaanKegiatan;
                     $items->push([
                         'id' => "at-ed-{$at->id}",
@@ -551,7 +551,7 @@ class NotificationHubService
             try {
                 $reviewService = app(ReviewNoteService::class);
                 $unreadReplies = $reviewService->getUnreadRepliesForUser($user);
-                foreach ($unreadReplies->take(15) as $note) {
+                foreach ($unreadReplies->take(30) as $note) {
                     if ($this->isNoteForNonActiveEvent($note)) {
                         continue;
                     }
@@ -574,7 +574,7 @@ class NotificationHubService
                 }
 
                 $pendingRevisions = $reviewService->getPendingRevisionsForUser($user);
-                foreach ($pendingRevisions->take(15) as $note) {
+                foreach ($pendingRevisions->take(30) as $note) {
                     if ($this->isNoteForNonActiveEvent($note)) {
                         continue;
                     }
@@ -608,7 +608,7 @@ class NotificationHubService
                 ->where('created_by', '!=', $user->id)
                 ->whereHas('revisiProgramKerja', fn ($q) => $q->where('id_user', $user->id));
 
-            foreach ($balasanPlh->latest()->take(10)->get() as $b) {
+            foreach ($balasanPlh->latest()->take(20)->get() as $b) {
                 $pk = $b->revisiProgramKerja?->programKerja;
                 $items->push([
                     'id' => "balasan-plh-{$b->id}",
@@ -635,7 +635,7 @@ class NotificationHubService
                 ->where('created_by', '!=', $user->id)
                 ->whereHas('revisiProgramKerja', fn ($q) => $q->where('id_user', $user->id));
 
-            foreach ($balasanKu->latest()->take(10)->get() as $b) {
+            foreach ($balasanKu->latest()->take(20)->get() as $b) {
                 $pk = $b->revisiProgramKerja?->programKerja;
                 $items->push([
                     'id' => "balasan-ku-{$b->id}",
@@ -665,7 +665,7 @@ class NotificationHubService
                 QueryUtils::applyAccessControl($revQuery, 'programKerja');
             }
 
-            foreach ($revQuery->latest()->take(10)->get() as $rev) {
+            foreach ($revQuery->latest()->take(20)->get() as $rev) {
                 $pk = $rev->programKerja;
                 $items->push([
                     'id' => "revisi-proker-{$rev->id}",
@@ -705,7 +705,7 @@ class NotificationHubService
                 QueryUtils::applyAccessControl($prokerReject);
             }
 
-            foreach ($prokerReject->latest('updated_at')->take(10)->get() as $p) {
+            foreach ($prokerReject->latest('updated_at')->take(20)->get() as $p) {
                 $items->push([
                     'id' => "proker-ditolak-{$p->id}",
                     'category' => 'revision',
@@ -736,7 +736,7 @@ class NotificationHubService
                 QueryUtils::applyAccessControl($reportReject);
             }
 
-            foreach ($reportReject->latest('updated_at')->take(10)->get() as $r) {
+            foreach ($reportReject->latest('updated_at')->take(20)->get() as $r) {
                 $items->push([
                     'id' => "report-ditolak-{$r->id}",
                     'category' => 'revision',
@@ -768,7 +768,7 @@ class NotificationHubService
                 QueryUtils::applyAccessControl($propReject, 'programKerja');
             }
 
-            foreach ($propReject->latest('updated_at')->take(10)->get() as $prop) {
+            foreach ($propReject->latest('updated_at')->take(20)->get() as $prop) {
                 $tpk = $prop->tanggalPelaksanaanKegiatan;
                 $items->push([
                     'id' => "prop-ditolak-{$prop->id}",
@@ -798,7 +798,7 @@ class NotificationHubService
                 $perReject->where('id_employee', $user->employee->id);
             }
 
-            foreach ($perReject->latest('updated_at')->take(10)->get() as $per) {
+            foreach ($perReject->latest('updated_at')->take(20)->get() as $per) {
                 $items->push([
                     'id' => "perencanaan-ditolak-{$per->id}",
                     'category' => 'revision',
@@ -828,7 +828,7 @@ class NotificationHubService
                 $cairReject->whereHas('tanggalPelaksanaanKegiatan', fn ($q) => $q->where('id_employee', $user->employee->id));
             }
 
-            foreach ($cairReject->latest('rejected_at')->take(10)->get() as $c) {
+            foreach ($cairReject->latest('rejected_at')->take(20)->get() as $c) {
                 $tpk = $c->tanggalPelaksanaanKegiatan;
                 $items->push([
                     'id' => "pencairan-ditolak-{$c->id}",
@@ -866,7 +866,7 @@ class NotificationHubService
                 });
             }
 
-            foreach ($lpjReject->latest('updated_at')->take(10)->get() as $lpj) {
+            foreach ($lpjReject->latest('updated_at')->take(20)->get() as $lpj) {
                 $freq = $lpj->tanggalFrekuensi;
                 $tpk = $freq?->tanggalPelaksanaanKegiatan;
 
@@ -912,7 +912,7 @@ class NotificationHubService
                 $honorReject->whereHas('tanggalPelaksanaanKegiatan', fn ($q) => $q->where('id_employee', $user->employee->id));
             }
 
-            foreach ($honorReject->take(10)->get() as $hn) {
+            foreach ($honorReject->take(20)->get() as $hn) {
                 $tpk = $hn->tanggalPelaksanaanKegiatan;
                 $items->push([
                     'id' => "honor-ditolak-{$hn->id}",
@@ -952,7 +952,7 @@ class NotificationHubService
                 });
             }
 
-            foreach ($atRejectQuery->latest('rejected_at')->take(10)->get() as $at) {
+            foreach ($atRejectQuery->latest('rejected_at')->take(20)->get() as $at) {
                 $tpk = $at->tanggalPelaksanaanKegiatan;
                 $items->push([
                     'id' => "at-ditolak-{$at->id}",
@@ -1007,7 +1007,7 @@ class NotificationHubService
                 });
             }
 
-            foreach ($lpjDeadlineQuery->take(10)->get() as $freq) {
+            foreach ($lpjDeadlineQuery->take(20)->get() as $freq) {
                 if (! $freq->tanggal_selesai) {
                     continue;
                 }
@@ -1060,7 +1060,7 @@ class NotificationHubService
                 ));
             }
 
-            foreach ($escalatedQuery->latest('updated_at')->take(10)->get() as $esc) {
+            foreach ($escalatedQuery->latest('updated_at')->take(20)->get() as $esc) {
                 $tpk = $esc->tanggalPelaksanaanKegiatan;
                 $items->push([
                     'id' => "prop-escalated-{$esc->id}",
@@ -1096,7 +1096,7 @@ class NotificationHubService
                 $deactResultQuery->where('id_employee', $user->employee->id);
             }
 
-            foreach ($deactResultQuery->latest('updated_at')->take(5)->get() as $res) {
+            foreach ($deactResultQuery->latest('updated_at')->take(10)->get() as $res) {
                 $isApproved = ($res->is_active === StatusActiveEvent::NON_ACTIVE);
                 $items->push([
                     'id' => "deact-result-{$res->id}",
@@ -1156,7 +1156,7 @@ class NotificationHubService
                     }
                 }
 
-                foreach ($quartalQuery->latest('updated_at')->take(10)->get() as $ev) {
+                foreach ($quartalQuery->latest('updated_at')->take(40)->get() as $ev) {
                     $evQuartal = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Tables\TanggalPelaksanaanKegiatansTable::getQuartalForRecord($ev);
                     $isCarryover = $evQuartal && ($evQuartal->tanggal_mulai < $activeQuartal->tanggal_mulai);
 
@@ -1191,7 +1191,7 @@ class NotificationHubService
             try {
                 $dbNotifs = $user->unreadNotifications()
                     ->latest()
-                    ->take(10)
+                    ->take(20)
                     ->get();
 
                 foreach ($dbNotifs as $notif) {

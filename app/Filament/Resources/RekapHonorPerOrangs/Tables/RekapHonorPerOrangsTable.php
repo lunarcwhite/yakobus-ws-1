@@ -250,7 +250,7 @@ class RekapHonorPerOrangsTable
                     ->schema(fn() => [
                         TextEntry::make('total_honor')->label('Total Honor')
                             ->state(fn(?RekapHonorPerOrang $record) => $record?->total_honor)
-                            ->money('IDR', locale: 'id', decimalPlaces: 5),
+                            ->money('IDR', locale: 'id'),
                         TextInput::make('dibayarkan')->label('Dibayarkan')->moneyInput()
                             ->helperText('Tanggal terisi otomatis saat nominal berubah dan tanggal belum diisi. Mengosongkan nominal menghapus tanggal.'),
                         Textarea::make('catatan')->label('Catatan')->rows(3),

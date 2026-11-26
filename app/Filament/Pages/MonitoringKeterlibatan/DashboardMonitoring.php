@@ -71,11 +71,12 @@ class DashboardMonitoring extends Page
                                 ->live(),
                             Select::make('id_organization')
                                 ->label('Unit/Divisi')
-                                ->options([
-                                    '' => 'Semua Unit/Divisi',
-                                ] + $orgOptions)
-                                ->default('')
-                                ->selectablePlaceholder(false)
+                                ->options($orgOptions)
+                                ->multiple()
+                                ->searchable()
+                                ->preload()
+                                ->placeholder('Semua Unit/Divisi')
+                                ->default([])
                                 ->live(),
                             Select::make('event_filter')
                                 ->label('Tampilan Event')
@@ -148,7 +149,7 @@ class DashboardMonitoring extends Page
                     ->icon(Heroicon::Calendar)
                     ->color('success')
                     ->url(fn() => route('monitoring.cetak-kalender-keterlibatan', [
-                        'id_organization' => $this->filters['id_organization'] ?? '',
+                        'id_organization' => (array) ($this->filters['id_organization'] ?? []),
                         'month_filter' => $this->filters['month_filter'] ?? '',
                         'event_filter' => $this->filters['event_filter'] ?? 'recent_10',
                         'status_selesai' => $this->filters['status_selesai'] ?? 'all',
@@ -159,7 +160,7 @@ class DashboardMonitoring extends Page
                     ->label('Export Sebaran Fase Event')
                     ->icon(Heroicon::ArrowDownTray)
                     ->url(fn() => route('export.sebaran-fase-event', [
-                        'id_organization' => $this->filters['id_organization'] ?? '',
+                        'id_organization' => (array) ($this->filters['id_organization'] ?? []),
                     ]))
                     ->openUrlInNewTab(),
             ]),
