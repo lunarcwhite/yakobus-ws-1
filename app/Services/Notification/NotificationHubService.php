@@ -876,32 +876,78 @@ class NotificationHubService
             }
         }
 
-        // 5. Pencairan Ditolak (PIC_EVENT)
-        if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('pengajuan_pencairan_anggarans')) {
+        // 5. Pencairan Ditolak (PIC, PIC_EVENT, MANAJEMEN, SUPER_ADMIN)
+        if ($user->hasRole(['PIC', 'PIC_EVENT', 'MANAJEMEN', 'SUPER_ADMIN']) && Schema::hasTable('pengajuan_pencairan_anggarans')) {
+            $hasCatatanTable = Schema::hasTable('catatan_pengajuan_pencairan_anggarans');
+            $hasAnggaranTambahanTable = Schema::hasTable('pengajuan_anggaran_tambahans');
+            $relations = [
+                'tanggalPelaksanaanKegiatan.programKerja.organization',
+                'tanggalPelaksanaanKegiatan.employee',
+                'tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan.programKerja.organization',
+            ];
+            if ($hasAnggaranTambahanTable) {
+                $relations[] = 'pengajuanAnggaranTambahan';
+            }
+            if ($hasCatatanTable) {
+                $relations[] = 'catatanPengajuanPencairanAnggaran';
+            }
+
             $cairReject = PengajuanPencairanAnggaran::query()
                 ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->whereDoesntHave('tanggalFrekuensiPelaksanaanProject.tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->where('status_approval', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
-                ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'tanggalPelaksanaanKegiatan.employee']);
+                ->with($relations);
 
             if (! $user->hasRole('SUPER_ADMIN')) {
-                $cairReject->whereHas('tanggalPelaksanaanKegiatan', fn ($q) => $q->where('id_employee', $user->employee->id));
+                $empId = $user->employee?->id;
+                $userId = $user->id;
+                $orgIds = $user->hasRole('MANAJEMEN') ? ($user->organizationIds() ?? []) : [];
+
+                if (! $empId && empty($orgIds) && ! $hasAnggaranTambahanTable) {
+                    $cairReject->whereRaw('1 = 0');
+                } else {
+                    $cairReject->where(function ($q) use ($empId, $userId, $orgIds, $hasAnggaranTambahanTable) {
+                        $hasCondition = false;
+                        if ($empId) {
+                            $q->whereHas('tanggalPelaksanaanKegiatan', fn ($sq) => $sq->where('id_employee', $empId))
+                                ->orWhereHas('tanggalFrekuensiPelaksanaanProject', fn ($sq) => $sq->where('id_employee', $empId));
+                            $hasCondition = true;
+                        }
+                        if ($userId && $hasAnggaranTambahanTable) {
+                            $method = $hasCondition ? 'orWhereHas' : 'whereHas';
+                            $q->{$method}('pengajuanAnggaranTambahan', fn ($sq) => $sq->where('created_by', $userId));
+                            $hasCondition = true;
+                        }
+                        if (! empty($orgIds)) {
+                            $method = $hasCondition ? 'orWhereHas' : 'whereHas';
+                            $q->{$method}('tanggalPelaksanaanKegiatan.programKerja', fn ($sq) => $sq->whereIn('id_organization', $orgIds));
+                            $hasCondition = true;
+                        }
+                        if (! $hasCondition) {
+                            $q->whereRaw('1 = 0');
+                        }
+                    });
+                }
             }
 
             foreach ($cairReject->latest('rejected_at')->take(20)->get() as $c) {
-                $tpk = $c->tanggalPelaksanaanKegiatan;
+                $tpk = $c->tanggalPelaksanaanKegiatan ?? $c->tanggalFrekuensiPelaksanaanProject?->tanggalPelaksanaanKegiatan;
+                $latestCatatan = $hasCatatanTable
+                    ? $c->catatanPengajuanPencairanAnggaran?->sortByDesc('id')->first()?->catatan
+                    : null;
                 $items->push([
                     'id' => "pencairan-ditolak-{$c->id}",
                     'category' => 'revision',
                     'type_label' => 'Pencairan Dana Ditolak',
-                    'title' => $tpk->nama_kegiatan ?? 'Pengajuan Pencairan',
-                    'subtitle' => 'Ditolak oleh Keuangan',
+                    'title' => $tpk?->nama_kegiatan ?? 'Pengajuan Pencairan',
+                    'subtitle' => $latestCatatan ? 'Alasan: ' . \Illuminate\Support\Str::limit($latestCatatan, 90) : 'Ditolak oleh Keuangan',
+                    'rejection_reason' => $latestCatatan,
                     'status_label' => 'Pencairan Ditolak',
                     'status_color' => 'danger',
                     'icon' => 'heroicon-o-banknotes',
                     'timestamp' => $c->rejected_at ?? $c->updated_at ?? now(),
                     'date' => $this->formatDate($c->rejected_at ?? $c->updated_at),
-                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', ['record' => $tpk->id]) : '#',
                     'action_label' => 'Periksa Pencairan',
                 ]);
             }

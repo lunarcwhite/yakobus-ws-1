@@ -25,7 +25,7 @@ Status yang disetujui membuka tahap pencatatan pembayaran sesuai jenis. Lanjutka
 
 ## Kendala umum
 
-- **Pengajuan hilang dari antrean:** periksa tab dan statusnya; pengajuan yang sudah disetujui berpindah cakupan ke Approved.
+- **Pengajuan hilang dari antrean atau ditolak saat Approve:** periksa tab dan statusnya; pengajuan yang sudah disetujui berpindah cakupan ke Approved. Jika LPJ untuk periode pelaksanaan terkait sudah disubmit, pengajuan pencairan otomatis ditolak dan pemberitahuan dikirim ke Pusat Notifikasi pengusul.
 - **Tidak terlihat di Transfer/Cash biasa:** periksa apakah pengajuan termasuk Anggaran Tambahan.
 - **Tidak ada tombol keputusan:** pastikan peran aktif dan status pengajuan sesuai. Hubungi pengelola jika penugasan akses perlu diperiksa.
 

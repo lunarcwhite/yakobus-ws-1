@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PengajuanPencairanAnggarans\Pages;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
 use App\Models\GroupCek;
+use App\Services\Budget\PencairanLpjLockService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
@@ -87,6 +88,18 @@ class ViewPengajuanPencairanAnggaran extends ViewRecord
                         return [];
                     })
                     ->action(function ($record, array $data) {
+                        if (PencairanLpjLockService::isPencairanLocked($record)) {
+                            PencairanLpjLockService::rejectPencairanBecauseLpjSubmitted($record, auth()->id());
+
+                            Notification::make()
+                                ->title('Approval Ditolak')
+                                ->body('Pengajuan pencairan otomatis ditolak karena LPJ untuk periode pelaksanaan ini telah disubmit.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
                         $idGroupCek = null;
 
                         if ($record->jenis_pencairan_anggaran === 'Cash') {

@@ -22,6 +22,7 @@ use Filament\Tables\Table;
 use App\Models\AnggaranProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\RincianItemPencairanAnggaran;
+use App\Services\Budget\PencairanLpjLockService;
 use App\Utils\Budget\SisaBudgetHelper;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Forms\Components\Repeater;
@@ -80,22 +81,12 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->preload()
                             ->required()
                             ->dehydrated()
-                            ->disableOptionWhen(function (string $value, $record = null) {
-                                if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
-                                    return false;
-                                }
-
-                                $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
-                                return $tf?->isLpjSubmittedOrApproved() ?? false;
+                            ->disableOptionWhen(function (string $value) {
+                                return PencairanLpjLockService::isFrequencyIdLocked($value, $this->ownerRecord?->id);
                             })
                             ->rules([
-                                fn($record = null): \Closure => function (string $attribute, $value, \Closure $fail) use ($record) {
-                                    if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
-                                        return;
-                                    }
-
-                                    $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
-                                    if ($tf?->isLpjSubmittedOrApproved()) {
+                                fn(): \Closure => function (string $attribute, $value, \Closure $fail) {
+                                    if (PencairanLpjLockService::isFrequencyIdLocked($value, $this->ownerRecord?->id)) {
                                         $fail('Tanggal/periode pelaksanaan ini tidak dapat dipilih karena LPJ telah disubmit atau selesai.');
                                     }
                                 },
@@ -107,24 +98,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                                 }
                                 return 'Pilih tanggal/sesi pelaksanaan target pencairan ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.';
                             })
-                            ->default(function () {
-                                if ($this->ownerRecord?->id) {
-                                    $today = Carbon::today();
-                                    $allTf = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
-                                        ->with('approvalLpj')
-                                        ->orderBy('tanggal_mulai', 'asc')
-                                        ->orderBy('id', 'asc')
-                                        ->get();
-
-                                    $available = $allTf->reject(fn($item) => $item->isLpjSubmittedOrApproved());
-                                    $pool = $available->isNotEmpty() ? $available : $allTf;
-
-                                    $closest = $pool->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
-                                        ->first();
-                                    return $closest?->id;
-                                }
-                                return null;
-                            }),
+                            ->default(fn() => PencairanLpjLockService::getDefaultUnlockedFrequencyId($this->ownerRecord?->id)),
                         DatePicker::make('tanggal_dibutuhkan')
                             ->label('Tanggal Dibutuhkan')
                             ->displayFormat('d M Y')
@@ -661,10 +635,16 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->hidden(fn() => $this->isReadOnly())
                     ->visible(fn($record) => $record->status_approval->isCanEdit())
                     ->disabled(function ($record) {
+                        if (PencairanLpjLockService::isPencairanLocked($record)) {
+                            return true;
+                        }
                         $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record);
                         return $this->getWorkingDaysCountForRecord($record) < $batasHari;
                     })
                     ->tooltip(function ($record) {
+                        if (PencairanLpjLockService::isPencairanLocked($record)) {
+                            return 'Pengajuan tidak dapat disubmit karena LPJ untuk periode pelaksanaan ini telah disubmit.';
+                        }
                         $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record);
                         if ($this->getWorkingDaysCountForRecord($record) < $batasHari) {
                             return "Tanggal kebutuhan paling cepat {$batasHari} hari kerja dari hari ini";
@@ -672,6 +652,15 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         return null;
                     })
                     ->action(function ($record, $livewire) {
+                        if (PencairanLpjLockService::isPencairanLocked($record)) {
+                            Notification::make()
+                                ->title('Pengajuan Ditolak')
+                                ->body('Pengajuan pencairan tidak dapat disubmit karena LPJ untuk periode pelaksanaan ini telah disubmit.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
                         $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record);
                         if ($this->getWorkingDaysCountForRecord($record) < $batasHari) {
                             Notification::make()
@@ -698,8 +687,19 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->visible(fn($record) => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                     ->action(function ($record, $livewire) {
+                        if (PencairanLpjLockService::isPencairanLocked($record)) {
+                            PencairanLpjLockService::rejectPencairanBecauseLpjSubmitted($record, auth()->id());
+                            $livewire->dispatch('refreshPencairan');
+                            Notification::make()
+                                ->title('Approval Ditolak')
+                                ->body('Pengajuan pencairan otomatis ditolak karena LPJ untuk periode pelaksanaan ini telah disubmit.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
                         $record->update([
                             'approved_at' => now(),
                             'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,

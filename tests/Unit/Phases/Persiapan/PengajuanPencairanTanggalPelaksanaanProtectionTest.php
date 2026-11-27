@@ -21,6 +21,10 @@ class PengajuanPencairanTanggalPelaksanaanProtectionTest extends TestCase
     {
         parent::setUp();
 
+        \Illuminate\Support\Facades\Schema::dropIfExists('approval_lpj');
+        \Illuminate\Support\Facades\Schema::dropIfExists('tanggal_frekuensi_pelaksanaan_projects');
+        \Illuminate\Support\Facades\Schema::dropIfExists('tanggal_pelaksanaan_kegiatan');
+
         if (!\Illuminate\Support\Facades\Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
             \Illuminate\Support\Facades\Schema::create('tanggal_pelaksanaan_kegiatan', function (\Illuminate\Database\Schema\Blueprint $table) {
                 $table->id();
@@ -51,6 +55,15 @@ class PengajuanPencairanTanggalPelaksanaanProtectionTest extends TestCase
                 $table->timestamps();
             });
         }
+    }
+
+    protected function tearDown(): void
+    {
+        \Illuminate\Support\Facades\Schema::dropIfExists('approval_lpj');
+        \Illuminate\Support\Facades\Schema::dropIfExists('tanggal_frekuensi_pelaksanaan_projects');
+        \Illuminate\Support\Facades\Schema::dropIfExists('tanggal_pelaksanaan_kegiatan');
+
+        parent::tearDown();
     }
 
     private function createEditableRelationManager(?TanggalPelaksanaanKegiatan $owner = null): PengajuanPencairanAnggaranRelationManager

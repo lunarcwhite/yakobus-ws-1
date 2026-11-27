@@ -141,7 +141,9 @@ $$\text{Hari Kerja Tersedia} = \text{HitungHariKerja}(\text{Hari Ini}, \text{Tan
 | **Cash (Ambil Tunai)** | $> \text{Rp } 1.000.000$ | **$\ge 7$ Hari Kerja** |
 
 > [!WARNING]
-> Tombol submit ke Kepala Unit akan **terkunci / menampilkan pesan validasi error** jika tanggal yang dipilih oleh PIC tidak memenuhi batas minimum hari kerja di atas.
+> Tombol submit ke Kepala Unit akan **terkunci / menampilkan pesan validasi error** jika tanggal yang dipilih oleh PIC tidak memenuhi batas minimum hari kerja di atas **atau** jika LPJ untuk periode/frekuensi pelaksanaan target sudah disubmit (`isLpjSubmittedOrApproved()`).
+>
+> Jika LPJ untuk frekuensi terkait disubmit saat pengajuan anggaran tambahan (atau pencairan turunannya) masih menunggu persetujuan Kepala Unit, ED, atau Finance, sistem secara otomatis menolak pengajuan tersebut (`PencairanLpjLockService`) dan mengirim pemberitahuan ke Pusat Notifikasi pengaju/PIC. Upaya approval manual setelah LPJ disubmit juga akan ditolak otomatis.
 
 ---
 

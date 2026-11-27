@@ -315,12 +315,20 @@ class ApprovalAnggaranTambahanResource extends Resource
                     ->modalDescription('Apakah Anda yakin menyetujui anggaran tambahan ini untuk diteruskan ke Executive Director (ED)?')
                     ->visible(fn($record) => auth()->user()?->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']) && $record->status_approval === StatusApprovalAnggaranTambahan::DIAJUKAN_KE_KEPALA_UNIT)
                     ->action(function ($record) {
-                        AnggaranTambahanHelper::approveKepalaUnit($record);
-                        Notification::make()
-                            ->title('Pengajuan Disetujui')
-                            ->body('Pengajuan telah diteruskan ke Executive Director untuk approval final.')
-                            ->success()
-                            ->send();
+                        try {
+                            AnggaranTambahanHelper::approveKepalaUnit($record);
+                            Notification::make()
+                                ->title('Pengajuan Disetujui')
+                                ->body('Pengajuan telah diteruskan ke Executive Director untuk approval final.')
+                                ->success()
+                                ->send();
+                        } catch (\Throwable $e) {
+                            Notification::make()
+                                ->title('Approval Ditolak')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
                     }),
 
                 Action::make('reject_ku')
