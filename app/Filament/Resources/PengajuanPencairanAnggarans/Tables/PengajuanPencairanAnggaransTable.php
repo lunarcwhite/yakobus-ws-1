@@ -30,6 +30,7 @@ use Filament\Forms\Components\Select;
 use App\Models\GroupCek;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\Storage;
+use App\Services\Budget\PencairanLpjLockService;
 use App\Services\WhatsAppUrlGenerator;
 use Illuminate\Support\HtmlString;
 
@@ -406,6 +407,18 @@ class PengajuanPencairanAnggaransTable
                         return [];
                     })
                     ->action(function ($record, array $data, $livewire) {
+                        if (PencairanLpjLockService::isPencairanLocked($record)) {
+                            PencairanLpjLockService::rejectPencairanBecauseLpjSubmitted($record, auth()->id());
+
+                            Notification::make()
+                                ->title('Approval Ditolak')
+                                ->body('Pengajuan pencairan otomatis ditolak karena LPJ untuk periode pelaksanaan ini telah disubmit.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
                         $idGroupCek = null;
                         $activeTab = $livewire->activeTab ?? null;
                         $isCash = ($activeTab === 'Cash') || ($record->jenis_pencairan_anggaran === 'Cash');
@@ -623,6 +636,23 @@ class PengajuanPencairanAnggaransTable
                                 ->visible(fn(Get $get) => $get('group_cek_option') === 'existing'),
                         ])
                         ->action(function (Collection $records, array $data) {
+                            $lockedRecords = $records->filter(fn ($record) => PencairanLpjLockService::isPencairanLocked($record));
+                            $eligibleRecords = $records->reject(fn ($record) => PencairanLpjLockService::isPencairanLocked($record));
+
+                            foreach ($lockedRecords as $lockedRecord) {
+                                PencairanLpjLockService::rejectPencairanBecauseLpjSubmitted($lockedRecord, auth()->id());
+                            }
+
+                            if ($eligibleRecords->isEmpty()) {
+                                Notification::make()
+                                    ->title('Approval Ditolak')
+                                    ->body("{$lockedRecords->count()} pengajuan pencairan otomatis ditolak karena LPJ untuk periode pelaksanaan terkait telah disubmit.")
+                                    ->danger()
+                                    ->send();
+
+                                return;
+                            }
+
                             $idGroupCek = null;
                             if ($data['group_cek_option'] === 'new') {
                                 $noCek = isset($data['no_cek']) ? trim($data['no_cek']) : null;
@@ -636,7 +666,7 @@ class PengajuanPencairanAnggaransTable
                                 $idGroupCek = $data['id_group_cek'];
                             }
 
-                            $records->each(function ($record) use ($idGroupCek) {
+                            $eligibleRecords->each(function ($record) use ($idGroupCek) {
                                 $record->update([
                                     'approved_at' => now(),
                                     'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
@@ -647,6 +677,14 @@ class PengajuanPencairanAnggaransTable
                                 ->title('Pengajuan Berhasil Diapprove' . ($idGroupCek ? ' dan dikelompokkan ke Group Cek' : ''))
                                 ->success()
                                 ->send();
+
+                            if ($lockedRecords->isNotEmpty()) {
+                                Notification::make()
+                                    ->title('Sebagian Pengajuan Ditolak Otomatis')
+                                    ->body("{$lockedRecords->count()} pengajuan ditolak karena LPJ periode terkait telah disubmit.")
+                                    ->warning()
+                                    ->send();
+                            }
                         })
                         ->deselectRecordsAfterCompletion(),
                     BulkAction::make('bulkReject')

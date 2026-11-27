@@ -6,6 +6,7 @@ use App\Enums\StatusApprovalAnggaranTambahan;
 use App\Models\ItemAnggaran;
 use App\Models\PengajuanAnggaranTambahan;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
+use App\Services\Budget\PencairanLpjLockService;
 use App\Utils\Budget\AnggaranTambahanHelper;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Actions\Action;
@@ -91,21 +92,18 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                             ->preload()
                             ->required()
                             ->dehydrated()
-                            ->helperText('Pilih periode/tanggal pelaksanaan target pengajuan anggaran tambahan ini.')
-                            ->default(function () {
-                                if ($this->ownerRecord?->id) {
-                                    $today = Carbon::today();
-                                    $allTf = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $this->ownerRecord->id)
-                                        ->orderBy('tanggal_mulai', 'asc')
-                                        ->orderBy('id', 'asc')
-                                        ->get();
-
-                                    $closest = $allTf->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
-                                        ->first();
-                                    return $closest?->id;
-                                }
-                                return null;
-                            }),
+                            ->disableOptionWhen(function (string $value) {
+                                return PencairanLpjLockService::isFrequencyIdLocked($value, $this->ownerRecord?->id);
+                            })
+                            ->rules([
+                                fn(): \Closure => function (string $attribute, $value, \Closure $fail) {
+                                    if (PencairanLpjLockService::isFrequencyIdLocked($value, $this->ownerRecord?->id)) {
+                                        $fail('Tanggal/periode pelaksanaan ini tidak dapat dipilih karena LPJ telah disubmit atau selesai.');
+                                    }
+                                },
+                            ])
+                            ->helperText('Pilih periode/tanggal pelaksanaan target pengajuan anggaran tambahan ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.')
+                            ->default(fn() => PencairanLpjLockService::getDefaultUnlockedFrequencyId($this->ownerRecord?->id)),
                         DatePicker::make('tanggal_dibutuhkan')
                             ->label('Tanggal Dibutuhkan')
                             ->displayFormat('d M Y')
@@ -401,10 +399,16 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                     ->modalDescription('Pengajuan ini akan diteruskan ke Kepala Unit untuk ditinjau. Setelah disubmit, data tidak dapat diubah lagi.')
                     ->visible(fn($record) => $record->status_approval->isCanEdit() && !$this->isReadOnly())
                     ->disabled(function ($record) {
+                        if (PencairanLpjLockService::isAnggaranTambahanLocked($record)) {
+                            return true;
+                        }
                         $check = AnggaranTambahanHelper::checkWorkingDaysSatisfied($record);
                         return !$check['satisfied'];
                     })
                     ->tooltip(function ($record) {
+                        if (PencairanLpjLockService::isAnggaranTambahanLocked($record)) {
+                            return 'Pengajuan tidak dapat disubmit karena LPJ untuk periode pelaksanaan ini telah disubmit.';
+                        }
                         $check = AnggaranTambahanHelper::checkWorkingDaysSatisfied($record);
                         if (!$check['satisfied']) {
                             return "Tanggal kebutuhan paling cepat {$check['required']} hari kerja dari hari ini (saat ini {$check['actual']} hari kerja).";

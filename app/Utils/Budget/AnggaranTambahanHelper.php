@@ -9,6 +9,7 @@ use App\Models\IfJenisPengajuanPencairanAnggaranIsTransfer;
 use App\Models\PengajuanAnggaranTambahan;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\RincianItemPencairanAnggaran;
+use App\Services\Budget\PencairanLpjLockService;
 use App\Utils\Cache\CacheStd;
 use App\Utils\Event\ApprovalDeadlineHelper;
 use Illuminate\Support\Carbon;
@@ -70,6 +71,12 @@ class AnggaranTambahanHelper
      */
     public static function submitToKepalaUnit(PengajuanAnggaranTambahan $record): void
     {
+        if (PencairanLpjLockService::isAnggaranTambahanLocked($record)) {
+            throw new \InvalidArgumentException(
+                'Pengajuan anggaran tambahan tidak dapat disubmit karena LPJ untuk periode pelaksanaan ini telah disubmit.'
+            );
+        }
+
         $record->recalculateTotal();
         $check = self::checkWorkingDaysSatisfied($record);
 
@@ -94,6 +101,11 @@ class AnggaranTambahanHelper
      */
     public static function approveKepalaUnit(PengajuanAnggaranTambahan $record): void
     {
+        if (PencairanLpjLockService::isAnggaranTambahanLocked($record)) {
+            PencairanLpjLockService::rejectAnggaranTambahanBecauseLpjSubmitted($record);
+            throw new \DomainException('Approval ditolak: LPJ untuk periode pelaksanaan ini telah disubmit.');
+        }
+
         $record->update([
             'status_approval' => StatusApprovalAnggaranTambahan::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
             'approved_kepala_unit_at' => now(),
@@ -139,6 +151,11 @@ class AnggaranTambahanHelper
      */
     public static function approveED(PengajuanAnggaranTambahan $record): PengajuanPencairanAnggaran
     {
+        if (PencairanLpjLockService::isAnggaranTambahanLocked($record)) {
+            PencairanLpjLockService::rejectAnggaranTambahanBecauseLpjSubmitted($record);
+            throw new \DomainException('Approval ditolak: LPJ untuk periode pelaksanaan ini telah disubmit.');
+        }
+
         $record->recalculateTotal();
         $totalNominal = (float) $record->total_nominal;
 
@@ -248,6 +265,6 @@ class AnggaranTambahanHelper
      */
     public static function clearNotificationCache(): void
     {
-        // Flush tag/cache jika ada, atau biarkan 30-sec TTL berjalan.
+        CacheStd::updateVersionKey('event_status_notification_revision');
     }
 }

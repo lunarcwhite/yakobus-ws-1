@@ -112,12 +112,14 @@ class PengajuanPencairanAnggaran extends Model
             \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             $model->clearBudgetCache();
             \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($model);
+            \App\Utils\Cache\CacheStd::updateVersionKey('event_status_notification_revision');
         });
 
         static::deleted(function ($model) {
             \App\Utils\Budget\SisaBudgetHelper::clearRuntimeCache();
             $model->clearBudgetCache();
             \App\Utils\Budget\LpjBudgetHelper::syncTransferToRealisasi($model);
+            \App\Utils\Cache\CacheStd::updateVersionKey('event_status_notification_revision');
         });
     }
 

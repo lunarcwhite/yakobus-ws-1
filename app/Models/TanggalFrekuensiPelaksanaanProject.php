@@ -499,6 +499,11 @@ class TanggalFrekuensiPelaksanaanProject extends Model
 
     public function isLpjSubmittedOrApproved(): bool
     {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')
+            || ! \Illuminate\Support\Facades\Schema::hasColumn('tanggal_frekuensi_pelaksanaan_projects', 'lpj_submitted_at')) {
+            return false;
+        }
+
         $hasApprovalLpjTable = \Illuminate\Support\Facades\Schema::hasTable('approval_lpj');
 
         $parent = $this->relationLoaded('tanggalPelaksanaanKegiatan') ? $this->tanggalPelaksanaanKegiatan : $this->tanggalPelaksanaanKegiatan()->first();

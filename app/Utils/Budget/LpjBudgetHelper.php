@@ -342,6 +342,21 @@ class LpjBudgetHelper
             return;
         }
 
+        if (\Illuminate\Support\Facades\Schema::hasTable('tanggal_frekuensi_pelaksanaan_projects')
+            && \Illuminate\Support\Facades\Schema::hasColumn('tanggal_frekuensi_pelaksanaan_projects', 'lpj_submitted_at')) {
+            $relations = ['tanggalPelaksanaanKegiatan'];
+            if (\Illuminate\Support\Facades\Schema::hasTable('approval_lpj')) {
+                $relations[] = 'approvalLpj';
+            }
+
+            $targetFrekuensi = TanggalFrekuensiPelaksanaanProject::withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)
+                ->with($relations)
+                ->find($tglFrekuensiId);
+            if ($targetFrekuensi?->isLpjSubmittedOrApproved()) {
+                return;
+            }
+        }
+
         $rincianItems = $pengajuan->rincianItemPencairanAnggaran()->withoutGlobalScope(\App\Models\Scopes\ActiveTahunPelajaranScope::class)->with('anggaranProgramKerja')->get();
 
         if ($rincianItems->isEmpty()) {

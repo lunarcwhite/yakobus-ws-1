@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PengajuanPencairanAnggarans\Schemas;
 use App\Models\AnggaranProgramKerja;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Services\Budget\PencairanLpjLockService;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
@@ -48,45 +49,18 @@ class PengajuanPencairanAnggaranForm
                                     ->preload()
                                     ->required()
                                     ->dehydrated()
-                                    ->disableOptionWhen(function (string $value, $record = null) {
-                                        if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
-                                            return false;
-                                        }
-
-                                        $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
-                                        return $tf?->isLpjSubmittedOrApproved() ?? false;
+                                    ->disableOptionWhen(function (string $value) use ($idEvent) {
+                                        return PencairanLpjLockService::isFrequencyIdLocked($value, $idEvent ? (int) $idEvent : null);
                                     })
                                     ->rules([
-                                        fn($record = null): \Closure => function (string $attribute, $value, \Closure $fail) use ($record) {
-                                            if ($record && (string) $record->id_tgl_frekuensi === (string) $value) {
-                                                return;
-                                            }
-
-                                            $tf = TanggalFrekuensiPelaksanaanProject::with('approvalLpj')->find($value);
-                                            if ($tf?->isLpjSubmittedOrApproved()) {
+                                        fn(): \Closure => function (string $attribute, $value, \Closure $fail) use ($idEvent) {
+                                            if (PencairanLpjLockService::isFrequencyIdLocked($value, $idEvent ? (int) $idEvent : null)) {
                                                 $fail('Tanggal/periode pelaksanaan ini tidak dapat dipilih karena LPJ telah disubmit atau selesai.');
                                             }
                                         },
                                     ])
                                     ->helperText('Pilih tanggal/sesi pelaksanaan target pencairan ini. Periode yang LPJ-nya sudah disubmit tidak dapat dipilih.')
-                                    ->default(function () use ($idEvent) {
-                                        if ($idEvent) {
-                                            $today = Carbon::today();
-                                            $allTf = TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $idEvent)
-                                                ->with('approvalLpj')
-                                                ->orderBy('tanggal_mulai', 'asc')
-                                                ->orderBy('id', 'asc')
-                                                ->get();
-
-                                            $available = $allTf->reject(fn($item) => $item->isLpjSubmittedOrApproved());
-                                            $pool = $available->isNotEmpty() ? $available : $allTf;
-
-                                            return $pool->sortBy(fn($item) => abs(Carbon::parse($item->tanggal_mulai)->diffInDays($today)))
-                                                ->first()
-                                                ?->id;
-                                        }
-                                        return null;
-                                    }),
+                                    ->default(fn() => PencairanLpjLockService::getDefaultUnlockedFrequencyId($idEvent ? (int) $idEvent : null)),
                                 DatePicker::make('tanggal_dibutuhkan')
                                     ->label('Tanggal Dibutuhkan')
                                     ->displayFormat('d M Y')

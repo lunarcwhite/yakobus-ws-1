@@ -264,7 +264,9 @@ class ViewLpj extends ViewRecord
                         ? StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT
                         : StatusApprovalProposal::DIAJUKAN;
 
-                    DB::transaction(function () use ($record, $employeeId, $minTanggal, $maxTanggal, $targetStatus, $isManajemen) {
+                    $rejectedPendingCount = 0;
+
+                    DB::transaction(function () use ($record, $employeeId, $minTanggal, $maxTanggal, $targetStatus, $isManajemen, &$rejectedPendingCount) {
                         $record->update([
                             'lpj_submitted_at' => now(),
                         ]);
@@ -297,11 +299,21 @@ class ViewLpj extends ViewRecord
                                 'slug' => "{$record->id}/lpj",
                             ]
                         );
+
+                        $rejectedPendingCount = \App\Services\Budget\PencairanLpjLockService::rejectPendingRequestsForSubmittedLpj(
+                            $record,
+                            auth()->id()
+                        );
                     });
+
+                    $successBody = $isManajemen ? 'LPJ event berhasil disubmit langsung ke Finance.' : 'LPJ event berhasil disubmit.';
+                    if ($rejectedPendingCount > 0) {
+                        $successBody .= " {$rejectedPendingCount} pengajuan pencairan yang masih menunggu persetujuan otomatis ditolak.";
+                    }
 
                     Notification::make()
                         ->title('Berhasil!')
-                        ->body($isManajemen ? 'LPJ event berhasil disubmit langsung ke Finance.' : 'LPJ event berhasil disubmit.')
+                        ->body($successBody)
                         ->success()
                         ->send();
 
