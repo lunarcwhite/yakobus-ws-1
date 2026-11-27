@@ -97,6 +97,7 @@ class ProgramKerja extends Model
         // tambahan
         'stamps_diajukan',
         'stamps_diapprove_kepala_unit',
+        'stamps_diajukan_ke_plh',
         'stamps_diapprove_plh',
         'batas_waktu_diapprove',
         'id_kategori_outcome',

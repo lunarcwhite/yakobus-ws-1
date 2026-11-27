@@ -117,6 +117,7 @@ class ProgramKerjaStatusUpdater
         $timestampFields = [
             StatusApproval::DIAJUKAN->value => 'stamps_diajukan',
             StatusApproval::DIAPPROVE_KEPALA_UNIT->value => 'stamps_diapprove_kepala_unit',
+            StatusApproval::DIAJUKAN_KE_PLH->value => 'stamps_diajukan_ke_plh',
             StatusApproval::DIAPPROVE_PLH->value => 'stamps_diapprove_plh',
         ];
 

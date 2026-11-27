@@ -170,3 +170,10 @@ Route::prefix('webhooks')->middleware('throttle:api.webhook')->group(function ()
         Route::post('/{entity}', [\App\Http\Controllers\Api\SyncWebhookController::class, 'triggerWs2Sync']);
     });
 });
+
+// HR (WS-4) Assessment Endpoints
+Route::prefix('hr/v1')->middleware([\App\Http\Middleware\VerifyWs4ApiKey::class, 'throttle:api'])->group(function () {
+    Route::get('/penilaian-fase-desain', [\App\Http\Controllers\Api\HrAssessmentApiController::class, 'designPhase']);
+    Route::get('/penilaian-fase-desain/{organizationId}', [\App\Http\Controllers\Api\HrAssessmentApiController::class, 'designPhase'])
+        ->whereNumber('organizationId');
+});

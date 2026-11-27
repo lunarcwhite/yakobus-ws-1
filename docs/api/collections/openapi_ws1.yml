@@ -22,6 +22,9 @@ tags:
 - name: Webhook WS-4 (HR)
   description: Trigger sinkronisasi data instan dari sistem HR (WS-4) ke WS-1 saat
     operasi CRUD.
+- name: Penilaian HR (WS-4)
+  description: Endpoint informasi penilaian Kepala Unit dan Unit pada Fase Desain
+    untuk sistem HR (WS-4).
 - name: Webhook WS-2 (Ekskul & Binpres)
   description: Trigger sinkronisasi data instan dari sistem Ekskul (WS-2) ke WS-1
     saat operasi CRUD.
@@ -203,6 +206,116 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
       parameters: []
+  /api/hr/v1/penilaian-fase-desain:
+    get:
+      tags:
+      - Penilaian HR (WS-4)
+      summary: Ambil ringkasan penilaian Fase Desain seluruh unit untuk HR
+      description: Mengembalikan ringkasan penilaian Kepala Unit dan Unit pada Fase
+        Desain (kelengkapan RKT Utama, perbandingan anggaran terhadap anggaran_awal,
+        dan ketepatan waktu pengajuan ke Executive Director) tanpa mengirim daftar
+        proker mentah.
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: tahun_pelajaran_id
+        in: query
+        required: false
+        description: ID tahun pelajaran (opsional, default tahun pelajaran aktif).
+        schema:
+          type: integer
+      - name: organization_id
+        in: query
+        required: false
+        description: Filter ID unit/organisasi tertentu (opsional).
+        schema:
+          type: integer
+      - name: deadline_mode
+        in: query
+        required: false
+        description: Mode batas waktu pengajuan ke Executive Director (`may_last_week`
+          untuk minggu terakhir bulan Mei 25-31 Mei, atau `design_lock_date` untuk
+          menggunakan `organization.tanggal_kunci_design_phase`).
+        schema:
+          type: string
+          enum:
+          - may_last_week
+          - design_lock_date
+          default: may_last_week
+      responses:
+        '200':
+          description: Ringkasan penilaian Fase Desain per unit berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrDesignPhaseAssessmentResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+  /api/hr/v1/penilaian-fase-desain/{organizationId}:
+    get:
+      tags:
+      - Penilaian HR (WS-4)
+      summary: Ambil ringkasan penilaian Fase Desain untuk satu unit tertentu
+      description: Sama seperti `/api/hr/v1/penilaian-fase-desain`, difilter langsung
+        berdasarkan `organizationId` pada path.
+      parameters:
+      - name: organizationId
+        in: path
+        required: true
+        description: ID unit/organisasi.
+        schema:
+          type: integer
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: tahun_pelajaran_id
+        in: query
+        required: false
+        description: ID tahun pelajaran (opsional, default tahun pelajaran aktif).
+        schema:
+          type: integer
+      - name: deadline_mode
+        in: query
+        required: false
+        description: Mode batas waktu (`may_last_week` atau `design_lock_date`).
+        schema:
+          type: string
+          enum:
+          - may_last_week
+          - design_lock_date
+          default: may_last_week
+      responses:
+        '200':
+          description: Ringkasan penilaian Fase Desain untuk unit tersebut.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrDesignPhaseAssessmentResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
   /api/webhooks/ws4/sync:
     post:
       tags:
@@ -2854,6 +2967,192 @@ components:
           type: string
           format: date-time
           example: '2026-08-21T16:21:00+07:00'
+    HrDesignPhaseAssessmentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        meta:
+          type: object
+          properties:
+            tahun_pelajaran_id:
+              type: integer
+              example: 1
+            tahun_pelajaran:
+              type: string
+              nullable: true
+              example: '2026/2027'
+            deadline_mode:
+              type: string
+              enum:
+              - may_last_week
+              - design_lock_date
+              example: may_last_week
+            generated_at:
+              type: string
+              format: date-time
+              example: '2026-11-27T12:56:00+07:00'
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/HrDesignPhaseUnitItem'
+    HrDesignPhaseUnitItem:
+      type: object
+      properties:
+        organization:
+          type: object
+          properties:
+            id:
+              type: integer
+              example: 12
+            nama:
+              type: string
+              example: SMA
+            nama_full:
+              type: string
+              nullable: true
+              example: SMA Santo Yakobus
+            kategori:
+              type: string
+              nullable: true
+              example: pendidikan
+            tanggal_kunci_design_phase:
+              type: string
+              format: date
+              nullable: true
+              example: '2026-06-15'
+        kepala_unit:
+          type: object
+          nullable: true
+          description: Null jika unit belum memiliki mapping Kepala Unit di tabel `kepala_unit`.
+          properties:
+            id_employee:
+              type: integer
+              example: 45
+            id_employee_ws4:
+              type: integer
+              nullable: true
+              example: 9001
+            employee_id:
+              type: string
+              nullable: true
+              example: EMP-9001
+            nama:
+              type: string
+              example: Budi Kepala Unit
+            email:
+              type: string
+              nullable: true
+              example: budi@yakobus.sch.id
+        rkt_utama:
+          type: object
+          description: Agregasi kelengkapan RKT Utama (`status_input_project = Utama`).
+          properties:
+            total_rkt:
+              type: integer
+              example: 10
+            total_lengkap:
+              type: integer
+              example: 9
+            total_belum_lengkap:
+              type: integer
+              example: 1
+            persentase_lengkap:
+              type: number
+              format: float
+              example: 90.0
+            semua_lengkap:
+              type: boolean
+              example: false
+        budget_plafon:
+          type: object
+          description: Perbandingan `anggaran_organization` berjalan dan `total_budget_unit_approved_plh` (RKT Utama DIAPPROVE_PLH, excl. BOS & Investasi) terhadap `anggaran_awal`.
+          properties:
+            plafon_awal:
+              type: number
+              format: float
+              example: 100000000
+            anggaran_organization_sekarang:
+              type: number
+              format: float
+              example: 110000000
+            selisih_anggaran_organization:
+              type: number
+              format: float
+              example: 10000000
+            rasio_anggaran_organization:
+              type: number
+              format: float
+              nullable: true
+              example: 1.1
+            anggaran_organization_melebihi_plafon_awal:
+              type: boolean
+              example: true
+            total_budget_unit_approved_plh:
+              type: number
+              format: float
+              example: 95000000
+            selisih_budget_unit:
+              type: number
+              format: float
+              example: -5000000
+            rasio_budget_unit:
+              type: number
+              format: float
+              nullable: true
+              example: 0.95
+            budget_unit_melebihi_plafon_awal:
+              type: boolean
+              example: false
+        pengajuan_ke_executive_director:
+          type: object
+          description: Ringkasan ketepatan waktu pengajuan ke Executive Director (`stamps_diajukan_ke_plh`, fallback `activity_log`).
+          properties:
+            deadline_mode:
+              type: string
+              enum:
+              - may_last_week
+              - design_lock_date
+              example: may_last_week
+            deadline_start:
+              type: string
+              format: date-time
+              nullable: true
+              example: '2026-05-25T00:00:00+07:00'
+            deadline_at:
+              type: string
+              format: date-time
+              nullable: true
+              example: '2026-05-31T23:59:59+07:00'
+            total_sudah_diajukan_ke_ed:
+              type: integer
+              example: 10
+            total_belum_diajukan_ke_ed:
+              type: integer
+              example: 0
+            total_tepat_waktu:
+              type: integer
+              nullable: true
+              example: 8
+            total_terlambat:
+              type: integer
+              nullable: true
+              example: 2
+            waktu_pertama_ajukan_ke_ed:
+              type: string
+              format: date-time
+              nullable: true
+              example: '2026-05-26T09:15:00+07:00'
+            waktu_terakhir_ajukan_ke_ed:
+              type: string
+              format: date-time
+              nullable: true
+              example: '2026-06-02T14:30:00+07:00'
+            semua_tepat_waktu:
+              type: boolean
+              nullable: true
+              example: false
     ErrorResponse:
       type: object
       properties:
