@@ -25,6 +25,8 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');
+
 beforeEach(function () {
     Model::unguard();
     Cache::flush();
