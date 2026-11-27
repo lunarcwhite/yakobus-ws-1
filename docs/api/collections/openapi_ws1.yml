@@ -22,6 +22,9 @@ tags:
 - name: Webhook WS-4 (HR)
   description: Trigger sinkronisasi data instan dari sistem HR (WS-4) ke WS-1 saat
     operasi CRUD.
+- name: Penilaian HR (WS-4)
+  description: Endpoint informasi penilaian Kepala Unit dan Unit pada Fase Desain
+    untuk sistem HR (WS-4).
 - name: Webhook WS-2 (Ekskul & Binpres)
   description: Trigger sinkronisasi data instan dari sistem Ekskul (WS-2) ke WS-1
     saat operasi CRUD.
@@ -203,6 +206,144 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthorizedError'
       parameters: []
+  /api/hr/v1/penilaian-fase-desain:
+    get:
+      tags:
+      - Penilaian HR (WS-4)
+      summary: Ambil ringkasan penilaian Fase Desain seluruh unit untuk HR
+      description: Mengembalikan ringkasan penilaian Kepala Unit dan Unit pada Fase
+        Desain (kelengkapan RKT Utama, perbandingan anggaran terhadap anggaran_awal,
+        dan ketepatan waktu pengajuan ke Executive Director) tanpa mengirim daftar
+        proker mentah.
+      parameters:
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: tahun_pelajaran_id
+        in: query
+        required: false
+        description: ID tahun pelajaran (opsional, default tahun pelajaran aktif).
+        schema:
+          type: integer
+      - name: organization_id
+        in: query
+        required: false
+        description: Filter ID unit/organisasi tertentu (opsional).
+        schema:
+          type: integer
+      - name: deadline_mode
+        in: query
+        required: false
+        description: Mode batas waktu pengajuan ke Executive Director (`may_last_week`
+          untuk minggu terakhir bulan Mei 25-31 Mei, atau `design_lock_date` untuk
+          menggunakan `organization.tanggal_kunci_design_phase`).
+        schema:
+          type: string
+          enum:
+          - may_last_week
+          - design_lock_date
+          default: may_last_week
+      responses:
+        '200':
+          description: Ringkasan penilaian Fase Desain per unit berhasil diambil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  meta:
+                    type: object
+                    properties:
+                      tahun_pelajaran_id:
+                        type: integer
+                      tahun_pelajaran:
+                        type: string
+                      deadline_mode:
+                        type: string
+                      generated_at:
+                        type: string
+                        format: date-time
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        organization:
+                          type: object
+                        kepala_unit:
+                          type: object
+                          nullable: true
+                        rkt_utama:
+                          type: object
+                        budget_plafon:
+                          type: object
+                        pengajuan_ke_executive_director:
+                          type: object
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+  /api/hr/v1/penilaian-fase-desain/{organizationId}:
+    get:
+      tags:
+      - Penilaian HR (WS-4)
+      summary: Ambil ringkasan penilaian Fase Desain untuk satu unit tertentu
+      description: Sama seperti `/api/hr/v1/penilaian-fase-desain`, difilter langsung
+        berdasarkan `organizationId` pada path.
+      parameters:
+      - name: organizationId
+        in: path
+        required: true
+        description: ID unit/organisasi.
+        schema:
+          type: integer
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: tahun_pelajaran_id
+        in: query
+        required: false
+        description: ID tahun pelajaran (opsional, default tahun pelajaran aktif).
+        schema:
+          type: integer
+      - name: deadline_mode
+        in: query
+        required: false
+        description: Mode batas waktu (`may_last_week` atau `design_lock_date`).
+        schema:
+          type: string
+          enum:
+          - may_last_week
+          - design_lock_date
+          default: may_last_week
+      responses:
+        '200':
+          description: Ringkasan penilaian Fase Desain untuk unit tersebut.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
   /api/webhooks/ws4/sync:
     post:
       tags:
