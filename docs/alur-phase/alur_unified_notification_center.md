@@ -154,3 +154,9 @@ Untuk menambahkan notifikasi baru di masa depan:
    - Pengingat batas waktu / SLA $\rightarrow$ tambahkan di method `getReminderItems(User $user)`.
 3. Gunakan method `$items->push([...])` dengan struktur standar (sertakan `id`, `category`, `type_label`, `title`, `url`, `action_label`).
 4. **Tidak perlu membuat file Livewire baru atau Blade view baru**, notifikasi otomatis muncul di dalam Slide Drawer.
+
+## Event Tambahan (2026-11-16)
+
+Kategori Persetujuan mencakup Event Tambahan melalui EventTambahanApprovalQueue: Kepala Unit untuk pengajuan unitnya yang MENUNGGU_KEPALA_UNIT, ED/PLH untuk MENUNGGU_ED. Kartu Tinjau Event Tambahan menuju detail resource dengan ACL yang sama. Antrean juga digunakan badge resource dan pop-up dashboard Kepala Unit. Arsip/project tidak layak dikecualikan. Perubahan status service membatalkan cache antrean melalui revision setelah commit. Lihat [alur Event Tambahan](alur_event_tambahan.md).
+
+Event Tambahan berstatus ditolak juga masuk kategori Perlu Perbaikan bagi akun pengaju berizin UNIT/PIC. Kartu menampilkan alasan penolakan terbaru dan tautan Perbaiki Pengajuan. Sumber alasan sama dengan detail pengajuan, berasal dari riwayat keputusan; kartu hilang setelah pengajuan ulang dan tidak dibagikan ke akun/unit lain.

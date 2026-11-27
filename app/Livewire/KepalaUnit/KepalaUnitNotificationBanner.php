@@ -43,7 +43,7 @@ class KepalaUnitNotificationBanner extends Component
             return collect();
         }
 
-        $notifications = collect();
+        $notifications = $this->getEventTambahanNotifications($user);
 
         // 1. Deactivation Request
         $deactivations = TanggalPelaksanaanKegiatan::where('is_active', StatusActiveEvent::NEED_APPROVAL)
@@ -210,6 +210,27 @@ class KepalaUnitNotificationBanner extends Component
         return $notifications->sortBy(function ($notif) {
             return $notif['sort_date']->timestamp;
         });
+    }
+
+    public function getEventTambahanNotifications(\App\Models\User $user): \Illuminate\Support\Collection
+    {
+        if (! $user->hasRole('KEPALA_UNIT')) {
+            return collect();
+        }
+
+        return app(\App\Services\Event\EventTambahanApprovalQueue::class)->query($user)
+            ->with(['programKerja', 'pengaju'])->get()->map(fn ($request) => [
+                'type' => 'event-tambahan',
+                'badge' => 'Approval Event Tambahan',
+                'title' => $request->data_event['nama_kegiatan'],
+                'project_name' => $request->programKerja?->nama_program_kerja,
+                'pic_label' => 'Pengaju',
+                'pic_name' => $request->pengaju?->name,
+                'details' => $request->data_event['alasan'],
+                'date_string' => Carbon::parse($request->data_event['tanggal_mulai_kegiatan'])->translatedFormat('d M Y'),
+                'sort_date' => Carbon::parse($request->data_event['tanggal_mulai_kegiatan']),
+                'url' => \App\Filament\Resources\PengajuanEventTambahans\PengajuanEventTambahanResource::getUrl('view', ['record' => $request->id]),
+            ]);
     }
 
     public function render()

@@ -200,6 +200,7 @@ class TanggalPelaksanaanKegiatansTable
                 //     ->label('Nama project')
                 //     ->wrap(),
                 TextColumn::make('nama_kegiatan')
+                    ->description(fn ($record) => $record->is_event_tambahan ? 'Event Tambahan' : null)
                     ->label('Nama event')
                     ->formatStateUsing(function ($record) {
                         if ($record->eventSatuJoin) {
@@ -294,6 +295,15 @@ class TanggalPelaksanaanKegiatansTable
             ))
             ->recordActions([
                 DeleteAction::make()
+                    ->using(function (Model $record): bool {
+                        $actor = auth()->user();
+                        abort_unless($actor?->hasRole('SUPER_ADMIN'), 403);
+                        if ($record->is_event_tambahan) {
+                            \App\Filament\Actions\EventTambahanAction::withValidationNotice(fn () => app(\App\Services\Event\PengajuanEventTambahanService::class)->deleteEvent($actor, $record->id, 'Dihapus Super Admin dari tabel Perencanaan Event'));
+                            return true;
+                        }
+                        return (bool) $record->delete();
+                    })
                     ->visible(auth()->user()->hasRole('SUPER_ADMIN')),
                 ViewAction::make()
                     ->url(function (Model $record): string {

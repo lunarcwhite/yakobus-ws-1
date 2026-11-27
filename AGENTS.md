@@ -75,6 +75,14 @@ Untuk perubahan murni dokumentasi tanpa perubahan perilaku aplikasi, lakukan rev
 
 ---
 
+### D. Rangkaian Perubahan Kecil dan Penundaan Full Suite
+
+- Jika pengguna menyatakan perubahan akan berlanjut dan meminta **jangan full suite sampai diminta**, pertahankan arahan tersebut sepanjang rangkaian pekerjaan. Tetap jalankan baseline dan targeted test yang relevan; **jangan menjalankan full suite atau menganggap pengguna telah mengizinkannya hanya karena satu perubahan selesai**.
+- Penundaan full suite bukan penghapusan kewajiban regresi. Laporkan batas verifikasi secara jujur. Perubahan aplikasi/test belum boleh disebut terverifikasi penuh; commit sebelum full suite hanya atas instruksi eksplisit pengguna, dengan catatan pengujian parsial dalam commit. Instruksi commit tidak otomatis merupakan izin full suite atau push.
+- Saat diminta commit, periksa working tree, stage hanya pekerjaan yang relevan dan laporkan hash/branch. Perubahan dokumentasi saja tetap mengikuti kebijakan docs-only; jangan ikut meng-commit perubahan aplikasi yang belum diminta.
+
+---
+
 ## 2. Standar Logging Aktivitas Pengguna (Universal Activity Log Policy)
 
 Aplikasi menggunakan arsitektur *Full Unification* untuk mencatat seluruh aktivitas data dan autentikasi pengguna:
@@ -849,3 +857,52 @@ Setelah membuat file laporan investigasi baru di `docs/reports-investigations/`:
 | Jalankan seluruh test suite (Regression Check) | `php artisan test` |
 | Simpan laporan audit / investigasi | Buat file `docs/reports-investigations/YYYY-MM-DD-*.md` & perbarui `README.md` |
 | Auto-commit pasca test 100% pass | `git add <files> && git commit -m "<conventional: deskripsi>"` |
+
+---
+
+## 17. Patokan Konsistensi Form, Keputusan dan Notifikasi
+
+Keputusan dari sesi Event Tambahan, 16–17 November 2026. Terapkan prinsip berikut pada fitur baru/perubahan dalam cakupan tugas; tidak mengizinkan refactor seluruh repositori, penggantian data pengguna, atau perluasan hak akses tanpa kebutuhan yang jelas.
+
+### A. “Samakan dengan Form Acuan” Berarti Layout dan Perilaku
+
+- Sebelum implementasi, periksa **form input** yang disebut pengguna, bukan hanya tab/infolist detail. Inventaris urutan field, grouping/kolom, default, pilihan, validasi, callback reaktif, pengisian otomatis, tambah/duplikasi, total dan penyimpanan.
+- Jika pengguna meminta sama, gunakan komponen/schema bersama bila memungkinkan; jangan hanya menyamakan daftar field atau menyalin versi yang disederhanakan. Bedakan adapter state/relasi dari tampilan bersama, dan uji kedua pemakainya. Jangan mengubah alur acuan agar cocok dengan fitur baru.
+- Jangan menambahkan field wajib pada tahap lebih awal daripada form acuan tanpa kebutuhan yang disetujui. Data yang memang baru ditetapkan pada Perencanaan tidak dipaksa diisi saat pengajuan penambahan. Jangan menutup ketidaksesuaian ini dengan PIC/default/record tebakan.
+- Pilihan UI harus konsisten dengan kontrol dan validasi: jangan menawarkan “Tanpa budget” sambil tetap mendorong pengisian rincian yang akan ditolak. Perubahan pilihan tidak boleh menghapus isian pengguna secara diam-diam.
+- Acuan implementasi: [EventDesignFields](app/Filament/Components/Schema/EventDesignFields.php), [ProjectBudgetCategoryFields](app/Filament/Components/Schema/ProjectBudgetCategoryFields.php) dan [adapter budget pengajuan](app/Filament/Components/Schema/EventTambahanBudgetFormData.php).
+
+### B. Istilah, Uang dan Keterbacaan
+
+- Pada UI Event Tambahan, gunakan istilah **Budget** secara konsisten pada daftar, form, modal, detail, riwayat dan pesan. Jangan mengganti identifier `anggaran`, nama model/tabel/kolom, URL atau isi master pengguna hanya untuk mengganti istilah tampilan. Terapkan konsistensi istilah yang disepakati pada seluruh permukaan fitur yang sedang diubah.
+- Gunakan `TextInput::moneyInput()` dari [AppServiceProvider](app/Providers/AppServiceProvider.php) untuk rate. Periksa pemisah ribuan/desimal pada callback batas rate, hint, subtotal, validasi dan dehidrasi; jangan melakukan cast langsung terhadap input bermasker yang masih memiliki pemisah ribuan.
+- Gunakan formatter Rupiah bersama untuk nominal tampilan dan total, misalnya **Rp 325.000**, bukan `IDR 325,000.00`. Format input dan format keluaran boleh berbeda sesuai helper yang berlaku; jangan mengubah nilai tersimpan, presisi bisnis atau kalkulasi hanya untuk merapikan tampilannya.
+- Detail dibagi menjadi bagian yang jelas: identitas/status, alasan, jadwal, peserta, rincian budget, total dan riwayat. Teks/alasan panjang tetap utuh. Gabungkan kolom terkait bila membantu, tanpa menghilangkan nilai/satuan. Modal rincian budget harus cukup lebar dan tabel tetap memiliki scroll lokal pada layar sempit. Tetap ikuti Bagian 5 untuk tema, CSS dan aksi tabel/header.
+
+### C. Aksi Harus Memberi Hasil yang Terlihat
+
+- Simpan, ajukan, setujui dan tolak harus memberikan umpan balik setelah operasi berhasil: notifikasi, status/data yang diperbarui serta redirect bila relevan. Jangan menganggap spinner yang berhenti sebagai bukti sukses, atau mengirim toast sukses sebelum transaksi berhasil.
+- Jika validasi gagal, tampilkan pesan yang jelas di dekat aksi dan/atau notifikasi yang terlihat; pertahankan isian. Petakan path error service/adapter ke state form yang benar. Jangan menelan exception teknis atau melonggarkan validasi agar tombol tampak bekerja.
+- Uji **tombol/handler yang dilaporkan pengguna** dengan data valid dan data yang ditolak, termasuk koreksi lalu simpan ulang. Pisahkan temuan yang direproduksi dari dugaan penyebab pada isian pengguna; jangan menyatakan kasus pengguna selesai hanya karena fixture valid berhasil disimpan.
+- Catatan approve diberi keterangan **opsional**; alasan reject tetap wajib sesuai kontrak keputusan. Bedakan toast untuk aktor dari pemberitahuan tugas kepada pengaju: keduanya bukan pengganti satu sama lain.
+- Warna harus bermakna: ajukan/setujui hijau, ubah/draf kuning, navigasi biru, tolak/batalkan/hapus merah, kembali/tutup netral. Pusatkan warna status pada enum/helper: draf/dibatalkan netral, menunggu kuning, ditolak merah, disetujui hijau. Jangan membiarkan badge detail/riwayat berbeda dari status yang sama pada tabel.
+
+### D. Integrasikan Antrean pada Seluruh Titik Tindakan
+
+- Saat menambah alur persetujuan, inventaris dan integrasikan **badge resource, Pusat Notifikasi & Tindakan, serta banner dashboard yang relevan**. Gunakan sumber antrean/status/otorisasi bersama; jangan menyalin query dengan aturan unit atau tahap yang berbeda. Jangan mengaktifkan banner untuk role lain tanpa memeriksa alur banner tersebut.
+- Penghitung dan kartu mengikuti peran aktif, seluruh unit berizin, tahun ajaran, simulasi, status dan arsip. Tidak ada antrean berarti tidak ada badge kosong. Tautan kartu tetap menuju halaman yang memeriksa akses server.
+- Setelah keputusan, pindahkan/hapus item dari antrean dan invalidasi cache **setelah commit**. Uji perpindahan Kepala Unit → ED, penolakan → pengaju, perubahan konteks peran/unit dan pengajuan ulang; mempertahankan cache lama tidak boleh membuat tindakan yang sudah selesai tetap ditawarkan.
+- Penolakan Event Tambahan masuk **Perlu Perbaikan** untuk akun pengaju yang masih berizin, dengan alasan penolakan terbaru dan tautan perbaikan. Detail menampilkan alasan, pemeriksa dan waktu tanpa harus membuka riwayat. Ambil dari keputusan nyata untuk tahap/status terkait; jangan mengarang alasan bila riwayat wajib hilang. Alasan di-escape dan ditampilkan lengkap; setelah submit ulang, kartu penolakan tidak lagi aktif, tetapi histori tetap utuh.
+- Acuan: [antrean Event Tambahan](app/Services/Event/EventTambahanApprovalQueue.php), [NotificationHubService](app/Services/Notification/NotificationHubService.php) dan [alur notifikasi](docs/alur-phase/alur_unified_notification_center.md).
+
+### E. Visibilitas Berdasarkan Peran, Penugasan dan Tujuan
+
+- Kepemilikan role atau unit saja belum membuktikan pengguna adalah penanggung jawab record. Periksa peran aktif, penugasan PIC Project/PIC Event yang tepat, status, arsip/event aktif dan izin tujuan. Link yang berakhir 403/404 bagi pengguna tidak boleh dianggap navigasi yang berfungsi.
+- Tombol **Lanjutkan Perencanaan Event** pada detail Event Tambahan hanya untuk **PIC** yang menjadi PIC Project terkait, atau **PIC_EVENT** yang ditetapkan pada event tersebut. Tetap wajib DISETUJUI, event tersedia/aktif, pengajuan tidak diarsipkan, serta lolos akses resource dan route-binding tujuan. Role UNIT/KEPALA_UNIT/PLH/SUPER_ADMIN saja tidak membuat tombol terlihat. Ini tidak mengizinkan perluasan akses halaman sumber atau bypass policy tujuan.
+- Tombol header **Ajukan ke Kepala Unit** mengajukan data yang sudah tersimpan dengan konfirmasi; tombol di modal menyimpan perubahan lalu mengajukan. Keduanya tetap memanggil service dan aturan server yang sama, bukan dua alur bisnis baru.
+
+### F. Pertahankan Tahap Bisnis dan Jelaskan Sesuai Kode
+
+- Persetujuan ED atas **penambahan Event Tambahan bukan persetujuan proposal**. Event/jadwal/budget Planning dibuat dalam transaksi persetujuan; PIC tetap ditetapkan melalui Perencanaan yang sudah ada. Jangan mengubah SyncLinimasa atau alur perencanaan sebagai jalan pintas memperbaiki integrasi pengajuan tambahan.
+- Saat menjelaskan apakah job berjalan, periksa jalur panggilannya: pemanggilan sinkron generator berbeda dari dispatch job antrean. Sebutkan transaksi, rollback dan batas bukti pengujian yang benar; jangan menyimpulkan “tidak mengganggu alur” tanpa menelusuri titik integrasinya.
+- Penambahan aturan ini tidak menggantikan kebijakan schema, anti-IDOR, zero-fallback, targeted/full-suite, kanal hilir dan pengumuman pada bagian sebelumnya. Gunakan cakupan tugas dan arahan eksplisit pengguna untuk menentukan perubahan yang benar-benar diperlukan.

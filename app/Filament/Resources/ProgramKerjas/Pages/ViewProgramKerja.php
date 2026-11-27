@@ -28,7 +28,10 @@ class ViewProgramKerja extends ViewRecord
         $user = auth()->user();
 
         return [
-            AjukanProgramKerjaAction::make(),
+            \App\Filament\Actions\PageHeaderActionGroup::make('Pengajuan', [
+                AjukanProgramKerjaAction::make(),
+                \App\Filament\Actions\EventTambahanAction::make(),
+            ]),
             ExecutiveDirectorNotesAction::make(),
             \App\Filament\Actions\PageHeaderActionGroup::make('Persetujuan', [
                 Action::make('Reject project')
@@ -98,7 +101,11 @@ class ViewProgramKerja extends ViewRecord
                         StatusApproval::hiddenForEditable()
                     )
                 ),
-            Action::make('lihat_perencanaan')
+            \App\Filament\Actions\PageHeaderActionGroup::make('Navigasi', [
+                Action::make('daftarEventTambahan')->label('Pengajuan Event Tambahan')
+                    ->visible(fn (ProgramKerja $record) => auth()->user() !== null && app(\App\Services\Event\PengajuanEventTambahanService::class)->canView(auth()->user(), $record))
+                    ->url(fn (ProgramKerja $record) => \App\Filament\Resources\PengajuanEventTambahans\PengajuanEventTambahanResource::getUrl('index', ['filters' => ['id_program_kerja' => ['value' => $record->id]]])),
+                Action::make('lihat_perencanaan')
                 ->label('Kembali ke perencanaan')
                 ->color('info')
                 ->visible(
@@ -112,6 +119,7 @@ class ViewProgramKerja extends ViewRecord
                     }
                     return url()->previous();
                 }),
+            ]),
         ];
     }
 
@@ -139,7 +147,7 @@ class ViewProgramKerja extends ViewRecord
             ])
             ->get();
 
-        $record->designTanggalPelaksanaanKegiatan = $events->map(function ($event) {
+        $record->designTanggalPelaksanaanKegiatan = $events->reject(fn ($event) => $event->is_event_tambahan)->map(function ($event) {
             return $event->tanggalPelaksanaanKegiatanDesain ?? $event;
         });
 

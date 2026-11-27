@@ -303,3 +303,5 @@ it('renders UnifiedNotificationCenter livewire component without errors', functi
 
     expect($reply->fresh()->is_unread)->toBeFalse();
 });
+
+beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');

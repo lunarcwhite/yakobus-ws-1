@@ -78,6 +78,7 @@ class PanduanSistem extends Page
             'all' => 'Semua Peran',
             'PIC_EVENT' => 'PIC Event',
             'PIC' => 'PIC',
+            'UNIT' => 'Unit',
             'KEPALA_UNIT' => 'Kepala Unit',
             'KEUANGAN' => 'Keuangan',
             'MANAJEMEN' => 'Manajemen',

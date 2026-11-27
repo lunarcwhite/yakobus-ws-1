@@ -312,3 +312,5 @@ it('renders UnifiedNotificationCenter with strict multi-unit isolation in Livewi
         ->assertDontSee('Revisi khusus TK hanya untuk TK')
         ->assertSee('Semua dokumen & tugas terpantau rapi');
 });
+
+beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');

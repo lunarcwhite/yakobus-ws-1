@@ -28,7 +28,7 @@ class PenjadwalanProjectApiController extends Controller
         $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
         $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "projects_list:pic_scope_v3_overlap:red_blue_v1:{$cacheVersion}:{$scheduleCacheVersion}:user_{$userId}:q_{$queryParams}";
+        $cacheKey = "projects_list:pic_scope_v3_overlap:red_blue_v2_origin:{$cacheVersion}:{$scheduleCacheVersion}:user_{$userId}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request) {
             $query = $this->buildBaseQuery($request);
@@ -54,7 +54,7 @@ class PenjadwalanProjectApiController extends Controller
         $cacheVersion = \App\Utils\Cache\CacheStd::getProjectsCacheVersion();
         $scheduleCacheVersion = \App\Utils\Cache\CacheStd::getKelasSchedulesCacheVersion();
         $queryParams = md5(json_encode($request->all()));
-        $cacheKey = "projects_unit:pic_scope_v3_overlap:red_blue_v1:{$cacheVersion}:{$scheduleCacheVersion}:unit_{$unitName}:user_{$userId}:q_{$queryParams}";
+        $cacheKey = "projects_unit:pic_scope_v3_overlap:red_blue_v2_origin:{$cacheVersion}:{$scheduleCacheVersion}:unit_{$unitName}:user_{$userId}:q_{$queryParams}";
 
         $mapped = \App\Utils\Cache\CacheStd::remember($cacheKey, function () use ($request, $unitName) {
             $unit = Organization::where('nama_organization', $unitName)->firstOrFail();
@@ -150,6 +150,7 @@ class PenjadwalanProjectApiController extends Controller
 
                 // --- PARENT TEMPLATE DATA ---
                 'nama_kegiatan' => $kegiatan->nama_kegiatan,
+                'is_event_tambahan' => (bool) $kegiatan->is_event_tambahan,
                 'rentang_tanggal_mulai' => $kegiatan->tanggal_mulai_kegiatan,
                 'rentang_tanggal_selesai' => $kegiatan->tanggal_selesai_kegiatan,
                 'frekuensi' => optional($kegiatan->frekuensi)->getLabel(),
@@ -508,6 +509,7 @@ class PenjadwalanProjectApiController extends Controller
 
                 // PARENT TEMPLATE LEVEL
                 'nama' => $kegiatan->nama_kegiatan,
+                'is_event_tambahan' => (bool) $kegiatan->is_event_tambahan,
                 'rentangTanggalMulai' => $kegiatan->tanggal_mulai_kegiatan,
                 'rentangTanggalSelesai' => $kegiatan->tanggal_selesai_kegiatan,
                 'kategori' => $kategoriId,

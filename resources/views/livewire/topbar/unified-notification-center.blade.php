@@ -152,6 +152,9 @@ class="unc-wrapper">
                         {{-- Card Title & Subtitle --}}
                         <h4 class="unc-card-title">{{ $item['title'] }}</h4>
                         <p class="unc-card-subtitle">{{ $item['subtitle'] }}</p>
+                        @if (isset($item['rejection_reason']))
+                            <div class="unc-rejection-reason"><strong>Alasan penolakan</strong><p>{{ $item['rejection_reason'] }}</p></div>
+                        @endif
 
                         {{-- Card Footer --}}
                         <div class="unc-card-footer">
@@ -776,5 +779,8 @@ class="unc-wrapper">
         .unc-translate-x-0 {
             transform: translateX(0);
         }
+        .unc-rejection-reason { --unc-reject-bg:#fff1f2; --unc-reject-text:#9f1239; --unc-reject-border:#fda4af; padding:.75rem; margin:0 0 .9rem; background:var(--unc-reject-bg); color:var(--unc-reject-text); border:1px solid var(--unc-reject-border); border-radius:.5rem; line-height:1.6; overflow-wrap:anywhere; }
+        .unc-rejection-reason p { white-space:pre-wrap; margin:.3rem 0 0; }
+        .dark .unc-rejection-reason { --unc-reject-bg:#3b1320; --unc-reject-text:#fecdd3; --unc-reject-border:#9f1239; }
     </style>
 </div>

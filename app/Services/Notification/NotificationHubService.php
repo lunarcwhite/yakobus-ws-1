@@ -91,8 +91,9 @@ class NotificationHubService
         $activeRole = method_exists($user, 'currentActiveRole') ? $user->currentActiveRole() : session('active_role', 'ALL');
         $orgId = $user->organizationId() ?? 0;
         $statusRevision = Cache::get('event_status_notification_revision', 0);
+        $eventRevision = Cache::get('event_tambahan_notification_revision', 0);
         $orgContext = md5(json_encode([$user->organizationIds(), session('simulated_org_id')]));
-        $cacheKey = "user_notif_items_{$user->id}_{$activeRole}_{$orgId}_{$orgContext}_status_{$statusRevision}";
+        $cacheKey = "user_notif_items_{$user->id}_{$activeRole}_{$orgId}_{$orgContext}_status_{$statusRevision}_event_{$eventRevision}";
 
         $allItems = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($user) {
             return $this->getApprovalItems($user)
@@ -114,9 +115,33 @@ class NotificationHubService
     /**
      * Kategori 1: Persetujuan (Approvals)
      */
+    public function getEventTambahanApprovalItems(User $user): Collection
+    {
+        if (! $user->hasRole(['KEPALA_UNIT', 'PLH'])) {
+            return collect();
+        }
+
+        return app(\App\Services\Event\EventTambahanApprovalQueue::class)->query($user)
+            ->with(['programKerja.organization', 'pengaju'])->latest('updated_at')->get()
+            ->map(fn ($request) => [
+                'id' => 'event-tambahan-'.$request->id,
+                'category' => 'approval',
+                'type_label' => 'Event Tambahan',
+                'title' => $request->data_event['nama_kegiatan'],
+                'subtitle' => 'Project: '.$request->programKerja?->nama_program_kerja.' · Unit: '.$request->programKerja?->organization?->nama_organization,
+                'status_label' => $request->status->label(),
+                'status_color' => 'warning',
+                'icon' => 'heroicon-o-calendar-days',
+                'timestamp' => $request->updated_at,
+                'date' => $this->formatDate($request->updated_at),
+                'url' => \App\Filament\Resources\PengajuanEventTambahans\PengajuanEventTambahanResource::getUrl('view', ['record' => $request->id]),
+                'action_label' => 'Tinjau Event Tambahan',
+            ]);
+    }
+
     public function getApprovalItems(User $user): Collection
     {
-        $items = collect();
+        $items = $this->getEventTambahanApprovalItems($user);
         $nonActiveEvent = $this->nonActiveEvent(...);
 
         // 1. Program Kerja Diajukan (KEPALA_UNIT, PLH, SUPER_ADMIN)
@@ -690,9 +715,44 @@ class NotificationHubService
     /**
      * Kategori 3: Perlu Perbaikan / Ditolak (Revisions / Rejected)
      */
+    public function getEventTambahanRejectedItems(User $user): Collection
+    {
+        if (! $user->hasRole(['UNIT', 'PIC'])) {
+            return collect();
+        }
+        $query = \App\Models\PengajuanEventTambahan::query()->where('created_by', $user->id)
+            ->whereIn('status', [\App\Enums\StatusPengajuanEventTambahan::DITOLAK_KEPALA_UNIT, \App\Enums\StatusPengajuanEventTambahan::DITOLAK_ED])
+            ->with(['programKerja.organization']);
+        if (session()->has('simulated_org_id')) {
+            $query->whereHas('programKerja', fn ($project) => $project->where('id_organization', (int) session('simulated_org_id')));
+        }
+
+        return $query->get()->filter(fn ($request) => $request->programKerja !== null
+            && app(\App\Services\Event\PengajuanEventTambahanService::class)->canEdit($user, $request))
+            ->map(function ($request) {
+                $decision = $request->latestRejection();
+
+                return [
+                    'id' => 'event-tambahan-rejected-'.$request->id,
+                    'category' => 'revision',
+                    'type_label' => 'Event Tambahan Ditolak',
+                    'title' => $request->data_event['nama_kegiatan'],
+                    'subtitle' => 'Project: '.$request->programKerja?->nama_program_kerja.' · Unit: '.$request->programKerja?->organization?->nama_organization,
+                    'rejection_reason' => $decision->catatan,
+                    'status_label' => $request->status->label(),
+                    'status_color' => $request->status->color(),
+                    'icon' => 'heroicon-o-exclamation-circle',
+                    'timestamp' => $decision->created_at,
+                    'date' => $this->formatDate($decision->created_at),
+                    'url' => \App\Filament\Resources\PengajuanEventTambahans\PengajuanEventTambahanResource::getUrl('view', ['record' => $request->id]),
+                    'action_label' => 'Perbaiki Pengajuan',
+                ];
+            })->values();
+    }
+
     public function getRevisionItems(User $user): Collection
     {
-        $items = collect();
+        $items = $this->getEventTambahanRejectedItems($user);
         $nonActiveEvent = $this->nonActiveEvent(...);
 
         // 1. Program Kerja Ditolak (PIC, UNIT, KEPALA_UNIT)

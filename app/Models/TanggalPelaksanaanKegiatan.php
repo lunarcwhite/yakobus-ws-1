@@ -14,6 +14,17 @@ class TanggalPelaksanaanKegiatan extends Model
 {
     protected static function booted()
     {
+        static::replicating(fn ($model) => $model->offsetUnset('is_event_tambahan'));
+        static::updating(function ($model) {
+            if ($model->isDirty('is_event_tambahan')) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['event' => 'Asal Event Tambahan tidak dapat diubah setelah event dibuat.']);
+            }
+        });
+        static::deleting(function ($model) {
+            if ($model->is_event_tambahan && ! \App\Services\Event\PengajuanEventTambahanService::isDeletingFromService($model)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['event' => 'Hapus Event Tambahan melalui detail pengajuannya agar dependensi dan riwayat diperiksa.']);
+            }
+        });
         static::addGlobalScope(new \App\Models\Scopes\ActiveTahunPelajaranScope('programKerja'));
 
         static::updated(function (self $event) {
@@ -56,6 +67,7 @@ class TanggalPelaksanaanKegiatan extends Model
     protected $casts = [
         'frekuensi' => StatusFrekuensi::class,
         'is_active' => StatusActiveEvent::class,
+        'is_event_tambahan' => 'boolean',
     ];
 
     protected $fillable = [
@@ -72,6 +84,7 @@ class TanggalPelaksanaanKegiatan extends Model
         'lokasi_kegiatan',
         'nama_sub_kegiatan',
         'is_active',
+        'is_event_tambahan',
     ];
 
     public function statusWarnaKegiatan()
@@ -93,6 +106,12 @@ class TanggalPelaksanaanKegiatan extends Model
     public function programKerja()
     {
         return $this->belongsTo(ProgramKerja::class, 'id_program_kerja');
+    }
+
+    /** Origin survives request archival and is independent of proposal status. */
+    public function pengajuanEventTambahan()
+    {
+        return $this->hasOne(PengajuanEventTambahan::class, 'id_tanggal_pelaksanaan_kegiatan')->withTrashed();
     }
 
     public function anggaranProgramKerja()

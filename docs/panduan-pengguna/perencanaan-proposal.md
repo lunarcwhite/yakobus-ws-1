@@ -4,6 +4,8 @@
 
 Detail proposal menghubungkan data event, alokasi budget, linimasa dan keputusan persetujuan. Peran serta status menentukan tindakan yang tersedia.
 
+Event dengan penanda **Event Tambahan** tetap menjalani seluruh alur proposal ini. Persetujuan ED atas [penambahan event](event-tambahan.md) hanya membuat event dan anggaran Perencanaan; persetujuan proposal serta pemeriksaan batas anggaran belum dilakukan. Rincian anggaran yang dilihat ED tersimpan dalam riwayat pengajuannya.
+
 ## Yang perlu disiapkan
 
 - PIC, jadwal, lokasi dan sasaran event.

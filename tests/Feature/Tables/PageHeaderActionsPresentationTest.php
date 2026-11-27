@@ -81,6 +81,14 @@ it('registers explicit category groups and preserves direct actions on real page
     $user->shouldReceive('hasRole')->andReturn(true);
     Auth::shouldReceive('user')->andReturn($user);
     $page = new $class;
+    if ($class === \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja::class) {
+        // Header registration needs a record, not the page's separate budget/conflict enrichment.
+        $page = Mockery::mock($class)->makePartial();
+        $page->shouldReceive('getRecord')->andReturn(new \App\Models\ProgramKerja);
+        $conflicts = Mockery::mock(\App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict::class);
+        $conflicts->shouldReceive('getCachedConflicts')->andReturn(['grouped' => []]);
+        app()->instance(\App\Utils\ScheduleConflict\DraftProgramKerjaScheduleConflict::class, $conflicts);
+    }
     $actions = (new ReflectionMethod($page, 'getHeaderActions'))->invoke($page);
     $actualGroups = [];
     $actualDirect = [];
@@ -99,6 +107,8 @@ it('registers explicit category groups and preserves direct actions on real page
     if (in_array($class, [
         \App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ViewPengajuanPencairanAnggaran::class,
         \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewTanggalPelaksanaanKegiatan::class,
+        \App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class,
+        \App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja::class,
     ], true)) {
         $model = $class::getResource()::getModel();
         $page->record = new $model;
@@ -153,8 +163,14 @@ it('registers explicit category groups and preserves direct actions on real page
     'disbursement approval' => [\App\Filament\Resources\PengajuanPencairanAnggarans\Pages\ViewPengajuanPencairanAnggaran::class,
         ['Persetujuan' => ['approve', 'reject']], []],
     'project approval' => [\App\Filament\Resources\ProgramKerjas\Pages\ViewProgramKerja::class,
-        ['Persetujuan' => ['Reject project', 'approveProgramKU', 'approveProgramPlh', 'rejectProgramPlh']],
-        ['ajukanProgram', 'executive_director_notes', 'edit', 'lihat_perencanaan']],
+        ['Pengajuan' => ['ajukanProgram', 'ajukanEventTambahan'],
+            'Persetujuan' => ['Reject project', 'approveProgramKU', 'approveProgramPlh', 'rejectProgramPlh'],
+            'Navigasi' => ['daftarEventTambahan', 'lihat_perencanaan']],
+        ['executive_director_notes', 'edit']],
+    'additional event approval' => [\App\Filament\Resources\PengajuanEventTambahans\Pages\ViewPengajuanEventTambahan::class,
+        ['Persetujuan' => ['setujui_unit', 'tolak_unit', 'setujui_ed', 'tolak_ed'],
+            'Administrasi' => ['hapusEvent', 'batalkanPengajuan', 'hapusPengajuan']],
+        ['panduan_event_tambahan', 'revisiEventTambahan', 'bukaEvent']],
     'management project approval' => [\App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewProjectManajemen::class,
         ['Persetujuan' => ['ApproveKeuangan', 'reject_event_keuangan']],
         ['kembali', 'edit', 'resubmitProposal', 'statusProposal']],

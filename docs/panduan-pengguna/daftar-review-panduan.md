@@ -1,6 +1,6 @@
 # Daftar Review Panduan per Halaman
 
-Tanggal penyusunan: 28 Oktober 2026. Terdapat **39 halaman** dengan **37 artikel operasional**. Dua pasang halaman tambah/edit berbagi artikel karena menggunakan form dan tugas yang sama.
+Tanggal penyusunan: 28 Oktober 2026; diperbarui 12 November 2026. Terdapat **41 halaman** dengan **38 artikel operasional**. Dua pasang halaman tambah/edit dan pasangan daftar/detail Event Tambahan berbagi artikel karena menggunakan tugas yang sama.
 
 Tautan aplikasi memakai alamat lokal http://localhost:8000. Login lalu pilih peran aktif yang hendak diperiksa. Pada halaman aplikasi, buka **Panduan halaman ini**; kolom Panduan membuka artikel yang sama di Pusat Panduan.
 
@@ -21,6 +21,8 @@ Role yang tercantum adalah sasaran catatan kerja, bukan pemberian izin akses. Un
 
 | Halaman / tugas | Buka aplikasi | Panduan | Role terkait |
 |---|---|---|---|
+| Daftar Pengajuan Event Tambahan | [Buka halaman](http://localhost:8000/admin/pengajuan-event-tambahans) | [Baca](http://localhost:8000/admin/panduan-sistem?topic=event-tambahan) | PIC, UNIT, KEPALA_UNIT, PLH, SUPER_ADMIN |
+| Detail dan Persetujuan Event Tambahan | [Pilih record dari daftar](http://localhost:8000/admin/pengajuan-event-tambahans) | [Baca](http://localhost:8000/admin/panduan-sistem?topic=event-tambahan) | PIC, UNIT, KEPALA_UNIT, PLH, SUPER_ADMIN |
 | Memilih Project untuk Perencanaan | [Buka halaman](http://localhost:8000/admin/perencanaan-program-kerja) | [Baca](http://localhost:8000/admin/panduan-sistem?topic=perencanaan-project) | PIC, KEPALA_UNIT, MANAJEMEN, SUPER_ADMIN |
 | Menemukan Event dan Status Proposal | [Buka halaman](http://localhost:8000/admin/tanggal-pelaksanaan-kegiatans) | [Baca](http://localhost:8000/admin/panduan-sistem?topic=perencanaan-event) | PIC_EVENT, KEPALA_UNIT, MANAJEMEN, SUPER_ADMIN |
 | Melengkapi dan Memproses Proposal Event | [Pilih record dari daftar](http://localhost:8000/admin/tanggal-pelaksanaan-kegiatans) | [Baca](http://localhost:8000/admin/panduan-sistem?topic=perencanaan-proposal) | PIC_EVENT, KEPALA_UNIT, KEUANGAN, PLH, YAYASAN, SUPER_ADMIN |

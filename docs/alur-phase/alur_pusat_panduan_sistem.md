@@ -12,7 +12,7 @@ Untuk meningkatkan kenyamanan pengguna (guru, PIC kegiatan, kepala unit, keuanga
 1. **Konten Berbasis Tugas**: Petunjuk operasional disimpan di `docs/panduan-pengguna/`; referensi aturan bisnis dan implementasi tetap di `docs/alur-phase/`. Keduanya dirender dari file Markdown melalui registry. Perubahan proses wajib meninjau petunjuk pengguna dan aturan bisnis terkait; kedua narasi ini tidak tersinkron otomatis.
 2. **Petunjuk Sesuai Peran**: Filter peran menyaring katalog. Catatan kerja dalam artikel/panel mengikuti `User::hasRole()` yang menghormati peran aktif, simulasi Super Admin dan mode gabungan. Filter katalog tidak mengganti konteks peran akun maupun otorisasi tindakan.
 3. **Pencarian Cepat & Filter Kategori**: Memungkinkan pencarian instan berdasarkan kata kunci (contoh: "pencairan", "anggaran tambahan", "defisit", "single-tanggal").
-4. **Bantuan Kontekstual di Tempat**: Tombol **Panduan halaman ini** membuka panel samping berisi petunjuk operasional. Cakupan saat ini 39 halaman: enam halaman pencairan dan 33 halaman Perencanaan, LPJ, Cash In, Defisit serta Honor. Pemetaan eksplisit dikelola PageGuideRegistry dan WorkflowGuideRegistry; belum mencakup seluruh aplikasi. Petunjuk isian yang sudah ada, seperti batas hari kerja Tanggal Dibutuhkan, tetap tersedia pada form.
+4. **Bantuan Kontekstual di Tempat**: Tombol **Panduan halaman ini** membuka panel samping berisi petunjuk operasional. Cakupan saat ini 41 halaman: enam halaman pencairan dan 35 halaman Perencanaan, LPJ, Cash In, Defisit serta Honor. Pemetaan eksplisit dikelola PageGuideRegistry dan WorkflowGuideRegistry; belum mencakup seluruh aplikasi. Petunjuk isian yang sudah ada, seperti batas hari kerja Tanggal Dibutuhkan, tetap tersedia pada form.
 5. **Dukungan Diagram Alur Interaktif**: Diagram state machine dan flow Mermaid di dalam markdown dirender secara interaktif menggunakan Mermaid.js SVG renderer dengan deteksi Dark Mode otomatis.
 
 ---
@@ -97,14 +97,14 @@ Tidak ada query transaksi, perhitungan, policy, handler keuangan, route cetak at
 
 | Modul tambahan | Halaman | Artikel operasional |
 |---|---:|---:|
-| Perencanaan | 6 | 6 |
+| Perencanaan | 8 | 7 |
 | LPJ | 4 | 4 |
 | Cash In | 5 | 4 |
 | Defisit | 5 | 4 |
 | Honor | 13 | 13 |
-| Total tambahan | 33 | 31 |
+| Total tambahan | 35 | 32 |
 
-Dengan pilot pencairan, total menjadi **39 halaman dan 37 artikel operasional**. Form tambah/edit Cash In dan Defisit memakai artikel yang sama, sedangkan daftar/detail/transfer memiliki petunjuk tersendiri. Daftar dan laporan sumber honor dibedakan dari approval, rekap unit, rekap penerima serta catatan pembayaran.
+Dengan pilot pencairan, total menjadi **41 halaman dan 38 artikel operasional**. Form tambah/edit Cash In dan Defisit memakai artikel yang sama, sedangkan daftar/detail/transfer memiliki petunjuk tersendiri. Daftar dan laporan sumber honor dibedakan dari approval, rekap unit, rekap penerima serta catatan pembayaran.
 
 WorkflowGuideRegistry berisi pemetaan class dan metadata per tugas. Daftar role tetap merupakan relevansi petunjuk, bukan pemberian hak akses. Tombol asli, handler, query, kebijakan dan URL cetak dipertahankan. Panduan menjelaskan Receipt/BKM Cash In dan Kwitansi/BKK Defisit menurut ID record yang benar.
 
@@ -136,7 +136,7 @@ Pengguna sistem dapat memanfaatkan fitur bantuan ini melalui dua cara:
    - Gunakan tombol **Topik Sebelumnya** dan **Topik Selanjutnya** di bagian bawah halaman untuk membaca alur secara berurutan.
 
 ### B. Melalui Bantuan Kontekstual di Halaman Modul
-- Pada 39 halaman yang dipetakan, terdapat tombol **Panduan halaman ini** pada header halaman. Lihat [daftar review lengkap dan tautannya](../panduan-pengguna/daftar-review-panduan.md).
+- Pada 41 halaman yang dipetakan, terdapat tombol **Panduan halaman ini** pada header halaman. Lihat [daftar review lengkap dan tautannya](../panduan-pengguna/daftar-review-panduan.md).
 - Klik tombol tersebut untuk membuka lembar informasi (*slide-over drawer*) yang merangkum poin-poin penting, syarat berkas, dan tahapan persetujuan tanpa perlu meninggalkan pekerjaan Anda.
 - Untuk membaca atau mencari topik lain, pilih **Buka di Pusat Panduan (tab baru)**.
 

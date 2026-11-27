@@ -401,6 +401,7 @@ class ProgramKerjasTable
             ])
             ->recordUrl(null)
             ->recordActions([
+                \App\Filament\Actions\EventTambahanAction::make(),
                 // ViewAction::make(),
                 EditAction::make()
                     // Logic: You can only edit if you OWN it

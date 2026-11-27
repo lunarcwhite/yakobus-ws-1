@@ -350,3 +350,5 @@ test('it surfaces program kerja diajukan_ke_plh to plh and super_admin', functio
     $saItems = $service->getApprovalItems($superAdmin);
     expect($saItems->firstWhere('title', 'RKT Fast Track GA1'))->not->toBeNull();
 });
+
+beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');

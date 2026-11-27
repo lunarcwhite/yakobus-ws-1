@@ -97,7 +97,7 @@ class ProgramKerjaResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            RelationManagers\PengajuanEventTambahanRelationManager::class,
         ];
     }
 
@@ -106,6 +106,7 @@ class ProgramKerjaResource extends Resource
         return [
             'index' => ListProgramKerjas::route('/'),
             'create' => CreateProgramKerja::route('/create'),
+            'ajukan-event-tambahan' => Pages\AjukanEventTambahan::route('/{record}/ajukan-event-tambahan'),
             'view' => ViewProgramKerja::route('/{record}'),
             'view-project-report' => Pages\ViewProjectReport::route('/{record}/view-project-report'),
             'edit' => EditProgramKerja::route('/{record}/edit'),
