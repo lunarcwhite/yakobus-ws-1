@@ -164,7 +164,7 @@ Data yang wajib lengkap sebelum submit:
 | **Role** | KEPALA_UNIT |
 | **Trigger** | `app/Filament/Pages/ProgramKerja/AjukanKePlh.php` (single + bulk) |
 | **Phase** | `'Approved'` |
-| **Stamp** | ❌ Tidak menulis stamp (bukan milestone stamp) |
+| **Stamp** | `stamps_diajukan_ke_plh = now()` |
 
 ---
 

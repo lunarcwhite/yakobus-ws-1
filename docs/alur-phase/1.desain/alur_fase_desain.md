@@ -109,11 +109,12 @@ Isi array yang dikembalikan:
 - `status_approval` => `$toStatus` (`:103`).
 - `status_changed_by` => label role (`:104`). Logika (`:96-100`): `$forceChangedBy` jika di-set; else `'Kepala Unit'` bila actor `KEPALA_UNIT`; else `'PLH'` bila `PLH`; else `'Unit'`.
 - `status_phase` => `$phase` hanya bila `!== null` (`:107-109`). Nilai string bebas yang dipakai caller: `'Diajukan'`, `'Approved'`, `'Rejected'`, `'Diajukan Langsung ke Pelaksana Harian (ED)'`.
-- Stamp timestamp (`:111-115`), hanya untuk target berikut:
+- Stamp timestamp (`:117-126`), untuk target berikut:
   - `DIAJUKAN` → `stamps_diajukan = now()`
   - `DIAPPROVE_KEPALA_UNIT` → `stamps_diapprove_kepala_unit = now()`
+  - `DIAJUKAN_KE_PLH` → `stamps_diajukan_ke_plh = now()`
   - `DIAPPROVE_PLH` → `stamps_diapprove_plh = now()`
-  Reject dan `DIAJUKAN_KE_PLH` **tidak** menulis stamp.
+  Reject **tidak** menulis stamp.
 - Bila `$toStatus === DIAJUKAN`: `batas_waktu_diapprove = now()->addWeekdays(5)` (`:121-123`) — SLA 5 hari kerja.
 
 ### Yang TIDAK dilakukan updater
@@ -131,6 +132,7 @@ Migration: `database/migrations/2025_12_08_145313_add_stamps_column_in_program_k
 |---|---|---|
 | `stamps_diajukan` | dateTime, nullable | target `DIAJUKAN` |
 | `stamps_diapprove_kepala_unit` | dateTime, nullable | target `DIAPPROVE_KEPALA_UNIT` |
+| `stamps_diajukan_ke_plh` | dateTime, nullable | target `DIAJUKAN_KE_PLH` |
 | `stamps_diapprove_plh` | dateTime, nullable | target `DIAPPROVE_PLH` |
 | `batas_waktu_diapprove` | dateTime, nullable | target `DIAJUKAN` (SLA `now()->addWeekdays(5)`) |
 

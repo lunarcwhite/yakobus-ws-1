@@ -119,15 +119,18 @@ test('payload attaches timestamps and SLA only for milestone targets', function 
         ->and($payloadApprovePLH)->not->toHaveKey('batas_waktu_diapprove')
         ->and($payloadApprovePLH['stamps_diapprove_plh']->format('Y-m-d H:i:s'))->toBe('2026-08-14 10:00:00');
 
-    // Target DIREJECT_KEPALA_UNIT, DIREJECT_PLH, DIAJUKAN_KE_PLH -> no milestone stamps
+    // Target DIREJECT_KEPALA_UNIT, DIREJECT_PLH -> no milestone stamps; DIAJUKAN_KE_PLH -> stamps_diajukan_ke_plh
     $payloadRejectKU = $updater->payload(toStatus: StatusApproval::DIREJECT_KEPALA_UNIT);
     expect($payloadRejectKU)->not->toHaveKey('stamps_diajukan')
         ->and($payloadRejectKU)->not->toHaveKey('stamps_diapprove_kepala_unit')
+        ->and($payloadRejectKU)->not->toHaveKey('stamps_diajukan_ke_plh')
         ->and($payloadRejectKU)->not->toHaveKey('stamps_diapprove_plh')
         ->and($payloadRejectKU)->not->toHaveKey('batas_waktu_diapprove');
 
     $payloadAjukanPLH = $updater->payload(toStatus: StatusApproval::DIAJUKAN_KE_PLH);
-    expect($payloadAjukanPLH)->not->toHaveKey('stamps_diajukan')
+    expect($payloadAjukanPLH)->toHaveKey('stamps_diajukan_ke_plh')
+        ->and($payloadAjukanPLH['stamps_diajukan_ke_plh']->format('Y-m-d H:i:s'))->toBe('2026-08-14 10:00:00')
+        ->and($payloadAjukanPLH)->not->toHaveKey('stamps_diajukan')
         ->and($payloadAjukanPLH)->not->toHaveKey('stamps_diapprove_plh');
 
     Carbon::setTestNow(); // Reset test now
