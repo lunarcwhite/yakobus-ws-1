@@ -554,9 +554,113 @@ test('getSisaBudgetUmumBatch restores available budget when cash in is returned 
     expect($batchAfter[$apk->id]['sisa'])->toBe(1200000.0);
     expect(SisaBudgetHelper::getSisaBudgetUmum(null, $apk->id))->toBe(1200000.0);
 
-    // ViewPencairan summary juga harus merefleksikan cash in LPJ
+    // ViewPencairan summary juga harus merefleksikan cash in LPJ dan tidak mengurangi belum_diambil_cash bila sumber_pengembalian = 'lpj'
     ViewPencairan::clearSummaryCache();
     $summary = ViewPencairan::getPencairanSummary($event);
     expect($summary['budget_left'])->toBe(1200000.0);
     expect($summary['cash_in'])->toBe(200000.0);
+    expect($summary['belum_diambil_cash'])->toBe(1000000.0);
+});
+
+test('ViewPencairan::getPencairanSummary subtracts CashIn sumber pencairan from belum_diambil_cash', function () {
+    $event = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event Multi Periode CashIn Pencairan',
+        'frekuensi' => \App\Enums\StatusFrekuensi::Bulanan->value,
+    ]);
+
+    $frekuensi1 = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-09-04',
+        'tanggal_selesai' => '2026-09-04',
+    ]);
+
+    $item = ItemAnggaran::create(['nama_item_anggaran' => 'Stipendium']);
+    AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => $item->id,
+        'harga_satuan' => 2400000,
+        'total_budget_line' => 2400000,
+    ]);
+
+    $pencairan = PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_tgl_frekuensi' => $frekuensi1->id,
+        'jenis_pencairan_anggaran' => 'Cash',
+        'total_pencairan' => 2400000,
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+    ]);
+
+    PengajuanAnggaranDiambil::create([
+        'id_pengajuan_pencairan_anggaran' => $pencairan->id,
+        'jumlah_anggaran_yang_diambil' => 800000,
+    ]);
+
+    CashIn::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi1->id,
+        'id_pengajuan_pencairan_anggaran' => null,
+        'jumlah_yang_dikembalikan' => 1600000,
+        'sumber_pengembalian' => 'pencairan',
+    ]);
+
+    ViewPencairan::clearSummaryCache();
+    $summary = ViewPencairan::getPencairanSummary($event);
+
+    expect($summary['approved'])->toBe(2400000.0);
+    expect($summary['realisasi_cash'])->toBe(800000.0);
+    expect($summary['cash_in'])->toBe(1600000.0);
+    expect($summary['belum_diambil_cash'])->toBe(0.0);
+    expect($summary['budget_left'])->toBe(1600000.0);
+});
+
+test('PengajuanAnggaran table columns account for returned CashIn in budget_diajukan and sisa_budget', function () {
+    $employee = (new \App\Models\Employee())->setRawAttributes(['id' => 7, 'nama' => 'PIC Misa']);
+    $user = Mockery::mock(\App\Models\User::class)->makePartial();
+    $user->id = 99;
+    $user->setRelation('employee', $employee);
+    $user->shouldReceive('hasRole')->andReturnUsing(fn ($roles) => in_array('PIC_EVENT', (array) $roles, true));
+    $user->shouldReceive('hasAnyRole')->andReturnUsing(fn ($roles) => in_array('PIC_EVENT', (array) $roles, true));
+    $this->actingAs($user);
+
+    $event = TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Event CashIn Table Test',
+    ]);
+
+    $frekuensi = TanggalFrekuensiPelaksanaanProject::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'tanggal_mulai' => '2026-09-04',
+        'tanggal_selesai' => '2026-09-04',
+    ]);
+
+    $item = ItemAnggaran::create(['nama_item_anggaran' => 'Stipendium']);
+    AnggaranProgramKerja::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_item_anggaran' => $item->id,
+        'harga_satuan' => 2400000,
+        'total_budget_line' => 2400000,
+    ]);
+
+    PengajuanPencairanAnggaran::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_tgl_frekuensi' => $frekuensi->id,
+        'jenis_pencairan_anggaran' => 'Cash',
+        'total_pencairan' => 2400000,
+        'status_approval' => StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE,
+    ]);
+
+    CashIn::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $frekuensi->id,
+        'id_pengajuan_pencairan_anggaran' => null,
+        'jumlah_yang_dikembalikan' => 1600000,
+        'sumber_pengembalian' => 'pencairan',
+    ]);
+
+    $page = new \App\Filament\Pages\Anggaran\PengajuanAnggaran();
+    $page->bootedInteractsWithTable();
+    $configuredTable = $page->getTable();
+
+    $diajukanState = $configuredTable->getColumn('total_budget_diajukan')->record($event)->getState();
+    $sisaState = $configuredTable->getColumn('sisa_budget')->record($event)->getState();
+
+    expect($diajukanState)->toBe(800000.0);
+    expect($sisaState)->toBe(1600000.0);
 });

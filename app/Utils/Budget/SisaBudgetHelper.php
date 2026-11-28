@@ -500,4 +500,52 @@ class SisaBudgetHelper
         $sisa = static::getSisaBudgetHonorEkskur($prokerId, $currentHonorEkskurId);
         return $sisa >= $amount;
     }
+
+    /**
+     * Hitung total CashIn pengembalian untuk satu event (mencakup CashIn per pencairan dan CashIn LPJ per frekuensi).
+     *
+     * @param  array<int>|null  $pencairanIds
+     * @param  array<int>|null  $frekuensiIds
+     * @return array{total: float, sumber_pencairan: float}
+     */
+    public static function getEventCashInBreakdown(int $kegiatanId, ?array $pencairanIds = null, ?array $frekuensiIds = null): array
+    {
+        if ($kegiatanId <= 0) {
+            return ['total' => 0.0, 'sumber_pencairan' => 0.0];
+        }
+
+        $pencairanIds ??= PengajuanPencairanAnggaran::where('id_tanggal_pelaksanaan_kegiatan', $kegiatanId)
+            ->pluck('id')
+            ->all();
+
+        $frekuensiIds ??= TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $kegiatanId)
+            ->pluck('id')
+            ->all();
+
+        if (empty($pencairanIds) && empty($frekuensiIds)) {
+            return ['total' => 0.0, 'sumber_pencairan' => 0.0];
+        }
+
+        $rows = CashIn::query()
+            ->where(function ($query) use ($pencairanIds, $frekuensiIds) {
+                $hasCondition = false;
+                if (!empty($pencairanIds)) {
+                    $query->whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds);
+                    $hasCondition = true;
+                }
+                if (!empty($frekuensiIds)) {
+                    $method = $hasCondition ? 'orWhere' : 'where';
+                    $query->{$method}(function ($sub) use ($frekuensiIds) {
+                        $sub->whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
+                            ->whereNull('id_pengajuan_pencairan_anggaran');
+                    });
+                }
+            })
+            ->get(['jumlah_yang_dikembalikan', 'sumber_pengembalian']);
+
+        return [
+            'total' => (float) $rows->sum('jumlah_yang_dikembalikan'),
+            'sumber_pencairan' => (float) $rows->where('sumber_pengembalian', LpjBudgetHelper::SUMBER_PENCAIRAN)->sum('jumlah_yang_dikembalikan'),
+        ];
+    }
 }

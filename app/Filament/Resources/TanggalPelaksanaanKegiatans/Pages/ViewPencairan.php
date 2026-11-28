@@ -130,8 +130,6 @@ class ViewPencairan extends ViewRecord
             $realisasiCash = (float) \App\Models\PengajuanAnggaranDiambil::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_anggaran_yang_diambil');
         }
 
-        $belumDiambilCash = max(0.0, $approvedCash - $realisasiCash);
-
         // 4. Belum Ditransfer
         $transferredApproved = 0.0;
         foreach ($pencairanRows as $p) {
@@ -153,16 +151,10 @@ class ViewPencairan extends ViewRecord
 
         // 6. Cash In pengembalian (dari pencairan + dari LPJ frekuensi event ini)
         $frekuensiIds = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $recordId)->pluck('id')->all();
-        $cashInPencairan = !empty($pencairanIds)
-            ? (float) \App\Models\CashIn::whereIn('id_pengajuan_pencairan_anggaran', $pencairanIds)->sum('jumlah_yang_dikembalikan')
-            : 0.0;
-        $cashInLpj = !empty($frekuensiIds)
-            ? (float) \App\Models\CashIn::whereIn('id_tanggal_frekuensi_pelaksanaan_project', $frekuensiIds)
-                ->whereNull('id_pengajuan_pencairan_anggaran')
-                ->sum('jumlah_yang_dikembalikan')
-            : 0.0;
-        $totalCashIn = $cashInPencairan + $cashInLpj;
+        $cashInBreakdown = \App\Utils\Budget\SisaBudgetHelper::getEventCashInBreakdown($recordId, $pencairanIds, $frekuensiIds);
+        $totalCashIn = $cashInBreakdown['total'];
 
+        $belumDiambilCash = max(0.0, $approvedCash - $realisasiCash - $cashInBreakdown['sumber_pencairan']);
         $budgetLeft = max(0.0, $budgetPlan - $totalPencairan + $totalCashIn - $honorTotal);
 
         return static::$pencairanSummaryCache[$recordId] = [
