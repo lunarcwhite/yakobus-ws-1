@@ -208,6 +208,15 @@ style="display: none;"
         .badge-project { background: #e0e7ff; color: #4f46e5; }
         .dark .badge-project { background: rgba(79, 70, 229, 0.15); color: #a5b4fc; }
 
+        .badge-project-report { background: #fef3c7; color: #b45309; }
+        .dark .badge-project-report { background: rgba(217, 119, 6, 0.15); color: #fcd34d; }
+
+        .badge-anggaran-tambahan { background: #fce7f3; color: #be185d; }
+        .dark .badge-anggaran-tambahan { background: rgba(219, 39, 119, 0.15); color: #f9a8d4; }
+
+        .badge-activity-approval { background: #cffafe; color: #0e7490; }
+        .dark .badge-activity-approval { background: rgba(6, 182, 212, 0.15); color: #67e8f9; }
+
         .accordion-main-title {
             font-size: 14px;
             font-weight: 700;

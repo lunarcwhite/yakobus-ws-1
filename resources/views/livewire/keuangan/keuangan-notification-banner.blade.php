@@ -199,6 +199,12 @@ style="display: none;"
         .badge-honor { background: #fae8ff; color: #d946ef; }
         .dark .badge-honor { background: rgba(217, 70, 239, 0.15); color: #f5d0fe; }
 
+        .badge-lpj { background: #e0f2fe; color: #0284c7; }
+        .dark .badge-lpj { background: rgba(2, 132, 199, 0.15); color: #7dd3fc; }
+
+        .badge-activity-approval { background: #cffafe; color: #0e7490; }
+        .dark .badge-activity-approval { background: rgba(6, 182, 212, 0.15); color: #67e8f9; }
+
         .accordion-main-title {
             font-size: 14px;
             font-weight: 700;
