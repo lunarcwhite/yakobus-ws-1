@@ -335,13 +335,13 @@ it('assesses RKT Utama completeness, budget vs anggaran_awal, and submission tim
         'total_budget_line' => 50000000,
     ]);
     DB::table('activity_log')->insert([
-        'log_name' => 'default',
+        'log_name' => 'program_kerja',
         'description' => 'Updated status',
         'subject_type' => ProgramKerja::class,
         'subject_id' => $pk2,
         'event' => 'updated',
         'properties' => json_encode([
-            'attributes' => ['status_approval' => StatusApproval::DIAJUKAN_KE_PLH->value],
+            'attributes' => ['Status Approval' => StatusApproval::DIAJUKAN_KE_PLH->getLabel()],
         ]),
         'created_at' => '2026-06-10 14:00:00',
         'updated_at' => '2026-06-10 14:00:00',

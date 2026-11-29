@@ -204,14 +204,19 @@ class DesignPhaseAssessmentService
             ->get(['subject_id', 'properties', 'created_at']);
 
         $result = [];
+        $targetValue = (string) StatusApproval::DIAJUKAN_KE_PLH->value;
+        $targetLabel = StatusApproval::DIAJUKAN_KE_PLH->getLabel();
+
         foreach ($activities as $activity) {
             $subjectId = (int) $activity->subject_id;
             if (isset($result[$subjectId])) {
                 continue;
             }
 
-            $targetStatus = data_get($activity->properties, 'attributes.status_approval');
-            if ((int) $targetStatus === StatusApproval::DIAJUKAN_KE_PLH->value && $activity->created_at) {
+            $rawStatus = data_get($activity->properties, 'attributes.Status Approval')
+                ?? data_get($activity->properties, 'attributes.status_approval');
+
+            if ($rawStatus !== null && ((string) $rawStatus === $targetValue || $rawStatus === $targetLabel) && $activity->created_at) {
                 $result[$subjectId] = Carbon::parse($activity->created_at);
             }
         }
