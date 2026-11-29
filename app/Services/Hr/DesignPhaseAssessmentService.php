@@ -267,9 +267,11 @@ class DesignPhaseAssessmentService
             'email' => $kuEmployee->email,
         ] : null;
 
-        // 2. Kelengkapan RKT Utama
+        // 2. Kelengkapan RKT Utama (sudah DIAPPROVE_PLH dianggap lengkap, selain itu cek isComplete())
         $totalRkt = $projects->count();
-        $totalLengkap = $projects->filter(fn (ProgramKerja $p) => $p->isComplete())->count();
+        $totalLengkap = $projects->filter(
+            fn (ProgramKerja $p) => $p->status_approval === StatusApproval::DIAPPROVE_PLH || $p->isComplete()
+        )->count();
         $totalBelumLengkap = $totalRkt - $totalLengkap;
         $persentaseLengkap = $totalRkt > 0 ? round(($totalLengkap / $totalRkt) * 100, 2) : 0.0;
 

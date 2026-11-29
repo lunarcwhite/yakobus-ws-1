@@ -3047,7 +3047,7 @@ components:
               example: budi@yakobus.sch.id
         rkt_utama:
           type: object
-          description: Agregasi kelengkapan RKT Utama (`status_input_project = Utama`).
+          description: Agregasi kelengkapan RKT Utama (`status_input_project = Utama`). RKT yang sudah berstatus `DIAPPROVE_PLH` dianggap lengkap; status lainnya dievaluasi via `ProgramKerja::isComplete()`.
           properties:
             total_rkt:
               type: integer
