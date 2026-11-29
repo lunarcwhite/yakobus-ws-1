@@ -3086,6 +3086,12 @@ components:
               format: float
               nullable: true
               example: 1.1
+            persentase_perubahan_anggaran_organization:
+              type: number
+              format: float
+              nullable: true
+              description: Persentase perubahan `anggaran_organization_sekarang` terhadap `plafon_awal` (`((anggaran_organization_sekarang - plafon_awal) / plafon_awal) * 100`).
+              example: 10.0
             anggaran_organization_melebihi_plafon_awal:
               type: boolean
               example: true
@@ -3102,6 +3108,12 @@ components:
               format: float
               nullable: true
               example: 0.95
+            persentase_perubahan_budget_unit:
+              type: number
+              format: float
+              nullable: true
+              description: Persentase perubahan `total_budget_unit_approved_plh` terhadap `plafon_awal` (`((total_budget_unit_approved_plh - plafon_awal) / plafon_awal) * 100`).
+              example: -5.0
             budget_unit_melebihi_plafon_awal:
               type: boolean
               example: false
