@@ -452,6 +452,9 @@ it('forces ALL mode even when sso sends single role string without selected_role
 });
 
 it('forces ALL mode for executive director even when portal sends YAYASAN on notification launch', function () {
+    Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'YAYASAN', 'guard_name' => 'web']);
+
     $user = User::create([
         'name' => 'Executive Director SSO',
         'email' => 'ed_sso@yakobus.sch.id',
