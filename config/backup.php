@@ -13,9 +13,11 @@ return [
             'files' => [
                 /*
                  * The list of directories and files that will be included in the backup.
+                 * Hanya berkas/aset data user yang di-backup; source code sudah ada di GitLab.
                  */
                 'include' => [
-                    base_path(),
+                    storage_path('app/public'),
+                    storage_path('app/private'),
                 ],
 
                 /*
@@ -23,14 +25,14 @@ return [
                  *
                  * Directories used by the backup process will automatically be excluded.
                  */
-                'exclude' => [
-                    base_path('vendor'),
-                    base_path('node_modules'),
-                    base_path('.git'),
-                    storage_path('logs'),
-                    storage_path('framework'),
+                'exclude' => array_values(array_unique([
                     storage_path('app/backup-temp'),
-                ],
+                    storage_path('app/private/livewire-tmp'),
+                    storage_path('app/private/temp-imports'),
+                    storage_path('app/private/exports'),
+                    storage_path('app/private/' . env('APP_NAME', 'laravel-backup')),
+                    storage_path('app/private/Laravel'),
+                ])),
 
                 /*
                  * Determines if symlinks should be followed.
@@ -260,7 +262,7 @@ return [
             'disks' => array_values(array_filter(array_map('trim', explode(',', env('BACKUP_DISKS', env('BACKUP_DISK', 's3')))))),
             'health_checks' => [
                 \Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays::class => 1,
-                \Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes::class => 5000,
+                \Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes::class => 20480, // 20 GB
             ],
         ],
     ],
@@ -314,7 +316,7 @@ return [
              * this amount of megabytes has been reached.
              * Set null for unlimited size.
              */
-            'delete_oldest_backups_when_using_more_megabytes_than' => 5000,
+            'delete_oldest_backups_when_using_more_megabytes_than' => 20480, // 20 GB
         ],
 
         /*

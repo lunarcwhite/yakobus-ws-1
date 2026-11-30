@@ -2,15 +2,29 @@
 
 use Illuminate\Console\Scheduling\Schedule;
 
-it('excludes sensitive and temporary directories from backup files archive', function () {
+it('includes only user asset directories and excludes temporary or local backup archives', function () {
+    $includes = config('backup.backup.source.files.include');
     $excludes = config('backup.backup.source.files.exclude');
 
-    expect($excludes)->toContain(base_path('vendor'))
-        ->and($excludes)->toContain(base_path('node_modules'))
-        ->and($excludes)->toContain(base_path('.git'))
-        ->and($excludes)->toContain(storage_path('logs'))
-        ->and($excludes)->toContain(storage_path('framework'))
-        ->and($excludes)->toContain(storage_path('app/backup-temp'));
+    expect($includes)->toBe([
+        storage_path('app/public'),
+        storage_path('app/private'),
+    ])->and($includes)->not->toContain(base_path());
+
+    expect($excludes)->toContain(storage_path('app/backup-temp'))
+        ->and($excludes)->toContain(storage_path('app/private/livewire-tmp'))
+        ->and($excludes)->toContain(storage_path('app/private/temp-imports'))
+        ->and($excludes)->toContain(storage_path('app/private/exports'))
+        ->and($excludes)->toContain(storage_path('app/private/' . config('backup.backup.name')))
+        ->and($excludes)->toContain(storage_path('app/private/Laravel'));
+});
+
+it('configures backup monitoring and cleanup storage limit to 20 GB', function () {
+    $monitorChecks = config('backup.monitor_backups.0.health_checks');
+    $cleanupMaxMb = config('backup.cleanup.default_strategy.delete_oldest_backups_when_using_more_megabytes_than');
+
+    expect($monitorChecks[\Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes::class])->toBe(20480)
+        ->and($cleanupMaxMb)->toBe(20480);
 });
 
 it('resolves backup destination disks from configuration and environment', function () {
