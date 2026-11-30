@@ -74,7 +74,7 @@ sequenceDiagram
     W->>W: User::find(local_user_id)? — tolak bila absen
     W->>W: Linked account ACTIVE? — tolak bila UNLINKED/SUSPENDED/REVOKED
     W->>W: Upsert linked account + Auth::login + session()->regenerate()
-    W->>W: Set active_role (dari selected_role / single role / ALL)
+    W->>W: Set active_role (default mode ALL via SSO_FORCE_ALL_ROLE_ON_LAUNCH=true)
     W->>W: Kirim Filament Toast Notification (Login SSO Berhasil, durasi 6 detik)
     W-->>U: Redirect ke target URL (?redirect / redirect_to / target / data.redirect_url) atau /admin
 ```

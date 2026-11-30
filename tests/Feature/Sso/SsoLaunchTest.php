@@ -173,7 +173,7 @@ it('executes successful SSO code exchange and auto login', function () {
     $response->assertRedirect('/admin');
     expect(Auth::check())->toBeTrue();
     expect(Auth::id())->toBe($user->id);
-    expect(session('active_role'))->toBe('KEPALA_UNIT');
+    expect(session()->has('active_role'))->toBeFalse();
 
     $this->assertDatabaseHas('sso_linked_accounts', [
         'local_user_id' => $user->id,
@@ -398,7 +398,7 @@ it('clears stale switcher and impersonation session state during sso launch', fu
     expect(session()->has('simulated_org_id'))->toBeFalse();
 });
 
-it('parses comma-separated roles and sets active role from sso launch', function () {
+it('forces ALL mode even when sso sends selected_role and comma-separated roles', function () {
     $user = User::create([
         'name' => 'User Multi Role SSO',
         'email' => 'multi_sso@yakobus.sch.id',
@@ -406,7 +406,7 @@ it('parses comma-separated roles and sets active role from sso launch', function
     ]);
     $user->assignRole(['KEPALA_UNIT', 'PIC']);
 
-    // SSO mengirim roles comma-separated string (real case dari Admin Portal SSO)
+    // SSO mengirim roles comma-separated string dan selected_role
     Http::fake([
         'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
             'success' => true,
@@ -422,10 +422,10 @@ it('parses comma-separated roles and sets active role from sso launch', function
     ]);
 
     $this->get('/sso/launch?code=comma_role_code');
-    expect(session('active_role'))->toBe('PIC');
+    expect(session()->has('active_role'))->toBeFalse();
 });
 
-it('auto-selects single role when sso sends single role string', function () {
+it('forces ALL mode even when sso sends single role string without selected_role', function () {
     $user = User::create([
         'name' => 'User Single Role SSO',
         'email' => 'single_sso@yakobus.sch.id',
@@ -433,7 +433,7 @@ it('auto-selects single role when sso sends single role string', function () {
     ]);
     $user->assignRole(['KEPALA_UNIT', 'PIC']);
 
-    // SSO mengirim single role string berpemisah koma / tunggal tanpa selected_role
+    // SSO mengirim single role string tanpa selected_role
     Http::fake([
         'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
             'success' => true,
@@ -448,7 +448,70 @@ it('auto-selects single role when sso sends single role string', function () {
     ]);
 
     $this->get('/sso/launch?code=single_comma_role_code');
-    expect(session('active_role'))->toBe('KEPALA_UNIT');
+    expect(session()->has('active_role'))->toBeFalse();
+});
+
+it('forces ALL mode for executive director even when portal sends YAYASAN on notification launch', function () {
+    $user = User::create([
+        'name' => 'Executive Director SSO',
+        'email' => 'ed_sso@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole(['PLH', 'YAYASAN']);
+
+    session(['active_role' => 'YAYASAN']);
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'ed_notif_code',
+                'user_id' => 'sso-ed-1',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+                'roles' => ['PLH', 'YAYASAN'],
+                'selected_role' => 'YAYASAN',
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->get('/sso/launch?code=ed_notif_code&redirect=/admin/program-kerjas/1/edit');
+
+    $response->assertRedirect('/admin/program-kerjas/1/edit');
+    expect(session()->has('active_role'))->toBeFalse();
+    expect($user->fresh()->hasRole('PLH'))->toBeTrue();
+    expect($user->fresh()->hasActiveRole('PLH'))->toBeTrue();
+});
+
+it('applies selected_role when force_all_role_on_launch is disabled', function () {
+    config(['sso.force_all_role_on_launch' => false]);
+
+    $user = User::create([
+        'name' => 'User Toggle Role SSO',
+        'email' => 'toggle_sso@yakobus.sch.id',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole(['KEPALA_UNIT', 'PIC']);
+
+    // Simulasikan sesi lama masih menyimpan active_role berbeda
+    session(['active_role' => 'KEPALA_UNIT']);
+
+    Http::fake([
+        'https://sso-portal.test/api/v1/sso/exchange-code' => Http::response([
+            'success' => true,
+            'data' => [
+                'code' => 'toggle_role_code',
+                'user_id' => 'sso-toggle-1',
+                'local_user_id' => (string) $user->id,
+                'application_code' => 'WS1',
+                'roles' => 'KEPALA_UNIT,PIC',
+                'selected_role' => 'PIC',
+            ],
+        ], 200),
+    ]);
+
+    $this->get('/sso/launch?code=toggle_role_code');
+    expect(session('active_role'))->toBe('PIC');
 });
 
 it('sends filament notification alert on successful sso launch', function () {
@@ -525,7 +588,7 @@ it('records info log and user activity log on successful sso launch', function (
             && ($context['event'] ?? null) === 'sso_login_success'
             && ($context['user_id'] ?? null) === $user->id
             && ($context['email'] ?? null) === $user->email
-            && ($context['active_role'] ?? null) === 'KEPALA_UNIT';
+            && ($context['active_role'] ?? null) === 'ALL';
     });
 
     // 2. Verifikasi Activity Log (tabel activity_log, log_name 'auth')
@@ -538,7 +601,7 @@ it('records info log and user activity log on successful sso launch', function (
     expect($activity->causer_id)->toBe($user->id);
     expect($activity->description)->toContain('via Portal SSO');
     expect($activity->properties['method'])->toBe('sso');
-    expect($activity->properties['active_role'])->toBe('KEPALA_UNIT');
+    expect($activity->properties['active_role'])->toBe('ALL');
     expect($activity->properties['ip_address'])->not->toBeEmpty();
 });
 

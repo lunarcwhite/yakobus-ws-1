@@ -27,6 +27,8 @@ return [
 
     'launch_path' => env('SSO_LAUNCH_PATH', '/sso/launch'),
 
+    'force_all_role_on_launch' => (bool) env('SSO_FORCE_ALL_ROLE_ON_LAUNCH', true),
+
     'http_timeout' => (int) env('SSO_HTTP_TIMEOUT', 10),
 
     'http_retry' => (int) env('SSO_HTTP_RETRY', 3),
