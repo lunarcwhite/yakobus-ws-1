@@ -28,6 +28,7 @@ use UnitEnum;
 class DashboardPreparation extends Page implements HasTable
 {
     use HasFiltersForm, InteractsWithTable {
+        HasFiltersForm::mountHasFilters as private mountFilamentFilters;
         HasFiltersForm::updatedFilters as persistUpdatedFilters;
         HasFiltersForm::normalizeTableFilterValuesFromQueryString insteadof InteractsWithTable;
     }
@@ -56,23 +57,96 @@ class DashboardPreparation extends Page implements HasTable
         return static::canAccess();
     }
 
+    public function mountHasFilters(): void
+    {
+        $user = auth()->user();
+        $isUnitScoped = $this->isUnitScopedUser($user);
+
+        if ($isUnitScoped && $this->persistsFiltersInSession()) {
+            $sessionKey = $this->getFiltersSessionKey();
+            if (session()->has($sessionKey)) {
+                $savedFilters = (array) session()->get($sessionKey);
+                $savedFilters['organization_id'] = $this->normalizeUnitScopedOrgId($user, $savedFilters['organization_id'] ?? null);
+                session()->put($sessionKey, $savedFilters);
+            }
+        }
+
+        $this->mountFilamentFilters();
+
+        if ($isUnitScoped) {
+            $this->filters['organization_id'] = $this->normalizeUnitScopedOrgId($user, $this->filters['organization_id'] ?? null);
+        }
+    }
+
+    protected function isUnitScopedUser(?\App\Models\User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (session('simulated_org_id')) {
+            return true;
+        }
+
+        return !$user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])
+            && $user->hasActiveRole(['KEPALA_UNIT', 'UNIT']);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function resolveAllowedUnitOptions(): array
+    {
+        $query = Organization::query();
+        $allowed = QueryUtils::getAllowedOrganizationIds();
+        if ($allowed !== null) {
+            if (empty($allowed)) {
+                return [];
+            }
+            $query->whereIn('id', $allowed);
+        }
+
+        return $query->orderBy('nama_organization')->pluck('nama_organization', 'id')->toArray();
+    }
+
+    protected function normalizeUnitScopedOrgId(\App\Models\User $user, mixed $current): ?string
+    {
+        $orgOptions = $this->resolveAllowedUnitOptions();
+        if (empty($orgOptions)) {
+            return null;
+        }
+
+        $currentStr = filled($current) ? (string) $current : null;
+        if ($currentStr !== null && array_key_exists((int) $currentStr, $orgOptions)) {
+            return $currentStr;
+        }
+
+        $defaultId = $user->organizationId();
+        if ($defaultId && array_key_exists($defaultId, $orgOptions)) {
+            return (string) $defaultId;
+        }
+
+        return (string) array_key_first($orgOptions);
+    }
+
     public function filtersForm(Schema $schema): Schema
     {
+        $user = auth()->user();
+        $isUnitScoped = $this->isUnitScopedUser($user);
+        $orgOptions = $this->resolveAllowedUnitOptions();
+        $defaultOrg = ($isUnitScoped && $user) ? $this->normalizeUnitScopedOrgId($user, null) : null;
+
         return $schema->components([
             Section::make('Cakupan Planning dan Preparation')->columns(3)->schema([
                 Select::make('tahun_pelajaran')->label('Tahun Pelajaran')->required()
                     ->options(fn () => TahunPelajaran::withoutGlobalScopes()->orderByDesc('id')->pluck('tahun_pelajaran', 'id'))
                     ->default(fn () => TahunPelajaran::currentId())->selectablePlaceholder(false)->live(),
                 Select::make('organization_id')->label('Unit / Divisi')->placeholder('Semua unit yang dapat diakses')
-                    ->options(function () {
-                        $query = Organization::query();
-                        $allowed = QueryUtils::getAllowedOrganizationIds();
-                        if ($allowed !== null) {
-                            $query->whereIn('id', $allowed);
-                        }
-
-                        return $query->orderBy('nama_organization')->pluck('nama_organization', 'id');
-                    })->live(),
+                    ->options($orgOptions)
+                    ->default($defaultOrg)
+                    ->selectablePlaceholder(!$isUnitScoped)
+                    ->disabled($isUnitScoped && count($orgOptions) <= 1)
+                    ->live(),
                 TextInput::make('search')->label('Cari project / unit')->maxLength(200)->live(debounce: 500),
                 Toggle::make('only_approved_plh')->label('Project Approved Executive Director')->default(true)->live()
                     ->helperText('Menyaring project; honor di luar project mengikuti unit dan tahun pelajaran.'),
