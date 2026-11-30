@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div id="sticky-filter-wrapper" style="position: sticky; top: 4rem; z-index: 40; padding-bottom: 0.75rem; margin-top: -1rem; padding-top: 1rem; border-bottom: 1px solid var(--gray-200, #e5e7eb); margin-bottom: 1rem; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); max-width: 100%;">
+    <div id="sticky-filter-wrapper" style="position: sticky; top: 4rem; z-index: 15; padding-bottom: 0.75rem; margin-top: -1rem; padding-top: 1rem; border-bottom: 1px solid var(--gray-200, #e5e7eb); margin-bottom: 1rem; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); max-width: 100%;">
 
         <!-- Floating trigger handle (only visible when scrolled & collapsed) -->
         <div id="filter-trigger" style="display: none; align-items: center; justify-content: center; width: 48px; height: 48px; background-color: var(--primary-600, #4f46e5); color: #ffffff; border-radius: 9999px; box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.4); cursor: pointer; transition: all 0.2s ease;">
@@ -23,6 +23,7 @@
             top: 4.5rem !important;
             right: 1.5rem !important;
             left: auto !important;
+            z-index: 40 !important;
             width: 48px !important;
             height: 48px !important;
             padding: 0 !important;
