@@ -6,6 +6,7 @@ use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\PengajuanPencairanAnggarans\PengajuanPencairanAnggaranResource;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use App\Models\TanggalPelaksanaanKegiatan;
+use App\Utils\Budget\SisaBudgetHelper;
 use App\Utils\Database\QueryUtils;
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
@@ -98,22 +99,13 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
                     ->money('IDR', locale: 'id')
                     ->label('Budget'),
                 TextColumn::make('total_budget_diajukan')
-                    ->getStateUsing(function ($record) {
-                        $pencairan = $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
-                        $honor = $record->rincianHonor()->sum('jumlah_honor');
-                        return $pencairan + $honor;
-                    })
+                    ->getStateUsing(fn (TanggalPelaksanaanKegiatan $record): float => static::calculateRowBudgetSummary($record)['budget_diajukan'])
                     ->alignRight()
                     ->default(0)
                     ->money('IDR', locale: 'id')
                     ->label('Budget diajukan'),
                 TextColumn::make('sisa_budget')
-                    ->getStateUsing(function ($record) {
-                        $total = $record->anggaranProgramKerja()->sum('total_budget_line');
-                        $pencairan = $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
-                        $honor = $record->rincianHonor()->sum('jumlah_honor');
-                        return $total - $pencairan - $honor;
-                    })
+                    ->getStateUsing(fn (TanggalPelaksanaanKegiatan $record): float => static::calculateRowBudgetSummary($record)['sisa_budget'])
                     ->alignRight()
                     ->default(0)
                     ->money('IDR', locale: 'id')
@@ -137,5 +129,27 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
                     ])),
             ])
             ->defaultSort('tanggal_mulai_kegiatan', 'asc');
+    }
+
+    /**
+     * Hitung ringkasan budget diajukan bersih (dikurangi CashIn pengembalian) dan sisa budget untuk baris tabel event.
+     *
+     * @return array{budget_diajukan: float, sisa_budget: float}
+     */
+    public static function calculateRowBudgetSummary(TanggalPelaksanaanKegiatan $record): array
+    {
+        $total = $record->getAttribute('total_budget') !== null
+            ? (float) $record->getAttribute('total_budget')
+            : (float) $record->anggaranProgramKerja()->sum('total_budget_line');
+        $pencairan = (float) $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+        $honor = (float) $record->rincianHonor()->sum('jumlah_honor');
+        $cashIn = SisaBudgetHelper::getEventCashInBreakdown((int) $record->id)['total'];
+
+        $netPencairan = max(0.0, $pencairan - $cashIn);
+
+        return [
+            'budget_diajukan' => $netPencairan + $honor,
+            'sisa_budget' => max(0.0, $total - $netPencairan - $honor),
+        ];
     }
 }

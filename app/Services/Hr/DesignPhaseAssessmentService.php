@@ -204,14 +204,19 @@ class DesignPhaseAssessmentService
             ->get(['subject_id', 'properties', 'created_at']);
 
         $result = [];
+        $targetValue = (string) StatusApproval::DIAJUKAN_KE_PLH->value;
+        $targetLabel = StatusApproval::DIAJUKAN_KE_PLH->getLabel();
+
         foreach ($activities as $activity) {
             $subjectId = (int) $activity->subject_id;
             if (isset($result[$subjectId])) {
                 continue;
             }
 
-            $targetStatus = data_get($activity->properties, 'attributes.status_approval');
-            if ((int) $targetStatus === StatusApproval::DIAJUKAN_KE_PLH->value && $activity->created_at) {
+            $rawStatus = data_get($activity->properties, 'attributes.Status Approval')
+                ?? data_get($activity->properties, 'attributes.status_approval');
+
+            if ($rawStatus !== null && ((string) $rawStatus === $targetValue || $rawStatus === $targetLabel) && $activity->created_at) {
                 $result[$subjectId] = Carbon::parse($activity->created_at);
             }
         }
@@ -262,9 +267,11 @@ class DesignPhaseAssessmentService
             'email' => $kuEmployee->email,
         ] : null;
 
-        // 2. Kelengkapan RKT Utama
+        // 2. Kelengkapan RKT Utama (sudah DIAPPROVE_PLH dianggap lengkap, selain itu cek isComplete())
         $totalRkt = $projects->count();
-        $totalLengkap = $projects->filter(fn (ProgramKerja $p) => $p->isComplete())->count();
+        $totalLengkap = $projects->filter(
+            fn (ProgramKerja $p) => $p->status_approval === StatusApproval::DIAPPROVE_PLH || $p->isComplete()
+        )->count();
         $totalBelumLengkap = $totalRkt - $totalLengkap;
         $persentaseLengkap = $totalRkt > 0 ? round(($totalLengkap / $totalRkt) * 100, 2) : 0.0;
 
@@ -274,10 +281,12 @@ class DesignPhaseAssessmentService
 
         $selisihAnggaranOrg = $anggaranSekarang - $plafonAwal;
         $rasioAnggaranOrg = $plafonAwal > 0 ? round($anggaranSekarang / $plafonAwal, 4) : null;
+        $persentasePerubahanAnggaranOrg = $plafonAwal > 0 ? round(($selisihAnggaranOrg / $plafonAwal) * 100, 2) : null;
         $anggaranOrgMelebihiPlafonAwal = $plafonAwal > 0 && $anggaranSekarang > $plafonAwal;
 
         $selisihBudgetUnit = $approvedBudgetTotal - $plafonAwal;
         $rasioBudgetUnit = $plafonAwal > 0 ? round($approvedBudgetTotal / $plafonAwal, 4) : null;
+        $persentasePerubahanBudgetUnit = $plafonAwal > 0 ? round(($selisihBudgetUnit / $plafonAwal) * 100, 2) : null;
         $budgetUnitMelebihiPlafonAwal = $plafonAwal > 0 && $approvedBudgetTotal > $plafonAwal;
 
         // 4. Waktu Pengajuan Kepala Unit ke Executive Director
@@ -348,10 +357,12 @@ class DesignPhaseAssessmentService
                 'anggaran_organization_sekarang' => $anggaranSekarang,
                 'selisih_anggaran_organization' => $selisihAnggaranOrg,
                 'rasio_anggaran_organization' => $rasioAnggaranOrg,
+                'persentase_perubahan_anggaran_organization' => $persentasePerubahanAnggaranOrg,
                 'anggaran_organization_melebihi_plafon_awal' => $anggaranOrgMelebihiPlafonAwal,
                 'total_budget_unit_approved_plh' => $approvedBudgetTotal,
                 'selisih_budget_unit' => $selisihBudgetUnit,
                 'rasio_budget_unit' => $rasioBudgetUnit,
+                'persentase_perubahan_budget_unit' => $persentasePerubahanBudgetUnit,
                 'budget_unit_melebihi_plafon_awal' => $budgetUnitMelebihiPlafonAwal,
             ],
             'pengajuan_ke_executive_director' => [

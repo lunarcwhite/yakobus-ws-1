@@ -214,6 +214,13 @@ beforeEach(function () {
     $prop->setValue(null, null);
 });
 
+afterEach(function () {
+    $ref = new ReflectionClass(ProgramKerja::class);
+    $prop = $ref->getProperty('cachedFaseAktifitas');
+    $prop->setAccessible(true);
+    $prop->setValue(null, null);
+});
+
 function seedCompleteProgramKerja(int $tahunId, int $orgId, int $peranPicId, int $faseId, array $overrides = []): int
 {
     $pkId = DB::table('program_kerja')->insertGetId(array_merge([
@@ -335,13 +342,13 @@ it('assesses RKT Utama completeness, budget vs anggaran_awal, and submission tim
         'total_budget_line' => 50000000,
     ]);
     DB::table('activity_log')->insert([
-        'log_name' => 'default',
+        'log_name' => 'program_kerja',
         'description' => 'Updated status',
         'subject_type' => ProgramKerja::class,
         'subject_id' => $pk2,
         'event' => 'updated',
         'properties' => json_encode([
-            'attributes' => ['status_approval' => StatusApproval::DIAJUKAN_KE_PLH->value],
+            'attributes' => ['Status Approval' => StatusApproval::DIAJUKAN_KE_PLH->getLabel()],
         ]),
         'created_at' => '2026-06-10 14:00:00',
         'updated_at' => '2026-06-10 14:00:00',
@@ -380,8 +387,10 @@ it('assesses RKT Utama completeness, budget vs anggaran_awal, and submission tim
         ->and($unit['rkt_utama']['semua_lengkap'])->toBeFalse()
         ->and($unit['budget_plafon']['plafon_awal'])->toBe(100000000.0)
         ->and($unit['budget_plafon']['anggaran_organization_sekarang'])->toBe(110000000.0)
+        ->and($unit['budget_plafon']['persentase_perubahan_anggaran_organization'])->toBe(10.0)
         ->and($unit['budget_plafon']['anggaran_organization_melebihi_plafon_awal'])->toBeTrue()
         ->and($unit['budget_plafon']['total_budget_unit_approved_plh'])->toBe(60000000.0)
+        ->and($unit['budget_plafon']['persentase_perubahan_budget_unit'])->toBe(-40.0)
         ->and($unit['budget_plafon']['budget_unit_melebihi_plafon_awal'])->toBeFalse()
         ->and($unit['pengajuan_ke_executive_director']['total_sudah_diajukan_ke_ed'])->toBe(2)
         ->and($unit['pengajuan_ke_executive_director']['total_tepat_waktu'])->toBe(1)
@@ -400,4 +409,49 @@ it('assesses RKT Utama completeness, budget vs anggaran_awal, and submission tim
     expect($unitLock['pengajuan_ke_executive_director']['total_tepat_waktu'])->toBe(2)
         ->and($unitLock['pengajuan_ke_executive_director']['total_terlambat'])->toBe(0)
         ->and($unitLock['pengajuan_ke_executive_director']['semua_tepat_waktu'])->toBeTrue();
+});
+
+it('treats DIAPPROVE_PLH RKT Utama as complete even when post-design data fails isComplete()', function () {
+    $tahunId = DB::table('tahun_pelajaran')->insertGetId([
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
+    $orgId = DB::table('organization')->insertGetId([
+        'nama_organization' => 'SMP',
+        'nama_organization_full' => 'SMP Santo Yakobus',
+        'kategori' => 'pendidikan',
+        'anggaran_awal' => 50000000,
+        'anggaran_organization' => 50000000,
+        'is_active' => true,
+    ]);
+
+    // DIAPPROVE_PLH with missing fields -> counted complete
+    DB::table('program_kerja')->insert([
+        'id_tahun_pelajaran' => $tahunId,
+        'id_organization' => $orgId,
+        'nama_program_kerja' => 'Approved PLH with post-design change',
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+        'status_input_project' => StatusInputProject::Utama->value,
+    ]);
+
+    // PENDING with missing fields -> counted incomplete
+    DB::table('program_kerja')->insert([
+        'id_tahun_pelajaran' => $tahunId,
+        'id_organization' => $orgId,
+        'nama_program_kerja' => 'Pending incomplete',
+        'status_approval' => StatusApproval::PENDING->value,
+        'status_input_project' => StatusInputProject::Utama->value,
+    ]);
+
+    $result = app(DesignPhaseAssessmentService::class)->assess(
+        tahunPelajaranId: $tahunId,
+        organizationId: $orgId,
+    );
+
+    $unit = $result['units'][0];
+    expect($unit['rkt_utama']['total_rkt'])->toBe(2)
+        ->and($unit['rkt_utama']['total_lengkap'])->toBe(1)
+        ->and($unit['rkt_utama']['total_belum_lengkap'])->toBe(1)
+        ->and($unit['rkt_utama']['persentase_lengkap'])->toBe(50.0);
 });

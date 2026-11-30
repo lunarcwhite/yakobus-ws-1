@@ -104,6 +104,7 @@ it('returns aggregated design phase assessment per unit without raw project list
         ->assertJsonPath('data.0.organization.id', $orgId)
         ->assertJsonPath('data.0.budget_plafon.plafon_awal', 50000000)
         ->assertJsonPath('data.0.budget_plafon.anggaran_organization_sekarang', 45000000)
+        ->assertJsonPath('data.0.budget_plafon.persentase_perubahan_anggaran_organization', -10)
         ->assertJsonPath('data.0.budget_plafon.anggaran_organization_melebihi_plafon_awal', false);
 
     expect($response->json('data.0'))->not->toHaveKey('projects');
