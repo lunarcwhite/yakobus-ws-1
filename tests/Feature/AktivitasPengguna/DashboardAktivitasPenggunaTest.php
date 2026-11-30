@@ -248,3 +248,107 @@ test('DistribusiRoleChartWidget computes role distribution without errors', func
     \Illuminate\Support\Facades\Auth::logout();
 });
 
+test('DashboardAktivitasPengguna preselects unit name and disables filter for KEPALA_UNIT and UNIT accounts', function () {
+    \Illuminate\Support\Facades\Gate::before(fn () => true);
+
+    if (!Schema::hasTable('permissions')) {
+        Schema::create('permissions', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name')->default('web');
+            $table->timestamps();
+        });
+    }
+
+    if (!Schema::hasTable('model_has_permissions')) {
+        Schema::create('model_has_permissions', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->unsignedBigInteger('permission_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->primary(['permission_id', 'model_id', 'model_type']);
+        });
+    }
+
+    if (!Schema::hasTable('role_has_permissions')) {
+        Schema::create('role_has_permissions', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->unsignedBigInteger('permission_id');
+            $table->unsignedBigInteger('role_id');
+            $table->primary(['permission_id', 'role_id']);
+        });
+    }
+
+    if (!Schema::hasColumn('organization', 'is_tampilkan')) {
+        Schema::table('organization', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->boolean('is_tampilkan')->default(true);
+        });
+    }
+
+    $orgTK = Organization::withoutEvents(fn () => Organization::create(['nama_organization' => 'Unit TK', 'is_tampilkan' => true]));
+    $orgSD = Organization::withoutEvents(fn () => Organization::create(['nama_organization' => 'Unit SD', 'is_tampilkan' => true]));
+
+    Role::findOrCreate('KEPALA_UNIT', 'web');
+    Role::findOrCreate('UNIT', 'web');
+    Role::findOrCreate('SUPER_ADMIN', 'web');
+
+    $kepalaUnit = User::create([
+        'name' => 'Kepala TK',
+        'email' => 'kepala.tk@test.com',
+        'password' => bcrypt('password'),
+    ]);
+    $kepalaUnit->assignRole('KEPALA_UNIT');
+    $kepalaUnit->organizations()->attach($orgTK->id);
+
+    \Illuminate\Support\Facades\Auth::login($kepalaUnit);
+
+    $page = new DashboardAktivitasPengguna();
+    session()->put($page->getFiltersSessionKey(), ['organization_id' => '']);
+
+    $component = \Livewire\Livewire::test(DashboardAktivitasPengguna::class)
+        ->assertSet('filters.organization_id', (string) $orgTK->id);
+
+    $select = collect($component->instance()->getFiltersForm()->getFlatComponents(withHidden: true))
+        ->first(fn ($c) => $c instanceof \Filament\Forms\Components\Select && $c->getName() === 'organization_id');
+
+    expect($select->getOptions())->toBe([$orgTK->id => 'Unit TK'])
+        ->and($select->isDisabled())->toBeTrue();
+
+    $unitUser = User::create([
+        'name' => 'Akun Unit SD',
+        'email' => 'unit.sd@test.com',
+        'password' => bcrypt('password'),
+    ]);
+    $unitUser->assignRole('UNIT');
+    $unitUser->organizations()->attach($orgSD->id);
+
+    \Illuminate\Support\Facades\Auth::login($unitUser);
+
+    $unitComponent = \Livewire\Livewire::test(DashboardAktivitasPengguna::class)
+        ->assertSet('filters.organization_id', (string) $orgSD->id);
+
+    $unitSelect = collect($unitComponent->instance()->getFiltersForm()->getFlatComponents(withHidden: true))
+        ->first(fn ($c) => $c instanceof \Filament\Forms\Components\Select && $c->getName() === 'organization_id');
+
+    expect($unitSelect->getOptions())->toBe([$orgSD->id => 'Unit SD'])
+        ->and($unitSelect->isDisabled())->toBeTrue();
+
+    $adminUser = User::create([
+        'name' => 'Admin',
+        'email' => 'admin.aktivitas@test.com',
+        'password' => bcrypt('password'),
+    ]);
+    $adminUser->assignRole('SUPER_ADMIN');
+    \Illuminate\Support\Facades\Auth::login($adminUser);
+    session()->forget($page->getFiltersSessionKey());
+
+    $adminComponent = \Livewire\Livewire::test(DashboardAktivitasPengguna::class)
+        ->assertSet('filters.organization_id', '');
+
+    $adminSelect = collect($adminComponent->instance()->getFiltersForm()->getFlatComponents(withHidden: true))
+        ->first(fn ($c) => $c instanceof \Filament\Forms\Components\Select && $c->getName() === 'organization_id');
+
+    expect($adminSelect->getOptions())->toHaveKey('')
+        ->and($adminSelect->isDisabled())->toBeFalse();
+
+    \Illuminate\Support\Facades\Auth::logout();
+});
+

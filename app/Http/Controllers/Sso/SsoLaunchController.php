@@ -134,27 +134,33 @@ class SsoLaunchController extends Controller
                 );
             }
 
-            // Tentukan pilihan peran dari Portal SSO
-            $rawRoles = $data['roles'] ?? [];
-            $parsedRoles = [];
-            if (is_array($rawRoles)) {
-                $parsedRoles = array_filter(array_map('trim', $rawRoles));
-            } elseif (is_string($rawRoles) && trim($rawRoles) !== '') {
-                $parsedRoles = array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $rawRoles))));
-            }
-
-            $selectedRole = $data['selected_role'] ?? null;
-            if (is_string($selectedRole)) {
-                $selectedRole = trim($selectedRole);
-            }
-
-            if (!$selectedRole && count($parsedRoles) === 1) {
-                $selectedRole = $parsedRoles[0];
-            }
-
             $activeRole = null;
-            if ($selectedRole && $user->hasRole($selectedRole)) {
-                $activeRole = $selectedRole;
+
+            // Nonaktifkan sementara penguncian active_role dari Portal SSO (paksa mode ALL)
+            // sampai pengiriman selected_role di sisi Portal dibetulkan.
+            // Set SSO_FORCE_ALL_ROLE_ON_LAUNCH=false di .env untuk mengaktifkan kembali.
+            if (! config('sso.force_all_role_on_launch', true)) {
+                // Tentukan pilihan peran dari Portal SSO
+                $rawRoles = $data['roles'] ?? [];
+                $parsedRoles = [];
+                if (is_array($rawRoles)) {
+                    $parsedRoles = array_filter(array_map('trim', $rawRoles));
+                } elseif (is_string($rawRoles) && trim($rawRoles) !== '') {
+                    $parsedRoles = array_values(array_filter(array_map('trim', preg_split('/[,;]+/', $rawRoles))));
+                }
+
+                $selectedRole = $data['selected_role'] ?? null;
+                if (is_string($selectedRole)) {
+                    $selectedRole = trim($selectedRole);
+                }
+
+                if (!$selectedRole && count($parsedRoles) === 1) {
+                    $selectedRole = $parsedRoles[0];
+                }
+
+                if ($selectedRole && $user->spatieHasRole($selectedRole)) {
+                    $activeRole = $selectedRole;
+                }
             }
 
             // Bersihkan residu session switcher dari sesi sebelumnya (impersonasi / simulasi)

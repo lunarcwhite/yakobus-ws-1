@@ -19,7 +19,9 @@ use Filament\Forms\Components\Select;
 class DashboardMonitoring extends Page
 {
     use HasPageShield;
-    use HasFiltersForm;
+    use HasFiltersForm {
+        mountHasFilters as private mountFilamentFilters;
+    }
 
     protected static ?string $navigationLabel = 'Dashboard Monitoring';
 
@@ -31,14 +33,76 @@ class DashboardMonitoring extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::PresentationChartLine;
 
+    public function mountHasFilters(): void
+    {
+        $user = auth()->user();
+        $isUnitScoped = $user && !$user->hasRole(['SUPER_ADMIN', 'PLH', 'YAYASAN']) && $user->hasRole(['KEPALA_UNIT', 'UNIT']);
+
+        if ($isUnitScoped && $this->persistsFiltersInSession()) {
+            $sessionKey = $this->getFiltersSessionKey();
+            if (session()->has($sessionKey)) {
+                $savedFilters = (array) session()->get($sessionKey);
+                $validOrgIds = array_map('strval', array_keys($this->resolveUnitScopedOrganizations($user)));
+                $current = array_values(array_filter(
+                    array_map('strval', (array) ($savedFilters['id_organization'] ?? [])),
+                    fn (string $id) => in_array($id, $validOrgIds, true)
+                ));
+                $savedFilters['id_organization'] = $current === [] ? $validOrgIds : $current;
+                session()->put($sessionKey, $savedFilters);
+            }
+        }
+
+        $this->mountFilamentFilters();
+
+        if ($isUnitScoped) {
+            $validOrgIds = array_map('strval', array_keys($this->resolveUnitScopedOrganizations($user)));
+            $current = array_values(array_filter(
+                array_map('strval', (array) ($this->filters['id_organization'] ?? [])),
+                fn (string $id) => in_array($id, $validOrgIds, true)
+            ));
+
+            if ($current === []) {
+                $this->filters['id_organization'] = $validOrgIds;
+            } elseif ($current !== ($this->filters['id_organization'] ?? [])) {
+                $this->filters['id_organization'] = $current;
+            }
+        }
+    }
+
+    /**
+     * Resolve organization options for KEPALA_UNIT / UNIT accounts.
+     *
+     * @return array<int, string>
+     */
+    protected function resolveUnitScopedOrganizations(\App\Models\User $user): array
+    {
+        $simulatedOrgId = session('simulated_org_id');
+        $unitOrgIds = $simulatedOrgId ? [(int) $simulatedOrgId] : $user->organizationIds();
+
+        if (empty($unitOrgIds)) {
+            return [];
+        }
+
+        return CacheStd::remember(
+            CacheStd::key('monitoring_org_options', 'unit', $user->id, implode('_', $unitOrgIds)),
+            fn() => \App\Models\Organization::whereIn('id', $unitOrgIds)
+                ->orderBy('nama_organization')
+                ->pluck('nama_organization', 'id')
+                ->toArray()
+        );
+    }
+
     public function filtersForm(Schema $form): Schema
     {
         $user = auth()->user();
-        $currentUserId = $user->id;
-        $currentEmployee = \App\Models\Employee::where('user_id', $currentUserId)->first();
+        $currentUserId = $user?->id;
+        $currentEmployee = $currentUserId ? \App\Models\Employee::where('user_id', $currentUserId)->first() : null;
+        $isGlobalAdmin = $user && $user->hasRole(['SUPER_ADMIN', 'PLH', 'YAYASAN']);
+        $isUnitScoped = $user && !$isGlobalAdmin && $user->hasRole(['KEPALA_UNIT', 'UNIT']);
 
         $orgOptions = [];
-        if ($user->hasRole(['SUPER_ADMIN', 'PLH', 'YAYASAN'])) {
+        $defaultOrg = [];
+        if ($isGlobalAdmin) {
             $orgOptions = CacheStd::remember(
                 CacheStd::key('monitoring_org_options', 'admin', auth()->id()),
                 fn() => \App\Models\Organization::yangDitampilkan()
@@ -46,6 +110,9 @@ class DashboardMonitoring extends Page
                     ->pluck('nama_organization', 'id')
                     ->toArray()
             );
+        } elseif ($isUnitScoped) {
+            $orgOptions = $this->resolveUnitScopedOrganizations($user);
+            $defaultOrg = array_map('strval', array_keys($orgOptions));
         } elseif ($currentEmployee) {
             $orgOptions = CacheStd::remember(
                 CacheStd::key('monitoring_org_options', $currentEmployee->id),
@@ -76,7 +143,8 @@ class DashboardMonitoring extends Page
                                 ->searchable()
                                 ->preload()
                                 ->placeholder('Semua Unit/Divisi')
-                                ->default([])
+                                ->default($defaultOrg)
+                                ->disabled($isUnitScoped && count($orgOptions) <= 1)
                                 ->live(),
                             Select::make('event_filter')
                                 ->label('Tampilan Event')

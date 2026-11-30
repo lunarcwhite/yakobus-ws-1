@@ -193,3 +193,30 @@ it('does not assign a rounding remainder to a zero nominal honor submission', fu
     expect(collect($report['sources'])->firstWhere('source', 'pengajuan_honors #3')['received'])->toBe(0.0)
         ->and($report['totals']['honor_paid'])->toBe(10.0);
 });
+
+it('preselects unit name and disables unit filter for single-unit KEPALA_UNIT and UNIT accounts', function () {
+    session(['simulated_role' => 'KEPALA_UNIT', 'simulated_org_id' => 1]);
+
+    $component = Livewire::test(DashboardPreparation::class)
+        ->assertSet('filters.organization_id', '1');
+
+    $select = collect($component->instance()->getFiltersForm()->getFlatComponents(withHidden: true))
+        ->first(fn ($c) => $c instanceof \Filament\Forms\Components\Select && $c->getName() === 'organization_id');
+
+    $org1Name = \App\Models\Organization::findOrFail(1)->nama_organization;
+    $org2Name = \App\Models\Organization::findOrFail(2)->nama_organization;
+
+    expect($select->getOptions())->toBe([1 => $org1Name])
+        ->and($select->isDisabled())->toBeTrue();
+
+    session(['simulated_role' => 'UNIT', 'simulated_org_id' => 2]);
+
+    $unitComponent = Livewire::test(DashboardPreparation::class)
+        ->assertSet('filters.organization_id', '2');
+
+    $unitSelect = collect($unitComponent->instance()->getFiltersForm()->getFlatComponents(withHidden: true))
+        ->first(fn ($c) => $c instanceof \Filament\Forms\Components\Select && $c->getName() === 'organization_id');
+
+    expect($unitSelect->getOptions())->toBe([2 => $org2Name])
+        ->and($unitSelect->isDisabled())->toBeTrue();
+});
