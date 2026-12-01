@@ -777,7 +777,7 @@ class EventBudgetDetailsHelper
             'pengajuanHonor',
             'employee',
             'anggaranProgramKerja.sumberDana',
-            'itemAnggaran.kategoriItemAnggaran',
+            'anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
         ])->get();
 
         $cashInItems = collect();
@@ -1268,7 +1268,7 @@ class EventBudgetDetailsHelper
                 'pengajuanHonor',
                 'employee',
                 'anggaranProgramKerja.sumberDana',
-                'itemAnggaran.kategoriItemAnggaran',
+                'anggaranProgramKerja.itemAnggaran.kategoriItemAnggaran',
             ]);
 
         if ($frekuensi && $event->frekuensi?->isMultiTanggal()) {
