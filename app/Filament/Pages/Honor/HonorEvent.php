@@ -117,12 +117,7 @@ class HonorEvent extends Page implements HasActions, HasTable
                     ->color('warning')
                     ->state(function ($record) use ($kategoriHonor) {
                         $terpakaiHonor = $record->total_honor_terpakai ?? 0;
-                        $terpakaiPencairan = \App\Models\RincianItemPencairanAnggaran::whereIn(
-                            'id_anggaran',
-                            $record->anggaranProgramKerja()
-                                ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', $kategoriHonor)
-                                ->pluck('id')
-                        )->sum('jumlah_pengajuan');
+                        $terpakaiPencairan = $this->getTerpakaiPencairanHonor($record, $kategoriHonor);
                         return $terpakaiHonor + $terpakaiPencairan;
                     }),
 
@@ -133,12 +128,7 @@ class HonorEvent extends Page implements HasActions, HasTable
                     ->state(function ($record) use ($kategoriHonor) {
                         $totalHonor = $record->total_honor ?? 0;
                         $terpakaiHonor = $record->rincianHonor()->sum('jumlah_honor');
-                        $terpakaiPencairan = \App\Models\RincianItemPencairanAnggaran::whereIn(
-                            'id_anggaran',
-                            $record->anggaranProgramKerja()
-                                ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', $kategoriHonor)
-                                ->pluck('id')
-                        )->sum('jumlah_pengajuan');
+                        $terpakaiPencairan = $this->getTerpakaiPencairanHonor($record, $kategoriHonor);
                         return max(0, $totalHonor - $terpakaiHonor - $terpakaiPencairan);
                     }),
             ])
@@ -169,5 +159,17 @@ class HonorEvent extends Page implements HasActions, HasTable
                     ->button()
             ])
             ->defaultSort('tanggal_mulai_kegiatan', 'asc');
+    }
+
+    private function getTerpakaiPencairanHonor(TanggalPelaksanaanKegiatan $record, ?int $kategoriHonor): float
+    {
+        return (float) \App\Models\RincianItemPencairanAnggaran::whereIn(
+            'id_anggaran',
+            $record->anggaranProgramKerja()
+                ->whereRelation('itemAnggaran', 'kategori_item_anggaran_id', $kategoriHonor)
+                ->pluck('id')
+        )
+            ->excludeRejectedPencairan()
+            ->sum('jumlah_pengajuan');
     }
 }

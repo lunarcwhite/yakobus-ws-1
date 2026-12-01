@@ -141,7 +141,9 @@ class PengajuanAnggaran extends Page implements HasActions, HasTable
         $total = $record->getAttribute('total_budget') !== null
             ? (float) $record->getAttribute('total_budget')
             : (float) $record->anggaranProgramKerja()->sum('total_budget_line');
-        $pencairan = (float) $record->pengajuanPencairanAnggaran()->sum('total_pencairan');
+        $pencairan = (float) $record->pengajuanPencairanAnggaran()
+            ->where('status_approval', '!=', \App\Enums\StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
+            ->sum('total_pencairan');
         $honor = (float) $record->rincianHonor()->sum('jumlah_honor');
         $cashIn = SisaBudgetHelper::getEventCashInBreakdown((int) $record->id)['total'];
 

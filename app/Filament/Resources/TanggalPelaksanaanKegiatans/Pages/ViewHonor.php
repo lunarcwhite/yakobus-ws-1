@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\HonorNonEkskurRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
@@ -44,7 +45,10 @@ class ViewHonor extends ViewRecord
                 'approved_honor' => 0.0,
                 'sisa_budget_honor' => 0.0,
                 'honor_pencairan_total' => 0.0,
+                'honor_pencairan_draft' => 0.0,
+                'honor_pencairan_submitted' => 0.0,
                 'honor_pencairan_approved' => 0.0,
+                'honor_pencairan_rejected' => 0.0,
             ];
         }
 
@@ -61,7 +65,10 @@ class ViewHonor extends ViewRecord
                 'approved_honor' => 0.0,
                 'sisa_budget_honor' => 0.0,
                 'honor_pencairan_total' => 0.0,
+                'honor_pencairan_draft' => 0.0,
+                'honor_pencairan_submitted' => 0.0,
                 'honor_pencairan_approved' => 0.0,
+                'honor_pencairan_rejected' => 0.0,
             ];
         }
 
@@ -107,7 +114,10 @@ class ViewHonor extends ViewRecord
             ->pluck('id');
 
         $pencairanTotal = 0.0;
+        $pencairanDraft = 0.0;
+        $pencairanSubmitted = 0.0;
         $pencairanApproved = 0.0;
+        $pencairanRejected = 0.0;
 
         if ($honorAnggaranIds->isNotEmpty()) {
             $pencairanRows = \App\Models\RincianItemPencairanAnggaran::whereIn('id_anggaran', $honorAnggaranIds)
@@ -116,8 +126,19 @@ class ViewHonor extends ViewRecord
 
             foreach ($pencairanRows as $p) {
                 $nominal = (float) $p->jumlah_pengajuan;
+                $status = $p->pengajuanPencairanAnggaran?->status_approval;
+
+                if ($status === StatusApprovalPencairanAnggaran::DIREJECT_FINANCE) {
+                    $pencairanRejected += $nominal;
+                    continue;
+                }
+
                 $pencairanTotal += $nominal;
-                if ($p->pengajuanPencairanAnggaran?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                if ($status === StatusApprovalPencairanAnggaran::PENDING) {
+                    $pencairanDraft += $nominal;
+                } elseif ($status === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE) {
+                    $pencairanSubmitted += $nominal;
+                } elseif ($status === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE) {
                     $pencairanApproved += $nominal;
                 }
             }
@@ -132,7 +153,10 @@ class ViewHonor extends ViewRecord
             'approved_honor' => $approved,
             'sisa_budget_honor' => $sisaBudget,
             'honor_pencairan_total' => $pencairanTotal,
+            'honor_pencairan_draft' => $pencairanDraft,
+            'honor_pencairan_submitted' => $pencairanSubmitted,
             'honor_pencairan_approved' => $pencairanApproved,
+            'honor_pencairan_rejected' => $pencairanRejected,
         ];
     }
 
@@ -204,14 +228,32 @@ class ViewHonor extends ViewRecord
                     ->schema([
                         TextEntry::make('honor_pencairan_total')
                             ->label('Terdata')
-                            ->color('info')
+                            ->color('primary')
                             ->state(fn($record) => static::getHonorSummary($record)['honor_pencairan_total'])
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('honor_pencairan_draft')
+                            ->label('Draft')
+                            ->color('gray')
+                            ->state(fn($record) => static::getHonorSummary($record)['honor_pencairan_draft'])
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('honor_pencairan_submitted')
+                            ->label('Submitted')
+                            ->color('info')
+                            ->state(fn($record) => static::getHonorSummary($record)['honor_pencairan_submitted'])
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('honor_pencairan_approved')
                             ->label('Approved')
                             ->color('success')
                             ->state(fn($record) => static::getHonorSummary($record)['honor_pencairan_approved'])
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('honor_pencairan_rejected')
+                            ->label('Rejected')
+                            ->color('danger')
+                            ->state(fn($record) => static::getHonorSummary($record)['honor_pencairan_rejected'])
                             ->money('IDR', locale: 'id')
                             ->suffixAction(
                                 Action::make('go_to_pencairan')
@@ -220,10 +262,10 @@ class ViewHonor extends ViewRecord
                                     ->icon('heroicon-m-arrow-right')
                                     ->color('primary')
                                     ->url(fn($record) => TanggalPelaksanaanKegiatanResource::getUrl('view-pencairan', ['record' => $record]))
-                            )
+                            ),
                     ])
                     ->columnSpanFull()
-                    ->columns(2),
+                    ->columns(['default' => 2, 'sm' => 3, 'lg' => 5]),
             ]);
     }
 }

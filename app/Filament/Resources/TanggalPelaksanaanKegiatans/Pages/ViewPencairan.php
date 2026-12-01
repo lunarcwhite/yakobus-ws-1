@@ -51,7 +51,10 @@ class ViewPencairan extends ViewRecord
                 'realisasi_transfer' => 0.0,
                 'belum_ditransfer' => 0.0,
                 'honor_total' => 0.0,
+                'honor_draft' => 0.0,
+                'honor_submitted' => 0.0,
                 'honor_approved' => 0.0,
+                'honor_rejected' => 0.0,
             ];
         }
 
@@ -72,7 +75,10 @@ class ViewPencairan extends ViewRecord
                 'realisasi_transfer' => 0.0,
                 'belum_ditransfer' => 0.0,
                 'honor_total' => 0.0,
+                'honor_draft' => 0.0,
+                'honor_submitted' => 0.0,
                 'honor_approved' => 0.0,
+                'honor_rejected' => 0.0,
             ];
         }
 
@@ -96,7 +102,10 @@ class ViewPencairan extends ViewRecord
         foreach ($pencairanRows as $p) {
             $nominal = (float) $p->total_pencairan;
             $status = $p->status_approval;
-            $totalPencairan += $nominal;
+
+            if ($status !== StatusApprovalPencairanAnggaran::DIREJECT_FINANCE) {
+                $totalPencairan += $nominal;
+            }
 
             if (in_array($status, $canEditStatuses, true)) {
                 $draftPengajuan += $nominal;
@@ -144,10 +153,36 @@ class ViewPencairan extends ViewRecord
 
         // 5. Honor totals
         $honorRows = $event->rincianHonor()->with('pengajuanHonor')->get();
-        $honorTotal = (float) $honorRows->sum('jumlah_honor');
-        $honorApproved = (float) $honorRows->filter(function ($h) {
-            return $h->pengajuanHonor?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE;
-        })->sum('jumlah_honor');
+        $rejectedHonorStatuses = StatusApprovalProposal::rejected();
+        $honorTotal = 0.0;
+        $honorDraft = 0.0;
+        $honorSubmitted = 0.0;
+        $honorApproved = 0.0;
+        $honorRejected = 0.0;
+
+        foreach ($honorRows as $h) {
+            $nom = (float) $h->jumlah_honor;
+            $honorTotal += $nom;
+            $pengajuan = $h->pengajuanHonor;
+
+            if (!$pengajuan) {
+                $honorDraft += $nom;
+                continue;
+            }
+
+            $status = $pengajuan->status_approval;
+            $isSubmitted = filled($pengajuan->submitted_at);
+
+            if (in_array($status, $rejectedHonorStatuses, true)) {
+                $honorRejected += $nom;
+            } elseif (!$isSubmitted) {
+                $honorDraft += $nom;
+            } elseif ($status === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                $honorApproved += $nom;
+            } else {
+                $honorSubmitted += $nom;
+            }
+        }
 
         // 6. Cash In pengembalian (dari pencairan + dari LPJ frekuensi event ini)
         $frekuensiIds = \App\Models\TanggalFrekuensiPelaksanaanProject::where('id_tanggal_pelaksanaan_kegiatan', $recordId)->pluck('id')->all();
@@ -169,7 +204,10 @@ class ViewPencairan extends ViewRecord
             'realisasi_transfer' => $realisasiTransfer,
             'belum_ditransfer' => $belumDitransfer,
             'honor_total' => $honorTotal,
+            'honor_draft' => $honorDraft,
+            'honor_submitted' => $honorSubmitted,
             'honor_approved' => $honorApproved,
+            'honor_rejected' => $honorRejected,
         ];
     }
 
@@ -267,14 +305,32 @@ class ViewPencairan extends ViewRecord
                     ->schema([
                         TextEntry::make('honor_total')
                             ->label('Terdata')
-                            ->color('info')
+                            ->color('primary')
                             ->state(fn($record) => static::getPencairanSummary($record)['honor_total'])
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('honor_draft')
+                            ->label('Draft')
+                            ->color('gray')
+                            ->state(fn($record) => static::getPencairanSummary($record)['honor_draft'])
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('honor_submitted')
+                            ->label('Submitted')
+                            ->color('info')
+                            ->state(fn($record) => static::getPencairanSummary($record)['honor_submitted'])
                             ->money('IDR', locale: 'id'),
 
                         TextEntry::make('honor_approved')
                             ->label('Approved')
                             ->color('success')
                             ->state(fn($record) => static::getPencairanSummary($record)['honor_approved'])
+                            ->money('IDR', locale: 'id'),
+
+                        TextEntry::make('honor_rejected')
+                            ->label('Rejected')
+                            ->color('danger')
+                            ->state(fn($record) => static::getPencairanSummary($record)['honor_rejected'])
                             ->money('IDR', locale: 'id')
                             ->suffixAction(
                                 Action::make('go_to_honor')
@@ -283,10 +339,10 @@ class ViewPencairan extends ViewRecord
                                     ->icon('heroicon-m-arrow-right')
                                     ->color('primary')
                                     ->url(fn($record) => TanggalPelaksanaanKegiatanResource::getUrl('view-honor', ['record' => $record]))
-                            )
+                            ),
                     ])
                     ->columnSpanFull()
-                    ->columns(2),
+                    ->columns(['default' => 2, 'sm' => 3, 'lg' => 5]),
                 Fieldset::make('Kontak Penerima Notifikasi WhatsApp')
                     ->schema([
                         TextEntry::make('user_mobile_phone')

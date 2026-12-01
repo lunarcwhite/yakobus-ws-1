@@ -661,6 +661,15 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             return;
                         }
 
+                        if ($budgetError = $this->validateBudgetAvailabilityBeforeSubmit($record)) {
+                            Notification::make()
+                                ->title('Sisa Budget Tidak Mencukupi')
+                                ->body($budgetError)
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
                         $batasHari = StatusApprovalPencairanAnggaran::getBatasWaktuSubmit($record);
                         if ($this->getWorkingDaysCountForRecord($record) < $batasHari) {
                             Notification::make()
@@ -739,6 +748,54 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             ->send();
                     }),
             ]);
+    }
+
+    private function validateBudgetAvailabilityBeforeSubmit($record): ?string
+    {
+        SisaBudgetHelper::clearRuntimeCache();
+
+        $rincians = $record->rincianItemPencairanAnggaran()
+            ->with('anggaranProgramKerja.itemAnggaran')
+            ->get();
+
+        $requestedPerAnggaran = [];
+        $namesPerAnggaran = [];
+        $firstRincianIdPerAnggaran = [];
+
+        foreach ($rincians as $rincian) {
+            $anggaranId = (int) $rincian->id_anggaran;
+            if ($anggaranId <= 0) {
+                continue;
+            }
+
+            $requestedPerAnggaran[$anggaranId] = ($requestedPerAnggaran[$anggaranId] ?? 0.0) + (float) $rincian->jumlah_pengajuan;
+            $firstRincianIdPerAnggaran[$anggaranId] ??= (int) $rincian->id;
+            $namesPerAnggaran[$anggaranId] ??= $rincian->anggaranProgramKerja?->itemAnggaran?->nama_item_anggaran
+                ?? "Anggaran #{$anggaranId}";
+        }
+
+        foreach ($requestedPerAnggaran as $anggaranId => $totalRequested) {
+            // Kecualikan seluruh rincian milik pengajuan yang sedang disubmit agar validasi akurat
+            $otherRincianIds = $rincians->where('id_anggaran', $anggaranId)->pluck('id')->all();
+            $sisa = SisaBudgetHelper::getSisaBudgetUmum($firstRincianIdPerAnggaran[$anggaranId], $anggaranId);
+
+            if ($record->status_approval !== StatusApprovalPencairanAnggaran::DIREJECT_FINANCE && count($otherRincianIds) > 1) {
+                $extraSamePengajuan = (float) $rincians->where('id_anggaran', $anggaranId)
+                    ->where('id', '!=', $firstRincianIdPerAnggaran[$anggaranId])
+                    ->sum('jumlah_pengajuan');
+                $sisa += $extraSamePengajuan;
+            }
+
+            if ($totalRequested > $sisa) {
+                $itemName = $namesPerAnggaran[$anggaranId];
+                $reqFmt = number_format($totalRequested, 0, ',', '.');
+                $sisaFmt = number_format($sisa, 0, ',', '.');
+
+                return "Item \"{$itemName}\" membutuhkan Rp {$reqFmt}, namun sisa budget yang tersedia hanya Rp {$sisaFmt} (kemungkinan sudah diajukan di pengajuan lain atau Laporan Honor). Silakan edit atau hapus pengajuan ini.";
+            }
+        }
+
+        return null;
     }
 
     private function getWorkingDaysCountForRecord($record): int
