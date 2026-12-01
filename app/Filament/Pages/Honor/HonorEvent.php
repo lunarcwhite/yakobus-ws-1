@@ -52,7 +52,7 @@ class HonorEvent extends Page implements HasActions, HasTable
         ];
     }
 
-    public static function table(Table $table): Table
+    public function table(Table $table): Table
     {
         $kategoriHonor = KategoriItemAnggaran::where(
             'nama_kategori_item_anggaran',
