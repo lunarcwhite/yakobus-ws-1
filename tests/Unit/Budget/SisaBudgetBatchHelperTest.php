@@ -240,6 +240,16 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('pengajuan_honors')) {
+        Schema::create('pengajuan_honors', function (Blueprint $table) {
+            $table->id();
+            $table->nullableMorphs('honorable');
+            $table->integer('status_approval')->default(0);
+            $table->timestamp('submitted_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('pengajuan_anggaran_diambil')) {
         Schema::create('pengajuan_anggaran_diambil', function (Blueprint $table) {
             $table->id();
@@ -749,5 +759,43 @@ test('SisaBudgetHelper, ViewHonor, and HonorEvent exclude rejected pencairan fro
         ->and((float) $pencairanSummary['honor_draft'])->toBe(0.0)
         ->and((float) $pencairanSummary['honor_submitted'])->toBe(0.0)
         ->and((float) $pencairanSummary['honor_approved'])->toBe(0.0)
-        ->and((float) $pencairanSummary['honor_rejected'])->toBe(0.0);
+        ->and((float) $pencairanSummary['honor_rejected'])->toBe(0.0)
+        ->and((float) $pencairanSummary['budget_left'])->toBe(13164000.0);
+
+    $rowSummary = \App\Filament\Pages\Anggaran\PengajuanAnggaran::calculateRowBudgetSummary($event);
+    expect($rowSummary['budget_diajukan'])->toBe(1836000.0)
+        ->and($rowSummary['sisa_budget'])->toBe(13164000.0);
+
+    // Simulasi user mengajukan honor lewat menu Laporan Honor setelah pencairan direject
+    HonorNonEkskur::withoutEvents(fn () => HonorNonEkskur::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_anggaran_program_kerja' => $anggaranHonor->id,
+        'jumlah_honor' => 9000000,
+    ]));
+
+    SisaBudgetHelper::clearRuntimeCache();
+    ViewPencairan::clearSummaryCache();
+
+    // Budget left di ViewPencairan dan PengajuanAnggaran tidak terpotong ganda oleh pencairan yang direject
+    $pencairanSummaryAfterHonor = ViewPencairan::getPencairanSummary($event->id);
+    expect((float) $pencairanSummaryAfterHonor['honor_total'])->toBe(9000000.0)
+        ->and((float) $pencairanSummaryAfterHonor['honor_draft'])->toBe(9000000.0)
+        ->and((float) $pencairanSummaryAfterHonor['budget_left'])->toBe(4164000.0);
+
+    $rowSummaryAfterHonor = \App\Filament\Pages\Anggaran\PengajuanAnggaran::calculateRowBudgetSummary($event);
+    expect($rowSummaryAfterHonor['budget_diajukan'])->toBe(10836000.0)
+        ->and($rowSummaryAfterHonor['sisa_budget'])->toBe(4164000.0);
+
+    // Simulasi user mencoba submit ulang pencairan yang direject setelah honor diajukan -> harus diblokir
+    $rm = new \App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\PengajuanPencairanAnggaranRelationManager();
+    $method = new ReflectionMethod($rm, 'validateBudgetAvailabilityBeforeSubmit');
+    $method->setAccessible(true);
+
+    $error = $method->invoke($rm, $rejectedPencairan);
+    expect($error)->not->toBeNull()
+        ->and($error)->toContain('Kegiatan dalam kota - menginap');
+
+    // Jika rincian honor dihapus dari pencairan atau memakai sisa budget yang masih cukup, submit ulang diperbolehkan
+    $approvedValidation = $method->invoke($rm, $approvedPencairan);
+    expect($approvedValidation)->toBeNull();
 });

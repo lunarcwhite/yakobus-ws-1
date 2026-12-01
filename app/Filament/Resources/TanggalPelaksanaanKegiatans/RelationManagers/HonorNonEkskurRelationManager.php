@@ -515,6 +515,17 @@ class HonorNonEkskurRelationManager extends RelationManager
                         return null;
                     })
                     ->action(function ($record, $livewire) {
+                        SisaBudgetHelper::clearRuntimeCache();
+                        $sisa = SisaBudgetHelper::getSisaBudgetHonor($record->id, $record->id_anggaran_program_kerja);
+                        if ((float) $record->jumlah_honor > $sisa) {
+                            Notification::make()
+                                ->title('Sisa Budget Honor Tidak Mencukupi')
+                                ->body('Jumlah honor (Rp ' . number_format((float) $record->jumlah_honor, 0, ',', '.') . ') melebihi sisa budget tersedia (Rp ' . number_format($sisa, 0, ',', '.') . ').')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
                         if ($pengajuanHonor = $record->pengajuanHonor) {
                             $pengajuanHonor->update([
                                 'status_approval' => StatusApprovalProposal::DIAJUKAN,
@@ -542,9 +553,17 @@ class HonorNonEkskurRelationManager extends RelationManager
                         ->modalDescription('Apakah Anda yakin ingin mengajukan laporan honor terpilih ini? Setelah diajukan, data tidak dapat diubah.')
                         ->hidden(fn() => $this->isReadOnly())
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records, $livewire) {
+                            SisaBudgetHelper::clearRuntimeCache();
                             $submittedCount = 0;
+                            $skippedCount = 0;
                             foreach ($records as $record) {
                                 if ($record->isCanEdit()) {
+                                    $sisa = SisaBudgetHelper::getSisaBudgetHonor($record->id, $record->id_anggaran_program_kerja);
+                                    if ((float) $record->jumlah_honor > $sisa) {
+                                        $skippedCount++;
+                                        continue;
+                                    }
+
                                     if ($pengajuanHonor = $record->pengajuanHonor) {
                                         $pengajuanHonor->update([
                                             'status_approval' => StatusApprovalProposal::DIAJUKAN,
@@ -554,6 +573,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                                             'rejected_at' => null,
                                         ]);
                                     }
+                                    SisaBudgetHelper::clearRuntimeCache();
                                     $submittedCount++;
                                 }
                             }
@@ -561,9 +581,18 @@ class HonorNonEkskurRelationManager extends RelationManager
                             $livewire->dispatch('refreshHonor');
 
                             if ($submittedCount > 0) {
-                                Notification::make()
+                                $notif = Notification::make()
                                     ->title("$submittedCount Laporan Honor Berhasil Diajukan")
-                                    ->success()
+                                    ->success();
+                                if ($skippedCount > 0) {
+                                    $notif->body("{$skippedCount} item dilewati karena melebihi sisa budget honor.");
+                                }
+                                $notif->send();
+                            } elseif ($skippedCount > 0) {
+                                Notification::make()
+                                    ->title('Sisa Budget Honor Tidak Mencukupi')
+                                    ->body("{$skippedCount} Laporan Honor tidak dapat diajukan karena melebihi sisa budget.")
+                                    ->danger()
                                     ->send();
                             } else {
                                 Notification::make()

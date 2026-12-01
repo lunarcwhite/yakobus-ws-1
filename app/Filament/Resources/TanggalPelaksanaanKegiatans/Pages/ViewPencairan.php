@@ -102,7 +102,10 @@ class ViewPencairan extends ViewRecord
         foreach ($pencairanRows as $p) {
             $nominal = (float) $p->total_pencairan;
             $status = $p->status_approval;
-            $totalPencairan += $nominal;
+
+            if ($status !== StatusApprovalPencairanAnggaran::DIREJECT_FINANCE) {
+                $totalPencairan += $nominal;
+            }
 
             if (in_array($status, $canEditStatuses, true)) {
                 $draftPengajuan += $nominal;
