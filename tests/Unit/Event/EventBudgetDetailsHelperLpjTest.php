@@ -5,8 +5,10 @@ use App\Enums\StatusApprovalProposal;
 use App\Models\ApprovalLpj;
 use App\Models\CashIn;
 use App\Models\Defisit;
+use App\Models\HonorNonEkskur;
 use App\Models\ItemAnggaran;
 use App\Models\KategoriItemAnggaran;
+use App\Models\PengajuanHonor;
 use App\Models\NotaRealisasiAnggaran;
 use App\Models\Organization;
 use App\Models\ProgramKerja;
@@ -732,4 +734,72 @@ test('getPreparationBudgetDetailsSchema displays cash badge note only when parti
     $htmlPartial = (string) $schemaPartial[0]->getContent();
     expect($htmlPartial)->toContain('Cash')
         ->and($htmlPartial)->toContain('Diambil Sebagian: Rp 500.000 / Rp 1.400.000');
+});
+
+test('budget details schemas load honor rows without undefined itemAnggaran relationship', function () {
+    Model::withoutEvents(function () use (&$approvalLpj) {
+        $tp = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => true]);
+        $org = Organization::create(['nama_organization' => 'Unit SD']);
+        $proker = ProgramKerja::create([
+            'id_organization' => $org->id,
+            'id_tahun_pelajaran' => $tp->id,
+            'nama_program_kerja' => 'Proker Ekskul Musik',
+        ]);
+        $event = TanggalPelaksanaanKegiatan::create([
+            'id_program_kerja' => $proker->id,
+            'nama_kegiatan' => 'Latihan Ansambel',
+            'frekuensi' => 0,
+        ]);
+        $frekuensi = TanggalFrekuensiPelaksanaanProject::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+            'tanggal_mulai' => '2026-05-10',
+            'tanggal_selesai' => '2026-05-10',
+        ]);
+        $approvalLpj = ApprovalLpj::create([
+            'id_tgl_frekuensi' => $frekuensi->id,
+            'status_approved' => StatusApprovalProposal::DIAJUKAN->value,
+        ]);
+
+        $kategori = KategoriItemAnggaran::create(['nama_kategori_item_anggaran' => 'Honorarium Kegiatan']);
+        $item = ItemAnggaran::create([
+            'kategori_item_anggaran_id' => $kategori->id,
+            'nama_item_anggaran' => 'Honor Pelatih Ansambel',
+        ]);
+        $anggaran = \App\Models\AnggaranProgramKerja::create([
+            'id_program_kerja' => $proker->id,
+            'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+            'id_item_anggaran' => $item->id,
+            'total_budget_line' => 500000,
+        ]);
+
+        $honor = HonorNonEkskur::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+            'id_anggaran_program_kerja' => $anggaran->id,
+            'nama_employee' => 'Pelatih Honor Regression',
+            'kegiatan' => 'Latihan vokal mingguan',
+            'jumlah_honor' => 500000,
+        ]);
+        PengajuanHonor::create([
+            'honorable_type' => HonorNonEkskur::class,
+            'honorable_id' => $honor->id,
+            'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+            'total_amount' => 500000,
+        ]);
+    });
+
+    // Regresi RelationNotFoundException: HonorNonEkskur tidak punya relasi
+    // itemAnggaran langsung (hanya via anggaranProgramKerja). with() yang
+    // salah melempar saat get() karena baris honor ditemukan.
+    $reporting = EventBudgetDetailsHelper::getReportingBudgetDetailsSchema($approvalLpj);
+    expect($reporting)->toBeArray()->and(count($reporting))->toBe(1);
+
+    $htmlReporting = (string) $reporting[0]->getContent();
+    expect($htmlReporting)->toContain('Rincian Honor (Disetujui Finance)')
+        ->and($htmlReporting)->toContain('PELATIH HONOR REGRESSION')
+        ->and($htmlReporting)->toContain('500.000');
+
+    $preparation = EventBudgetDetailsHelper::getPreparationBudgetDetailsSchema($approvalLpj);
+    $htmlPreparation = (string) $preparation[0]->getContent();
+    expect($htmlPreparation)->toContain('Pengajuan Honor (selain ditolak Finance)')
+        ->and($htmlPreparation)->toContain('PELATIH HONOR REGRESSION');
 });
