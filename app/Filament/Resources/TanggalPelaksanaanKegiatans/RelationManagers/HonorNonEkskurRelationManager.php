@@ -34,6 +34,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use App\Filament\Components\Section\CatatanPengajuanSection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -84,21 +85,37 @@ class HonorNonEkskurRelationManager extends RelationManager
 
                         Select::make('id_anggaran_program_kerja')
                             ->label('Pilih Budget')
-                            ->options(function () {
+                            ->options(function (?Model $record = null) {
+                                $kategoriHonorId = SisaBudgetHelper::kategoriHonorId();
+
                                 return $this->ownerRecord
                                     ->anggaranProgramKerja()
-                                    ->whereRelation(
-                                        'itemAnggaran',
-                                        'kategori_item_anggaran_id',
-                                        SisaBudgetHelper::kategoriHonorId()
-                                    )
-                                    ->with('itemAnggaran')
+                                    ->with('itemAnggaran.kategoriItemAnggaran')
                                     ->get()
-                                    ->mapWithKeys(function ($item) {
-                                        $label = $item->itemAnggaran->nama_item_anggaran . ' (' . ($item->keterangan ?? '-') . ') - Rp ' . number_format($item->total_budget_line, 0, ',', '.');
+                                    ->map(function ($item) use ($record, $kategoriHonorId) {
+                                        $isHonor = (int) ($item->itemAnggaran?->kategori_item_anggaran_id ?? 0) === (int) $kategoriHonorId;
+
+                                        return [
+                                            'item' => $item,
+                                            'isHonor' => $isHonor,
+                                            'sisa' => SisaBudgetHelper::getSisaBudgetHonor($record?->id, $item->id),
+                                        ];
+                                    })
+                                    ->filter(fn (array $row) => $row['sisa'] > 0)
+                                    ->sortByDesc(fn (array $row) => (int) $row['isHonor'])
+                                    ->mapWithKeys(function (array $row) {
+                                        $item = $row['item'];
+                                        $namaItem = $item->itemAnggaran?->nama_item_anggaran ?? '-';
+                                        $label = ($row['isHonor'] ? '' : '[Non-Honor] ')
+                                            . $namaItem
+                                            . ' (' . ($item->keterangan ?? '-') . ') - Rp '
+                                            . number_format((float) $row['sisa'], 0, ',', '.')
+                                            . ' (sisa)';
+
                                         return [$item->id => $label];
                                     });
                             })
+                            ->helperText('Hanya budget yang masih bersisa yang tampil, dengan angka sisa. Item kategori Honor selalu di urutan paling atas. Pilih item non-honor hanya jika budget honor tidak mencukupi.')
                             ->searchable()
                             ->preload()
                             ->live()
@@ -107,7 +124,7 @@ class HonorNonEkskurRelationManager extends RelationManager
                                 if ($state) {
                                     $item = \App\Models\AnggaranProgramKerja::with('itemAnggaran')->find($state);
                                     if ($item) {
-                                        $set('kegiatan', $item->itemAnggaran->nama_item_anggaran . ' (' . ($item->keterangan ?? '') . ')');
+                                        $set('kegiatan', ($item->itemAnggaran?->nama_item_anggaran ?? '-') . ' (' . ($item->keterangan ?? '') . ')');
                                     }
                                 }
                             }),
