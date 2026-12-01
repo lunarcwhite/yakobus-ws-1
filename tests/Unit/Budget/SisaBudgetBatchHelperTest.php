@@ -738,5 +738,16 @@ test('SisaBudgetHelper, ViewHonor, and HonorEvent exclude rejected pencairan fro
     $honorSummary = \App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages\ViewHonor::getHonorSummary($event->id);
     expect((float) $honorSummary['budget_honor'])->toBe(9000000.0)
         ->and((float) $honorSummary['honor_pencairan_total'])->toBe(0.0)
+        ->and((float) $honorSummary['honor_pencairan_draft'])->toBe(0.0)
+        ->and((float) $honorSummary['honor_pencairan_submitted'])->toBe(0.0)
+        ->and((float) $honorSummary['honor_pencairan_approved'])->toBe(0.0)
+        ->and((float) $honorSummary['honor_pencairan_rejected'])->toBe(9000000.0)
         ->and((float) $honorSummary['sisa_budget_honor'])->toBe(9000000.0);
+
+    $pencairanSummary = ViewPencairan::getPencairanSummary($event->id);
+    expect((float) $pencairanSummary['honor_total'])->toBe(0.0)
+        ->and((float) $pencairanSummary['honor_draft'])->toBe(0.0)
+        ->and((float) $pencairanSummary['honor_submitted'])->toBe(0.0)
+        ->and((float) $pencairanSummary['honor_approved'])->toBe(0.0)
+        ->and((float) $pencairanSummary['honor_rejected'])->toBe(0.0);
 });
