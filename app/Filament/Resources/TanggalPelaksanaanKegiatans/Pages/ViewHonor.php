@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TanggalPelaksanaanKegiatans\Pages;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\RelationManagers\HonorNonEkskurRelationManager;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
@@ -111,13 +112,14 @@ class ViewHonor extends ViewRecord
 
         if ($honorAnggaranIds->isNotEmpty()) {
             $pencairanRows = \App\Models\RincianItemPencairanAnggaran::whereIn('id_anggaran', $honorAnggaranIds)
+                ->excludeRejectedPencairan()
                 ->with('pengajuanPencairanAnggaran')
                 ->get();
 
             foreach ($pencairanRows as $p) {
                 $nominal = (float) $p->jumlah_pengajuan;
                 $pencairanTotal += $nominal;
-                if ($p->pengajuanPencairanAnggaran?->status_approval === StatusApprovalProposal::DIAPPROVE_FINANCE) {
+                if ($p->pengajuanPencairanAnggaran?->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE) {
                     $pencairanApproved += $nominal;
                 }
             }

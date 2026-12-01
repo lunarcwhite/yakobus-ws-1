@@ -59,6 +59,16 @@ class RincianItemPencairanAnggaran extends Model
     }
 
     /**
+     * Kecualikan rincian dari pengajuan pencairan yang berstatus rejected oleh Finance.
+     */
+    public function scopeExcludeRejectedPencairan($query)
+    {
+        return $query->whereDoesntHave('pengajuanPencairanAnggaran', function ($q) {
+            $q->where('status_approval', \App\Enums\StatusApprovalPencairanAnggaran::DIREJECT_FINANCE);
+        });
+    }
+
+    /**
      * Get the pengajuanPencairanAnggaran that owns the RincianItemPencairanAnggaran
      *
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo

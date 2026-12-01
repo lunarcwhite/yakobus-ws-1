@@ -2,6 +2,7 @@
 
 namespace App\Utils\Budget;
 
+use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusApprovalProposal;
 use App\Models\KategoriItemAnggaran;
 use App\Models\TanggalPelaksanaanKegiatan;
@@ -86,7 +87,8 @@ class SisaBudgetHelper
 
         $terpakaiHonor = (float) $query->sum('jumlah_honor');
 
-        $queryRincian = RincianItemPencairanAnggaran::where('id_anggaran', $anggaranId);
+        $queryRincian = RincianItemPencairanAnggaran::where('id_anggaran', $anggaranId)
+            ->excludeRejectedPencairan();
         $terpakaiRincian = (float) $queryRincian->sum('jumlah_pengajuan');
 
         $pencairanIds = (clone $queryRincian)->pluck('id_pencairan_anggaran')->filter()->unique();
@@ -127,8 +129,9 @@ class SisaBudgetHelper
 
         $anggaranIds = $anggaranList->pluck('id')->all();
 
-        // 1. Ambil rincian pencairan anggaran
-        $rincianQuery = RincianItemPencairanAnggaran::whereIn('id_anggaran', $anggaranIds);
+        // 1. Ambil rincian pencairan anggaran (kecualikan yang direject Finance)
+        $rincianQuery = RincianItemPencairanAnggaran::whereIn('id_anggaran', $anggaranIds)
+            ->excludeRejectedPencairan();
         if ($currentRincianPencairanId) {
             $rincianQuery->where('id', '!=', $currentRincianPencairanId);
         }
@@ -175,7 +178,9 @@ class SisaBudgetHelper
                     }
 
                     $frekId = (int) $cashIn->id_tanggal_frekuensi_pelaksanaan_project;
-                    $pencairanFrekIds = PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $frekId)->pluck('id')->all();
+                    $pencairanFrekIds = PengajuanPencairanAnggaran::where('id_tgl_frekuensi', $frekId)
+                        ->where('status_approval', '!=', StatusApprovalPencairanAnggaran::DIREJECT_FINANCE)
+                        ->pluck('id')->all();
 
                     $sisaPerItem = [];
                     $cairPerItem = [];
@@ -306,7 +311,8 @@ class SisaBudgetHelper
 
         $totalBudget = (float) $anggaran->total_budget_line;
 
-        $queryRincian = RincianItemPencairanAnggaran::where('id_anggaran', $anggaranId);
+        $queryRincian = RincianItemPencairanAnggaran::where('id_anggaran', $anggaranId)
+            ->excludeRejectedPencairan();
 
         if ($currentRincianPencairanId) {
             $queryRincian->where('id', '!=', $currentRincianPencairanId);
@@ -483,7 +489,9 @@ class SisaBudgetHelper
             $anggaranIds = $anggaranQuery ? $anggaranQuery->pluck('id') : collect();
         }
 
-        $terpakaiPencairan = (float) RincianItemPencairanAnggaran::whereIn('id_anggaran', $anggaranIds)->sum('jumlah_pengajuan');
+        $terpakaiPencairan = (float) RincianItemPencairanAnggaran::whereIn('id_anggaran', $anggaranIds)
+            ->excludeRejectedPencairan()
+            ->sum('jumlah_pengajuan');
 
         return max(0.0, $totalBudget - $terpakaiHonorEkskur - $terpakaiPencairan);
     }
