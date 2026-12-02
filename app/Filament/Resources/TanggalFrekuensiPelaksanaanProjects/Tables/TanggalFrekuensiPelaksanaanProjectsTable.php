@@ -14,7 +14,6 @@ use App\Utils\Database\QueryUtils;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -83,24 +82,6 @@ class TanggalFrekuensiPelaksanaanProjectsTable
             ))
             ->filters([
                 QuartalSelectFilter::make(),
-
-                SelectFilter::make('status_perencanaan')
-                    ->label('Status Perencanaan')
-                    ->options([
-                        'draft' => 'Draft / Belum Diajukan',
-                        StatusPerencanaan::SUBMITTED->value => StatusPerencanaan::SUBMITTED->getLabel(),
-                        StatusPerencanaan::APPROVED->value => StatusPerencanaan::APPROVED->getLabel(),
-                        StatusPerencanaan::REJECTED->value => StatusPerencanaan::REJECTED->getLabel(),
-                    ])
-                    ->query(function (Builder $query, array $data) {
-                        if ($data['value'] === 'draft') {
-                            return $query->whereNull('status_perencanaan');
-                        }
-                        if (filled($data['value'])) {
-                            return $query->where('status_perencanaan', $data['value']);
-                        }
-                        return $query;
-                    }),
 
                 OrganizationSelectFilter::make('organization')
                     ->forRelationship('tanggalPelaksanaanKegiatan.programKerja'),
