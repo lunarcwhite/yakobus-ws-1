@@ -41,7 +41,7 @@ Catatan: `DIAPPROVE_FINANCE` (=1) TIDAK dipakai lagi di flow LPJ (tetap terminal
 | File | Peran |
 |------|-------|
 | `app/Filament/Resources/TanggalFrekuensiPelaksanaanProjects/Pages/ViewLpj.php` | Page detail LPJ (`view-lpj`). Entry point submit + approve/reject dari sisi PIC/approver melihat detail event. Tab: linimasa, nota, realisasi anggaran. |
-| `app/Filament/Pages/Event/ApprovalLpj.php` | Page list LPJ dengan tab Submitted/Approved/Rejected, role-aware. Entry point approve/reject kedua, dari tabel. Aksi `tambah_catatan_lpj` (info, sejajar approve/reject): tulis `review_notes` `GENERAL_NOTE` section `lpj` tanpa ubah status; PIC terima via kategori review Pusat Notifikasi, baca penuh di section "Catatan LPJ" ViewLpj. |
+| `app/Filament/Pages/Event/ApprovalLpj.php` | Page list LPJ dengan tab Submitted/Approved/Rejected, role-aware. Entry point approve/reject kedua, dari tabel. Aksi `tambah_catatan_lpj` (info, sejajar approve/reject): tulis `review_notes` `GENERAL_NOTE` section `lpj` tanpa ubah status; PIC terima via kategori review Pusat Notifikasi, baca penuh di section "Catatan LPJ" ViewLpj, tutup via aksi "Tandai Sudah Dibaca" (`LpjCatatanResolver`, khusus PIC/PIC_EVENT yang ditugaskan). |
 | `app/Livewire/Event/NotificationLpjApproval.php` | Livewire dropdown notifikasi pending LPJ di header. `lihat()` redirect ke `view-lpj` pakai `id_tgl_frekuensi`. |
 | `app/Filament/Resources/ApprovalLpjs/ApprovalLpjResource.php` | Legacy/dead. `shouldRegisterNavigation=false`. Table boolean-based konflik dengan enum flow. |
 | `app/Filament/Resources/ProgramKerjas/RelationManagers/RealisasiAnggaranReportRelationManager.php` | Tabel realisasi read-only di ProgramKerja, surplus/defisit anggaran vs realisasi. |

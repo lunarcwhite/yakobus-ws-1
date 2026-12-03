@@ -863,6 +863,36 @@ class ViewLpj extends ViewRecord
 
                         return (bool) ($record->approvalLpj?->morphMany(\App\Models\ReviewNote::class, 'notable')->whereNull('parent_id')->exists());
                     })
+                    ->headerActions([
+                        Action::make('resolve_lpj_notes')
+                            ->label('Tandai Sudah Dibaca')
+                            ->icon('heroicon-o-check-circle')
+                            ->color('success')
+                            ->button()
+                            ->size('sm')
+                            ->requiresConfirmation()
+                            ->modalHeading('Tandai Catatan Selesai')
+                            ->modalDescription('Catatan LPJ ini hilang dari Pusat Notifikasi Anda. Status LPJ tidak berubah.')
+                            ->visible(fn (Model $record) => app(\App\Services\Lpj\LpjCatatanResolver::class)->canResolve(auth()->user(), $record))
+                            ->action(function (Model $record) {
+                                $count = app(\App\Services\Lpj\LpjCatatanResolver::class)->resolve(auth()->user(), $record);
+
+                                if ($count > 0) {
+                                    Notification::make()
+                                        ->title('Berhasil!')
+                                        ->body("{$count} catatan LPJ ditandai selesai dan hilang dari Pusat Notifikasi.")
+                                        ->success()
+                                        ->send();
+                                    return;
+                                }
+
+                                Notification::make()
+                                    ->title('Gagal menandai catatan')
+                                    ->body('Anda tidak berhak menandai catatan LPJ ini selesai.')
+                                    ->danger()
+                                    ->send();
+                            }),
+                    ])
                     ->schema([
                         ViewEntry::make('lpj_review_notes')
                             ->hiddenLabel()

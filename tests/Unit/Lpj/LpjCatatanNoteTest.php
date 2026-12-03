@@ -195,6 +195,7 @@ beforeEach(function () {
 
     Role::firstOrCreate(['name' => 'KEPALA_UNIT', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'PIC_EVENT', 'guard_name' => 'web']);
 
     \App\Models\Peran::firstOrCreate(['peran' => 'PIC Project']);
 });
@@ -309,6 +310,93 @@ test('halaman view-lpj menampilkan section catatan lpj saat catatan ada', functi
     );
     expect($entry)->not->toBeNull();
     expect($entry->getViewData()['notes']->pluck('note')->all())->toContain('Catatan tampil di halaman LPJ.');
+});
+
+test('pic menandai catatan selesai hingga notifikasi hilang tanpa ubah status', function () {
+    ['freq' => $freq, 'lpj' => $lpj, 'reviewer' => $reviewer, 'picUser' => $picUser] = createLpjCatatanFixture();
+
+    $note = app(ReviewNoteService::class)->createNote(
+        notable: $lpj,
+        note: 'Lengkapi foto dokumentasi panggung utama.',
+        type: ReviewNoteType::GENERAL_NOTE,
+        section: 'lpj',
+        userId: $reviewer->id,
+    );
+
+    $resolver = app(\App\Services\Lpj\LpjCatatanResolver::class);
+
+    expect($resolver->canResolve($picUser, $freq))->toBeTrue();
+
+    $pendingBefore = app(NotificationHubService::class)->getReviewItems($picUser);
+    expect($pendingBefore->first(fn ($item) => str_starts_with((string) ($item['id'] ?? ''), 'review-note-pending-')))->not->toBeNull();
+
+    expect($resolver->resolve($picUser, $freq))->toBe(1);
+
+    expect($note->fresh()->status)->toBe(ReviewNoteStatus::RESOLVED);
+
+    $pendingAfter = app(NotificationHubService::class)->getReviewItems($picUser);
+    expect($pendingAfter->first(fn ($item) => str_starts_with((string) ($item['id'] ?? ''), 'review-note-pending-')))->toBeNull();
+
+    $lpj->refresh();
+    expect($lpj->status_approved)->toBe(StatusApprovalProposal::DIAJUKAN)
+        ->and($lpj->catatan)->toBeNull();
+});
+
+test('pic unit lain tidak bisa menandai catatan selesai', function () {
+    ['freq' => $freq, 'lpj' => $lpj, 'reviewer' => $reviewer, 'picUser' => $picUser] = createLpjCatatanFixture();
+
+    app(ReviewNoteService::class)->createNote(
+        notable: $lpj,
+        note: 'Catatan internal unit SMA.',
+        type: ReviewNoteType::GENERAL_NOTE,
+        section: 'lpj',
+        userId: $reviewer->id,
+    );
+
+    $otherOrg = Organization::create(['nama_organization' => 'Unit SMP']);
+    $otherPic = User::factory()->create();
+    $otherPic->assignRole('PIC');
+    $otherPic->organizations()->attach($otherOrg->id);
+    \Illuminate\Database\Eloquent\Model::withoutEvents(
+        fn () => \App\Models\Employee::create(['nama' => 'PIC Lain', 'user_id' => $otherPic->id])
+    );
+
+    $resolver = app(\App\Services\Lpj\LpjCatatanResolver::class);
+
+    expect($resolver->canResolve($otherPic, $freq))->toBeFalse()
+        ->and($resolver->resolve($otherPic, $freq))->toBe(0);
+
+    $pending = app(NotificationHubService::class)->getReviewItems($picUser);
+    expect($pending->first(fn ($item) => str_starts_with((string) ($item['id'] ?? ''), 'review-note-pending-')))->not->toBeNull();
+});
+
+test('pic event yang ditugaskan via kegiatan induk bisa menandai selesai', function () {
+    ['freq' => $freq, 'kegiatan' => $kegiatan, 'lpj' => $lpj, 'reviewer' => $reviewer] = createLpjCatatanFixture();
+
+    $picEventUser = User::factory()->create();
+    $picEventUser->assignRole('PIC_EVENT');
+
+    $emp = \Illuminate\Database\Eloquent\Model::withoutEvents(
+        fn () => \App\Models\Employee::create(['nama' => 'PIC Event', 'user_id' => $picEventUser->id])
+    );
+
+    \Illuminate\Database\Eloquent\Model::withoutEvents(function () use ($freq, $kegiatan, $emp) {
+        $freq->update(['id_employee' => null]);
+        $kegiatan->update(['id_employee' => $emp->id]);
+    });
+
+    app(ReviewNoteService::class)->createNote(
+        notable: $lpj,
+        note: 'Catatan untuk PIC Event.',
+        type: ReviewNoteType::GENERAL_NOTE,
+        section: 'lpj',
+        userId: $reviewer->id,
+    );
+
+    $resolver = app(\App\Services\Lpj\LpjCatatanResolver::class);
+
+    expect($resolver->canResolve($picEventUser, $freq->refresh()))->toBeTrue()
+        ->and($resolver->resolve($picEventUser, $freq->refresh()))->toBe(1);
 });
 
 test('catatan lpj tidak bocor ke pic unit lain', function () {
