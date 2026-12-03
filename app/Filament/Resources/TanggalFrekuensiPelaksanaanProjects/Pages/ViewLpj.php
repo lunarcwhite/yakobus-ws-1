@@ -897,13 +897,7 @@ class ViewLpj extends ViewRecord
                         ViewEntry::make('lpj_review_notes')
                             ->hiddenLabel()
                             ->view('filament.components.unified-review-thread', fn (Model $record) => [
-                                'notes' => $record->approvalLpj
-                                    ? $record->approvalLpj->morphMany(\App\Models\ReviewNote::class, 'notable')
-                                        ->whereNull('parent_id')
-                                        ->with(['user', 'replies.user'])
-                                        ->latest()
-                                        ->get()
-                                    : collect(),
+                                'notes' => app(\App\Services\Lpj\LpjCatatanResolver::class)->history($record->approvalLpj),
                             ])
                             ->columnSpanFull(),
                     ])

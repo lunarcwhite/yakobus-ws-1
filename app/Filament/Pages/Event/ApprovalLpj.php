@@ -532,14 +532,17 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             ->send();
                     }),
                 Action::make('tambah_catatan_lpj')
-                    ->label('Tambahkan Catatan')
+                    ->label('Lihat / Tambah Catatan')
                     ->color('info')
                     ->button()
                     ->icon('heroicon-o-chat-bubble-left-ellipsis')
-                    ->modalHeading('Tambahkan Catatan LPJ')
-                    ->modalDescription('Catatan tidak mengubah status LPJ. Catatan diteruskan ke PIC melalui Pusat Notifikasi.')
+                    ->modalHeading('Catatan LPJ')
+                    ->modalDescription('Riwayat di bawah. Catatan baru tidak mengubah status LPJ; catatan diteruskan ke PIC melalui Pusat Notifikasi.')
                     ->modalWidth('2xl')
                     ->visible(fn ($record) => $this->canModerateLpj(auth()->user(), $record))
+                    ->modalContent(fn ($record) => view('filament.components.unified-review-thread', [
+                        'notes' => app(\App\Services\Lpj\LpjCatatanResolver::class)->history($record),
+                    ]))
                     ->schema([
                         \Filament\Forms\Components\Textarea::make('catatan')
                             ->label('Catatan')

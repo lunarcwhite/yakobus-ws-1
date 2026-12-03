@@ -399,6 +399,48 @@ test('pic event yang ditugaskan via kegiatan induk bisa menandai selesai', funct
         ->and($resolver->resolve($picEventUser, $freq->refresh()))->toBe(1);
 });
 
+test('riwayat catatan kosong untuk record null dan lpj tanpa catatan', function () {
+    $resolver = app(\App\Services\Lpj\LpjCatatanResolver::class);
+
+    expect($resolver->history(null))->toBeEmpty();
+
+    ['lpj' => $lpj] = createLpjCatatanFixture();
+
+    expect($resolver->history($lpj))->toBeEmpty();
+});
+
+test('riwayat menampilkan seluruh catatan root terbaru dulu beserta balasan', function () {
+    ['lpj' => $lpj, 'reviewer' => $reviewer] = createLpjCatatanFixture();
+
+    $lama = app(ReviewNoteService::class)->createNote(
+        notable: $lpj,
+        note: 'Catatan lama.',
+        type: ReviewNoteType::GENERAL_NOTE,
+        section: 'lpj',
+        userId: $reviewer->id,
+    );
+
+    $baru = app(ReviewNoteService::class)->createNote(
+        notable: $lpj,
+        note: 'Catatan revisi wajib.',
+        type: ReviewNoteType::REVISION_REJECT,
+        userId: $reviewer->id,
+    );
+
+    \Illuminate\Database\Eloquent\Model::withoutEvents(
+        fn () => $lama->update(['created_at' => now()->subMinute(), 'updated_at' => now()->subMinute()])
+    );
+
+    app(ReviewNoteService::class)->createReply(parentNote: $baru, replyNote: 'Siap diperbaiki.', userId: $reviewer->id);
+
+    $history = app(\App\Services\Lpj\LpjCatatanResolver::class)->history($lpj);
+
+    expect($history)->toHaveCount(2)
+        ->and($history->first()->id)->toBe($baru->id)
+        ->and($history->first()->replies)->toHaveCount(1)
+        ->and($history->last()->id)->toBe($lama->id);
+});
+
 test('catatan lpj tidak bocor ke pic unit lain', function () {
     ['reviewer' => $reviewer, 'lpj' => $lpj] = createLpjCatatanFixture();
 

@@ -3,6 +3,7 @@
 namespace App\Services\Lpj;
 
 use App\Enums\ReviewNoteStatus;
+use App\Models\ApprovalLpj;
 use App\Models\ReviewNote;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\User;
@@ -59,6 +60,23 @@ class LpjCatatanResolver
             ->whereNull('parent_id')
             ->where('status', ReviewNoteStatus::OPEN)
             ->where('section', 'lpj')
+            ->get();
+    }
+
+    /**
+     * Riwayat seluruh catatan root pada satu ApprovalLpj (terbaru dulu),
+     * untuk modal aksi dan section detail. Record null/bukan LPJ -> kosong.
+     */
+    public function history(?Model $record): Collection
+    {
+        if (! $record instanceof ApprovalLpj) {
+            return collect();
+        }
+
+        return $record->morphMany(ReviewNote::class, 'notable')
+            ->whereNull('parent_id')
+            ->with(['user', 'replies.user'])
+            ->latest()
             ->get();
     }
 
