@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "key": "lpj-catatan-umum",
+    "version": 1,
+    "data": {
+      "title": "Catatan LPJ tanpa mengubah status",
+      "category": "feature",
+      "module": "LPJ Event",
+      "summary": "Approver dapat mengirim catatan umum pada LPJ tanpa mengubah status; PIC/PIC_EVENT menerima via Pusat Notifikasi dan menutupnya dengan Tandai Sudah Dibaca.",
+      "content": "Pada halaman LPJ Approval tersedia aksi Tambahkan Catatan sejajar Approve dan Reject.\n\nPilih baris LPJ, buka aksi tersebut, tulis catatan, lalu simpan. Status LPJ, stamp waktu, anggaran, Cash In, dan Defisit tidak berubah.\n\nPIC/PIC_EVENT yang ditugaskan menerima kartu Catatan Review Terbuka di Pusat Notifikasi (kategori Catatan & Diskusi). Buka kartu untuk membaca catatan penuh di detail LPJ, lalu tekan Tandai Sudah Dibaca agar kartu hilang.\n\nPeran keuangan membaca catatan penuh di detail LPJ (view-lpj) masing-masing event; tidak ada kartu notifikasi untuk peran keuangan.",
+      "important": false,
+      "all_roles": false,
+      "roles": [
+        "KEPALA_UNIT",
+        "KEUANGAN",
+        "PLH",
+        "PIC",
+        "PIC_EVENT"
+      ],
+      "guide_key": "fase-pelaporan",
+      "feature_key": "lpj-event",
+      "substantive": true,
+      "publish_at": "2026-12-04 09:00:00"
+    }
+  }
+]
