@@ -1622,6 +1622,9 @@ class NotificationHubService
             $notable instanceof ApprovalProposal => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $notable->id_tanggal_pelaksanaan_kegiatan]),
             $notable instanceof TanggalPelaksanaanKegiatan => TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $notable->id]),
             $notable instanceof TanggalFrekuensiPelaksanaanProject => TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $notable->id]),
+            $notable instanceof ApprovalLpj => $notable->tanggalFrekuensi
+                ? TanggalFrekuensiPelaksanaanProjectResource::getUrl('view-lpj', ['record' => $notable->tanggalFrekuensi->id])
+                : '#',
             default => '#',
         };
     }
@@ -1641,6 +1644,7 @@ class NotificationHubService
             $notable instanceof ApprovalProposal => $notable->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Proposal Event',
             $notable instanceof TanggalPelaksanaanKegiatan => $notable->nama_kegiatan ?? 'Event',
             $notable instanceof TanggalFrekuensiPelaksanaanProject => $notable->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'Periode Event',
+            $notable instanceof ApprovalLpj => $notable->tanggalFrekuensi?->tanggalPelaksanaanKegiatan?->nama_kegiatan ?? 'LPJ Event',
             default => 'Catatan Dokumen',
         };
     }
@@ -1679,6 +1683,7 @@ class NotificationHubService
         $event = match (true) {
             $notable instanceof TanggalPelaksanaanKegiatan => $notable,
             $notable instanceof ApprovalProposal, $notable instanceof TanggalFrekuensiPelaksanaanProject => $notable->tanggalPelaksanaanKegiatan,
+            $notable instanceof ApprovalLpj => $notable->tanggalFrekuensi?->tanggalPelaksanaanKegiatan,
             default => null,
         };
 

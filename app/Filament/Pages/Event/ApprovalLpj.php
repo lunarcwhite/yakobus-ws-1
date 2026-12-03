@@ -2,9 +2,11 @@
 
 namespace App\Filament\Pages\Event;
 
+use App\Enums\ReviewNoteType;
 use App\Enums\StatusApprovalProposal;
 use App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource;
 use App\Models\ApprovalLpj as ApprovalLpjModel;
+use App\Services\ReviewNotes\ReviewNoteService;
 use App\Utils\Event\DisplayJadwalPelaksanaan;
 use App\Utils\Event\SuperAdminLpjStatusHelper;
 use BackedEnum;
@@ -57,6 +59,31 @@ class ApprovalLpj extends Page implements HasActions, HasTable
     public function updatedActiveTab()
     {
         $this->resetTable();
+    }
+
+    /**
+     * Hak tambah catatan = hak approve/reject pada status berjalan.
+     * Fail-closed: user/record null atau status tak sesuai -> false.
+     */
+    private function canModerateLpj($user, $record): bool
+    {
+        if (! $user || ! $record) {
+            return false;
+        }
+
+        if ($user->hasRole('KEPALA_UNIT') && $record->status_approved === StatusApprovalProposal::DIAJUKAN) {
+            return true;
+        }
+
+        if ($user->hasRole('KEUANGAN') && $record->status_approved === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT) {
+            return true;
+        }
+
+        if ($user->hasRole('PLH') && $record->status_approved === StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR) {
+            return true;
+        }
+
+        return false;
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::DocumentCheck;
@@ -502,6 +529,49 @@ class ApprovalLpj extends Page implements HasActions, HasTable
                             ->title('Berhasil!')
                             ->body('LPJ berhasil direject.')
                             ->danger()
+                            ->send();
+                    }),
+                Action::make('tambah_catatan_lpj')
+                    ->label('Tambahkan Catatan')
+                    ->color('info')
+                    ->button()
+                    ->icon('heroicon-o-chat-bubble-left-ellipsis')
+                    ->modalHeading('Tambahkan Catatan LPJ')
+                    ->modalDescription('Catatan tidak mengubah status LPJ. Catatan diteruskan ke PIC melalui Pusat Notifikasi.')
+                    ->modalWidth('2xl')
+                    ->visible(fn ($record) => $this->canModerateLpj(auth()->user(), $record))
+                    ->schema([
+                        \Filament\Forms\Components\Textarea::make('catatan')
+                            ->label('Catatan')
+                            ->placeholder('Tulis catatan untuk PIC/pelaksana event...')
+                            ->rows(4)
+                            ->required()
+                            ->maxLength(1000),
+                    ])
+                    ->action(function ($record, array $data) {
+                        $user = auth()->user();
+                        $catatan = trim((string) ($data['catatan'] ?? ''));
+
+                        if ($catatan === '' || ! $this->canModerateLpj($user, $record)) {
+                            Notification::make()
+                                ->title('Gagal menyimpan catatan')
+                                ->body('Anda tidak berhak menambahkan catatan pada LPJ ini.')
+                                ->danger()
+                                ->send();
+                            return;
+                        }
+
+                        app(ReviewNoteService::class)->createNote(
+                            notable: $record,
+                            note: $catatan,
+                            type: ReviewNoteType::GENERAL_NOTE,
+                            section: 'lpj',
+                        );
+
+                        Notification::make()
+                            ->title('Berhasil!')
+                            ->body('Catatan LPJ tersimpan dan diteruskan ke Pusat Notifikasi.')
+                            ->success()
                             ->send();
                     }),
                 Action::make('ubah_status_lpj_super_admin')

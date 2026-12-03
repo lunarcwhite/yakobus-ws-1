@@ -852,6 +852,32 @@ class ViewLpj extends ViewRecord
                             ]),
                     ])
                     ->columnSpanFull(),
+                Section::make('Catatan LPJ')
+                    ->heading('Catatan LPJ dari Reviewer')
+                    ->description('Catatan umum yang tidak mengubah status LPJ.')
+                    ->collapsible()
+                    ->visible(function (Model $record) {
+                        if (! \Illuminate\Support\Facades\Schema::hasTable('approval_lpj') || ! \Illuminate\Support\Facades\Schema::hasTable('review_notes')) {
+                            return false;
+                        }
+
+                        return (bool) ($record->approvalLpj?->morphMany(\App\Models\ReviewNote::class, 'notable')->whereNull('parent_id')->exists());
+                    })
+                    ->schema([
+                        ViewEntry::make('lpj_review_notes')
+                            ->hiddenLabel()
+                            ->view('filament.components.unified-review-thread', fn (Model $record) => [
+                                'notes' => $record->approvalLpj
+                                    ? $record->approvalLpj->morphMany(\App\Models\ReviewNote::class, 'notable')
+                                        ->whereNull('parent_id')
+                                        ->with(['user', 'replies.user'])
+                                        ->latest()
+                                        ->get()
+                                    : collect(),
+                            ])
+                            ->columnSpanFull(),
+                    ])
+                    ->columnSpanFull(),
             ]);
     }
 }
