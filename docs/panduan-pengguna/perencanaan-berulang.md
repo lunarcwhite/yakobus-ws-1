@@ -11,10 +11,11 @@ Daftar Perencanaan Berulang membantu memilih periode event yang perlu direncanak
 
 ## Langkah kerja
 
-1. Periksa kelompok Nama Event pada daftar.
-2. Cocokkan tanggal mulai, selesai, jam dan Status Perencanaan.
-3. Pilih Lihat perencanaan pada periode yang benar.
-4. Lanjutkan [panduan detail frekuensi](perencanaan-frekuensi.md).
+1. Pilih tab status perencanaan (`Belum Diajukan`, `Submitted`, `Approved`, atau `Rejected`) yang ingin ditindaklanjuti.
+2. Periksa kelompok Nama Event pada daftar.
+3. Cocokkan tanggal mulai, selesai, jam dan Status Perencanaan.
+4. Pilih Lihat perencanaan pada periode yang benar.
+5. Lanjutkan [panduan detail frekuensi](perencanaan-frekuensi.md).
 
 ## Hasil dan tahap berikutnya
 
