@@ -51,4 +51,42 @@ class HrAssessmentApiController extends Controller
             'data' => $result['units'],
         ], 200);
     }
+
+    public function designPhaseSeragam(Request $request, int $organizationId): JsonResponse
+    {
+        $validated = $request->validate([
+            'tahun_pelajaran_id' => ['nullable', 'integer', 'min:1'],
+            'deadline_mode' => ['nullable', 'string', Rule::in(DesignPhaseAssessmentService::DEADLINE_MODES)],
+        ]);
+
+        $tahunPelajaranId = isset($validated['tahun_pelajaran_id']) ? (int) $validated['tahun_pelajaran_id'] : null;
+        $deadlineMode = $validated['deadline_mode'] ?? DesignPhaseAssessmentService::DEADLINE_DESIGN_LOCK_DATE;
+
+        try {
+            $data = $this->assessmentService->assessUniform(
+                organizationId: $organizationId,
+                tahunPelajaranId: $tahunPelajaranId,
+                deadlineMode: $deadlineMode,
+            );
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        if ($data === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Organisasi tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'nama' => 'RKT - Fase Design',
+            'sistem' => 'WS1',
+            'data' => $data,
+        ], 200);
+    }
 }

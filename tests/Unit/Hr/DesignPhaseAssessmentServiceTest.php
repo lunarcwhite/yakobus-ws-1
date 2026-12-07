@@ -455,3 +455,58 @@ it('treats DIAPPROVE_PLH RKT Utama as complete even when post-design data fails 
         ->and($unit['rkt_utama']['total_belum_lengkap'])->toBe(1)
         ->and($unit['rkt_utama']['persentase_lengkap'])->toBe(50.0);
 });
+
+it('builds uniform assessment structure and returns null for unknown organization', function () {
+    $tahunId = DB::table('tahun_pelajaran')->insertGetId([
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
+    $orgId = DB::table('organization')->insertGetId([
+        'nama_organization' => 'SMA',
+        'nama_organization_full' => 'SMA Santo Yakobus',
+        'kategori' => 'pendidikan',
+        'anggaran_awal' => 100000000,
+        'anggaran_organization' => 100000000,
+        'is_active' => true,
+        'tanggal_kunci_design_phase' => '2026-05-23',
+    ]);
+
+    $programId = DB::table('program_kerja')->insertGetId([
+        'id_tahun_pelajaran' => $tahunId,
+        'id_organization' => $orgId,
+        'nama_program_kerja' => 'Program Approved',
+        'status_approval' => StatusApproval::DIAPPROVE_PLH->value,
+        'status_input_project' => StatusInputProject::Utama->value,
+        'stamps_diajukan_ke_plh' => '2026-05-20 09:00:00',
+    ]);
+
+    DB::table('anggaran_program_kerja')->insert([
+        'id_program_kerja' => $programId,
+        'id_tanggal_pelaksanaan_kegiatan' => 1,
+        'total_budget_line' => 100930000,
+    ]);
+
+    $service = app(DesignPhaseAssessmentService::class);
+    $uniform = $service->assessUniform(organizationId: $orgId, tahunPelajaranId: $tahunId);
+
+    expect($uniform)->not->toBeNull()
+        ->and($uniform['kelengkapan']['nilai'])->toBe(100.0)
+        ->and($uniform['kelengkapan']['satuan'])->toBe('persentase')
+        ->and($uniform['kelengkapan']['details'])->toBe([
+            ['judul' => 'Jumlah program selesai 1'],
+            ['judul' => 'Total Program 1'],
+        ])
+        ->and($uniform['waktu']['nilai'])->toBe('2026-05-20')
+        ->and($uniform['waktu']['satuan'])->toBe('selisih')
+        ->and($uniform['waktu']['deadline'])->toBe('2026-05-23')
+        ->and($uniform['ketepatan']['nilai'])->toBe(0.93)
+        ->and($uniform['ketepatan']['satuan'])->toBe('persentase')
+        ->and($uniform['ketepatan']['details'])->toBe([
+            ['judul' => 'Total Budget Plafon Unit Rp. 100.000.000'],
+            ['judul' => 'Total yang di input Rp. 100.930.000'],
+            ['judul' => 'Selisih Rp. 930.000'],
+        ]);
+
+    expect($service->assessUniform(organizationId: 999999, tahunPelajaranId: $tahunId))->toBeNull();
+});

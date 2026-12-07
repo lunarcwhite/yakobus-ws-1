@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\ProgramKerja;
 use App\Models\Scopes\ActiveTahunPelajaranScope;
 use App\Models\TahunPelajaran;
+use App\Utils\Formater\FormatAngkaJadiMataUang;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -376,6 +377,68 @@ class DesignPhaseAssessmentService
                 'waktu_pertama_ajukan_ke_ed' => $waktuPertama,
                 'waktu_terakhir_ajukan_ke_ed' => $waktuTerakhir,
                 'semua_tepat_waktu' => $semuaTepatWaktu,
+            ],
+        ];
+    }
+
+    /**
+     * Menghasilkan format respon seragam penilaian Fase Desain untuk satu unit.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function assessUniform(
+        int $organizationId,
+        ?int $tahunPelajaranId = null,
+        string $deadlineMode = self::DEADLINE_DESIGN_LOCK_DATE,
+    ): ?array {
+        $result = $this->assess(
+            tahunPelajaranId: $tahunPelajaranId,
+            organizationId: $organizationId,
+            deadlineMode: $deadlineMode,
+        );
+
+        if (empty($result['units'])) {
+            return null;
+        }
+
+        $unit = $result['units'][0];
+        $rkt = $unit['rkt_utama'];
+        $pengajuan = $unit['pengajuan_ke_executive_director'];
+        $budget = $unit['budget_plafon'];
+
+        $submitDate = ! empty($pengajuan['waktu_terakhir_ajukan_ke_ed'])
+            ? Carbon::parse($pengajuan['waktu_terakhir_ajukan_ke_ed'])->toDateString()
+            : null;
+        $deadlineDate = ! empty($pengajuan['deadline_at'])
+            ? Carbon::parse($pengajuan['deadline_at'])->toDateString()
+            : null;
+
+        return [
+            'kelengkapan' => [
+                'nilai' => $rkt['persentase_lengkap'],
+                'satuan' => 'persentase',
+                'details' => [
+                    ['judul' => 'Jumlah program selesai ' . $rkt['total_lengkap']],
+                    ['judul' => 'Total Program ' . $rkt['total_rkt']],
+                ],
+            ],
+            'waktu' => [
+                'nilai' => $submitDate,
+                'satuan' => 'selisih',
+                'deadline' => $deadlineDate,
+                'details' => [
+                    ['judul' => 'Tgl deadline ' . ($deadlineDate ?? '-')],
+                    ['judul' => 'Tgl Submit ' . ($submitDate ?? '-')],
+                ],
+            ],
+            'ketepatan' => [
+                'nilai' => $budget['persentase_perubahan_budget_unit'],
+                'satuan' => 'persentase',
+                'details' => [
+                    ['judul' => 'Total Budget Plafon Unit Rp. ' . FormatAngkaJadiMataUang::rupiah($budget['plafon_awal'], false)],
+                    ['judul' => 'Total yang di input Rp. ' . FormatAngkaJadiMataUang::rupiah($budget['total_budget_unit_approved_plh'], false)],
+                    ['judul' => 'Selisih Rp. ' . FormatAngkaJadiMataUang::rupiah($budget['selisih_budget_unit'], false)],
+                ],
             ],
         ];
     }
