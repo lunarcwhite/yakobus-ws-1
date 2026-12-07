@@ -27,11 +27,7 @@ class ListApprovalProposals extends ListRecords
         return [
             'Submitted' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-list')
-                ->badge(function () {
-                    $data = ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIAJUKAN);
-
-                    return QueryUtils::applyAccessControl($data, 'programKerja')->count();
-                })
+                ->badge(fn () => ApprovalProposalResource::submittedProposalsQuery()->count())
                 ->modifyQueryUsing(fn(Builder $query) => $query->where('status_approved', StatusApprovalProposal::DIAJUKAN)),
             'Submitted to Finance' => Tab::make()
                 ->icon('heroicon-m-clipboard-document-check')

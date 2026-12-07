@@ -11,11 +11,13 @@ use App\Filament\Resources\ApprovalProposals\Schemas\ApprovalProposalForm;
 use App\Filament\Resources\ApprovalProposals\Schemas\ApprovalProposalInfolist;
 use App\Filament\Resources\ApprovalProposals\Tables\ApprovalProposalsTable;
 use App\Models\ApprovalProposal;
+use App\Utils\Database\QueryUtils;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Override;
 use UnitEnum;
@@ -42,28 +44,26 @@ class ApprovalProposalResource extends Resource
         return Auth::user()->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']);
     }
 
-    protected static ?string $memoizedBadge = null;
-    protected static bool $badgeCalculated = false;
+    /**
+     * Query builder dasar untuk proposal berstatus DIAJUKAN yang boleh diakses user aktif.
+     */
+    public static function submittedProposalsQuery(): Builder
+    {
+        return QueryUtils::applyAccessControl(
+            ApprovalProposal::query()->where('status_approved', StatusApprovalProposal::DIAJUKAN),
+            'programKerja'
+        );
+    }
 
     public static function getNavigationBadge(): ?string
     {
-        if (static::$badgeCalculated) {
-            return static::$memoizedBadge;
+        if (! auth()->check()) {
+            return null;
         }
 
-        static::$badgeCalculated = true;
-        $user = auth()->user();
+        $count = static::submittedProposalsQuery()->count();
 
-        if (! $user || empty($user->organizationIds())) {
-            return static::$memoizedBadge = null;
-        }
-
-        $count = ApprovalProposal::where('status_approved', StatusApprovalProposal::DIAJUKAN)
-            ->whereHas('programKerja', function ($query) use ($user) {
-                $query->whereIn('id_organization', $user->organizationIds());
-            })->count();
-
-        return static::$memoizedBadge = ($count > 0 ? (string) $count : null);
+        return $count > 0 ? (string) $count : null;
     }
 
     public static function getNavigationBadgeTooltip(): ?string
