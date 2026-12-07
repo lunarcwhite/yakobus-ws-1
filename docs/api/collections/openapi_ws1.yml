@@ -316,6 +316,62 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '422':
           $ref: '#/components/responses/UnprocessableEntityError'
+  /api/hr/v1/penilaian-fase-desain-seragam/{organizationId}:
+    get:
+      tags:
+      - Penilaian HR (WS-4)
+      summary: Ambil ringkasan penilaian Fase Desain (format seragam) untuk satu unit
+      description: Mengembalikan ringkasan penilaian Fase Desain (kelengkapan RKT Utama,
+        ketepatan waktu submit ke ED, dan ketepatan budget terhadap plafon awal) dalam
+        format respon seragam untuk satu unit berdasarkan `organizationId`.
+      parameters:
+      - name: organizationId
+        in: path
+        required: true
+        description: ID unit/organisasi.
+        schema:
+          type: integer
+      - name: X-YKBS-CLIENT-ID
+        in: header
+        required: true
+        description: Client ID resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: X-YKBS-CLIENT-SECRET
+        in: header
+        required: true
+        description: Client Secret resmi WS-4 (HR).
+        schema:
+          type: string
+      - name: tahun_pelajaran_id
+        in: query
+        required: false
+        description: ID tahun pelajaran (opsional, default tahun pelajaran aktif).
+        schema:
+          type: integer
+      - name: deadline_mode
+        in: query
+        required: false
+        description: Mode batas waktu (`design_lock_date` atau `may_last_week`).
+        schema:
+          type: string
+          enum:
+          - design_lock_date
+          - may_last_week
+          default: design_lock_date
+      responses:
+        '200':
+          description: Ringkasan penilaian Fase Desain format seragam untuk unit tersebut.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrDesignPhaseAssessmentUniformResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          description: Organisasi tidak ditemukan atau tidak aktif.
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
   /api/webhooks/ws4/sync:
     post:
       tags:
@@ -2997,6 +3053,89 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HrDesignPhaseUnitItem'
+    HrDesignPhaseAssessmentUniformResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        nama:
+          type: string
+          example: RKT - Fase Design
+        sistem:
+          type: string
+          example: WS1
+        data:
+          type: object
+          properties:
+            kelengkapan:
+              type: object
+              properties:
+                nilai:
+                  type: number
+                  format: float
+                  example: 100
+                satuan:
+                  type: string
+                  example: persentase
+                details:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      judul:
+                        type: string
+                  example:
+                  - judul: Jumlah program selesai 56
+                  - judul: Total Program 56
+            waktu:
+              type: object
+              properties:
+                nilai:
+                  type: string
+                  format: date
+                  nullable: true
+                  example: '2026-05-20'
+                satuan:
+                  type: string
+                  example: selisih
+                deadline:
+                  type: string
+                  format: date
+                  nullable: true
+                  example: '2026-05-23'
+                details:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      judul:
+                        type: string
+                  example:
+                  - judul: Tgl deadline 2026-05-23
+                  - judul: Tgl Submit 2026-05-20
+            ketepatan:
+              type: object
+              properties:
+                nilai:
+                  type: number
+                  format: float
+                  nullable: true
+                  example: 0.93
+                satuan:
+                  type: string
+                  example: persentase
+                details:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      judul:
+                        type: string
+                  example:
+                  - judul: Total Budget Plafon Unit Rp. 1.116.000.000
+                  - judul: Total yang di input Rp. 1.127.000.000
+                  - judul: Selisih Rp. 11.000.000
     HrDesignPhaseUnitItem:
       type: object
       properties:

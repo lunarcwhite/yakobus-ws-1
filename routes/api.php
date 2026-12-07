@@ -176,4 +176,6 @@ Route::prefix('hr/v1')->middleware([\App\Http\Middleware\VerifyWs4ApiKey::class,
     Route::get('/penilaian-fase-desain', [\App\Http\Controllers\Api\HrAssessmentApiController::class, 'designPhase']);
     Route::get('/penilaian-fase-desain/{organizationId}', [\App\Http\Controllers\Api\HrAssessmentApiController::class, 'designPhase'])
         ->whereNumber('organizationId');
+    Route::get('/penilaian-fase-desain-seragam/{organizationId}', [\App\Http\Controllers\Api\HrAssessmentApiController::class, 'designPhaseSeragam'])
+        ->whereNumber('organizationId');
 });

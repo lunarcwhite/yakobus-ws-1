@@ -324,3 +324,104 @@ test('syncStatusFromBlueprint resolves stale parent-only planning tasks and norm
     expect((int) $tujuanTask->status)->toBe(1)->and($tujuanTask->aktual_selesai)->toBe('2026-04-01')->and($tujuanTask->slug)->toBeNull();
     expect((int) $rktTask->status)->toBe(1);
 });
+
+it('locks EVENT_DATA_PLANNING_TASK from edit and delete on frequency linimasa', function () {
+    \Illuminate\Support\Facades\Gate::before(fn () => true);
+    if (! Schema::hasTable('permissions')) {
+        Schema::create('permissions', function (Blueprint $t) {
+            $t->id();
+            $t->string('name');
+            $t->string('guard_name')->default('web');
+            $t->timestamps();
+        });
+    }
+
+    $lockedTask = $this->november->linimasaProgramKerja()->create([
+        'kegiatan' => Frequency::EVENT_DATA_PLANNING_TASK,
+        'input_phase' => 'Planning',
+        'status' => 1,
+        'slug' => $this->november->id.'/edit',
+    ]);
+    $regularTask = $this->november->linimasaProgramKerja()->create([
+        'kegiatan' => 'Membuat daftar panitia',
+        'input_phase' => 'Planning',
+        'status' => 0,
+        'slug' => $this->november->id.'/edit/panitia',
+    ]);
+
+    $component = Livewire::test(LinimasaEventFrekuensiRelationManager::class, [
+        'ownerRecord' => $this->november,
+        'pageClass' => ViewTanggalFrekuensiPelaksanaanProject::class,
+    ]);
+
+    $table = $component->instance()->getTable();
+    $editAction = $table->getAction('edit');
+    $deleteAction = $table->getAction('delete');
+
+    expect($editAction->getClone()->record($lockedTask)->isHidden())->toBeTrue()
+        ->and($deleteAction->getClone()->record($lockedTask)->isHidden())->toBeTrue()
+        ->and($editAction->getClone()->record($regularTask)->isHidden())->toBeFalse()
+        ->and($deleteAction->getClone()->record($regularTask)->isHidden())->toBeFalse();
+
+    $component->callTableBulkAction('delete', [$lockedTask, $regularTask]);
+
+    expect($this->november->linimasaProgramKerja()->whereKey($lockedTask->id)->exists())->toBeTrue();
+    expect($this->november->linimasaProgramKerja()->whereKey($regularTask->id)->exists())->toBeFalse();
+});
+
+it('shows phase-appropriate generate linimasa button on perencanaan vs persiapan and restores planning tasks only', function () {
+    \Illuminate\Support\Facades\Gate::before(fn () => true);
+    if (! Schema::hasTable('permissions')) {
+        Schema::create('permissions', function (Blueprint $t) {
+            $t->id();
+            $t->string('name');
+            $t->string('guard_name')->default('web');
+            $t->timestamps();
+        });
+    }
+
+    $employeeId = DB::table('employee')->insertGetId(['nama' => 'Sri Supatmi']);
+    $this->november->update([
+        'id_employee' => $employeeId,
+        'lokasi_kegiatan' => 'Ruang Rapat Paroki',
+    ]);
+    $this->november->linimasaProgramKerja()->create([
+        'kegiatan' => 'Membuat daftar materi event',
+        'input_phase' => 'Planning',
+        'status' => 0,
+        'slug' => $this->november->id.'/edit/materi',
+    ]);
+
+    $createUserMock = Mockery::mock(\App\Services\CreateUserForEmployee::class);
+    $createUserMock->shouldReceive('execute')->once()->with($employeeId, false, true);
+    app()->instance(\App\Services\CreateUserForEmployee::class, $createUserMock);
+
+    // On Perencanaan page: restore_planning_tasks is visible, restore_additional_tasks (Persiapan) is hidden
+    Livewire::test(LinimasaEventFrekuensiRelationManager::class, [
+        'ownerRecord' => $this->november,
+        'pageClass' => ViewTanggalFrekuensiPelaksanaanProject::class,
+    ])
+        ->assertTableActionVisible('restore_planning_tasks')
+        ->assertTableActionHidden('restore_additional_tasks')
+        ->callTableAction('restore_planning_tasks');
+
+    // Planning tasks including EVENT_DATA_PLANNING_TASK are restored, Preparation tasks are NOT generated
+    $eventDataTask = $this->november->linimasaProgramKerja()
+        ->where('kegiatan', Frequency::EVENT_DATA_PLANNING_TASK)
+        ->first();
+
+    expect($eventDataTask)->not->toBeNull()
+        ->and($eventDataTask->input_phase)->toBe('Planning')
+        ->and((int) $eventDataTask->status)->toBe(1)
+        ->and($eventDataTask->slug)->toBe($this->november->id.'/edit');
+
+    expect($this->november->linimasaProgramKerja()->where('input_phase', 'Preparation')->exists())->toBeFalse();
+
+    // On Persiapan page: restore_additional_tasks is visible, restore_planning_tasks is hidden
+    Livewire::test(LinimasaEventFrekuensiRelationManager::class, [
+        'ownerRecord' => $this->november,
+        'pageClass' => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\Pages\ViewPersiapan::class,
+    ])
+        ->assertTableActionHidden('restore_planning_tasks')
+        ->assertTableActionVisible('restore_additional_tasks');
+});

@@ -10,7 +10,27 @@ beforeEach(function () {
         'app.ws4_client_secret' => 'test-ws4-client-secret',
     ]);
 
-    foreach (['activity_log', 'program_kerja_investasi', 'anggaran_program_kerja', 'sumber_danas', 'program_kerja', 'kepala_unit', 'employee', 'organization', 'tahun_pelajaran'] as $table) {
+    foreach ([
+        'activity_log',
+        'program_kerja_investasi',
+        'anggaran_program_kerja',
+        'sumber_danas',
+        'aktivitas_kunci',
+        'fase_program_kerja',
+        'fase_aktifitas',
+        'aktor',
+        'peran',
+        'sasaran_peserta_program_kerja',
+        'tanggal_pelaksanaan_kegiatan',
+        'output_outcome',
+        'indikator_outcomes',
+        'outcome',
+        'program_kerja',
+        'kepala_unit',
+        'employee',
+        'organization',
+        'tahun_pelajaran',
+    ] as $table) {
         Schema::dropIfExists($table);
     }
 
@@ -57,6 +77,76 @@ beforeEach(function () {
         $table->integer('status_input_project')->default(1);
         $table->dateTime('stamps_diajukan_ke_plh')->nullable();
         $table->softDeletes();
+        $table->timestamps();
+    });
+
+    Schema::create('outcome', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->string('outcome')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('indikator_outcomes', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_outcome');
+        $table->string('indikator_outcome')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('output_outcome', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_outcome');
+        $table->string('output_outcome')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('tanggal_pelaksanaan_kegiatan', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->string('nama_kegiatan')->nullable();
+        $table->date('tanggal_mulai_kegiatan')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('sasaran_peserta_program_kerja', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_tgl_event');
+        $table->integer('jumlah_peserta')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('peran', function (Blueprint $table) {
+        $table->id();
+        $table->string('peran');
+        $table->timestamps();
+    });
+
+    Schema::create('aktor', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->unsignedBigInteger('id_peran');
+        $table->timestamps();
+    });
+
+    Schema::create('fase_aktifitas', function (Blueprint $table) {
+        $table->id();
+        $table->string('fase');
+        $table->timestamps();
+    });
+
+    Schema::create('fase_program_kerja', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_program_kerja');
+        $table->unsignedBigInteger('id_fase_aktifitas');
+        $table->timestamps();
+    });
+
+    Schema::create('aktivitas_kunci', function (Blueprint $table) {
+        $table->id();
+        $table->unsignedBigInteger('id_fase_program_kerja');
+        $table->string('aktivitas_kunci')->nullable();
         $table->timestamps();
     });
 
@@ -121,5 +211,114 @@ it('validates invalid deadline_mode query parameter', function () {
         'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
         'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
     ])->getJson('/api/hr/v1/penilaian-fase-desain?deadline_mode=invalid_mode')
+        ->assertStatus(422);
+});
+
+it('rejects uniform assessment requests without valid WS-4 API key headers', function () {
+    $this->getJson('/api/hr/v1/penilaian-fase-desain-seragam/1')
+        ->assertStatus(401)
+        ->assertJson(['success' => false, 'message' => 'Unauthorized']);
+});
+
+it('returns uniform design phase assessment response for an organization', function () {
+    $tahunId = DB::table('tahun_pelajaran')->insertGetId([
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
+    $orgId = DB::table('organization')->insertGetId([
+        'nama_organization' => 'SMA',
+        'nama_organization_full' => 'SMA Santo Yakobus',
+        'kategori' => 'pendidikan',
+        'anggaran_awal' => 1116000000,
+        'anggaran_organization' => 1127000000,
+        'is_active' => true,
+        'tanggal_kunci_design_phase' => '2026-05-23',
+    ]);
+
+    $programId = DB::table('program_kerja')->insertGetId([
+        'id_tahun_pelajaran' => $tahunId,
+        'id_organization' => $orgId,
+        'status_approval' => \App\Enums\StatusApproval::DIAPPROVE_PLH->value,
+        'status_input_project' => \App\Enums\StatusInputProject::Utama->value,
+        'stamps_diajukan_ke_plh' => '2026-05-20 14:30:00',
+    ]);
+
+    DB::table('anggaran_program_kerja')->insert([
+        'id_program_kerja' => $programId,
+        'id_tanggal_pelaksanaan_kegiatan' => 1,
+        'total_budget_line' => 1127000000,
+    ]);
+
+    $response = $this->withHeaders([
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ])->getJson("/api/hr/v1/penilaian-fase-desain-seragam/{$orgId}");
+
+    $response->assertOk()
+        ->assertJson([
+            'success' => true,
+            'nama' => 'RKT - Fase Design',
+            'sistem' => 'WS1',
+            'data' => [
+                'kelengkapan' => [
+                    'nilai' => 100,
+                    'satuan' => 'persentase',
+                    'details' => [
+                        ['judul' => 'Jumlah program selesai 1'],
+                        ['judul' => 'Total Program 1'],
+                    ],
+                ],
+                'waktu' => [
+                    'nilai' => '2026-05-20',
+                    'satuan' => 'selisih',
+                    'deadline' => '2026-05-23',
+                    'details' => [
+                        ['judul' => 'Tgl deadline 2026-05-23'],
+                        ['judul' => 'Tgl Submit 2026-05-20'],
+                    ],
+                ],
+                'ketepatan' => [
+                    'nilai' => 0.99,
+                    'satuan' => 'persentase',
+                    'details' => [
+                        ['judul' => 'Total Budget Plafon Unit Rp. 1.116.000.000'],
+                        ['judul' => 'Total yang di input Rp. 1.127.000.000'],
+                        ['judul' => 'Selisih Rp. 11.000.000'],
+                    ],
+                ],
+            ],
+        ]);
+});
+
+it('returns 404 on uniform assessment when organization is not found', function () {
+    DB::table('tahun_pelajaran')->insert([
+        'id' => 1,
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
+    $this->withHeaders([
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ])->getJson('/api/hr/v1/penilaian-fase-desain-seragam/999999')
+        ->assertStatus(404)
+        ->assertJson([
+            'success' => false,
+            'message' => 'Organisasi tidak ditemukan.',
+        ]);
+});
+
+it('validates invalid deadline_mode query parameter on uniform endpoint', function () {
+    DB::table('tahun_pelajaran')->insert([
+        'id' => 1,
+        'tahun_pelajaran' => '2026/2027',
+        'is_active' => true,
+    ]);
+
+    $this->withHeaders([
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ])->getJson('/api/hr/v1/penilaian-fase-desain-seragam/1?deadline_mode=invalid_mode')
         ->assertStatus(422);
 });
