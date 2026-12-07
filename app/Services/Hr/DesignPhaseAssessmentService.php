@@ -38,7 +38,7 @@ class DesignPhaseAssessmentService
      * }
      */
     public function assess(
-        ?int $tahunPelajaranId = null,
+        int|string|null $tahunPelajaranId = null,
         ?int $organizationId = null,
         string $deadlineMode = self::DEADLINE_MAY_LAST_WEEK,
     ): array {
@@ -46,13 +46,7 @@ class DesignPhaseAssessmentService
             throw new InvalidArgumentException("Mode deadline tidak valid: {$deadlineMode}");
         }
 
-        $tahunPelajaran = $tahunPelajaranId !== null
-            ? TahunPelajaran::withoutGlobalScopes()->find($tahunPelajaranId)
-            : TahunPelajaran::current();
-
-        if (! $tahunPelajaran) {
-            throw new InvalidArgumentException('Tahun pelajaran tidak ditemukan.');
-        }
+        $tahunPelajaran = $this->resolveTahunPelajaran($tahunPelajaranId);
 
         $orgQuery = Organization::yangDitampilkan()
             ->with(['kepalaUnit.employee'])
@@ -387,12 +381,17 @@ class DesignPhaseAssessmentService
      * @return array<string, mixed>|null
      */
     public function assessUniform(
-        int $organizationId,
-        ?int $tahunPelajaranId = null,
+        int|string $organization,
+        int|string|null $tahunPelajaran = null,
         string $deadlineMode = self::DEADLINE_DESIGN_LOCK_DATE,
     ): ?array {
+        $organizationId = $this->resolveOrganizationId($organization);
+        if ($organizationId === null) {
+            return null;
+        }
+
         $result = $this->assess(
-            tahunPelajaranId: $tahunPelajaranId,
+            tahunPelajaranId: $tahunPelajaran,
             organizationId: $organizationId,
             deadlineMode: $deadlineMode,
         );
@@ -416,30 +415,73 @@ class DesignPhaseAssessmentService
         return [
             'kelengkapan' => [
                 'nilai' => $rkt['persentase_lengkap'],
-                'satuan' => 'persentase',
+                'satuan' => 'Persentase',
                 'details' => [
-                    ['judul' => 'Jumlah program selesai ' . $rkt['total_lengkap']],
+                    ['judul' => 'Jumlah Program Selesai ' . $rkt['total_lengkap']],
                     ['judul' => 'Total Program ' . $rkt['total_rkt']],
                 ],
             ],
             'waktu' => [
                 'nilai' => $submitDate,
-                'satuan' => 'selisih',
+                'satuan' => 'Selisih',
                 'deadline' => $deadlineDate,
                 'details' => [
-                    ['judul' => 'Tgl deadline ' . ($deadlineDate ?? '-')],
-                    ['judul' => 'Tgl Submit ' . ($submitDate ?? '-')],
+                    ['judul' => 'Tanggal Deadline ' . ($deadlineDate ?? '-')],
+                    ['judul' => 'Tanggal Submit ' . ($submitDate ?? '-')],
                 ],
             ],
             'ketepatan' => [
-                'nilai' => $budget['persentase_perubahan_budget_unit'],
-                'satuan' => 'persentase',
+                'nilai' => $budget['persentase_perubahan_anggaran_organization'],
+                'satuan' => 'Persentase',
                 'details' => [
                     ['judul' => 'Total Budget Plafon Unit Rp. ' . FormatAngkaJadiMataUang::rupiah($budget['plafon_awal'], false)],
-                    ['judul' => 'Total yang di input Rp. ' . FormatAngkaJadiMataUang::rupiah($budget['total_budget_unit_approved_plh'], false)],
-                    ['judul' => 'Selisih Rp. ' . FormatAngkaJadiMataUang::rupiah($budget['selisih_budget_unit'], false)],
+                    ['judul' => 'Total Yang Di Input Rp. ' . FormatAngkaJadiMataUang::rupiah($budget['anggaran_organization_sekarang'], false)],
+                    ['judul' => 'Selisih Rp. ' . FormatAngkaJadiMataUang::rupiah($budget['selisih_anggaran_organization'], false)],
                 ],
             ],
         ];
+    }
+
+    protected function resolveTahunPelajaran(int|string|null $tahunPelajaran): TahunPelajaran
+    {
+        if ($tahunPelajaran === null || trim((string) $tahunPelajaran) === '') {
+            $resolved = TahunPelajaran::current();
+        } else {
+            $raw = trim((string) $tahunPelajaran);
+            $resolved = ctype_digit($raw)
+                ? TahunPelajaran::withoutGlobalScopes()->find((int) $raw)
+                : TahunPelajaran::withoutGlobalScopes()
+                    ->whereRaw('LOWER(tahun_pelajaran) = ?', [mb_strtolower($raw)])
+                    ->first();
+        }
+
+        if (! $resolved) {
+            throw new InvalidArgumentException('Tahun pelajaran tidak ditemukan.');
+        }
+
+        return $resolved;
+    }
+
+    protected function resolveOrganizationId(int|string $organization): ?int
+    {
+        $raw = trim((string) $organization);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (ctype_digit($raw)) {
+            return (int) $raw;
+        }
+
+        $needle = mb_strtolower($raw);
+
+        $org = Organization::yangDitampilkan()
+            ->where(function ($query) use ($needle) {
+                $query->whereRaw('LOWER(nama_organization) = ?', [$needle])
+                    ->orWhereRaw('LOWER(nama_organization_full) = ?', [$needle]);
+            })
+            ->first(['id']);
+
+        return $org?->id;
     }
 }
