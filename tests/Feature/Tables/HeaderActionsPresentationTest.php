@@ -113,6 +113,6 @@ it('keeps timeline header controls directly available instead of grouping them',
     ],
     'frequency timeline' => [
         \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\RelationManagers\LinimasaEventFrekuensiRelationManager::class,
-        ['generate_pelaksanaan_tasks', 'restore_additional_tasks', 'sync', 'sync_status_from_blueprint', 'create'],
+        ['generate_pelaksanaan_tasks', 'restore_planning_tasks', 'restore_additional_tasks', 'sync', 'sync_status_from_blueprint', 'create'],
     ],
 ]);

@@ -135,13 +135,14 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     'aktivitasKunci.faseProgramKerja.faseAktifitas',
                     'employee',
                 ])->orderByRaw("
-            FIELD(input_phase, 
-                'Design', 
-                'Planning', 
-                'Preparation', 
-                'Implementation and Monitoring', 
-                'Reporting and Evaluation'
-            )
+            CASE input_phase
+                WHEN 'Design' THEN 1
+                WHEN 'Planning' THEN 2
+                WHEN 'Preparation' THEN 3
+                WHEN 'Implementation and Monitoring' THEN 4
+                WHEN 'Reporting and Evaluation' THEN 5
+                ELSE 6
+            END
         ")
             )
             ->striped()
@@ -276,6 +277,18 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         $this->generateDefaultPelaksanaanLinimasa();
                     })
                     ->after(fn() => $this->dispatch('linimasaUpdated')),
+                Action::make('restore_planning_tasks')
+                    ->label('Generate Linimasa Default Fase Perencanaan')
+                    ->icon('heroicon-m-arrow-path-rounded-square')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalHeading('Generate Linimasa Default Fase Perencanaan yang Terhapus?')
+                    ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default fase perencanaan (Melengkapi data event, Panitia, Materi, SDM Non Panitia, Kebutuhan, Rundown, dsb) yang mungkin terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
+                    ->visible(fn() => (blank($this->pageClass) || $this->pageClass === ViewTanggalFrekuensiPelaksanaanProject::class) && $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                    ->action(function () {
+                        $this->restorePlanningLinimasa();
+                    })
+                    ->after(fn() => $this->dispatch('linimasaUpdated')),
                 Action::make('restore_additional_tasks')
                     ->label('Generate Linimasa Default Fase Persiapan')
                     ->icon('heroicon-m-arrow-path-rounded-square')
@@ -283,7 +296,7 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Generate Linimasa Default Fase Persiapan yang Terhapus?')
                     ->modalDescription('Sistem akan mengecek dan membuat ulang tugas default (Validasi Materi, Panitia, dsb) yang mungkin tidak sengaja terhapus. Tugas yang masih ada datanya TIDAK akan diubah.')
-                    ->visible(fn() => (blank($this->pageClass) || in_array($this->pageClass, [ViewPersiapan::class, ViewTanggalFrekuensiPelaksanaanProject::class])) && $this->getOwnerRecord()->linimasaProgramKerja()->exists())
+                    ->visible(fn() => (blank($this->pageClass) || $this->pageClass === ViewPersiapan::class) && $this->getOwnerRecord()->linimasaProgramKerja()->exists())
                     ->action(function () {
                         $this->restoreDefaultLinimasa();
                     })
@@ -360,7 +373,17 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                             }),
                     ]),
                 EditAction::make()
-                    ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
+                    ->hidden(fn(LinimasaEventFrekuensi $record) => static::isLockedLinimasaTask($record))
+                    ->before(function (LinimasaEventFrekuensi $record, EditAction $action) {
+                        if ($record->kegiatan === TanggalFrekuensiPelaksanaanProject::EVENT_DATA_PLANNING_TASK) {
+                            Notification::make()
+                                ->title('Kegiatan ini tidak dapat diubah.')
+                                ->danger()
+                                ->send();
+
+                            $action->cancel();
+                        }
+                    })
                     ->mutateDataUsing(function (array $data, LinimasaEventFrekuensi $record): array {
                         if (!empty($data['url_file'])) {
                             $data['status'] = 1;
@@ -378,14 +401,30 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
                         $this->dispatch('linimasaUpdated');
                     }),
                 DeleteAction::make()
-                    ->hidden(fn(LinimasaEventFrekuensi $record) => $record->kegiatan === 'Update Output Kunci')
+                    ->hidden(fn(LinimasaEventFrekuensi $record) => static::isLockedLinimasaTask($record))
+                    ->before(function (LinimasaEventFrekuensi $record, DeleteAction $action) {
+                        if ($record->kegiatan === TanggalFrekuensiPelaksanaanProject::EVENT_DATA_PLANNING_TASK) {
+                            Notification::make()
+                                ->title('Kegiatan ini tidak dapat dihapus.')
+                                ->danger()
+                                ->send();
+
+                            $action->cancel();
+                        }
+                    })
                     ->after(fn() => $this->dispatch('linimasaUpdated'))
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
                         ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
-                            $deletableRecords = $records->reject(fn($record) => $record->kegiatan === 'Update Output Kunci');
+                            $deletableRecords = $records->reject(fn($record) => static::isLockedLinimasaTask($record));
+                            if ($deletableRecords->count() < $records->count()) {
+                                Notification::make()
+                                    ->title('Beberapa kegiatan terkunci tidak dapat dihapus.')
+                                    ->warning()
+                                    ->send();
+                            }
                             $deletableRecords->each->delete();
                         })
                         ->after(fn() => $this->dispatch('linimasaUpdated'))
@@ -466,6 +505,178 @@ class LinimasaEventFrekuensiRelationManager extends RelationManager
             ->title('Penarikan data berhasil')
             ->success()
             ->send();
+    }
+
+    protected static function isLockedLinimasaTask(LinimasaEventFrekuensi $record): bool
+    {
+        return in_array($record->kegiatan, [
+            'Update Output Kunci',
+            TanggalFrekuensiPelaksanaanProject::EVENT_DATA_PLANNING_TASK,
+        ], true);
+    }
+
+    protected function restorePlanningLinimasa(): void
+    {
+        $record = $this->ownerRecord;
+        $tanggalId = $record->id;
+        $employeeId = auth()->user()?->employee?->id
+            ?? $record->id_employee
+            ?? $record->tanggalPelaksanaanKegiatan?->id_employee;
+
+        if (! $employeeId) {
+            Notification::make()
+                ->title('Gagal: Data Employee tidak ditemukan')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        app(\App\Services\CreateUserForEmployee::class)->execute($employeeId, picLinimasa: true);
+
+        $targetStart = Carbon::parse($record->tanggal_mulai ?? now());
+        $targetEnd = Carbon::parse($record->tanggal_selesai ?? $record->tanggal_mulai ?? now());
+        $minTanggal = $targetStart->copy()->subMonth();
+        $maxTanggal = $targetEnd->copy()->subWeek();
+        if ($maxTanggal->lt($minTanggal)) {
+            $maxTanggal = $targetStart->copy()->subWeek();
+        }
+
+        $planningTasks = $this->getDefaultPlanningTasks($tanggalId, $record->id_tanggal_pelaksanaan_kegiatan);
+
+        $existingTaskNames = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+            ->pluck('kegiatan')
+            ->toArray();
+
+        $existingAktivitasIds = LinimasaEventFrekuensi::where('id_tgl_frekuensi', $tanggalId)
+            ->whereNotNull('id_aktivitas_kunci')
+            ->pluck('id_aktivitas_kunci')
+            ->toArray();
+
+        $restoredCount = 0;
+
+        foreach ($planningTasks as $task) {
+            if (! in_array($task['kegiatan'], $existingTaskNames, true)) {
+                LinimasaEventFrekuensi::create([
+                    'kegiatan' => $task['kegiatan'],
+                    'id_tgl_frekuensi' => $tanggalId,
+                    'id_aktivitas_kunci' => null,
+                    'id_employee' => $employeeId,
+                    'rencana_mulai' => $minTanggal,
+                    'rencana_selesai' => $maxTanggal,
+                    'output' => $task['output'],
+                    'status' => 0,
+                    'input_phase' => 'Planning',
+                    'slug' => $task['slug'],
+                ]);
+
+                $existingTaskNames[] = $task['kegiatan'];
+                $restoredCount++;
+            }
+        }
+
+        if ($record->id_tanggal_pelaksanaan_kegiatan) {
+            $parentPlanningList = LinimasaProgramKerja::query()
+                ->where('id_tanggal_pelaksanaan_kegiatan', $record->id_tanggal_pelaksanaan_kegiatan)
+                ->where('input_phase', 'Planning')
+                ->get();
+
+            foreach ($parentPlanningList as $linimasa) {
+                $isAlreadyExists = $linimasa->id_aktivitas_kunci
+                    ? in_array($linimasa->id_aktivitas_kunci, $existingAktivitasIds)
+                    : in_array($linimasa->kegiatan, $existingTaskNames, true);
+
+                if (! $isAlreadyExists) {
+                    $data = $linimasa->toArray();
+                    unset($data['id'], $data['id_tanggal_pelaksanaan_kegiatan'], $data['created_at'], $data['updated_at']);
+                    $data['id_tgl_frekuensi'] = $tanggalId;
+                    $data['rencana_mulai'] = $minTanggal;
+                    $data['rencana_selesai'] = $maxTanggal;
+                    $data['id_employee'] = $employeeId;
+                    $data['slug'] = EventDataSyncHelper::normalizeSlugForFrequency(
+                        $linimasa->kegiatan,
+                        'Planning',
+                        $linimasa->slug,
+                        $record
+                    );
+
+                    LinimasaEventFrekuensi::create($data);
+                    if ($linimasa->id_aktivitas_kunci) {
+                        $existingAktivitasIds[] = $linimasa->id_aktivitas_kunci;
+                    }
+                    $existingTaskNames[] = $linimasa->kegiatan;
+                    $restoredCount++;
+                }
+            }
+        }
+
+        $syncedPlanning = $record->syncAllPlanningTasksFromCurrentData();
+
+        if ($restoredCount > 0 || $syncedPlanning > 0) {
+            $messages = [];
+            if ($restoredCount > 0) {
+                $messages[] = "memulihkan {$restoredCount} linimasa default perencanaan";
+            }
+            if ($syncedPlanning > 0) {
+                $messages[] = "menyelaraskan {$syncedPlanning} status tugas perencanaan";
+            }
+            Notification::make()
+                ->title('Berhasil ' . implode(' dan ', $messages) . '.')
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Semua linimasa default perencanaan masih ada dan status sudah sesuai. Tidak ada data yang diubah.')
+                ->info()
+                ->send();
+        }
+    }
+
+    protected function getDefaultPlanningTasks(int $tanggalId, ?int $parentEventId = null): array
+    {
+        $parentSlugPrefix = $parentEventId ? (string) $parentEventId : (string) $tanggalId;
+
+        return [
+            [
+                'kegiatan' => TanggalFrekuensiPelaksanaanProject::EVENT_DATA_PLANNING_TASK,
+                'output' => 'Data event lengkap',
+                'slug' => "{$tanggalId}/edit",
+            ],
+            [
+                'kegiatan' => 'Sinkronisasi budget event',
+                'output' => 'Budget event tersinkronisasi',
+                'slug' => "{$parentSlugPrefix}?relation=budget",
+            ],
+            [
+                'kegiatan' => 'Membuat tujuan event',
+                'output' => 'Tujuan event',
+                'slug' => "{$parentSlugPrefix}/edit/tujuan",
+            ],
+            [
+                'kegiatan' => 'Membuat daftar materi event',
+                'output' => 'Daftar materi event',
+                'slug' => "{$tanggalId}/edit/materi",
+            ],
+            [
+                'kegiatan' => 'Membuat daftar panitia',
+                'output' => 'Daftar panitia event',
+                'slug' => "{$tanggalId}/edit/panitia",
+            ],
+            [
+                'kegiatan' => 'Membuat daftar kebutuhan',
+                'output' => 'Daftar kebutuhan event',
+                'slug' => "{$tanggalId}/edit/kebutuhan",
+            ],
+            [
+                'kegiatan' => 'Membuat daftar rundown',
+                'output' => 'Daftar rundown event',
+                'slug' => "{$tanggalId}/edit/rundown",
+            ],
+            [
+                'kegiatan' => 'Membuat daftar SDM non panitia',
+                'output' => 'Daftar SDM non panitia event',
+                'slug' => "{$tanggalId}/edit/sdm",
+            ],
+        ];
     }
 
     protected function restoreDefaultLinimasa()
