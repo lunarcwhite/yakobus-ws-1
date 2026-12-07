@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\Kelas;
+use App\Utils\Formater\FilamentNumberFormatter;
 use App\Utils\Penjadwalan\JpCalculator;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\StatsOverviewWidget;
@@ -31,7 +32,7 @@ class JpSurplusDefisitWidget extends StatsOverviewWidget
 
             $selisih = $supply - $demand;
 
-            $stats[] = Stat::make($kelas->nama_kelas, number_format($selisih, 1) . ' JP')
+            $stats[] = Stat::make($kelas->nama_kelas, FilamentNumberFormatter::formatDecimal($selisih, decimalSeparator: ',', thousandsSeparator: '.') . ' JP')
                 ->description($selisih >= 0 ? 'Surplus' : 'Defisit')
                 ->color($selisih >= 0 ? 'success' : 'danger');
         }

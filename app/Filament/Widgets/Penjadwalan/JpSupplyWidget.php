@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\Kelas;
+use App\Utils\Formater\FilamentNumberFormatter;
 use App\Utils\Penjadwalan\JpCalculator;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -22,7 +23,7 @@ class JpSupplyWidget extends BaseWidget
         foreach ($kelasList as $kelas) {
             $jp = app(JpCalculator::class)->hitungJpSupplyPerKelas($kelas->id);
 
-            $stats[] = Stat::make($kelas->nama_kelas, number_format($jp, 1) . ' Supply JP')
+            $stats[] = Stat::make($kelas->nama_kelas, FilamentNumberFormatter::formatDecimal($jp, decimalSeparator: ',', thousandsSeparator: '.') . ' Supply JP')
                 ->description('Durasi JP: ' . $kelas->durasi_per_jp . ' menit')
                 ->color('success');
         }

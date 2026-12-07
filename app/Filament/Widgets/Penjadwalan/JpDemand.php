@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\Kelas;
+use App\Utils\Formater\FilamentNumberFormatter;
 use App\Utils\Penjadwalan\JpCalculator;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -22,7 +23,7 @@ class JpDemand extends BaseWidget
         foreach ($kelasList as $kelas) {
             $jpDemand = app(JpCalculator::class)->hitungJpDemandPerKelas($kelas->id);
 
-            $stats[] = Stat::make('JP Demand ' . $kelas->nama_kelas, number_format($jpDemand, 1) . ' JP')
+            $stats[] = Stat::make('JP Demand ' . $kelas->nama_kelas, FilamentNumberFormatter::formatDecimal($jpDemand, decimalSeparator: ',', thousandsSeparator: '.') . ' JP')
                 ->description('Total JP Demand (P1 + beririsan P2-4)')
                 ->color('danger');
         }

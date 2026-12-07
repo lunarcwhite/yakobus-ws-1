@@ -57,21 +57,21 @@
                             Jumlah JP Efektif Sekolah
                         </div>
                         <div style="background: #eff6ff; padding: 8px 12px; font-size: 14px;">
-                            {{ number_format($this->kalkulasi['jp_total_sekolah'], 2, ',', '.') }}
+                            {{ \App\Utils\Formater\FilamentNumberFormatter::formatDecimal($this->kalkulasi['jp_total_sekolah'], decimalSeparator: ',', thousandsSeparator: '.') }}
                         </div>
 
                         <div style="background: #2563eb; color: #fff; padding: 8px 12px; font-weight: 600; font-size: 14px;">
                             Jumlah JP Efektif Pembelajaran
                         </div>
                         <div style="background: #eff6ff; padding: 8px 12px; font-size: 14px;">
-                            {{ number_format($this->kalkulasi['jp_total_pembelajaran'], 2, ',', '.') }}
+                            {{ \App\Utils\Formater\FilamentNumberFormatter::formatDecimal($this->kalkulasi['jp_total_pembelajaran'], decimalSeparator: ',', thousandsSeparator: '.') }}
                         </div>
 
                         <div style="background: #2563eb; color: #fff; padding: 8px 12px; font-weight: 600; font-size: 14px;">
                             Sisa JP Sekolah
                         </div>
                         <div style="background: #eff6ff; padding: 8px 12px; font-size: 14px;">
-                            {{ number_format($this->kalkulasi['sisa_jp'], 2, ',', '.') }}
+                            {{ \App\Utils\Formater\FilamentNumberFormatter::formatDecimal($this->kalkulasi['sisa_jp'], decimalSeparator: ',', thousandsSeparator: '.') }}
                         </div>
                     </div>
                 </div>

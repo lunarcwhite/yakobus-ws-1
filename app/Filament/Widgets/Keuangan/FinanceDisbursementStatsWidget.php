@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets\Keuangan;
 
 use App\Utils\Finance\DashboardFinanceMetrics;
+use App\Utils\Formater\FilamentNumberFormatter;
 use App\Utils\Formater\FormatAngkaJadiMataUang;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -20,12 +21,12 @@ class FinanceDisbursementStatsWidget extends BaseWidget
         return [
             Stat::make(
                 'Pengajuan Dicairkan Penuh (%)',
-                $fullyPaidPercentage === null ? '—' : number_format($fullyPaidPercentage, 1, ',', '.').'%'
+                $fullyPaidPercentage === null ? '—' : FilamentNumberFormatter::formatDecimal($fullyPaidPercentage, decimalSeparator: ',', thousandsSeparator: '.').'%'
             )
                 ->description("{$metrics['fully_paid_count']} dari {$metrics['request_count']} pengajuan approved Finance sudah diambil/dibayar penuh"),
             Stat::make(
                 'Realisasi Pencairan (%)',
-                $realizationPercentage === null ? '—' : number_format($realizationPercentage, 1, ',', '.').'%'
+                $realizationPercentage === null ? '—' : FilamentNumberFormatter::formatDecimal($realizationPercentage, decimalSeparator: ',', thousandsSeparator: '.').'%'
             )
                 ->description(
                     FormatAngkaJadiMataUang::rupiah($metrics['paid_amount'])

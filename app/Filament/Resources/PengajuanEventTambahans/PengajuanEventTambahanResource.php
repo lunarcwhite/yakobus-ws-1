@@ -132,7 +132,7 @@ class PengajuanEventTambahanResource extends Resource
             TextColumn::make('status')->formatStateUsing(fn (Status $state) => $state->label())
                 ->color(fn (Status $state) => $state->color())->badge(),
             TextColumn::make('anggaran_sum_total_budget_line')->label('Budget')
-                ->formatStateUsing(fn ($state) => \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($state)),
+                ->formatStateUsing(fn ($state) => \App\Utils\Formater\FormatAngkaJadiMataUang::rupiah($state, maxPrecision: 5)),
             TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d M Y H:i')->sortable(),
             TextColumn::make('deleted_at')->label('Diarsipkan')->dateTime('d M Y H:i')->placeholder('Aktif'),
         ])->tap(fn (Table $table) => TableReadability::apply($table,

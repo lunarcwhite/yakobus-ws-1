@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets\Penjadwalan;
 
 use App\Models\Kelas;
+use App\Utils\Formater\FilamentNumberFormatter;
 use App\Utils\Penjadwalan\JpCalculator;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -22,7 +23,7 @@ class JpPembelajaranWidget extends BaseWidget
         foreach ($kelasList as $kelas) {
             $jp = app(JpCalculator::class)->hitungJpPembelajaranPerKelas($kelas->id);
 
-            $stats[] = Stat::make($kelas->nama_kelas, number_format($jp['totalJp'], 1) . ' JP Efektif Belajar')
+            $stats[] = Stat::make($kelas->nama_kelas, FilamentNumberFormatter::formatDecimal($jp['totalJp'], decimalSeparator: ',', thousandsSeparator: '.') . ' JP Efektif Belajar')
                 ->description('Hari efektif: ' . $jp['hariEfektif'] . ' hari')
                 ->color('success');
         }
