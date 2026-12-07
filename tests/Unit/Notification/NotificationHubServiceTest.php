@@ -351,4 +351,196 @@ test('it surfaces program kerja diajukan_ke_plh to plh and super_admin', functio
     expect($saItems->firstWhere('title', 'RKT Fast Track GA1'))->not->toBeNull();
 });
 
+test('it surfaces submitted honor non ekskur (rincian_honor) to kepala_unit in notification center', function () {
+    if (! Schema::hasTable('rincian_honor')) {
+        Schema::create('rincian_honor', function (Blueprint $table) {
+            $table->id();
+            $table->string('bulan')->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('nama_employee')->nullable();
+            $table->date('tanggal')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
+            $table->decimal('jumlah_honor', 18, 2)->nullable();
+            $table->text('keterangan')->nullable();
+            $table->string('bukti')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('pengajuan_honors')) {
+        Schema::create('pengajuan_honors', function (Blueprint $table) {
+            $table->id();
+            $table->string('honorable_type')->nullable();
+            $table->unsignedBigInteger('honorable_id')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->integer('status_approval')->nullable();
+            $table->timestamp('submitted_at')->nullable();
+            $table->timestamp('approved_ku_at')->nullable();
+            $table->timestamp('approved_at')->nullable();
+            $table->timestamp('rejected_at')->nullable();
+            $table->decimal('total_amount', 18, 2)->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->string('source')->nullable();
+            $table->string('nama_employee')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    $orgA = Organization::create(['nama_organization' => 'Unit SD']);
+    $orgB = Organization::create(['nama_organization' => 'Unit SMP']);
+
+    $kepalaUnitA = User::factory()->create();
+    $kepalaUnitA->assignRole('KEPALA_UNIT');
+    $kepalaUnitA->organizations()->attach($orgA->id);
+
+    $kepalaUnitB = User::factory()->create();
+    $kepalaUnitB->assignRole('KEPALA_UNIT');
+    $kepalaUnitB->organizations()->attach($orgB->id);
+
+    $employee = \App\Models\Employee::create(['nama' => 'Pelatih Basket']);
+
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Program Basket SD',
+        'id_organization' => $orgA->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = \App\Models\TanggalPelaksanaanKegiatan::withoutEvents(fn () => \App\Models\TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Turnamen Basket SD',
+        'id_program_kerja' => $proker->id,
+        'is_active' => \App\Enums\StatusActiveEvent::ACTIVE->value,
+    ]));
+
+    $honor = \App\Models\HonorNonEkskur::withoutEvents(fn () => \App\Models\HonorNonEkskur::create([
+        'bulan' => '12',
+        'kegiatan' => 'Melatih Basket',
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_employee' => $employee->id,
+        'nama_employee' => 'PELATIH BASKET',
+        'jumlah_honor' => 250000,
+    ]));
+
+    \App\Models\PengajuanHonor::withoutEvents(fn () => \App\Models\PengajuanHonor::create([
+        'honorable_type' => \App\Models\HonorNonEkskur::class,
+        'honorable_id' => $honor->id,
+        'id_organization' => $orgA->id,
+        'status_approval' => \App\Enums\StatusApprovalProposal::DIAJUKAN,
+        'submitted_at' => now(),
+        'total_amount' => 250000,
+        'kegiatan' => 'Melatih Basket',
+        'source' => 'Non-Ekskur',
+        'nama_employee' => 'PELATIH BASKET',
+    ]));
+
+    $service = new NotificationHubService();
+
+    $this->actingAs($kepalaUnitA);
+    $itemsA = $service->getItems($kepalaUnitA, 'approval');
+    $honorItem = $itemsA->firstWhere('id', "honor-unit-{$honor->id}");
+
+    expect($honorItem)->not->toBeNull()
+        ->and($honorItem['type_label'])->toBe('Honor Bina Prestasi')
+        ->and($honorItem['title'])->toBe('Turnamen Basket SD')
+        ->and($honorItem['url'])->toBe(url('/admin/approval-honor-kepala-unit'))
+        ->and($honorItem['banner_roles'])->toBe(['KEPALA_UNIT'])
+        ->and($service->getCounts($kepalaUnitA)['approval'])->toBeGreaterThanOrEqual(1);
+
+    $this->actingAs($kepalaUnitB);
+    $itemsB = $service->getItems($kepalaUnitB, 'approval');
+    expect($itemsB->firstWhere('id', "honor-unit-{$honor->id}"))->toBeNull();
+});
+
+test('it surfaces rejected honor non ekskur (rincian_honor) to assigned pic_event in revision items', function () {
+    if (! Schema::hasTable('rincian_honor')) {
+        Schema::create('rincian_honor', function (Blueprint $table) {
+            $table->id();
+            $table->string('bulan')->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->unsignedBigInteger('id_anggaran_program_kerja')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('nama_employee')->nullable();
+            $table->date('tanggal')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
+            $table->decimal('jumlah_honor', 18, 2)->nullable();
+            $table->text('keterangan')->nullable();
+            $table->string('bukti')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('pengajuan_honors')) {
+        Schema::create('pengajuan_honors', function (Blueprint $table) {
+            $table->id();
+            $table->string('honorable_type')->nullable();
+            $table->unsignedBigInteger('honorable_id')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->integer('status_approval')->nullable();
+            $table->timestamp('submitted_at')->nullable();
+            $table->timestamp('approved_ku_at')->nullable();
+            $table->timestamp('approved_at')->nullable();
+            $table->timestamp('rejected_at')->nullable();
+            $table->decimal('total_amount', 18, 2)->nullable();
+            $table->string('kegiatan')->nullable();
+            $table->string('source')->nullable();
+            $table->string('nama_employee')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    $org = Organization::create(['nama_organization' => 'Unit SMA']);
+    $picUser = User::factory()->create();
+    $picUser->assignRole('PIC_EVENT');
+    $picUser->organizations()->attach($org->id);
+
+    $picEmployee = \App\Models\Employee::create([
+        'nama' => 'PIC Event SMA',
+        'user_id' => $picUser->id,
+    ]);
+
+    $proker = ProgramKerja::create([
+        'nama_program_kerja' => 'Program Seni SMA',
+        'id_organization' => $org->id,
+        'status_approval' => StatusApproval::DIAPPROVE_PLH,
+    ]);
+
+    $event = \App\Models\TanggalPelaksanaanKegiatan::withoutEvents(fn () => \App\Models\TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Pentas Seni SMA',
+        'id_program_kerja' => $proker->id,
+        'id_employee' => $picEmployee->id,
+        'is_active' => \App\Enums\StatusActiveEvent::ACTIVE->value,
+    ]));
+
+    $honor = \App\Models\HonorNonEkskur::withoutEvents(fn () => \App\Models\HonorNonEkskur::create([
+        'bulan' => '12',
+        'kegiatan' => 'Juri Seni',
+        'id_tanggal_pelaksanaan_kegiatan' => $event->id,
+        'id_employee' => $picEmployee->id,
+        'nama_employee' => 'JURI SENI',
+        'jumlah_honor' => 300000,
+    ]));
+
+    \App\Models\PengajuanHonor::withoutEvents(fn () => \App\Models\PengajuanHonor::create([
+        'honorable_type' => \App\Models\HonorNonEkskur::class,
+        'honorable_id' => $honor->id,
+        'id_organization' => $org->id,
+        'status_approval' => \App\Enums\StatusApprovalProposal::DIREJECT_KEPALA_UNIT,
+        'rejected_at' => now(),
+        'total_amount' => 300000,
+        'kegiatan' => 'Juri Seni',
+        'source' => 'Non-Ekskur',
+        'nama_employee' => 'JURI SENI',
+    ]));
+
+    $service = new NotificationHubService();
+    $revisionItems = $service->getRevisionItems($picUser);
+
+    expect($revisionItems->firstWhere('id', "honor-ditolak-{$honor->id}"))->not->toBeNull();
+});
+
 beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');
