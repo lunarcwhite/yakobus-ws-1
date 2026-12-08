@@ -9,7 +9,7 @@ use Filament\Support\Enums\ArgumentValue;
 
 /**
  * Overrides Filament's money() and numeric() formatters so whole numbers display
- * without decimals and fractional values display up to 5 decimals without trailing zeros.
+ * without decimals and fractional values display up to 2 decimals without trailing zeros.
  */
 trait FormatsDynamicNumbers
 {

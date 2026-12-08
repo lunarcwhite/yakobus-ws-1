@@ -255,9 +255,9 @@ class RealisasiAnggaranRelationManager extends RelationManager
                                 $diff = $totalAnggaran - $totalRealisasi;
 
                                 // Format
-                                $formatAnggaran = FormatAngkaJadiMataUang::rupiah($totalAnggaran, maxPrecision: 5);
-                                $formatRealisasi = FormatAngkaJadiMataUang::rupiah($totalRealisasi, maxPrecision: 5);
-                                $formatDiff = FormatAngkaJadiMataUang::rupiah($diff, maxPrecision: 5);
+                                $formatAnggaran = FormatAngkaJadiMataUang::rupiah($totalAnggaran);
+                                $formatRealisasi = FormatAngkaJadiMataUang::rupiah($totalRealisasi);
+                                $formatDiff = FormatAngkaJadiMataUang::rupiah($diff);
 
                                 $diffColor = $diff >= 0 ? '#16a34a' : '#dc2626';
 
@@ -372,13 +372,13 @@ class RealisasiAnggaranRelationManager extends RelationManager
                                 Placeholder::make('harga_satuan')
                                     ->label('Harga Satuan')
                                     ->content(function (Model $record) {
-                                        return FormatAngkaJadiMataUang::rupiah($record->harga_satuan, maxPrecision: 5);
+                                        return FormatAngkaJadiMataUang::rupiah($record->harga_satuan);
                                     }),
 
                                 Placeholder::make('total')
                                     ->label('Total Realisasi')
                                     ->content(function (Model $record) {
-                                        return new HtmlString('<strong>' . FormatAngkaJadiMataUang::rupiah($record->total, maxPrecision: 5) . '</strong>');
+                                        return new HtmlString('<strong>' . FormatAngkaJadiMataUang::rupiah($record->total) . '</strong>');
                                     }),
                             ]),
                         \Filament\Forms\Components\Repeater::make('catatanRealisasi')
@@ -522,13 +522,13 @@ class RealisasiAnggaranRelationManager extends RelationManager
                                 Placeholder::make('harga_satuan')
                                     ->label('Harga Satuan')
                                     ->content(function (Model $record) {
-                                        return FormatAngkaJadiMataUang::rupiah($record->harga_satuan, maxPrecision: 5);
+                                        return FormatAngkaJadiMataUang::rupiah($record->harga_satuan);
                                     }),
 
                                 Placeholder::make('total')
                                     ->label('Total Realisasi')
                                     ->content(function (Model $record) {
-                                        return new HtmlString('<strong>' . FormatAngkaJadiMataUang::rupiah($record->total, maxPrecision: 5) . '</strong>');
+                                        return new HtmlString('<strong>' . FormatAngkaJadiMataUang::rupiah($record->total) . '</strong>');
                                     }),
                             ]),
                         \Filament\Forms\Components\Repeater::make('catatanRealisasi')
