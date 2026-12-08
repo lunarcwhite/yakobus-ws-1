@@ -159,7 +159,7 @@ class PenjadwalanStatsOverview extends BaseWidget implements HasActions, HasForm
                     'title'     => 'Klik untuk melihat rincian hari kalender, libur nasional & yayasan',
                 ]),
 
-            Stat::make('Modal Waktu (Supply JP)', number_format($totalSupplyJp, 1, ',', '.') . ' JP')
+            Stat::make('Modal Waktu (Supply JP)', \App\Utils\Formater\FilamentNumberFormatter::formatDecimal($totalSupplyJp, decimalSeparator: ',', thousandsSeparator: '.') . ' JP')
                 ->description('Total kapasitas jam pelajaran tersedia')
                 ->color('success')
                 ->extraAttributes([
@@ -167,7 +167,7 @@ class PenjadwalanStatsOverview extends BaseWidget implements HasActions, HasForm
                     'title'     => 'Klik untuk melihat alokasi supply jam pelajaran per kelas',
                 ]),
 
-            Stat::make('JP Pembelajaran (KBM)', number_format($totalKbmJp, 1, ',', '.') . ' JP')
+            Stat::make('JP Pembelajaran (KBM)', \App\Utils\Formater\FilamentNumberFormatter::formatDecimal($totalKbmJp, decimalSeparator: ',', thousandsSeparator: '.') . ' JP')
                 ->description('Jam tatap muka kurikulum murni')
                 ->color('primary')
                 ->extraAttributes([
@@ -175,7 +175,7 @@ class PenjadwalanStatsOverview extends BaseWidget implements HasActions, HasForm
                     'title'     => 'Klik untuk melihat rincian jam pelajaran tatap muka per kelas',
                 ]),
 
-            Stat::make('Demand JP Kegiatan', number_format($totalDemandJp, 1, ',', '.') . ' JP')
+            Stat::make('Demand JP Kegiatan', \App\Utils\Formater\FilamentNumberFormatter::formatDecimal($totalDemandJp, decimalSeparator: ',', thousandsSeparator: '.') . ' JP')
                 ->description('Kebutuhan P1 + beririsan P2–P4')
                 ->color($totalDemandJp > $totalSupplyJp ? 'danger' : 'warning')
                 ->extraAttributes([
@@ -183,7 +183,7 @@ class PenjadwalanStatsOverview extends BaseWidget implements HasActions, HasForm
                     'title'     => 'Klik untuk melihat rincian kebutuhan waktu dan event penyerap JP terbesar',
                 ]),
 
-            Stat::make('Neraca Keseimbangan JP', ($selisihJp >= 0 ? '+' : '') . number_format($selisihJp, 1, ',', '.') . ' JP')
+            Stat::make('Neraca Keseimbangan JP', ($selisihJp > 0 ? '+' : '') . \App\Utils\Formater\FilamentNumberFormatter::formatDecimal($selisihJp, decimalSeparator: ',', thousandsSeparator: '.') . ' JP')
                 ->description($selisihJp >= 0 ? 'Surplus Waktu Belajar' : 'Defisit (Over-Demand)')
                 ->color($selisihJp >= 0 ? 'success' : 'danger')
                 ->extraAttributes([

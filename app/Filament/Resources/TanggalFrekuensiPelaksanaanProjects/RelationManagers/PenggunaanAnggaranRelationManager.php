@@ -255,9 +255,9 @@ class PenggunaanAnggaranRelationManager extends RelationManager
                                     ->sum('total_pencairan');
                                 $sisaAnggaran = $totalPengajuan - $totalPenggunaan;
 
-                                $formatPengajuan = FormatAngkaJadiMataUang::rupiah($totalPengajuan);
-                                $formatPenggunaan = FormatAngkaJadiMataUang::rupiah($totalPenggunaan);
-                                $formatSisa = FormatAngkaJadiMataUang::rupiah($sisaAnggaran);
+                                $formatPengajuan = FormatAngkaJadiMataUang::rupiah($totalPengajuan, maxPrecision: 5);
+                                $formatPenggunaan = FormatAngkaJadiMataUang::rupiah($totalPenggunaan, maxPrecision: 5);
+                                $formatSisa = FormatAngkaJadiMataUang::rupiah($sisaAnggaran, maxPrecision: 5);
 
                                 $sisaColor = $sisaAnggaran >= 0 ? '#16a34a' : '#dc2626';
 

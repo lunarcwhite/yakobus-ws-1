@@ -230,8 +230,8 @@ it('returns uniform design phase assessment response for an organization', funct
         'nama_organization' => 'SMA',
         'nama_organization_full' => 'SMA Santo Yakobus',
         'kategori' => 'pendidikan',
-        'anggaran_awal' => 1116000000,
-        'anggaran_organization' => 1127000000,
+        'anggaran_awal' => 1000000000,
+        'anggaran_organization' => 1009300000,
         'is_active' => true,
         'tanggal_kunci_design_phase' => '2026-05-23',
     ]);
@@ -247,7 +247,7 @@ it('returns uniform design phase assessment response for an organization', funct
     DB::table('anggaran_program_kerja')->insert([
         'id_program_kerja' => $programId,
         'id_tanggal_pelaksanaan_kegiatan' => 1,
-        'total_budget_line' => 1127000000,
+        'total_budget_line' => 1022400000,
     ]);
 
     $response = $this->withHeaders([
@@ -263,31 +263,59 @@ it('returns uniform design phase assessment response for an organization', funct
             'data' => [
                 'kelengkapan' => [
                     'nilai' => 100,
-                    'satuan' => 'persentase',
+                    'satuan' => 'Persentase',
                     'details' => [
-                        ['judul' => 'Jumlah program selesai 1'],
+                        ['judul' => 'Jumlah Program Selesai 1'],
                         ['judul' => 'Total Program 1'],
                     ],
                 ],
                 'waktu' => [
                     'nilai' => '2026-05-20',
-                    'satuan' => 'selisih',
+                    'satuan' => 'Selisih',
                     'deadline' => '2026-05-23',
                     'details' => [
-                        ['judul' => 'Tgl deadline 2026-05-23'],
-                        ['judul' => 'Tgl Submit 2026-05-20'],
+                        ['judul' => 'Tanggal Deadline 2026-05-23'],
+                        ['judul' => 'Tanggal Submit 2026-05-20'],
                     ],
                 ],
                 'ketepatan' => [
-                    'nilai' => 0.99,
-                    'satuan' => 'persentase',
+                    'nilai' => 0.93,
+                    'satuan' => 'Persentase',
                     'details' => [
-                        ['judul' => 'Total Budget Plafon Unit Rp. 1.116.000.000'],
-                        ['judul' => 'Total yang di input Rp. 1.127.000.000'],
-                        ['judul' => 'Selisih Rp. 11.000.000'],
+                        ['judul' => 'Total Budget Plafon Unit Rp. 1.000.000.000'],
+                        ['judul' => 'Total Yang Di Input Rp. 1.009.300.000'],
+                        ['judul' => 'Selisih Rp. 9.300.000'],
                     ],
                 ],
             ],
+        ]);
+
+    // Flexible filter by unit name and tahun_pelajaran string
+    $this->withHeaders([
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ])->getJson('/api/hr/v1/penilaian-fase-desain-seragam/sma?tahun_pelajaran=2026/2027')
+        ->assertOk()
+        ->assertJsonPath('data.ketepatan.nilai', 0.93);
+
+    // Flexible filter via query parameters
+    $this->withHeaders([
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ])->getJson('/api/hr/v1/penilaian-fase-desain-seragam?organization=SMA&tahun_pelajaran_id=2026/2027')
+        ->assertOk()
+        ->assertJsonPath('data.ketepatan.nilai', 0.93);
+});
+
+it('returns 422 on uniform assessment when organization parameter is omitted', function () {
+    $this->withHeaders([
+        'X-YKBS-CLIENT-ID' => 'test-ws4-client-id',
+        'X-YKBS-CLIENT-SECRET' => 'test-ws4-client-secret',
+    ])->getJson('/api/hr/v1/penilaian-fase-desain-seragam')
+        ->assertStatus(422)
+        ->assertJson([
+            'success' => false,
+            'message' => 'Parameter unit/organisasi wajib diisi.',
         ]);
 });
 

@@ -539,7 +539,7 @@ class NotificationHubService
         }
 
         // 8. Honor Diajukan (KEPALA_UNIT & KEUANGAN, SUPER_ADMIN)
-        if ($user->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'SUPER_ADMIN']) && Schema::hasTable('honor_non_ekskurs') && Schema::hasTable('pengajuan_honors')) {
+        if ($user->hasRole(['KEPALA_UNIT', 'KEUANGAN', 'SUPER_ADMIN']) && Schema::hasTable('rincian_honor') && Schema::hasTable('pengajuan_honors')) {
             if ($user->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN'])) {
                 $honorUnitQuery = HonorNonEkskur::query()
                     ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
@@ -1258,7 +1258,7 @@ class NotificationHubService
         }
 
         // 7. Honor Ditolak (PIC_EVENT)
-        if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('honor_non_ekskurs') && Schema::hasTable('pengajuan_honors')) {
+        if ($user->hasRole(['PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('rincian_honor') && Schema::hasTable('pengajuan_honors')) {
             $honorReject = HonorNonEkskur::query()
                 ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->with(['tanggalPelaksanaanKegiatan.programKerja.organization', 'employee', 'pengajuanHonor'])

@@ -44,7 +44,7 @@ class EventTambahanAction
                     ->state(fn (Get $get) => [
                         'Event: '.($get('data_event.nama_kegiatan') ?? 'Belum diisi'),
                         'Alasan: '.($get('data_event.alasan') ?? 'Belum diisi'),
-                        'Total rincian (Rp): '.number_format(\App\Utils\Budget\BudgetCalculation::calculateEvent($get()), 0, ',', '.'),
+                        'Total rincian (Rp): '.\App\Utils\Formater\FilamentNumberFormatter::formatDecimal(\App\Utils\Budget\BudgetCalculation::calculateEvent($get()), decimalSeparator: ',', thousandsSeparator: '.'),
                     ])->listWithLineBreaks(),
             ]),
         ];
@@ -63,7 +63,11 @@ class EventTambahanAction
             $sum = $sum->plus(\Brick\Math\BigDecimal::of($row['harga_satuan'])->multipliedBy($row['q1_kuantitas'])->multipliedBy($row['q2_frekuensi'])->multipliedBy($row['q3_volume']));
         }
 
-        return number_format($sum->toFloat(), 2, ',', '.');
+        return \App\Utils\Formater\FilamentNumberFormatter::formatDecimal(
+            $sum->toFloat(),
+            decimalSeparator: ',',
+            thousandsSeparator: '.',
+        );
     }
 
     public static function make(bool $edit = false): Action

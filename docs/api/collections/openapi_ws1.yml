@@ -316,21 +316,21 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '422':
           $ref: '#/components/responses/UnprocessableEntityError'
-  /api/hr/v1/penilaian-fase-desain-seragam/{organizationId}:
+  /api/hr/v1/penilaian-fase-desain-seragam/{organization}:
     get:
       tags:
       - Penilaian HR (WS-4)
       summary: Ambil ringkasan penilaian Fase Desain (format seragam) untuk satu unit
       description: Mengembalikan ringkasan penilaian Fase Desain (kelengkapan RKT Utama,
         ketepatan waktu submit ke ED, dan ketepatan budget terhadap plafon awal) dalam
-        format respon seragam untuk satu unit berdasarkan `organizationId`.
+        format respon seragam untuk satu unit berdasarkan ID atau nama unit.
       parameters:
-      - name: organizationId
+      - name: organization
         in: path
         required: true
-        description: ID unit/organisasi.
+        description: ID unit/organisasi (angka) atau nama unit (contoh `SMA`).
         schema:
-          type: integer
+          type: string
       - name: X-YKBS-CLIENT-ID
         in: header
         required: true
@@ -346,9 +346,15 @@ paths:
       - name: tahun_pelajaran_id
         in: query
         required: false
-        description: ID tahun pelajaran (opsional, default tahun pelajaran aktif).
+        description: ID tahun pelajaran (angka) atau nama tahun pelajaran (contoh `2026/2027`).
         schema:
-          type: integer
+          type: string
+      - name: tahun_pelajaran
+        in: query
+        required: false
+        description: Alternatif filter tahun pelajaran menggunakan nama (contoh `2026/2027`) atau ID.
+        schema:
+          type: string
       - name: deadline_mode
         in: query
         required: false
@@ -3077,7 +3083,7 @@ components:
                   example: 100
                 satuan:
                   type: string
-                  example: persentase
+                  example: Persentase
                 details:
                   type: array
                   items:
@@ -3086,7 +3092,7 @@ components:
                       judul:
                         type: string
                   example:
-                  - judul: Jumlah program selesai 56
+                  - judul: Jumlah Program Selesai 56
                   - judul: Total Program 56
             waktu:
               type: object
@@ -3098,7 +3104,7 @@ components:
                   example: '2026-05-20'
                 satuan:
                   type: string
-                  example: selisih
+                  example: Selisih
                 deadline:
                   type: string
                   format: date
@@ -3112,8 +3118,8 @@ components:
                       judul:
                         type: string
                   example:
-                  - judul: Tgl deadline 2026-05-23
-                  - judul: Tgl Submit 2026-05-20
+                  - judul: Tanggal Deadline 2026-05-23
+                  - judul: Tanggal Submit 2026-05-20
             ketepatan:
               type: object
               properties:
@@ -3124,7 +3130,7 @@ components:
                   example: 0.93
                 satuan:
                   type: string
-                  example: persentase
+                  example: Persentase
                 details:
                   type: array
                   items:
@@ -3134,7 +3140,7 @@ components:
                         type: string
                   example:
                   - judul: Total Budget Plafon Unit Rp. 1.116.000.000
-                  - judul: Total yang di input Rp. 1.127.000.000
+                  - judul: Total Yang Di Input Rp. 1.127.000.000
                   - judul: Selisih Rp. 11.000.000
     HrDesignPhaseUnitItem:
       type: object

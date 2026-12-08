@@ -467,7 +467,7 @@ it('builds uniform assessment structure and returns null for unknown organizatio
         'nama_organization_full' => 'SMA Santo Yakobus',
         'kategori' => 'pendidikan',
         'anggaran_awal' => 100000000,
-        'anggaran_organization' => 100000000,
+        'anggaran_organization' => 100930000,
         'is_active' => true,
         'tanggal_kunci_design_phase' => '2026-05-23',
     ]);
@@ -484,29 +484,37 @@ it('builds uniform assessment structure and returns null for unknown organizatio
     DB::table('anggaran_program_kerja')->insert([
         'id_program_kerja' => $programId,
         'id_tanggal_pelaksanaan_kegiatan' => 1,
-        'total_budget_line' => 100930000,
+        'total_budget_line' => 102240000,
     ]);
 
     $service = app(DesignPhaseAssessmentService::class);
-    $uniform = $service->assessUniform(organizationId: $orgId, tahunPelajaranId: $tahunId);
+    $uniform = $service->assessUniform(organization: $orgId, tahunPelajaran: $tahunId);
 
     expect($uniform)->not->toBeNull()
         ->and($uniform['kelengkapan']['nilai'])->toBe(100.0)
-        ->and($uniform['kelengkapan']['satuan'])->toBe('persentase')
+        ->and($uniform['kelengkapan']['satuan'])->toBe('Persentase')
         ->and($uniform['kelengkapan']['details'])->toBe([
-            ['judul' => 'Jumlah program selesai 1'],
+            ['judul' => 'Jumlah Program Selesai 1'],
             ['judul' => 'Total Program 1'],
         ])
         ->and($uniform['waktu']['nilai'])->toBe('2026-05-20')
-        ->and($uniform['waktu']['satuan'])->toBe('selisih')
+        ->and($uniform['waktu']['satuan'])->toBe('Selisih')
         ->and($uniform['waktu']['deadline'])->toBe('2026-05-23')
+        ->and($uniform['waktu']['details'])->toBe([
+            ['judul' => 'Tanggal Deadline 2026-05-23'],
+            ['judul' => 'Tanggal Submit 2026-05-20'],
+        ])
         ->and($uniform['ketepatan']['nilai'])->toBe(0.93)
-        ->and($uniform['ketepatan']['satuan'])->toBe('persentase')
+        ->and($uniform['ketepatan']['satuan'])->toBe('Persentase')
         ->and($uniform['ketepatan']['details'])->toBe([
             ['judul' => 'Total Budget Plafon Unit Rp. 100.000.000'],
-            ['judul' => 'Total yang di input Rp. 100.930.000'],
+            ['judul' => 'Total Yang Di Input Rp. 100.930.000'],
             ['judul' => 'Selisih Rp. 930.000'],
         ]);
 
-    expect($service->assessUniform(organizationId: 999999, tahunPelajaranId: $tahunId))->toBeNull();
+    // Also supports resolving by unit name and tahun_pelajaran string
+    $uniformByName = $service->assessUniform(organization: 'sma', tahunPelajaran: '2026/2027');
+    expect($uniformByName)->toBe($uniform);
+
+    expect($service->assessUniform(organization: 999999, tahunPelajaran: $tahunId))->toBeNull();
 });

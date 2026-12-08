@@ -187,7 +187,7 @@ class DashboardPreparation extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        $money = fn (string $name, string $label) => TextColumn::make($name)->label($label)->numeric(decimalPlaces: 2, decimalSeparator: ',', thousandsSeparator: '.')->sortable();
+        $money = fn (string $name, string $label) => TextColumn::make($name)->label($label)->numeric(decimalSeparator: ',', thousandsSeparator: '.')->sortable();
 
         return $table->heading('Planning vs pengajuan Preparation per project / sumber honor')
             ->description('Total kartu dan ekspor mencakup seluruh hasil filter, bukan hanya halaman tabel yang sedang dibuka.')

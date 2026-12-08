@@ -52,20 +52,35 @@ class HrAssessmentApiController extends Controller
         ], 200);
     }
 
-    public function designPhaseSeragam(Request $request, int $organizationId): JsonResponse
+    public function designPhaseSeragam(Request $request, ?string $organization = null): JsonResponse
     {
         $validated = $request->validate([
-            'tahun_pelajaran_id' => ['nullable', 'integer', 'min:1'],
+            'organization' => ['nullable', 'string', 'max:255'],
+            'organization_id' => ['nullable', 'string', 'max:255'],
+            'tahun_pelajaran_id' => ['nullable', 'string', 'max:100'],
+            'tahun_pelajaran' => ['nullable', 'string', 'max:100'],
             'deadline_mode' => ['nullable', 'string', Rule::in(DesignPhaseAssessmentService::DEADLINE_MODES)],
         ]);
 
-        $tahunPelajaranId = isset($validated['tahun_pelajaran_id']) ? (int) $validated['tahun_pelajaran_id'] : null;
+        $resolvedOrganization = $organization
+            ?? $validated['organization']
+            ?? $validated['organization_id']
+            ?? null;
+
+        if ($resolvedOrganization === null || trim((string) $resolvedOrganization) === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Parameter unit/organisasi wajib diisi.',
+            ], 422);
+        }
+
+        $tahunPelajaran = $validated['tahun_pelajaran_id'] ?? $validated['tahun_pelajaran'] ?? null;
         $deadlineMode = $validated['deadline_mode'] ?? DesignPhaseAssessmentService::DEADLINE_DESIGN_LOCK_DATE;
 
         try {
             $data = $this->assessmentService->assessUniform(
-                organizationId: $organizationId,
-                tahunPelajaranId: $tahunPelajaranId,
+                organization: $resolvedOrganization,
+                tahunPelajaran: $tahunPelajaran,
                 deadlineMode: $deadlineMode,
             );
         } catch (InvalidArgumentException $e) {

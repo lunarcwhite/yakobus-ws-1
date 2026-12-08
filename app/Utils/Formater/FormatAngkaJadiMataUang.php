@@ -7,9 +7,9 @@ class FormatAngkaJadiMataUang
     /**
      * Format angka menjadi Rupiah (default pakai prefix "Rp ").
      * Otomatis menampilkan angka bulat tanpa desimal jika tidak ada pecahan,
-     * dan maksimal dua desimal tanpa trailing zeros. Presisi eksplisit tetap didukung.
+     * dan maksimal $maxPrecision desimal tanpa trailing zeros. Presisi eksplisit tetap didukung.
      */
-    public static function rupiah(int|float|null $amount, bool $withPrefix = true, ?int $precision = null): string
+    public static function rupiah(int|float|null $amount, bool $withPrefix = true, ?int $precision = null, int $maxPrecision = 2): string
     {
         $amount ??= 0;
         $val = (float) $amount;
@@ -17,15 +17,13 @@ class FormatAngkaJadiMataUang
         if ($precision !== null) {
             $formatted = number_format($val, $precision, ',', '.');
         } else {
-            if (floor($val) == $val) {
-                $formatted = number_format($val, 0, ',', '.');
-            } else {
-                $formatted = number_format($val, 2, ',', '.');
-                $formatted = rtrim(rtrim($formatted, '0'), ',');
-                if ($formatted === '-0') {
-                    $formatted = '0';
-                }
-            }
+            $formatted = FilamentNumberFormatter::formatDecimal(
+                value: $val,
+                decimalPlaces: null,
+                maxDecimalPlaces: $maxPrecision,
+                decimalSeparator: ',',
+                thousandsSeparator: '.',
+            );
         }
 
         return $withPrefix ? "Rp {$formatted}" : $formatted;

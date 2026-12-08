@@ -23,6 +23,7 @@ use Filament\Notifications\Notification;
 use Filament\Forms\Components\Textarea;
 use App\Filament\Resources\TanggalPelaksanaanKegiatans\TanggalPelaksanaanKegiatanResource;
 use Filament\Actions\BulkActionGroup;
+use Filament\Schemas\Components\Tabs\Tab;
 use UnitEnum;
 use Illuminate\Support\Facades\Storage;
 
@@ -33,6 +34,8 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
 {
     use HasPageShield;
     use InteractsWithTable;
+
+    public string $activeTab = 'Pending';
 
     protected string $view = 'filament.pages.honor.approval-honor-kepala-unit';
 
@@ -86,6 +89,67 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
         return auth()->user()?->hasRole(['KEPALA_UNIT', 'SUPER_ADMIN']) ?? false;
     }
 
+    public function updatedActiveTab(): void
+    {
+        $activeFilters = $this->tableFilters ?? [];
+
+        if (isset($this->table)) {
+            $this->bootedInteractsWithTable();
+
+            if (! empty($activeFilters)) {
+                $this->tableFilters = $activeFilters;
+                $this->getTableFiltersForm()->fill($activeFilters);
+            }
+
+            $this->deselectAllTableRecords();
+            $this->resetPage();
+            $this->flushCachedTableRecords();
+        }
+    }
+
+    public function selectTab(string $tab): void
+    {
+        if (! array_key_exists($tab, $this->getTabs())) {
+            return;
+        }
+
+        $this->activeTab = $tab;
+        $this->updatedActiveTab();
+    }
+
+    public function getTabs(): array
+    {
+        $baseQuery = fn (callable $statusFilter): int => HonorNonEkskur::query()
+            ->whereHas('pengajuanHonor', $statusFilter)
+            ->tap(fn ($q) => QueryUtils::applyAccessControl($q, 'tanggalPelaksanaanKegiatan.programKerja'))
+            ->count();
+
+        return [
+            'Pending' => Tab::make()
+                ->icon('heroicon-m-clock')
+                ->badgeColor('warning')
+                ->badge($baseQuery(fn ($q) => $q
+                    ->where('status_approval', StatusApprovalProposal::DIAJUKAN)
+                    ->whereNotNull('submitted_at'))),
+            'Approved Unit' => Tab::make()
+                ->icon('heroicon-m-check')
+                ->badgeColor('info')
+                ->badge($baseQuery(fn ($q) => $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT))),
+            'Approved Finance' => Tab::make()
+                ->icon('heroicon-m-check-circle')
+                ->badgeColor('success')
+                ->badge($baseQuery(fn ($q) => $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE))),
+            'Rejected Unit' => Tab::make()
+                ->icon('heroicon-m-x-circle')
+                ->badgeColor('danger')
+                ->badge($baseQuery(fn ($q) => $q->where('status_approval', StatusApprovalProposal::DIREJECT_KEPALA_UNIT))),
+            'Rejected Finance' => Tab::make()
+                ->icon('heroicon-m-x-mark')
+                ->badgeColor('danger')
+                ->badge($baseQuery(fn ($q) => $q->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE))),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         $query = HonorNonEkskur::with([
@@ -94,8 +158,14 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
             'pengajuanHonor',
         ])
             ->whereHas('pengajuanHonor', function ($q) {
-                $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
-                    ->whereNotNull('submitted_at');
+                match ($this->activeTab) {
+                    'Approved Unit' => $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT),
+                    'Approved Finance' => $q->where('status_approval', StatusApprovalProposal::DIAPPROVE_FINANCE),
+                    'Rejected Unit' => $q->where('status_approval', StatusApprovalProposal::DIREJECT_KEPALA_UNIT),
+                    'Rejected Finance' => $q->where('status_approval', StatusApprovalProposal::DIREJECT_FINANCE),
+                    default => $q->where('status_approval', StatusApprovalProposal::DIAJUKAN)
+                        ->whereNotNull('submitted_at'),
+                };
             });
 
         QueryUtils::applyAccessControl($query, 'tanggalPelaksanaanKegiatan.programKerja');
@@ -180,6 +250,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->label('Approve')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
+                    ->visible(fn (): bool => $this->activeTab === 'Pending')
                     ->requiresConfirmation()
                     ->modalHeading('Approve Laporan Honor')
                     ->modalDescription('Apakah Anda yakin ingin meng-approve laporan honor ini?')
@@ -199,6 +270,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                     ->label('Reject')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
+                    ->visible(fn (): bool => $this->activeTab === 'Pending')
                     ->requiresConfirmation()
                     ->modalHeading('Reject Laporan Honor')
                     ->schema([
@@ -234,6 +306,7 @@ class ApprovalHonorKepalaUnit extends Page implements HasActions, HasTable
                         ->label('Approve Terpilih')
                         ->icon('heroicon-o-check-circle')
                         ->color('success')
+                        ->visible(fn (): bool => $this->activeTab === 'Pending')
                         ->requiresConfirmation()
                         ->modalHeading('Approve Laporan Honor Terpilih')
                         ->modalDescription('Apakah Anda yakin ingin menyetujui laporan honor terpilih ini?')

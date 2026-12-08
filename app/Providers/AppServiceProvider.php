@@ -37,6 +37,13 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(\Filament\Forms\Components\Select::class, \App\Filament\Forms\Components\Select::class);
         $this->app->bind(\Filament\Tables\Table::class, \App\Filament\Tables\Table::class);
+        $this->app->bind(\Filament\Tables\Columns\TextColumn::class, \App\Filament\Tables\Columns\TextColumn::class);
+        $this->app->bind(\Filament\Infolists\Components\TextEntry::class, \App\Filament\Infolists\Components\TextEntry::class);
+        $this->app->bind(\Filament\Tables\Columns\Summarizers\Summarizer::class, \App\Filament\Tables\Columns\Summarizers\Summarizer::class);
+        $this->app->bind(\Filament\Tables\Columns\Summarizers\Sum::class, \App\Filament\Tables\Columns\Summarizers\Sum::class);
+        $this->app->bind(\Filament\Tables\Columns\Summarizers\Average::class, \App\Filament\Tables\Columns\Summarizers\Average::class);
+        $this->app->bind(\Filament\Tables\Columns\Summarizers\Range::class, \App\Filament\Tables\Columns\Summarizers\Range::class);
+        $this->app->bind(\Filament\Tables\Columns\Summarizers\Count::class, \App\Filament\Tables\Columns\Summarizers\Count::class);
         $this->app->scoped(\App\Utils\Database\ReadQueryContext::class);
     }
 
