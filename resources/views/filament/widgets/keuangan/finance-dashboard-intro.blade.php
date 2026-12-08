@@ -82,12 +82,16 @@
     <section class="finance-workspace" aria-labelledby="finance-workspace-title">
         <div>
             <span class="finance-workspace__eyebrow">Keuangan · Tahun pelajaran aktif</span>
-            <h2 class="finance-workspace__title" id="finance-workspace-title">Proposal &amp; pertanggungjawaban</h2>
-            <p class="finance-workspace__description">Pantau proposal dan LPJ kegiatan beranggaran, termasuk dana cash dan transfer yang perlu dipertanggungjawabkan.</p>
+            <h2 class="finance-workspace__title" id="finance-workspace-title">Monitoring &amp; antrean kerja keuangan</h2>
+            <p class="finance-workspace__description">Pantau plafon unit, realisasi pencairan, kepatuhan LPJ, cash in/defisit, serta proses proposal, pencairan, honor, dan LPJ.</p>
         </div>
         <nav class="finance-workspace__links" aria-label="Halaman proses keuangan">
             <a class="finance-workspace__link" href="{{ \App\Filament\Pages\Event\ApprovalEvent::getUrl() }}">Approval proposal <span aria-hidden="true">&nbsp;↗</span></a>
+            <a class="finance-workspace__link" href="{{ \App\Filament\Pages\Anggaran\PengajuanAnggaran::getUrl() }}">Pencairan dana <span aria-hidden="true">&nbsp;↗</span></a>
+            <a class="finance-workspace__link" href="{{ \App\Filament\Pages\Anggaran\TransferPengajuan::getUrl() }}">Transfer pengajuan <span aria-hidden="true">&nbsp;↗</span></a>
+            <a class="finance-workspace__link" href="{{ \App\Filament\Pages\Honor\ApprovalHonorKeuangan::getUrl() }}">Approval honor <span aria-hidden="true">&nbsp;↗</span></a>
             <a class="finance-workspace__link" href="{{ \App\Filament\Pages\Event\ApprovalLpj::getUrl() }}">Approval LPJ <span aria-hidden="true">&nbsp;↗</span></a>
+            <a class="finance-workspace__link" href="{{ \App\Filament\Pages\Anggaran\DashboardAnggaran::getUrl() }}">Dashboard budget <span aria-hidden="true">&nbsp;↗</span></a>
         </nav>
     </section>
 </x-filament-widgets::widget>
