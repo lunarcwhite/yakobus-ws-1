@@ -7,7 +7,7 @@ use NumberFormatter;
 
 class FilamentNumberFormatter
 {
-    public const DEFAULT_MAX_DECIMAL_PLACES = 5;
+    public const DEFAULT_MAX_DECIMAL_PLACES = 2;
 
     /**
      * Round a numeric value to the given max decimal places and normalize -0.0 to 0.0.
