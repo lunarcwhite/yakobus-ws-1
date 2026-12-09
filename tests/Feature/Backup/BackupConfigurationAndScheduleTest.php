@@ -104,3 +104,21 @@ it('configures filament backup plugin with sufficient job timeout', function () 
     expect($plugin->getTimeout())->toBe(600);
 });
 
+it('prunes health history and clears pulse data weekly', function () {
+    /** @var Schedule $schedule */
+    $schedule = app(Schedule::class);
+
+    $events = collect($schedule->events());
+
+    $pruneEvent = $events->first(fn ($event) => str_contains($event->command ?? '', 'model:prune'));
+    expect($pruneEvent)->not->toBeNull()
+        ->and($pruneEvent->command)->toContain('Spatie\Health\Models\HealthCheckResultHistoryItem')
+        ->and($pruneEvent->expression)->toBe('0 3 * * 0')
+        ->and($pruneEvent->withoutOverlapping)->toBeTrue();
+
+    $pulseEvent = $events->first(fn ($event) => str_contains($event->command ?? '', 'pulse:clear'));
+    expect($pulseEvent)->not->toBeNull()
+        ->and($pulseEvent->expression)->toBe('15 3 * * 0')
+        ->and($pulseEvent->withoutOverlapping)->toBeTrue();
+});
+

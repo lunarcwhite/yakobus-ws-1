@@ -45,3 +45,11 @@ Schedule::command('sso:sync-notifications')
 // System Health Checks & Scheduler Heartbeat
 Schedule::command(\Spatie\Health\Commands\RunHealthChecksCommand::class)->everyMinute();
 Schedule::command(\Spatie\Health\Commands\ScheduleCheckHeartbeatCommand::class)->everyMinute();
+
+// Pangkas histori health check lama (config keep_history_for_days = 5 hari)
+Schedule::command('model:prune', [
+    '--model' => \Spatie\Health\Models\HealthCheckResultHistoryItem::class,
+])->sundays()->at('03:00')->withoutOverlapping();
+
+// Bersihkan data monitoring Laravel Pulse setiap minggu
+Schedule::command('pulse:clear')->sundays()->at('03:15')->withoutOverlapping();
