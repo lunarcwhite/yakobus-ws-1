@@ -9,6 +9,7 @@ use App\Models\RealisasiAnggaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\PengajuanAnggaranDiambil;
+use App\Models\ProgramKerja;
 use App\Enums\JenisPengembalian;
 use App\Enums\StatusApprovalPencairanAnggaran;
 use App\Enums\StatusFrekuensi;
@@ -46,6 +47,36 @@ class LpjBudgetHelper
     public static function calculateTotalAnggaran(TanggalFrekuensiPelaksanaanProject $owner): float
     {
         return array_sum(self::calculateAnggaranBreakdown($owner));
+    }
+
+    /**
+     * Total anggaran satu program kerja untuk Project Report.
+     * Event single-tanggal dihitung sekali per induk (filter budget-nya per induk),
+     * event multi-tanggal dihitung per frekuensi/periode. Kunci dedup memakai
+     * filter yang sama dengan getBudgetFilter().
+     */
+    public static function calculateTotalAnggaranProgramKerja(ProgramKerja $programKerja): float
+    {
+        $total = 0.0;
+        $seen = [];
+
+        $frequencies = $programKerja->tanggalFrekuensiPelaksanaanProject()
+            ->with('tanggalPelaksanaanKegiatan')
+            ->get();
+
+        foreach ($frequencies as $frekuensi) {
+            [$filterColumn, $filterId] = self::getBudgetFilter($frekuensi);
+            $key = $filterColumn . ':' . $filterId;
+
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $total += self::calculateTotalAnggaran($frekuensi);
+        }
+
+        return $total;
     }
 
     /** Cash diambil dan transfer disetujui sesuai kontrak total anggaran LPJ. */
