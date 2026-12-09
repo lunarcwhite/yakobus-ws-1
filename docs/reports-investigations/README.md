@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-12-09 | [Gate LPJ Project Report dan rollback submit lama](2026-12-09-implementasi-gate-lpj-project-report.md) | Submit Project Report wajib menunggu seluruh LPJ final approved ED; command rollback one-off untuk submit lama termasuk final approved, rejected dipertahankan | Kode diperbaiki; 2456 tes / 16202 assertions lulus; dry-run dan execute produksi belum dijalankan |
 | 2026-12-09 | [Error isCanEdit() on null pada honor](2026-12-09-investigasi-is-can-edit-on-null-honor.md) | Closure `visible()`/`disabled()`/`tooltip()` record actions menerima record null saat `mountAction`; guard fail-closed di 3 Relation Manager | Kode diperbaiki; 2424 tes / 16056 assertions lulus; pemicu persis produksi belum terbukti |
 | 2026-12-09 | [Data too long kolom aktual output kunci](2026-12-09-investigasi-data-too-long-aktual-output-kunci.md) | `VARCHAR(255)` vs `Textarea` tanpa batas; migration `target`/`aktual` ke TEXT | Kode diperbaiki; 2417 tes / 16028 assertions lulus; migration MySQL belum dieksekusi |
 | 2026-11-25 | [Investigasi linimasa kehadiran 45005](2026-11-25-investigasi-linimasa-kehadiran-45005.md) | Update kehadiran peserta hilang di production; hapus rincian tidak auto-hapus, tugas bisa dihapus manual | Terverifikasi parsial lokal (11 tes lulus); menunggu activity_logs production & keputusan restore/hardening |
