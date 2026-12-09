@@ -252,6 +252,31 @@ beforeEach(function () {
     }
 });
 
+test('existingNames skips participant rows with null nama_peserta', function () {
+    $tp = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => true]);
+    $org = Organization::create(['nama_organization' => 'SMP Santo Yakobus']);
+    $proker = ProgramKerja::create(['nama_program_kerja' => 'Retret', 'id_organization' => $org->id, 'id_tahun_pelajaran' => $tp->id]);
+    $kegiatan = TanggalPelaksanaanKegiatan::create(['id_program_kerja' => $proker->id, 'nama_kegiatan' => 'Sesi 1']);
+    $eventFrekuensi = TanggalFrekuensiPelaksanaanProject::create(['id_tgl_pelaksanaan_kegiatan' => $kegiatan->id]);
+    $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => 'Peserta Didik']);
+
+    RincianPesertaEventFrekuensi::create([
+        'id_tgl_frekuensi' => $eventFrekuensi->id,
+        'id_kategori_aktor' => $kategoriAktor->id,
+        'nama_peserta' => null,
+    ]);
+    RincianPesertaEventFrekuensi::create([
+        'id_tgl_frekuensi' => $eventFrekuensi->id,
+        'id_kategori_aktor' => $kategoriAktor->id,
+        'nama_peserta' => 'Budi Santoso',
+    ]);
+
+    $existing = RincianPesertaEventFrekuensi::existingNames($eventFrekuensi->id, $kategoriAktor->id);
+
+    expect($existing)->toHaveKey('Budi Santoso');
+    expect(array_key_exists('', $existing))->toBeFalse();
+});
+
 test('tarik data siswa can pull multiple classes in a single batch', function () {
     $tp = TahunPelajaran::create(['tahun_pelajaran' => '2025/2026', 'is_active' => true]);
     $org = Organization::create(['nama_organization' => 'SMP Santo Yakobus']);

@@ -19,6 +19,21 @@ class RincianPesertaEventFrekuensi extends Model
         'kehadiran' => 'boolean',
     ];
 
+    /**
+     * Nama peserta yang sudah terdaftar pada event frekuensi, untuk cek duplikat.
+     * Baris dengan nama_peserta null (kolom nullable) dilewati agar flip() tidak error.
+     */
+    public static function existingNames(int $idTglFrekuensi, ?int $idKategoriAktor = null): array
+    {
+        $query = static::where('id_tgl_frekuensi', $idTglFrekuensi);
+
+        if ($idKategoriAktor !== null) {
+            $query->where('id_kategori_aktor', $idKategoriAktor);
+        }
+
+        return $query->pluck('nama_peserta')->filter()->flip()->all();
+    }
+
     public function kategoriAktor()
     {
         return $this->belongsTo(KategoriAktor::class, 'id_kategori_aktor');

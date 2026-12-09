@@ -303,10 +303,10 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                 return;
                             }
 
-                            $existingPeserta = RincianPesertaEventFrekuensi::where([
-                                'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
-                                'id_kategori_aktor' => $kategoriAktor->id,
-                            ])->pluck('nama_peserta')->flip();
+                            $existingPeserta = RincianPesertaEventFrekuensi::existingNames(
+                                $this->getOwnerRecord()->id,
+                                $kategoriAktor->id
+                            );
 
                             $countAdded = 0;
                             foreach ($siswas as $siswa) {
@@ -402,9 +402,9 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                                 $employees = $query->get();
                             }
 
-                            $existingPeserta = RincianPesertaEventFrekuensi::where('id_tgl_frekuensi', $this->getOwnerRecord()->id)
-                                ->pluck('nama_peserta')
-                                ->flip();
+                            $existingPeserta = RincianPesertaEventFrekuensi::existingNames(
+                                $this->getOwnerRecord()->id
+                            );
 
                             $kategoriMap = [];
                             $countAdded = 0;
@@ -464,10 +464,10 @@ class RincianPesertaEventFrekuensiRelationManager extends RelationManager
                             $kategoriAktor = KategoriAktor::firstOrCreate(['kategori' => 'Head division']);
                             $kepalaUnits = KepalaUnit::whereIn('id', $data['id_kepala_units'])->with(['employee', 'organization'])->get();
 
-                            $existingPeserta = RincianPesertaEventFrekuensi::where([
-                                'id_tgl_frekuensi' => $this->getOwnerRecord()->id,
-                                'id_kategori_aktor' => $kategoriAktor->id,
-                            ])->pluck('nama_peserta')->flip();
+                            $existingPeserta = RincianPesertaEventFrekuensi::existingNames(
+                                $this->getOwnerRecord()->id,
+                                $kategoriAktor->id
+                            );
 
                             $countAdded = 0;
                             foreach ($kepalaUnits as $item) {
