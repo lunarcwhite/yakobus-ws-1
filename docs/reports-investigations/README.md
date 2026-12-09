@@ -47,6 +47,7 @@ Setiap laporan audit disusun dengan struktur yang mudah dipahami oleh manajemen 
 
 | Tanggal | File Laporan | Topik / Kasus | Status |
 |---|---|---|---|
+| 2026-12-09 | [Data too long kolom aktual output kunci](2026-12-09-investigasi-data-too-long-aktual-output-kunci.md) | `VARCHAR(255)` vs `Textarea` tanpa batas; migration `target`/`aktual` ke TEXT | Kode diperbaiki; 2417 tes / 16028 assertions lulus; migration MySQL belum dieksekusi |
 | 2026-11-25 | [Investigasi linimasa kehadiran 45005](2026-11-25-investigasi-linimasa-kehadiran-45005.md) | Update kehadiran peserta hilang di production; hapus rincian tidak auto-hapus, tugas bisa dihapus manual | Terverifikasi parsial lokal (11 tes lulus); menunggu activity_logs production & keputusan restore/hardening |
 | 2026-11-25 | [Investigasi notifikasi Ziarah & BKSN](2026-11-25-investigasi-notifikasi-ziarah-bksn.md) | Ziarah Sep-Okt baru muncul 24 Nov; BKSN nonaktif sudah di-approve masih muncul | Analisis kode selesai; 7 tes notifikasi lulus; menunggu data production & konfirmasi PIC |
 | 2026-11-18 | [Label kosong pada Select Filament](2026-11-18-investigasi-label-null-select-filament.md) | Dropdown gagal dirender saat label opsi bernilai NULL | 2.158 tes lulus; pemicu spesifik di production belum diketahui |
