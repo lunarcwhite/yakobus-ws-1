@@ -98,10 +98,18 @@ class NotificationHubService
         $cacheKey = "user_notif_items_{$user->id}_{$activeRole}_{$orgId}_{$orgContext}_status_{$statusRevision}_event_{$eventRevision}";
 
         $allItems = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($user) {
-            return $this->getApprovalItems($user)
-                ->concat($this->getReviewItems($user))
-                ->concat($this->getRevisionItems($user))
-                ->concat($this->getReminderItems($user))
+            $approvalOnlyRole = $this->approvalOnlyRole($user);
+
+            $items = $this->getApprovalItems($user)
+                ->concat($this->getReviewItems($user, $approvalOnlyRole !== null));
+
+            if ($approvalOnlyRole === null) {
+                $items = $items
+                    ->concat($this->getRevisionItems($user))
+                    ->concat($this->getReminderItems($user));
+            }
+
+            return $items
                 ->sortByDesc(fn ($item) => $item['timestamp'] ?? Carbon::minValue())
                 ->values()
                 ->take(100);
@@ -112,6 +120,66 @@ class NotificationHubService
         }
 
         return $allItems->where('category', $category)->values();
+    }
+
+    /**
+     * Peran aktif yang hanya menerima antrean persetujuannya sendiri:
+     * PLH (Executive Director) dan KEUANGAN (Finance) dalam konteks
+     * role aktif/simulasi, atau satu-satunya role yang dimiliki user.
+     * Mode Semua Peran (ALL) pada user multi-role tidak dibatasi.
+     */
+    public function approvalOnlyRole(User $user): ?string
+    {
+        $activeRole = method_exists($user, 'currentActiveRole') ? $user->currentActiveRole() : null;
+
+        if ($activeRole !== null) {
+            return in_array($activeRole, ['PLH', 'KEUANGAN'], true) ? $activeRole : null;
+        }
+
+        $roles = method_exists($user, 'getAvailableRoles') ? $user->getAvailableRoles() : [];
+
+        return count($roles) === 1 && in_array($roles[0], ['PLH', 'KEUANGAN'], true)
+            ? $roles[0]
+            : null;
+    }
+
+    /**
+     * Catatan diskusi hanya relevan untuk approver bila dokumen notable
+     * sedang berada pada tahap persetujuan peran tersebut.
+     */
+    protected function noteIsForPendingApproval(?string $role, ReviewNote $note): bool
+    {
+        $notable = $note->notable;
+
+        if ($notable === null) {
+            return false;
+        }
+
+        if ($notable instanceof ProgramKerja) {
+            return $role === 'PLH'
+                && $notable->status_approval === StatusApproval::DIAJUKAN_KE_PLH;
+        }
+
+        $status = match (true) {
+            $notable instanceof ApprovalLpj => $notable->status_approved,
+            $notable instanceof TanggalFrekuensiPelaksanaanProject => $notable->approvalLpj?->status_approved,
+            $notable instanceof ApprovalProposal => $notable->status_approved,
+            $notable instanceof TanggalPelaksanaanKegiatan => $notable->approvalProposal?->status_approved,
+            default => null,
+        };
+
+        $status = StatusApprovalProposal::fromValue($status);
+
+        if ($status === null) {
+            return false;
+        }
+
+        return match ($role) {
+            'KEUANGAN' => $status === StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT
+                || in_array($status, StatusApprovalProposal::pendingFinance(), true),
+            'PLH' => in_array($status, StatusApprovalProposal::pendingED(), true),
+            default => false,
+        };
     }
 
     /**
@@ -210,9 +278,15 @@ class NotificationHubService
                 $prokerWith[] = 'tanggalPelaksanaanKegiatan';
             }
 
-            $prokerQuery = ProgramKerja::query()
-                ->whereIn('status_approval', [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH])
-                ->with($prokerWith);
+            $prokerQuery = ProgramKerja::query()->with($prokerWith);
+
+            if ($user->hasRole('KEPALA_UNIT') && ! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                $prokerQuery->where('status_approval', StatusApproval::DIAJUKAN);
+            } elseif ($user->hasRole('PLH') && ! $user->hasRole('SUPER_ADMIN')) {
+                $prokerQuery->where('status_approval', StatusApproval::DIAJUKAN_KE_PLH);
+            } else {
+                $prokerQuery->whereIn('status_approval', [StatusApproval::DIAJUKAN, StatusApproval::DIAJUKAN_KE_PLH]);
+            }
 
             QueryUtils::applyAccessControl($prokerQuery);
 
@@ -235,7 +309,7 @@ class NotificationHubService
                     'url' => ProgramKerjaResource::getUrl('view', ['record' => $p->id]),
                     'action_label' => 'Review Proker',
                     'banner_roles' => $p->status_approval === StatusApproval::DIAJUKAN_KE_PLH
-                        ? ['KEPALA_UNIT', 'PLH']
+                        ? ['PLH']
                         : ['KEPALA_UNIT'],
                     'banner_type' => 'project',
                     'banner_badge' => 'Project Baru Diajukan',
@@ -644,8 +718,8 @@ class NotificationHubService
             }
         }
 
-        // 9. Undangan Aktivitas Penjadwalan
-        if ($user->organizationId() && Schema::hasTable('penjadwalan_aktivitas_approvals')) {
+        // 9. Undangan Aktivitas Penjadwalan (approve dilakukan unit terundang; PLH hanya melihat)
+        if ($user->organizationId() && $this->approvalOnlyRole($user) !== 'PLH' && Schema::hasTable('penjadwalan_aktivitas_approvals')) {
             $actQuery = PenjadwalanAktivitasApproval::query()
                 ->whereDoesntHave('activity.tanggalPelaksanaanKegiatan', $nonActiveEvent)
                 ->whereHas('activity')
@@ -814,15 +888,64 @@ class NotificationHubService
             }
         }
 
+        // 12. Proposal Tereskalasi ke ED/Yayasan (PLH, YAYASAN, SUPER_ADMIN)
+        if ($user->hasRole(['PLH', 'YAYASAN', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal') && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
+            $escalatedQuery = ApprovalProposal::query()
+                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
+                ->with(['tanggalPelaksanaanKegiatan.employee', 'programKerja.organization']);
+
+            if ($user->hasRole('PLH') && ! $user->hasRole(['YAYASAN', 'SUPER_ADMIN'])) {
+                $escalatedQuery->whereIn('status_approved', StatusApprovalProposal::pendingED());
+            } elseif ($user->hasRole('YAYASAN') && ! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
+                $escalatedQuery->whereIn('status_approved', StatusApprovalProposal::pendingYayasan());
+            } else {
+                $escalatedQuery->whereIn('status_approved', array_merge(
+                    StatusApprovalProposal::pendingED(),
+                    StatusApprovalProposal::pendingYayasan()
+                ));
+            }
+
+            foreach ($escalatedQuery->latest('updated_at')->take(20)->get() as $esc) {
+                $tpk = $esc->tanggalPelaksanaanKegiatan;
+                $isYayasanStage = in_array($esc->status_approved, StatusApprovalProposal::pendingYayasan(), true);
+
+                $items->push([
+                    'id' => "prop-escalated-{$esc->id}",
+                    'category' => 'approval',
+                    'type_label' => 'Eskalasi Proposal Event',
+                    'title' => $tpk->nama_kegiatan ?? 'Proposal Tereskalasi',
+                    'subtitle' => 'Unit: ' . ($esc->programKerja?->organization?->nama_organization ?? '-') . ' • Menunggu Keputusan Pimpinan',
+                    'status_label' => 'Tereskalasi',
+                    'status_color' => 'danger',
+                    'icon' => 'heroicon-o-arrow-trending-up',
+                    'timestamp' => $esc->updated_at ?? now(),
+                    'date' => $this->formatDate($esc->updated_at),
+                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
+                    'action_label' => 'Tinjau Eskalasi',
+                    'banner_roles' => $isYayasanStage ? ['YAYASAN'] : ['PLH'],
+                    'banner_type' => 'proposal-escalated',
+                    'banner_badge' => 'Eskalasi Proposal',
+                    'project_name' => $esc->programKerja?->nama_program_kerja ?? '-',
+                    'pic_label' => 'PIC',
+                    'pic_name' => $tpk?->employee?->nama ?? '-',
+                    'details' => 'Proposal event tereskalasi menunggu keputusan pimpinan.',
+                    'date_string' => ($tpk && $tpk->tanggal_mulai_kegiatan)
+                        ? Carbon::parse($tpk->tanggal_mulai_kegiatan)->translatedFormat('d M Y')
+                        : '-',
+                ]);
+            }
+        }
+
         return $items;
     }
 
     /**
      * Kategori 2: Catatan & Diskusi (Reviews)
      */
-    public function getReviewItems(User $user): Collection
+    public function getReviewItems(User $user, bool $approvalQueueOnly = false): Collection
     {
         $items = collect();
+        $approvalOnlyRole = $approvalQueueOnly ? $this->approvalOnlyRole($user) : null;
 
         // 1. Unified Review Notes: Unread Replies & Pending Revisions
         if (Schema::hasTable('review_notes')) {
@@ -831,6 +954,10 @@ class NotificationHubService
                 $unreadReplies = $reviewService->getUnreadRepliesForUser($user);
                 foreach ($unreadReplies->take(30) as $note) {
                     if ($this->isNoteForNonActiveEvent($note)) {
+                        continue;
+                    }
+
+                    if ($approvalQueueOnly && ! $this->noteIsForPendingApproval($approvalOnlyRole, $note)) {
                         continue;
                     }
 
@@ -854,6 +981,10 @@ class NotificationHubService
                 $pendingRevisions = $reviewService->getPendingRevisionsForUser($user);
                 foreach ($pendingRevisions->take(30) as $note) {
                     if ($this->isNoteForNonActiveEvent($note)) {
+                        continue;
+                    }
+
+                    if ($approvalQueueOnly && ! $this->noteIsForPendingApproval($approvalOnlyRole, $note)) {
                         continue;
                     }
 
@@ -1402,43 +1533,7 @@ class NotificationHubService
             }
         }
 
-        // 2. Proposal Tereskalasi (PLH, YAYASAN, SUPER_ADMIN)
-        if ($user->hasRole(['PLH', 'YAYASAN', 'SUPER_ADMIN']) && Schema::hasTable('approval_proposal') && Schema::hasTable('tanggal_pelaksanaan_kegiatan')) {
-            $escalatedQuery = ApprovalProposal::query()
-                ->whereDoesntHave('tanggalPelaksanaanKegiatan', $nonActiveEvent)
-                ->with(['tanggalPelaksanaanKegiatan.employee', 'programKerja.organization']);
-
-            if ($user->hasRole('PLH') && ! $user->hasRole(['YAYASAN', 'SUPER_ADMIN'])) {
-                $escalatedQuery->whereIn('status_approved', StatusApprovalProposal::pendingED());
-            } elseif ($user->hasRole('YAYASAN') && ! $user->hasRole(['PLH', 'SUPER_ADMIN'])) {
-                $escalatedQuery->whereIn('status_approved', StatusApprovalProposal::pendingYayasan());
-            } else {
-                $escalatedQuery->whereIn('status_approved', array_merge(
-                    StatusApprovalProposal::pendingED(),
-                    StatusApprovalProposal::pendingYayasan()
-                ));
-            }
-
-            foreach ($escalatedQuery->latest('updated_at')->take(20)->get() as $esc) {
-                $tpk = $esc->tanggalPelaksanaanKegiatan;
-                $items->push([
-                    'id' => "prop-escalated-{$esc->id}",
-                    'category' => 'reminder',
-                    'type_label' => 'Eskalasi Proposal Event',
-                    'title' => $tpk->nama_kegiatan ?? 'Proposal Tereskalasi',
-                    'subtitle' => 'Unit: ' . ($esc->programKerja?->organization?->nama_organization ?? '-') . ' • Menunggu Keputusan Pimpinan',
-                    'status_label' => 'Tereskalasi',
-                    'status_color' => 'danger',
-                    'icon' => 'heroicon-o-arrow-trending-up',
-                    'timestamp' => $esc->updated_at ?? now(),
-                    'date' => $this->formatDate($esc->updated_at),
-                    'url' => $tpk ? TanggalPelaksanaanKegiatanResource::getUrl('view', ['record' => $tpk->id]) : '#',
-                    'action_label' => 'Tinjau Eskalasi',
-                ]);
-            }
-        }
-
-        // 3. Hasil Deaktivasi Event untuk PIC (PIC, PIC_EVENT)
+        // 2. Hasil Deaktivasi Event untuk PIC (PIC, PIC_EVENT)
         if ($user->hasRole(['PIC', 'PIC_EVENT', 'SUPER_ADMIN']) && $user->employee && Schema::hasTable('tanggal_pelaksanaan_kegiatan') && Schema::hasTable('catatan_nonaktif_events') && Schema::hasTable('balasan_catatan_nonaktif_events')) {
             $deactResultQuery = TanggalPelaksanaanKegiatan::query()
                 ->where('updated_at', '>=', now()->subDays(7))
@@ -1474,7 +1569,7 @@ class NotificationHubService
             }
         }
 
-        // 4. Pengingat Pergantian Kuartal Perencanaan Event (PIC, PIC_EVENT, KEPALA_UNIT, MANAJEMEN, SUPER_ADMIN)
+        // 3. Pengingat Pergantian Kuartal Perencanaan Event (PIC, PIC_EVENT, KEPALA_UNIT, MANAJEMEN, SUPER_ADMIN)
         if ($user->hasRole(['PIC', 'PIC_EVENT', 'KEPALA_UNIT', 'MANAJEMEN', 'SUPER_ADMIN'])
             && Schema::hasTable('tanggal_pelaksanaan_kegiatan')
             && Schema::hasTable('quartal_dates')
@@ -1545,7 +1640,7 @@ class NotificationHubService
             }
         }
 
-        // 5. Notifikasi Sistem / Database Notifications (Background Jobs WS-2, dll.)
+        // 4. Notifikasi Sistem / Database Notifications (Background Jobs WS-2, dll.)
         if (Schema::hasTable('notifications')) {
             try {
                 $dbNotifs = $user->unreadNotifications()

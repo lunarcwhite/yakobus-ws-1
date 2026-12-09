@@ -77,7 +77,21 @@ Seluruh 23 komponen lama dipetakan ke dalam 4 kategori bisnis utama:
 | **1. Persetujuan (*Approvals*)** | • `ProjectDiajukanNotification`<br>• `ProjectReportDiajukanNotification`<br>• `NotificationEventProposal`<br>• `NotificationBudgetProposal`<br>• `NotificationSubmittedPerencanaan`<br>• `NotificationPencairanAnggaran`<br>• `NotificationLpjApproval`<br>• `NotificationApprovalHonorKepalaUnit`<br>• `NotificationApprovalHonorKeuangan`<br>• `ActivityApprovalNotification`<br>• `NotificationDeactivation` | • `ProgramKerja` (StatusApproval::DIAJUKAN)<br>• `approvalProjectReport`<br>• `ApprovalProposal` (DIAJUKAN / pendingFinance)<br>• `TanggalFrekuensiPelaksanaanProject` (SUBMITTED)<br>• `PengajuanPencairanAnggaran` (DIAJUKAN_KE_FINANCE)<br>• `ApprovalLpj` (DIAJUKAN / DIAPPROVE_KU)<br>• `PengajuanHonor` (DIAJUKAN / DIAPPROVE_KU)<br>• `PenjadwalanAktivitasApproval`<br>• `TanggalPelaksanaanKegiatan` (NEED_APPROVAL) | `KEPALA_UNIT`, `KEUANGAN`, `PLH`, `SUPER_ADMIN` |
 | **2. Catatan & Diskusi (*Reviews*)** | • `UnifiedReviewNotification` (Unread replies & pending revisions)<br>• `BalasanRevisiPLHNotification`<br>• `BalasanRevisiKepalaUnitNotification`<br>• `RevisiProgramKerjaNotification` | • `ReviewNote` (via `ReviewNoteService`)<br>• `BalasanRevisiProgramKerja` (status = 1)<br>• `RevisiProgramKerja` (Aktif / Catatan ED) | PIC, Reviewer, `KEPALA_UNIT`, `PLH` |
 | **3. Perlu Perbaikan (*Revisions*)** | • `ProjectRejectedNotification`<br>• `ProjectReportRejectedNotification`<br>• `NotificationRejectedProposal`<br>• `NotificationRejectedPerencanaan`<br>• `NotificationRejectedPencairan`<br>• `NotificationRejectedHonor` | • `ProgramKerja` (showInRejectedNotification)<br>• `approvalProjectReport` (DIREJECT_*)<br>• `ApprovalProposal` (DIREJECT_*)<br>• `TanggalFrekuensiPelaksanaanProject` (REJECTED)<br>• `PengajuanPencairanAnggaran` (DIREJECT_FINANCE)<br>• `ApprovalLpj` (DIREJECT_*)<br>• `HonorNonEkskur` (DIREJECT_*) | `PIC`, `PIC_EVENT`, `UNIT` |
-| **4. Pengingat (*Reminders*)** | • `NotificationSubmitLpj` (Batas H+30)<br>• `NotificationEscalatedProposal`<br>• Hasil Deaktivasi Event | • `TanggalFrekuensiPelaksanaanProject` (selesai & belum LPJ)<br>• `ApprovalProposal` (pendingED / pendingYayasan)<br>• `TanggalPelaksanaanKegiatan` (APPROVED/REJECTED dalam 7 hari) | `PIC`, `PIC_EVENT`, `PLH`, `YAYASAN` |
+| **4. Pengingat (*Reminders*)** | • `NotificationSubmitLpj` (Batas H+30)<br>• Hasil Deaktivasi Event | • `TanggalFrekuensiPelaksanaanProject` (selesai & belum LPJ)<br>• `TanggalPelaksanaanKegiatan` (APPROVED/REJECTED dalam 7 hari) | `PIC`, `PIC_EVENT`, `YAYASAN` |
+
+Catatan matriks: eskalasi proposal ke ED/Yayasan (`pendingED` / `pendingYayasan`) berada di kategori **Persetujuan**, bukan Pengingat, karena merupakan item yang menunggu keputusan PLH/Yayasan. Program Kerja `DIAJUKAN` hanya untuk Kepala Unit dan `DIAJUKAN_KE_PLH` hanya untuk PLH (keduanya untuk SUPER_ADMIN/mode gabungan).
+
+### Approval-Only untuk PLH (Executive Director) dan KEUANGAN (Finance)
+
+Ketika peran aktif pengguna adalah `PLH` atau `KEUANGAN` — termasuk simulasi SUPER_ADMIN dan pengguna yang hanya memiliki satu role tersebut — `NotificationHubService::getItems()` hanya mengembalikan kategori Persetujuan dan Catatan & Diskusi yang terkait langsung dengan antrean persetujuan peran tersebut:
+
+- Kategori Perlu Perbaikan dan Pengingat (termasuk notifikasi sistem database) tidak dimuat sama sekali, sehingga badge dan jumlah pada drawer mengikuti pembatasan yang sama.
+- Catatan diskusi (`ReviewNote`) hanya tampil bila dokumen notable sedang berada pada tahap persetujuan peran aktif: LPJ `DIAPPROVE_KEPALA_UNIT` / proposal `pendingFinance` untuk Finance; LPJ/proposal `pendingED` dan Program Kerja `DIAJUKAN_KE_PLH` untuk PLH. Notable di luar pemetaan tersebut fail-closed (disembunyikan). Balasan revisi PLH tetap tampil sebagai antrean review PLH.
+- Undangan Kolaborasi tidak dibuatkan kartu untuk PLH karena tombol approve/reject PLH memang dinonaktifkan; untuk KEUANGAN perilaku tidak berubah.
+- Mode Semua Peran (ALL) pada pengguna multi-role tidak dibatasi dan tetap menampilkan seluruh kategori sesuai role yang dimiliki.
+- Tab Perlu Perbaikan dan Pengingat disembunyikan di drawer untuk konteks approval-only.
+
+Sumber tunggal tetap `NotificationHubService`; banner dashboard Kepala Unit/Keuangan membaca koleksi yang sama, sehingga paritas Pusat Notifikasi dan banner terjaga.
 
 ---
 

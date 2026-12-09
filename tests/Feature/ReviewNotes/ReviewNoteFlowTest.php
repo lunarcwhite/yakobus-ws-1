@@ -280,7 +280,7 @@ it('renders UnifiedNotificationCenter livewire component without errors', functi
         'nama_program_kerja' => 'LDKS SMP',
         'id_organization' => $org->id,
         'id_tahun_pelajaran' => $tp->id,
-        'status_approval' => StatusApproval::DIAJUKAN->value,
+        'status_approval' => StatusApproval::DIAJUKAN_KE_PLH->value,
     ]);
 
     // Reviewer gives note

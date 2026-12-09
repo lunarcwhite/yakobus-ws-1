@@ -160,6 +160,7 @@ beforeEach(function () {
     Role::firstOrCreate(['name' => 'PIC', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PIC_EVENT', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'PLH', 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'SUPER_ADMIN', 'guard_name' => 'web']);
 });
 
@@ -541,6 +542,253 @@ test('it surfaces rejected honor non ekskur (rincian_honor) to assigned pic_even
     $revisionItems = $service->getRevisionItems($picUser);
 
     expect($revisionItems->firstWhere('id', "honor-ditolak-{$honor->id}"))->not->toBeNull();
+});
+
+test('plh active only receives approval items and queue-related review replies', function () {
+    if (! Schema::hasTable('review_notes')) {
+        Schema::create('review_notes', function (Blueprint $table) {
+            $table->id();
+            $table->string('notable_type');
+            $table->unsignedBigInteger('notable_id');
+            $table->unsignedBigInteger('parent_id')->nullable();
+            $table->string('section')->nullable();
+            $table->string('type')->default('general_note');
+            $table->string('status')->default('open');
+            $table->boolean('is_unread')->default(true);
+            $table->text('note');
+            $table->text('attachments')->nullable();
+            $table->unsignedBigInteger('user_id');
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('approval_proposal')) {
+        Schema::create('approval_proposal', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('id_tanggal_pelaksanaan_kegiatan')->nullable();
+            $table->integer('status_approved')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    $org = Organization::create(['nama_organization' => 'Unit GA']);
+
+    $plh = User::factory()->create();
+    $plh->assignRole('PLH');
+    $plh->organizations()->attach($org->id);
+
+    $pic = User::factory()->create();
+    $pic->assignRole('PIC');
+    $pic->organizations()->attach($org->id);
+
+    $emp = \App\Models\Employee::create(['nama' => 'PIC GA', 'user_id' => $pic->id]);
+
+    // Proker antrean Kepala Unit tidak boleh terlihat PLH; antrean PLH terlihat.
+    ProgramKerja::create(['nama_program_kerja' => 'RKT Antrean KU', 'id_organization' => $org->id, 'status_approval' => StatusApproval::DIAJUKAN]);
+    ProgramKerja::create(['nama_program_kerja' => 'RKT Antrean ED', 'id_organization' => $org->id, 'status_approval' => StatusApproval::DIAJUKAN_KE_PLH]);
+
+    $pk = ProgramKerja::create(['nama_program_kerja' => 'Proker Kegiatan GA', 'id_organization' => $org->id, 'status_approval' => StatusApproval::DIAPPROVE_PLH]);
+    $kegiatan = \App\Models\TanggalPelaksanaanKegiatan::withoutEvents(fn () => \App\Models\TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Kegiatan GA',
+        'id_program_kerja' => $pk->id,
+        'id_employee' => $emp->id,
+        'is_active' => \App\Enums\StatusActiveEvent::ACTIVE->value,
+    ]));
+
+    // Proposal tereskalasi ke ED masuk kategori approval, bukan reminder.
+    $proposal = \App\Models\ApprovalProposal::create([
+        'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+        'status_approved' => \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR,
+    ]);
+
+    $makeLpj = function (string $nama, $status) use ($kegiatan, $emp) {
+        $freqLpj = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+            'id_employee' => $emp->id,
+            'nama_sub_kegiatan' => $nama,
+        ]);
+
+        return \App\Models\ApprovalLpj::create(['id_tgl_frekuensi' => $freqLpj->id, 'status_approved' => $status]);
+    };
+
+    $lpjEd = $makeLpj('LPJ Tahap ED', \App\Enums\StatusApprovalProposal::DIAJUKAN_KE_EXECUTIVE_DIRECTOR);
+    $lpjKu = $makeLpj('LPJ Tahap KU', \App\Enums\StatusApprovalProposal::DIAJUKAN);
+
+    $makeReply = function ($lpj) use ($plh, $pic) {
+        $parent = \App\Models\ReviewNote::create([
+            'notable_type' => \App\Models\ApprovalLpj::class,
+            'notable_id' => $lpj->id,
+            'user_id' => $plh->id,
+            'note' => 'Catatan PLH',
+            'is_unread' => false,
+        ]);
+
+        return \App\Models\ReviewNote::create([
+            'notable_type' => \App\Models\ApprovalLpj::class,
+            'notable_id' => $lpj->id,
+            'parent_id' => $parent->id,
+            'user_id' => $pic->id,
+            'note' => 'Balasan PIC',
+            'is_unread' => true,
+        ]);
+    };
+
+    $replyEd = $makeReply($lpjEd);
+    $makeReply($lpjKu);
+
+    session(['active_role' => 'PLH']);
+    $this->actingAs($plh);
+    Cache::flush();
+
+    $service = new NotificationHubService();
+    $items = $service->getItems($plh);
+
+    expect($items->pluck('category')->unique()->all())->not->toContain('revision', 'reminder')
+        ->and($items->firstWhere('title', 'RKT Antrean KU'))->toBeNull()
+        ->and($items->firstWhere('title', 'RKT Antrean ED'))->not->toBeNull()
+        ->and($items->firstWhere('id', "prop-escalated-{$proposal->id}"))->not->toBeNull()
+        ->and($items->firstWhere('id', "review-note-reply-{$replyEd->id}"))->not->toBeNull()
+        ->and($service->getCounts($plh)['revision'])->toBe(0)
+        ->and($service->getCounts($plh)['reminder'])->toBe(0)
+        ->and($service->getReminderItems($plh)->firstWhere('id', "prop-escalated-{$proposal->id}"))->toBeNull();
+
+    // Balasan pada LPJ tahap Kepala Unit memang ada di sumber review, tapi tersembunyi untuk PLH.
+    expect($service->getReviewItems($plh)->where('category', 'review')->count())->toBeGreaterThanOrEqual(2);
+});
+
+test('keuangan active hides database notifications and off-stage review replies', function () {
+    if (! Schema::hasTable('review_notes')) {
+        Schema::create('review_notes', function (Blueprint $table) {
+            $table->id();
+            $table->string('notable_type');
+            $table->unsignedBigInteger('notable_id');
+            $table->unsignedBigInteger('parent_id')->nullable();
+            $table->string('section')->nullable();
+            $table->string('type')->default('general_note');
+            $table->string('status')->default('open');
+            $table->boolean('is_unread')->default(true);
+            $table->text('note');
+            $table->text('attachments')->nullable();
+            $table->unsignedBigInteger('user_id');
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('notifications')) {
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    $org = Organization::create(['nama_organization' => 'Unit Keuangan']);
+
+    $finance = User::factory()->create();
+    $finance->assignRole('KEUANGAN');
+    $finance->organizations()->attach($org->id);
+
+    $pic = User::factory()->create();
+    $pic->assignRole('PIC');
+    $pic->organizations()->attach($org->id);
+
+    $emp = \App\Models\Employee::create(['nama' => 'PIC Keuangan', 'user_id' => $pic->id]);
+    $pk = ProgramKerja::create(['nama_program_kerja' => 'Proker Keuangan', 'id_organization' => $org->id, 'status_approval' => StatusApproval::DIAPPROVE_PLH]);
+    $kegiatan = \App\Models\TanggalPelaksanaanKegiatan::withoutEvents(fn () => \App\Models\TanggalPelaksanaanKegiatan::create([
+        'nama_kegiatan' => 'Kegiatan Keuangan',
+        'id_program_kerja' => $pk->id,
+        'id_employee' => $emp->id,
+        'is_active' => \App\Enums\StatusActiveEvent::ACTIVE->value,
+    ]));
+
+    $makeLpj = function (string $nama, $status) use ($kegiatan, $emp) {
+        $freqLpj = \App\Models\TanggalFrekuensiPelaksanaanProject::create([
+            'id_tanggal_pelaksanaan_kegiatan' => $kegiatan->id,
+            'id_employee' => $emp->id,
+            'nama_sub_kegiatan' => $nama,
+        ]);
+
+        return \App\Models\ApprovalLpj::create(['id_tgl_frekuensi' => $freqLpj->id, 'status_approved' => $status]);
+    };
+
+    $makeReply = function ($lpj) use ($finance, $pic) {
+        $parent = \App\Models\ReviewNote::create([
+            'notable_type' => \App\Models\ApprovalLpj::class,
+            'notable_id' => $lpj->id,
+            'user_id' => $finance->id,
+            'note' => 'Catatan Finance',
+            'is_unread' => false,
+        ]);
+
+        return \App\Models\ReviewNote::create([
+            'notable_type' => \App\Models\ApprovalLpj::class,
+            'notable_id' => $lpj->id,
+            'parent_id' => $parent->id,
+            'user_id' => $pic->id,
+            'note' => 'Balasan PIC',
+            'is_unread' => true,
+        ]);
+    };
+
+    $replyFinance = $makeReply($makeLpj('LPJ Tahap Finance', \App\Enums\StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT));
+    $makeReply($makeLpj('LPJ Tahap KU', \App\Enums\StatusApprovalProposal::DIAJUKAN));
+
+    \Filament\Notifications\Notification::make()
+        ->title('Sinkronisasi Honor Selesai')
+        ->body('Ekskur: 5 pertemuan')
+        ->success()
+        ->sendToDatabase($finance);
+
+    \Filament\Notifications\Notification::make()
+        ->title('Sinkronisasi Honor Selesai')
+        ->body('Ekskur: 5 pertemuan')
+        ->success()
+        ->sendToDatabase($pic);
+
+    session(['active_role' => 'KEUANGAN']);
+    $this->actingAs($finance);
+    Cache::flush();
+
+    $service = new NotificationHubService();
+    $items = $service->getItems($finance);
+
+    expect($items->pluck('category')->unique()->all())->not->toContain('revision', 'reminder')
+        ->and($items->first(fn ($i) => str_starts_with((string) $i['id'], 'db-notif-')))->toBeNull()
+        ->and($items->firstWhere('id', "review-note-reply-{$replyFinance->id}"))->not->toBeNull()
+        ->and($service->getCounts($finance)['reminder'])->toBe(0);
+
+    // Kontrol: PIC tanpa konteks KEUANGAN tetap menerima notifikasi database.
+    expect($service->getItems($pic)->first(fn ($i) => str_starts_with((string) $i['id'], 'db-notif-')))->not->toBeNull();
+});
+
+test('approval-only gate is off in all-roles mode but on for single-role plh without session', function () {
+    $org = Organization::create(['nama_organization' => 'Unit Semua Peran']);
+
+    $multi = User::factory()->create();
+    $multi->assignRole(['PLH', 'PIC']);
+    $multi->organizations()->attach($org->id);
+
+    $singlePlh = User::factory()->create();
+    $singlePlh->assignRole('PLH');
+    $singlePlh->organizations()->attach($org->id);
+
+    ProgramKerja::create(['nama_program_kerja' => 'Proker Ditolak Semua', 'id_organization' => $org->id, 'status_approval' => StatusApproval::DIREJECT_KEPALA_UNIT]);
+    ProgramKerja::create(['nama_program_kerja' => 'RKT ED Tanpa Sesi', 'id_organization' => $org->id, 'status_approval' => StatusApproval::DIAJUKAN_KE_PLH]);
+
+    $service = new NotificationHubService();
+
+    $multiItems = $service->getItems($multi);
+    expect($multiItems->firstWhere('title', 'Proker Ditolak Semua'))->not->toBeNull()
+        ->and($multiItems->firstWhere('title', 'Proker Ditolak Semua')['category'])->toBe('revision');
+
+    Cache::flush();
+    $singleCounts = $service->getCounts($singlePlh);
+    expect($singleCounts['revision'])->toBe(0)
+        ->and($singleCounts['reminder'])->toBe(0)
+        ->and($service->getItems($singlePlh)->firstWhere('title', 'RKT ED Tanpa Sesi'))->not->toBeNull();
 });
 
 beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');
