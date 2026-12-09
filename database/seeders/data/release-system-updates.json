@@ -22,5 +22,26 @@
       "substantive": true,
       "publish_at": "2026-12-04 09:00:00"
     }
+  },
+  {
+    "key": "pusat-notifikasi-approval-only",
+    "version": 1,
+    "data": {
+      "title": "Pusat Notifikasi ED dan Finance kini fokus pada antrean persetujuan",
+      "category": "improvement",
+      "module": "Pusat Notifikasi",
+      "summary": "Untuk peran aktif PLH (Executive Director) dan KEUANGAN, Pusat Notifikasi hanya menampilkan data yang menunggu persetujuan Anda beserta balasan diskusi pada dokumen tersebut.",
+      "content": "Klik ikon lonceng pada bilah atas untuk membuka Pusat Notifikasi & Tindakan. Selama peran aktif Anda adalah PLH atau KEUANGAN, daftar hanya berisi kartu Persetujuan yang memang menunggu keputusan Anda, misalnya eskalasi proposal ke ED, LPJ pada tahap Anda, pencairan, honor, dan anggaran tambahan.\n\nTab Perlu Perbaikan dan Pengingat tidak lagi tampil untuk kedua peran ini, termasuk notifikasi sistem dari database. Kartu langsung menuju dokumen yang bersangkutan; keputusan tetap dilakukan pada halaman dokumen seperti biasa.\n\nBalasan catatan diskusi tetap muncul bila dokumennya masih berada pada tahap persetujuan Anda, misalnya balasan PIC atas catatan Anda pada LPJ yang menunggu keputusan Anda. Catatan pada dokumen yang sudah beralih tahap atau berada pada antrean peran lain tidak lagi ditampilkan di pusat notifikasi.\n\nPerubahan ini berlaku pada konteks satu peran (termasuk simulasi Super Admin sebagai PLH/KEUANGAN) dan untuk akun yang hanya memiliki satu role tersebut. Mode Semua Peran (Gabungan) pada akun multi-role tidak berubah dan tetap menampilkan seluruh kategori.",
+      "important": false,
+      "all_roles": false,
+      "roles": [
+        "PLH",
+        "KEUANGAN"
+      ],
+      "guide_key": "pusat-notifikasi",
+      "feature_key": null,
+      "substantive": true,
+      "publish_at": "2026-12-10 09:00:00"
+    }
   }
 ]
