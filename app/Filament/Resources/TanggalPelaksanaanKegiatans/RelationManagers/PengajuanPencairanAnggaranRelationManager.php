@@ -552,7 +552,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->icon('heroicon-o-document-magnifying-glass')
                     ->color('info')
                     ->visible(function ($record) {
-                        return $record->jenis_pencairan_anggaran === 'Transfer Langsung'
+                        return $record && $record->jenis_pencairan_anggaran === 'Transfer Langsung'
                             && $record->ifJenisPengajuanPencairanAnggaranIsTransfer?->invoice_pembayaran;
                     })
                     ->modalHeading('Invoice Pembayaran')
@@ -588,12 +588,12 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                             }),
                     ]),
                 EditAction::make()
-                    ->visible(fn($record) => $record->status_approval->isCanEdit())
+                    ->visible(fn($record) => $record?->status_approval?->isCanEdit() ?? false)
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
                 Action::make('koreksiTanggalPelaksanaan')
                     ->label('Koreksi Tanggal Pelaksanaan')
                     ->icon('heroicon-o-calendar-days')
-                    ->visible(fn ($record) => auth()->user()?->hasRole('SUPER_ADMIN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
+                    ->visible(fn ($record) => $record && auth()->user()?->hasRole('SUPER_ADMIN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAPPROVE_FINANCE)
                     ->modalDescription('Hanya periode pelaksanaan yang dikoreksi. Status approval dan nominal tetap. Jika LPJ asal sedang diproses, dasar anggaran LPJ asal dan tujuan berubah; status LPJ tetap.')
                     ->form([
                         Select::make('id_tgl_frekuensi')
@@ -623,7 +623,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         Notification::make()->title('Tanggal pelaksanaan berhasil dikoreksi')->success()->send();
                     }),
                 DeleteAction::make()
-                    ->visible(fn($record) => $record->status_approval->isCanEdit())
+                    ->visible(fn($record) => $record?->status_approval?->isCanEdit() ?? false)
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
                 Action::make('submit')
                     ->label('Submit')
@@ -633,8 +633,12 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->modalHeading('Submit Pengajuan Anggaran')
                     ->modalDescription('Setelah disubmit, data ini tidak dapat diubah lagi. Apakah Anda yakin?')
                     ->hidden(fn() => $this->isReadOnly())
-                    ->visible(fn($record) => $record->status_approval->isCanEdit())
+                    ->visible(fn($record) => $record?->status_approval?->isCanEdit() ?? false)
                     ->disabled(function ($record) {
+                        if (! $record) {
+                            return true;
+                        }
+
                         if (PencairanLpjLockService::isPencairanLocked($record)) {
                             return true;
                         }
@@ -642,6 +646,10 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                         return $this->getWorkingDaysCountForRecord($record) < $batasHari;
                     })
                     ->tooltip(function ($record) {
+                        if (! $record) {
+                            return null;
+                        }
+
                         if (PencairanLpjLockService::isPencairanLocked($record)) {
                             return 'Pengajuan tidak dapat disubmit karena LPJ untuk periode pelaksanaan ini telah disubmit.';
                         }
@@ -696,7 +704,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->visible(fn($record) => $record && auth()->user()?->hasRole(['KEUANGAN', 'SUPER_ADMIN']) && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                     ->action(function ($record, $livewire) {
                         if (PencairanLpjLockService::isPencairanLocked($record)) {
                             PencairanLpjLockService::rejectPencairanBecauseLpjSubmitted($record, auth()->id());
@@ -724,7 +732,7 @@ class PengajuanPencairanAnggaranRelationManager extends RelationManager
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn($record) => auth()->user()->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
+                    ->visible(fn($record) => $record && auth()->user()?->hasRole('KEUANGAN') && $record->status_approval === StatusApprovalPencairanAnggaran::DIAJUKAN_KE_FINANCE)
                     ->form([
                         Textarea::make('catatan')
                             ->label('Alasan Reject')

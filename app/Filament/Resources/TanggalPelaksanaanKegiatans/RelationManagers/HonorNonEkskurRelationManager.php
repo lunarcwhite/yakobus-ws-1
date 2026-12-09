@@ -644,10 +644,10 @@ class HonorNonEkskurRelationManager extends RelationManager
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make()->visible(
-                    fn($record) => $record->isCanEdit(),
+                    fn($record) => $record?->isCanEdit() ?? false,
                 ),
                 DeleteAction::make()->visible(
-                    fn($record) => $record->isCanEdit(),
+                    fn($record) => $record?->isCanEdit() ?? false,
                 ),
                 ReplicateAction::make()
                     ->label("Duplikat")
@@ -712,8 +712,12 @@ class HonorNonEkskurRelationManager extends RelationManager
                         "Setelah disubmit, data ini tidak dapat diubah lagi. Apakah Anda yakin?",
                     )
                     ->hidden(fn() => $this->isReadOnly())
-                    ->visible(fn($record) => $record->isCanEdit())
+                    ->visible(fn($record) => $record?->isCanEdit() ?? false)
                     ->tooltip(function ($record) {
+                        if (! $record) {
+                            return null;
+                        }
+
                         if ($this->isPastDeadline($record->bulan)) {
                             $nomorBulan = is_numeric($record->bulan)
                                 ? (int) $record->bulan
