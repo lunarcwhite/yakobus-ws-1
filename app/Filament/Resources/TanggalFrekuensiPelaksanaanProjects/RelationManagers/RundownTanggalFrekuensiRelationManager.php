@@ -158,7 +158,8 @@ class RundownTanggalFrekuensiRelationManager extends RelationManager
                                         Select::make('id_employee')
                                             ->options(Employee::pluck('nama', 'id')->toArray())
                                             ->searchable()
-                                            ->preload(),
+                                            ->preload()
+                                            ->required(),
                                     ])
                                     ->action(function (array $data, Set $set) {
                                         $employee = Employee::find($data['id_employee']);
