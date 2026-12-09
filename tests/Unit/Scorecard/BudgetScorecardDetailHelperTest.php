@@ -510,7 +510,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
             $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
             $table->double('jumlah_yang_dikembalikan')->default(0);
-            $table->integer('jenis_pengembalian')->default(1);
+            $table->integer('jenis_pengembalian')->nullable()->default(1);
             $table->date('tanggal_pengembalian')->nullable();
             $table->unsignedBigInteger('id_bukti_penerimaan')->nullable();
             $table->string('sumber_pengembalian')->nullable();
@@ -526,7 +526,7 @@ beforeEach(function () {
             $table->unsignedBigInteger('id_tanggal_frekuensi_pelaksanaan_project')->nullable();
             $table->unsignedBigInteger('id_pengajuan_pencairan_anggaran')->nullable();
             $table->double('jumlah_defisit')->default(0);
-            $table->integer('jenis_pembayaran')->default(1);
+            $table->integer('jenis_pembayaran')->nullable()->default(1);
             $table->date('tanggal_pembayaran')->nullable();
             $table->unsignedBigInteger('id_bukti_pengeluaran')->nullable();
             $table->string('sumber_defisit')->nullable();
@@ -744,6 +744,39 @@ it('returns correct structure for defisit key', function () {
         ->and($data['units'][0])->toHaveKeys(['unit', 'nominal', 'cash', 'transfer', 'transaksi_count', 'pct'])
         ->and($data['items'])->toBeArray()->not->toBeEmpty()
         ->and($data['cta_url'])->not->toBeNull();
+});
+
+it('labels null jenis as Belum Diatur in cash_in and defisit details', function () {
+    $freqId = CashIn::query()->first()->id_tanggal_frekuensi_pelaksanaan_project;
+
+    CashIn::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $freqId,
+        'jumlah_yang_dikembalikan' => 25000,
+        'jenis_pengembalian' => null,
+        'keterangan' => 'Belum diatur',
+    ]);
+    Defisit::create([
+        'id_tanggal_frekuensi_pelaksanaan_project' => $freqId,
+        'jumlah_defisit' => 15000,
+        'jenis_pembayaran' => null,
+        'keterangan' => 'Belum diatur',
+    ]);
+
+    $cashIn = BudgetScorecardDetailHelper::getDetailData('cash_in', ['budget_filter' => 'exclude_all']);
+    $pendingCashIn = collect($cashIn['items'])->firstWhere('keterangan', 'Belum diatur');
+
+    expect($pendingCashIn)->not->toBeNull()
+        ->and($pendingCashIn['metode'])->toBe('Belum Diatur')
+        ->and($pendingCashIn['metode_color'])->toBe('gray')
+        ->and($pendingCashIn['nominal_val'])->toBe(25000.0);
+
+    $defisit = BudgetScorecardDetailHelper::getDetailData('defisit', ['budget_filter' => 'exclude_all']);
+    $pendingDefisit = collect($defisit['items'])->firstWhere('keterangan', 'Belum diatur');
+
+    expect($pendingDefisit)->not->toBeNull()
+        ->and($pendingDefisit['metode'])->toBe('Belum Diatur')
+        ->and($pendingDefisit['metode_color'])->toBe('gray')
+        ->and($pendingDefisit['nominal_val'])->toBe(15000.0);
 });
 
 it('returns correct structure for sisa key with mathematical formula', function () {
