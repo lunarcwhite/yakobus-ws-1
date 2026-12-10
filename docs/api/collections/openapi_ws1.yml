@@ -25,12 +25,28 @@ tags:
 - name: Penilaian HR (WS-4)
   description: Endpoint informasi penilaian Kepala Unit dan Unit pada Fase Desain
     untuk sistem HR (WS-4).
-- name: Webhook WS-2 (Ekskul & Binpres)
-  description: Trigger sinkronisasi data instan dari sistem Ekskul (WS-2) ke WS-1
-    saat operasi CRUD.
-- name: Honor & Tarif WS-2
-  description: Endpoint pembacaan honor terverifikasi Finance, master tarif fee, dan
-    transport pelatih.
+- name: Webhook WS-2 (Honor)
+  description: Trigger sinkronisasi data instan dari sistem Ekstrakurikuler & Bina
+    Prestasi (WS-2) ke WS-1 saat operasi CRUD, termasuk master fee dan laporan kehadiran
+    Pendalaman Materi serta Bimbingan Khusus.
+- name: Transport Global
+  description: Biaya transport standar pelatih per pertemuan yang berlaku lintas modul
+    honor WS-2.
+- name: Honor Ekstrakurikuler
+  description: Endpoint honor, master tarif, dan rekap gaji pelatih Ekstrakurikuler
+    yang dikonsumsi WS-2.
+- name: Honor Bina Prestasi Akademik
+  description: Endpoint honor, master tarif, dan rekap gaji pelatih Bina Prestasi
+    Akademik yang dikonsumsi WS-2.
+- name: Honor Bina Prestasi Non-Akademik
+  description: Endpoint honor, master tarif, dan rekap gaji pelatih Bina Prestasi
+    Non-Akademik yang dikonsumsi WS-2.
+- name: Honor Pendalaman Materi
+  description: Endpoint honor, master tarif, dan rekap gaji guru Pendalaman Materi
+    yang dikonsumsi WS-2.
+- name: Honor Bimbingan Khusus
+  description: Endpoint honor, master tarif, dan rekap gaji guru Bimbingan Khusus
+    yang dikonsumsi WS-2.
 - name: Master Data & Anggaran
   description: Endpoint data master tahun pelajaran, unit cabang, status approval,
     dan anggaran program kerja.
@@ -46,15 +62,14 @@ tags:
   description: Endpoint publik tanpa login untuk membaca kalender akademik, libur,
     dan aktivitas.
 - name: Penjadwalan Terproteksi (Sanctum)
-  description: >-
-    Endpoint interaktif penjadwalan pembelajaran dengan token Sanctum.
+  description: Endpoint interaktif penjadwalan pembelajaran dengan token Sanctum.
     GET /api/project-activities, /api/units/{unit_name}/projects, /api/activities,
     /api/units/{unit_name}/activities beserta detail event dan /api/activities/conflicted/count
-    hanya mengambil event dengan status MERAH - Blocking atau
-    BIRU - Routine / Embedded / Academic Replacement pada TanggalPelaksanaanKegiatan.
-    Kuning, abu-abu, status null, dan aktivitas tanpa relasi kegiatan dikecualikan.
-    Parameter filter tidak dapat melewati pembatasan ini; detail event yang dikecualikan
-    mengembalikan 404. API publik, API anggaran, dan master /api/status-warna tidak berubah.
+    hanya mengambil event dengan status MERAH - Blocking atau BIRU - Routine / Embedded
+    / Academic Replacement pada TanggalPelaksanaanKegiatan. Kuning, abu-abu, status
+    null, dan aktivitas tanpa relasi kegiatan dikecualikan. Parameter filter tidak
+    dapat melewati pembatasan ini; detail event yang dikecualikan mengembalikan 404.
+    API publik, API anggaran, dan master /api/status-warna tidak berubah.
 - name: Jam Pelajaran (JP)
   description: Endpoint kalkulasi jam pelajaran (supply, demand, pembelajaran, status
     minggu).
@@ -321,9 +336,10 @@ paths:
       tags:
       - Penilaian HR (WS-4)
       summary: Ambil ringkasan penilaian Fase Desain (format seragam) untuk satu unit
-      description: Mengembalikan ringkasan penilaian Fase Desain (kelengkapan RKT Utama,
-        ketepatan waktu submit ke ED, dan ketepatan budget terhadap plafon awal) dalam
-        format respon seragam untuk satu unit berdasarkan ID atau nama unit.
+      description: Mengembalikan ringkasan penilaian Fase Desain (kelengkapan RKT
+        Utama, ketepatan waktu submit ke ED, dan ketepatan budget terhadap plafon
+        awal) dalam format respon seragam untuk satu unit berdasarkan ID atau nama
+        unit.
       parameters:
       - name: organization
         in: path
@@ -346,13 +362,15 @@ paths:
       - name: tahun_pelajaran_id
         in: query
         required: false
-        description: ID tahun pelajaran (angka) atau nama tahun pelajaran (contoh `2026/2027`).
+        description: ID tahun pelajaran (angka) atau nama tahun pelajaran (contoh
+          `2026/2027`).
         schema:
           type: string
       - name: tahun_pelajaran
         in: query
         required: false
-        description: Alternatif filter tahun pelajaran menggunakan nama (contoh `2026/2027`) atau ID.
+        description: Alternatif filter tahun pelajaran menggunakan nama (contoh `2026/2027`)
+          atau ID.
         schema:
           type: string
       - name: deadline_mode
@@ -676,7 +694,7 @@ paths:
   /api/webhooks/ws2/sync:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Trigger sinkronisasi dinamis entity WS-2 melalui payload
       description: Memulai proses sinkronisasi untuk entity WS-2 yang ditentukan di
         dalam payload JSON.
@@ -699,6 +717,18 @@ paths:
                   - kehadiran-binpres
                   - kehadiran-bpn
                   - all
+                  - master-pm
+                  - master-pendalaman-materi
+                  - master-binsus
+                  - master-bimbingan-khusus
+                  - kehadiran-pm
+                  - presensi-pm
+                  - kehadiran-pendalaman-materi
+                  - presensi-pendalaman-materi
+                  - kehadiran-binsus
+                  - presensi-binsus
+                  - kehadiran-bimbingan-khusus
+                  - presensi-bimbingan-khusus
                   example: master-ekskur
                 bulan:
                   type: integer
@@ -735,7 +765,7 @@ paths:
   /api/webhooks/ws2/{entity}:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Trigger sinkronisasi entity WS-2 spesifik via Path URL
       description: Endpoint URL fleksibel untuk sinkronisasi entity spesifik dari
         WS-2.
@@ -760,6 +790,18 @@ paths:
           - kehadiran-binpres
           - kehadiran-bpn
           - all
+          - master-pm
+          - master-pendalaman-materi
+          - master-binsus
+          - master-bimbingan-khusus
+          - kehadiran-pm
+          - presensi-pm
+          - kehadiran-pendalaman-materi
+          - presensi-pendalaman-materi
+          - kehadiran-binsus
+          - presensi-binsus
+          - kehadiran-bimbingan-khusus
+          - presensi-bimbingan-khusus
         example: kehadiran-ekskur
       - name: X-API-Key
         in: header
@@ -798,7 +840,7 @@ paths:
   /api/webhooks/ws2/master-ekskur:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Sinkronisasi Master Ekstrakurikuler WS-2
       responses:
         '200':
@@ -820,7 +862,7 @@ paths:
   /api/webhooks/ws2/master-binpres:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Sinkronisasi Master Fee Bina Prestasi Akademik
       responses:
         '200':
@@ -842,7 +884,7 @@ paths:
   /api/webhooks/ws2/master-bpn:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Sinkronisasi Master Fee Bina Prestasi Non-Akademik
       responses:
         '200':
@@ -861,10 +903,60 @@ paths:
         schema:
           type: string
           example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/master-pm:
+    post:
+      tags:
+      - Webhook WS-2 (Honor)
+      summary: Sinkronisasi Master Fee Pendalaman Materi
+      description: Mengambil master tarif Pendalaman Materi dari `/master-pm` WS-2
+        dan memperbarui tabel `master_fee_pendalaman_materi` di WS-1 tanpa menimpa
+        fee lokal.
+      responses:
+        '200':
+          description: Sinkronisasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/master-binsus:
+    post:
+      tags:
+      - Webhook WS-2 (Honor)
+      summary: Sinkronisasi Master Fee Bimbingan Khusus
+      description: Mengambil master tarif Bimbingan Khusus dari `/master-binsus` WS-2
+        dan memperbarui tabel `master_fee_bimbingan_khusus` di WS-1 tanpa menimpa
+        fee lokal.
+      responses:
+        '200':
+          description: Sinkronisasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
   /api/webhooks/ws2/kehadiran-ekskur:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Sinkronisasi Laporan Kehadiran & Kalkulasi Honor Ekskul
       requestBody:
         required: false
@@ -902,7 +994,7 @@ paths:
   /api/webhooks/ws2/kehadiran-binpres:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Sinkronisasi Laporan Kehadiran BP Akademik
       responses:
         '200':
@@ -924,7 +1016,7 @@ paths:
   /api/webhooks/ws2/kehadiran-bpn:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Sinkronisasi Laporan Kehadiran BP Non-Akademik
       responses:
         '200':
@@ -943,10 +1035,60 @@ paths:
         schema:
           type: string
           example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/kehadiran-pm:
+    post:
+      tags:
+      - Webhook WS-2 (Honor)
+      summary: Sinkronisasi Laporan Kehadiran Guru Pendalaman Materi
+      description: 'Mengambil laporan kehadiran guru Pendalaman Materi dari `/laporan-kehadiran-guru-pm`
+        WS-2, mengevaluasi transport harian (1x/hari), dan menyimpan ke tabel `honor_pendalaman_materi`.
+        Alias entity: `presensi-pm`, `kehadiran-pendalaman-materi`, `presensi-pendalaman-materi`.'
+      responses:
+        '200':
+          description: Sinkronisasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+  /api/webhooks/ws2/kehadiran-binsus:
+    post:
+      tags:
+      - Webhook WS-2 (Honor)
+      summary: Sinkronisasi Laporan Kehadiran Guru Bimbingan Khusus
+      description: 'Mengambil laporan kehadiran guru Bimbingan Khusus dari `/laporan-kehadiran-guru-binsus`
+        WS-2, mengevaluasi transport harian (1x/hari), dan menyimpan ke tabel `honor_bimbingan_khusus`.
+        Alias entity: `presensi-binsus`, `kehadiran-bimbingan-khusus`, `presensi-bimbingan-khusus`.'
+      responses:
+        '200':
+          description: Sinkronisasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncSuccessResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
   /api/webhooks/ws2/all:
     post:
       tags:
-      - Webhook WS-2 (Ekskul & Binpres)
+      - Webhook WS-2 (Honor)
       summary: Sinkronisasi Menyeluruh WS-2
       responses:
         '200':
@@ -968,7 +1110,7 @@ paths:
   /api/public/transport:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Transport Global
       summary: Ambil Biaya Transport Standar Pelatih Harian
       description: Mengambil besaran tarif biaya transport standar harian pelatih
         yang berlaku di WS-1.
@@ -1008,7 +1150,7 @@ paths:
   /api/public/ekskur/transport:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Transport Global
       summary: Ambil Biaya Transport Standar (Alias Endpoint Ekskur)
       responses:
         '200':
@@ -1035,113 +1177,10 @@ paths:
         schema:
           type: string
           example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
-  /api/public/pendalaman-materi/rates:
-    get:
-      tags:
-      - Honor & Tarif WS-2
-      summary: Ambil tarif Pendalaman Materi
-      parameters:
-      - name: pm_id
-        in: query
-        schema:
-          type: string
-      - name: unit_id
-        in: query
-        schema:
-          type: string
-      - name: X-API-Key
-        in: header
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: Daftar tarif
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        pm_id:
-                          type: string
-                        unit_id:
-                          type: string
-                        unit:
-                          type: string
-                        pm_name:
-                          type: string
-                        fee:
-                          type: number
-                        fee_alternate:
-                          type: number
-                        is_active:
-                          type: boolean
-        '401':
-          description: API key tidak valid
-  /api/public/bimbingan-khusus/rates:
-    get:
-      tags:
-      - Honor & Tarif WS-2
-      summary: Ambil tarif Bimbingan Khusus
-      description: ID dan ID organisasi adalah ID lokal WS-1. Data dibaca tanpa cache.
-      parameters:
-      - name: id
-        in: query
-        schema:
-          type: integer
-      - name: id_organization
-        in: query
-        schema:
-          type: integer
-      - name: X-API-Key
-        in: header
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: Daftar tarif
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id:
-                          type: integer
-                        id_organization:
-                          type: integer
-                        unit:
-                          type: string
-                        nama_kegiatan:
-                          type: string
-                        fee:
-                          type: number
-                        fee_alternate:
-                          type: number
-                        is_active:
-                          type: boolean
-        '401':
-          description: API key tidak valid
-        '422':
-          description: Parameter tidak valid
   /api/public/ekskur/rates:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Ekstrakurikuler
       summary: Ambil tarif Ekstrakurikuler
       parameters:
       - name: ekskul_id
@@ -1183,7 +1222,7 @@ paths:
   /api/public/ekskur/honor-pelatih:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Ekstrakurikuler
       summary: Ambil Detail Pertemuan Honor Ekskul Disetujui Finance
       parameters:
       - name: bulan
@@ -1248,7 +1287,7 @@ paths:
   /api/public/ekskur/gaji:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Ekstrakurikuler
       summary: Ambil Rekapitulasi Gaji Bulanan Pelatih Ekskul
       parameters:
       - name: bulan
@@ -1299,7 +1338,7 @@ paths:
   /api/public/bina-prestasi-akademik/rates:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Bina Prestasi Akademik
       summary: Ambil tarif Bina Prestasi Akademik
       parameters:
       - name: bp_id
@@ -1349,7 +1388,7 @@ paths:
   /api/public/bina-prestasi-akademik/honor-pelatih:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Bina Prestasi Akademik
       summary: Ambil Detail Honor Pelatih BP Akademik
       parameters:
       - name: bp_id
@@ -1393,7 +1432,7 @@ paths:
   /api/public/bina-prestasi-akademik/gaji:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Bina Prestasi Akademik
       summary: Ambil Rekap Gaji BP Akademik
       parameters:
       - name: bulan
@@ -1429,7 +1468,7 @@ paths:
   /api/public/bina-prestasi-non-akademik/rates:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Bina Prestasi Non-Akademik
       summary: Ambil tarif Bina Prestasi Non-Akademik
       parameters:
       - name: bpn_id
@@ -1479,7 +1518,7 @@ paths:
   /api/public/bina-prestasi-non-akademik/honor-pelatih:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Bina Prestasi Non-Akademik
       summary: Ambil Detail Honor Pelatih BP Non-Akademik
       parameters:
       - name: bpn_id
@@ -1523,7 +1562,7 @@ paths:
   /api/public/bina-prestasi-non-akademik/gaji:
     get:
       tags:
-      - Honor & Tarif WS-2
+      - Honor Bina Prestasi Non-Akademik
       summary: Ambil Rekap Gaji BP Non-Akademik
       parameters:
       - name: bulan
@@ -1556,6 +1595,944 @@ paths:
                     type: array
                     items:
                       type: object
+  /api/public/pendalaman-materi/rates:
+    get:
+      tags:
+      - Honor Pendalaman Materi
+      summary: Ambil tarif Pendalaman Materi
+      parameters:
+      - name: pm_id
+        in: query
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Daftar tarif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        pm_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        pm_name:
+                          type: string
+                        fee:
+                          type: number
+                        fee_alternate:
+                          type: number
+                        is_active:
+                          type: boolean
+        '401':
+          description: API key tidak valid
+  /api/public/pendalaman-materi/honor-pelatih:
+    get:
+      tags:
+      - Honor Pendalaman Materi
+      summary: Ambil Detail Honor Guru Pendalaman Materi
+      description: Mengambil rincian honor dan transport guru Pendalaman Materi yang
+        statusnya sudah disetujui keuangan (DIAPPROVE_FINANCE). Parameter guru_id
+        diterima sebagai alias pelatih_id.
+      parameters:
+      - name: pm_id
+        in: query
+        description: ID kegiatan Pendalaman Materi (opsional)
+        schema:
+          type: string
+      - name: pm_kelas_id
+        in: query
+        description: ID kelas Pendalaman Materi (opsional)
+        schema:
+          type: string
+      - name: pelatih_id
+        in: query
+        description: 'ID guru/pelatih (opsional, alias: guru_id)'
+        schema:
+          type: string
+      - name: monitoring_ids
+        in: query
+        description: Satu atau lebih monitoring_id terpisah dengan koma (opsional)
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        description: 'ID unit organisasi WS-2 (opsional, alias: unit_api_id)'
+        schema:
+          type: string
+      - name: id_employee
+        in: query
+        description: ID employee WS-1 (opsional)
+        schema:
+          type: integer
+      - name: bulan
+        in: query
+        description: Bulan laporan target 1-12 (opsional)
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        description: Tahun laporan target (opsional)
+        schema:
+          type: integer
+      - name: refresh
+        in: query
+        description: Menaikkan versi cache honor (opsional)
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rincian honor pertemuan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        monitoring_id:
+                          type: string
+                        pm_id:
+                          type: string
+                        pm_kelas_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        pelatih_id:
+                          type: string
+                        guru_id:
+                          type: string
+                        id_employee:
+                          type: integer
+                        nama_pelatih:
+                          type: string
+                        nama_guru:
+                          type: string
+                        nama_kegiatan:
+                          type: string
+                        nama_kelas:
+                          type: string
+                        tanggal_pertemuan:
+                          type: string
+                          format: date
+                        bulan:
+                          type: integer
+                        tahun:
+                          type: integer
+                        status_approval:
+                          type: string
+                          example: DIAPPROVE_FINANCE
+                        approved_at:
+                          type: string
+                        approved_kepala_unit_at:
+                          type: string
+                        tanggal_dibayarkan:
+                          type: string
+                        jam_mulai:
+                          type: string
+                        jam_selesai:
+                          type: string
+                        waktu_pertemuan:
+                          type: string
+                        nominal_honor:
+                          type: number
+                        nominal_transport:
+                          type: number
+                        total_diterima:
+                          type: number
+                  summary:
+                    type: object
+                    properties:
+                      total_records:
+                        type: integer
+                      total_honor:
+                        type: number
+                      total_transport:
+                        type: number
+                      total_diterima:
+                        type: number
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /api/public/pendalaman-materi/honor-guru:
+    get:
+      tags:
+      - Honor Pendalaman Materi
+      summary: Ambil Detail Honor Guru Pendalaman Materi (Alias honor-guru)
+      description: Mengambil rincian honor dan transport guru Pendalaman Materi yang
+        statusnya sudah disetujui keuangan (DIAPPROVE_FINANCE). Parameter guru_id
+        diterima sebagai alias pelatih_id.
+      parameters:
+      - name: pm_id
+        in: query
+        description: ID kegiatan Pendalaman Materi (opsional)
+        schema:
+          type: string
+      - name: pm_kelas_id
+        in: query
+        description: ID kelas Pendalaman Materi (opsional)
+        schema:
+          type: string
+      - name: pelatih_id
+        in: query
+        description: 'ID guru/pelatih (opsional, alias: guru_id)'
+        schema:
+          type: string
+      - name: monitoring_ids
+        in: query
+        description: Satu atau lebih monitoring_id terpisah dengan koma (opsional)
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        description: 'ID unit organisasi WS-2 (opsional, alias: unit_api_id)'
+        schema:
+          type: string
+      - name: id_employee
+        in: query
+        description: ID employee WS-1 (opsional)
+        schema:
+          type: integer
+      - name: bulan
+        in: query
+        description: Bulan laporan target 1-12 (opsional)
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        description: Tahun laporan target (opsional)
+        schema:
+          type: integer
+      - name: refresh
+        in: query
+        description: Menaikkan versi cache honor (opsional)
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rincian honor pertemuan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        monitoring_id:
+                          type: string
+                        pm_id:
+                          type: string
+                        pm_kelas_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        pelatih_id:
+                          type: string
+                        guru_id:
+                          type: string
+                        id_employee:
+                          type: integer
+                        nama_pelatih:
+                          type: string
+                        nama_guru:
+                          type: string
+                        nama_kegiatan:
+                          type: string
+                        nama_kelas:
+                          type: string
+                        tanggal_pertemuan:
+                          type: string
+                          format: date
+                        bulan:
+                          type: integer
+                        tahun:
+                          type: integer
+                        status_approval:
+                          type: string
+                          example: DIAPPROVE_FINANCE
+                        approved_at:
+                          type: string
+                        approved_kepala_unit_at:
+                          type: string
+                        tanggal_dibayarkan:
+                          type: string
+                        jam_mulai:
+                          type: string
+                        jam_selesai:
+                          type: string
+                        waktu_pertemuan:
+                          type: string
+                        nominal_honor:
+                          type: number
+                        nominal_transport:
+                          type: number
+                        total_diterima:
+                          type: number
+                  summary:
+                    type: object
+                    properties:
+                      total_records:
+                        type: integer
+                      total_honor:
+                        type: number
+                      total_transport:
+                        type: number
+                      total_diterima:
+                        type: number
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /api/public/pendalaman-materi/gaji:
+    get:
+      tags:
+      - Honor Pendalaman Materi
+      summary: Ambil Rekap Gaji Guru Pendalaman Materi
+      description: Rekapitulasi gaji bulanan guru Pendalaman Materi yang sudah disetujui
+        Finance, mengelompokkan akumulasi honor dan transport per guru, bulan, tahun,
+        kegiatan, dan unit.
+      parameters:
+      - name: bulan
+        in: query
+        description: Bulan gaji (opsional)
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        description: Tahun gaji (opsional)
+        schema:
+          type: integer
+      - name: pm_id
+        in: query
+        description: ID kegiatan (opsional)
+        schema:
+          type: string
+      - name: pm_kelas_id
+        in: query
+        description: ID kelas (opsional)
+        schema:
+          type: string
+      - name: pelatih_id
+        in: query
+        description: 'ID guru/pelatih (opsional, alias: guru_id)'
+        schema:
+          type: string
+      - name: id_employee
+        in: query
+        description: ID employee WS-1 (opsional)
+        schema:
+          type: integer
+      - name: unit_id
+        in: query
+        description: 'ID unit organisasi WS-2 (opsional, alias: unit_api_id)'
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rekapitulasi gaji bulanan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id_pelatih:
+                          type: string
+                        id_guru:
+                          type: string
+                        id_employee:
+                          type: integer
+                        nama_pelatih:
+                          type: string
+                        nama_guru:
+                          type: string
+                        bulan:
+                          type: integer
+                        tahun:
+                          type: integer
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        pm_id:
+                          type: string
+                        pm_name:
+                          type: string
+                        gaji_pokok:
+                          type: number
+                        transport:
+                          type: number
+                        total_gaji:
+                          type: number
+                        detail_pertemuan:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              monitoring_id:
+                                type: string
+                              pm_kelas_id:
+                                type: string
+                              nama_kelas:
+                                type: string
+                              tanggal_pertemuan:
+                                type: string
+                                format: date
+                              approved_at:
+                                type: string
+                              approved_kepala_unit_at:
+                                type: string
+                              tanggal_dibayarkan:
+                                type: string
+                              nominal_honor:
+                                type: number
+                              nominal_transport:
+                                type: number
+                              total_diterima:
+                                type: number
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /api/public/bimbingan-khusus/rates:
+    get:
+      tags:
+      - Honor Bimbingan Khusus
+      summary: Ambil tarif Bimbingan Khusus
+      description: ID dan ID organisasi adalah ID lokal WS-1. Data dibaca dari cache
+        berversi; parameter refresh menaikkan versi cache dan perubahan master fee
+        otomatis menaikkan versi yang sama.
+      parameters:
+      - name: id
+        in: query
+        schema:
+          type: integer
+      - name: id_organization
+        in: query
+        schema:
+          type: integer
+      - name: binsus_id
+        in: query
+        description: ID kegiatan Bimbingan Khusus di WS-2 (opsional)
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        description: ID unit organisasi WS-2 (opsional)
+        schema:
+          type: string
+      - name: refresh
+        in: query
+        description: Menaikkan versi cache tarif Bimbingan Khusus (opsional)
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Daftar tarif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        binsus_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        id_organization:
+                          type: integer
+                        unit:
+                          type: string
+                        nama_kegiatan:
+                          type: string
+                        fee:
+                          type: number
+                        fee_alternate:
+                          type: number
+                        is_active:
+                          type: boolean
+        '401':
+          description: API key tidak valid
+        '422':
+          description: Parameter tidak valid
+  /api/public/bimbingan-khusus/honor-pelatih:
+    get:
+      tags:
+      - Honor Bimbingan Khusus
+      summary: Ambil Detail Honor Guru Bimbingan Khusus
+      description: Mengambil rincian honor dan transport guru Bimbingan Khusus yang
+        statusnya sudah disetujui keuangan (DIAPPROVE_FINANCE). Parameter guru_id
+        diterima sebagai alias pelatih_id.
+      parameters:
+      - name: binsus_id
+        in: query
+        description: ID kegiatan Bimbingan Khusus (opsional)
+        schema:
+          type: string
+      - name: binsus_kelas_id
+        in: query
+        description: ID kelas Bimbingan Khusus (opsional)
+        schema:
+          type: string
+      - name: pelatih_id
+        in: query
+        description: 'ID guru/pelatih (opsional, alias: guru_id)'
+        schema:
+          type: string
+      - name: monitoring_ids
+        in: query
+        description: Satu atau lebih monitoring_id terpisah dengan koma (opsional)
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        description: 'ID unit organisasi WS-2 (opsional, alias: unit_api_id)'
+        schema:
+          type: string
+      - name: id_employee
+        in: query
+        description: ID employee WS-1 (opsional)
+        schema:
+          type: integer
+      - name: bulan
+        in: query
+        description: Bulan laporan target 1-12 (opsional)
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        description: Tahun laporan target (opsional)
+        schema:
+          type: integer
+      - name: refresh
+        in: query
+        description: Menaikkan versi cache honor (opsional)
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rincian honor pertemuan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        monitoring_id:
+                          type: string
+                        binsus_id:
+                          type: string
+                        binsus_kelas_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        pelatih_id:
+                          type: string
+                        guru_id:
+                          type: string
+                        id_employee:
+                          type: integer
+                        nama_pelatih:
+                          type: string
+                        nama_guru:
+                          type: string
+                        nama_kegiatan:
+                          type: string
+                        nama_kelas:
+                          type: string
+                        tanggal_pertemuan:
+                          type: string
+                          format: date
+                        bulan:
+                          type: integer
+                        tahun:
+                          type: integer
+                        status_approval:
+                          type: string
+                          example: DIAPPROVE_FINANCE
+                        approved_at:
+                          type: string
+                        approved_kepala_unit_at:
+                          type: string
+                        tanggal_dibayarkan:
+                          type: string
+                        jam_mulai:
+                          type: string
+                        jam_selesai:
+                          type: string
+                        waktu_pertemuan:
+                          type: string
+                        nominal_honor:
+                          type: number
+                        nominal_transport:
+                          type: number
+                        total_diterima:
+                          type: number
+                  summary:
+                    type: object
+                    properties:
+                      total_records:
+                        type: integer
+                      total_honor:
+                        type: number
+                      total_transport:
+                        type: number
+                      total_diterima:
+                        type: number
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /api/public/bimbingan-khusus/honor-guru:
+    get:
+      tags:
+      - Honor Bimbingan Khusus
+      summary: Ambil Detail Honor Guru Bimbingan Khusus (Alias honor-guru)
+      description: Mengambil rincian honor dan transport guru Bimbingan Khusus yang
+        statusnya sudah disetujui keuangan (DIAPPROVE_FINANCE). Parameter guru_id
+        diterima sebagai alias pelatih_id.
+      parameters:
+      - name: binsus_id
+        in: query
+        description: ID kegiatan Bimbingan Khusus (opsional)
+        schema:
+          type: string
+      - name: binsus_kelas_id
+        in: query
+        description: ID kelas Bimbingan Khusus (opsional)
+        schema:
+          type: string
+      - name: pelatih_id
+        in: query
+        description: 'ID guru/pelatih (opsional, alias: guru_id)'
+        schema:
+          type: string
+      - name: monitoring_ids
+        in: query
+        description: Satu atau lebih monitoring_id terpisah dengan koma (opsional)
+        schema:
+          type: string
+      - name: unit_id
+        in: query
+        description: 'ID unit organisasi WS-2 (opsional, alias: unit_api_id)'
+        schema:
+          type: string
+      - name: id_employee
+        in: query
+        description: ID employee WS-1 (opsional)
+        schema:
+          type: integer
+      - name: bulan
+        in: query
+        description: Bulan laporan target 1-12 (opsional)
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        description: Tahun laporan target (opsional)
+        schema:
+          type: integer
+      - name: refresh
+        in: query
+        description: Menaikkan versi cache honor (opsional)
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rincian honor pertemuan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        monitoring_id:
+                          type: string
+                        binsus_id:
+                          type: string
+                        binsus_kelas_id:
+                          type: string
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        pelatih_id:
+                          type: string
+                        guru_id:
+                          type: string
+                        id_employee:
+                          type: integer
+                        nama_pelatih:
+                          type: string
+                        nama_guru:
+                          type: string
+                        nama_kegiatan:
+                          type: string
+                        nama_kelas:
+                          type: string
+                        tanggal_pertemuan:
+                          type: string
+                          format: date
+                        bulan:
+                          type: integer
+                        tahun:
+                          type: integer
+                        status_approval:
+                          type: string
+                          example: DIAPPROVE_FINANCE
+                        approved_at:
+                          type: string
+                        approved_kepala_unit_at:
+                          type: string
+                        tanggal_dibayarkan:
+                          type: string
+                        jam_mulai:
+                          type: string
+                        jam_selesai:
+                          type: string
+                        waktu_pertemuan:
+                          type: string
+                        nominal_honor:
+                          type: number
+                        nominal_transport:
+                          type: number
+                        total_diterima:
+                          type: number
+                  summary:
+                    type: object
+                    properties:
+                      total_records:
+                        type: integer
+                      total_honor:
+                        type: number
+                      total_transport:
+                        type: number
+                      total_diterima:
+                        type: number
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /api/public/bimbingan-khusus/gaji:
+    get:
+      tags:
+      - Honor Bimbingan Khusus
+      summary: Ambil Rekap Gaji Guru Bimbingan Khusus
+      description: Rekapitulasi gaji bulanan guru Bimbingan Khusus yang sudah disetujui
+        Finance, mengelompokkan akumulasi honor dan transport per guru, bulan, tahun,
+        kegiatan, dan unit.
+      parameters:
+      - name: bulan
+        in: query
+        description: Bulan gaji (opsional)
+        schema:
+          type: integer
+      - name: tahun
+        in: query
+        description: Tahun gaji (opsional)
+        schema:
+          type: integer
+      - name: binsus_id
+        in: query
+        description: ID kegiatan (opsional)
+        schema:
+          type: string
+      - name: binsus_kelas_id
+        in: query
+        description: ID kelas (opsional)
+        schema:
+          type: string
+      - name: pelatih_id
+        in: query
+        description: 'ID guru/pelatih (opsional, alias: guru_id)'
+        schema:
+          type: string
+      - name: id_employee
+        in: query
+        description: ID employee WS-1 (opsional)
+        schema:
+          type: integer
+      - name: unit_id
+        in: query
+        description: 'ID unit organisasi WS-2 (opsional, alias: unit_api_id)'
+        schema:
+          type: string
+      - name: X-API-Key
+        in: header
+        required: true
+        description: API Key resmi WS-2.
+        schema:
+          type: string
+          example: ws1-a54daeb0-a2a8-4f9c-94a6-1c55efa72ce9
+      responses:
+        '200':
+          description: Rekapitulasi gaji bulanan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id_pelatih:
+                          type: string
+                        id_guru:
+                          type: string
+                        id_employee:
+                          type: integer
+                        nama_pelatih:
+                          type: string
+                        nama_guru:
+                          type: string
+                        bulan:
+                          type: integer
+                        tahun:
+                          type: integer
+                        unit_id:
+                          type: string
+                        unit:
+                          type: string
+                        binsus_id:
+                          type: string
+                        binsus_name:
+                          type: string
+                        gaji_pokok:
+                          type: number
+                        transport:
+                          type: number
+                        total_gaji:
+                          type: number
+                        detail_pertemuan:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              monitoring_id:
+                                type: string
+                              binsus_kelas_id:
+                                type: string
+                              nama_kelas:
+                                type: string
+                              tanggal_pertemuan:
+                                type: string
+                                format: date
+                              approved_at:
+                                type: string
+                              approved_kepala_unit_at:
+                                type: string
+                              tanggal_dibayarkan:
+                                type: string
+                              nominal_honor:
+                                type: number
+                              nominal_transport:
+                                type: number
+                              total_diterima:
+                                type: number
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
   /api/tahun-pelajaran:
     get:
       tags:
@@ -1653,7 +2630,8 @@ paths:
       - Master Data & Anggaran
       - Penjadwalan Publik
       summary: Ambil Kamus Status Warna Kegiatan (Public)
-      description: Mengambil daftar 4 status warna kegiatan kalender (MERAH, BIRU, KUNING, ABU-ABU) beserta kode hex, makna, dan aturan grid.
+      description: Mengambil daftar 4 status warna kegiatan kalender (MERAH, BIRU,
+        KUNING, ABU-ABU) beserta kode hex, makna, dan aturan grid.
       responses:
         '200':
           description: Daftar status warna kegiatan berhasil diambil
@@ -1684,7 +2662,8 @@ paths:
                           example: '#F4CCCC'
                         makna:
                           type: string
-                          example: Kegiatan utama yang mengikat seluruh siswa atau guru satu unit.
+                          example: Kegiatan utama yang mengikat seluruh siswa atau
+                            guru satu unit.
                         masuk_grid:
                           type: string
                           example: Ya
@@ -1706,7 +2685,8 @@ paths:
       summary: Ambil Kamus Status Warna Kegiatan (Authenticated)
       security:
       - BearerAuth: []
-      description: Mengambil daftar 4 status warna kegiatan kalender (memerlukan token Sanctum).
+      description: Mengambil daftar 4 status warna kegiatan kalender (memerlukan token
+        Sanctum).
       responses:
         '200':
           description: Daftar status warna kegiatan berhasil diambil
@@ -1737,7 +2717,8 @@ paths:
                           example: '#F4CCCC'
                         makna:
                           type: string
-                          example: Kegiatan utama yang mengikat seluruh siswa atau guru satu unit.
+                          example: Kegiatan utama yang mengikat seluruh siswa atau
+                            guru satu unit.
                         masuk_grid:
                           type: string
                           example: Ya
@@ -1990,7 +2971,8 @@ paths:
           type: string
       responses:
         '302':
-          description: Redirect ke target URL (jika valid) atau Dashboard Admin Filament setelah login otomatis
+          description: Redirect ke target URL (jika valid) atau Dashboard Admin Filament
+            setelah login otomatis
     post:
       tags:
       - Single Sign-On (SSO)
@@ -2014,7 +2996,8 @@ paths:
                   type: string
       responses:
         '302':
-          description: Redirect ke target URL (jika valid) atau Dashboard Admin Filament setelah login otomatis
+          description: Redirect ke target URL (jika valid) atau Dashboard Admin Filament
+            setelah login otomatis
       parameters: []
   /api/sso/v1/launch-callback:
     get:
@@ -2137,12 +3120,13 @@ paths:
       tags:
       - Single Sign-On (SSO)
       summary: Alias endpoint notifikasi SSO
-      description: >-
-        Menerima X-API-Key, Authorization Bearer, atau X-Client-ID saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
+      description: Menerima X-API-Key, Authorization Bearer, atau X-Client-ID saat
+        SSO_NOTIFICATION_API_KEY dikonfigurasi.
       parameters: &ssoNotificationParameters
       - name: user_id
         in: query
-        description: ID pengguna lokal WS-1 (bilangan bulat positif). Tanpa filter, hasil mencakup seluruh penerima yang memenuhi kriteria.
+        description: ID pengguna lokal WS-1 (bilangan bulat positif). Tanpa filter,
+          hasil mencakup seluruh penerima yang memenuhi kriteria.
         schema:
           type: integer
       responses: &ssoNotificationResponses
@@ -2163,9 +3147,8 @@ paths:
       tags:
       - Single Sign-On (SSO)
       summary: Ambil notifikasi persetujuan aktif WS-1
-      description: >-
-        Endpoint yang diumumkan oleh manifest SSO. Menerima X-API-Key, Authorization Bearer,
-        atau X-Client-ID saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
+      description: Endpoint yang diumumkan oleh manifest SSO. Menerima X-API-Key,
+        Authorization Bearer, atau X-Client-ID saat SSO_NOTIFICATION_API_KEY dikonfigurasi.
       parameters: *ssoNotificationParameters
       responses: *ssoNotificationResponses
   /api/public/categories:
@@ -2530,28 +3513,33 @@ paths:
       - name: id_status_warna_kegiatan
         in: query
         required: false
-        description: Filter berdasarkan ID status warna kegiatan (misal 1 untuk Merah, 2 untuk Biru)
+        description: Filter berdasarkan ID status warna kegiatan (misal 1 untuk Merah,
+          2 untuk Biru)
         schema:
           type: integer
           example: 1
       - name: status_warna
         in: query
         required: false
-        description: Filter berdasarkan kata kunci status warna, mendukung nilai jamak dipisah koma (contoh "merah,biru"). Hanya merah dan biru yang dapat dikembalikan; kuning dan abu-abu selalu dikecualikan.
+        description: Filter berdasarkan kata kunci status warna, mendukung nilai jamak
+          dipisah koma (contoh "merah,biru"). Hanya merah dan biru yang dapat dikembalikan;
+          kuning dan abu-abu selalu dikecualikan.
         schema:
           type: string
           example: merah
       - name: masuk_grid
         in: query
         required: false
-        description: Toggle Mode Kalender Bersih - Filter kegiatan yang masuk grid utama (true/1/yes), otomatis menyembunyikan status ABU-ABU
+        description: Toggle Mode Kalender Bersih - Filter kegiatan yang masuk grid
+          utama (true/1/yes), otomatis menyembunyikan status ABU-ABU
         schema:
           type: boolean
           example: true
       - name: show_abu_abu
         in: query
         required: false
-        description: Parameter kompatibilitas lama. Event ABU-ABU selalu dikecualikan, termasuk ketika parameter ini bernilai true.
+        description: Parameter kompatibilitas lama. Event ABU-ABU selalu dikecualikan,
+          termasuk ketika parameter ini bernilai true.
         schema:
           type: boolean
           example: false
@@ -2857,14 +3845,13 @@ paths:
       tags:
       - Jam Pelajaran (JP)
       summary: Ambil Status Efektif Minggu Pembelajaran Per Kelas
-      description: >-
-        Warna orange jika demand JP melebihi supply atau terdapat gangguan pembelajaran;
-        hijau jika kedua kondisi tersebut tidak terjadi. Kandidat pengganggu priority 2/3/4
-        dibatasi pada event aktif MERAH - Blocking dengan peserta sesuai jenjang dan
-        tidak dikecualikan dari hitungan JP. Biru, kuning, abu-abu, dan status kosong tidak
-        menambah demand maupun flag gangguan. Baseline supply dan priority 1 tetap berlaku.
-        Event merah tetap harus memiliki irisan jadwal yang relevan; keberadaan merah saja
-        tidak otomatis membuat minggu orange.
+      description: Warna orange jika demand JP melebihi supply atau terdapat gangguan
+        pembelajaran; hijau jika kedua kondisi tersebut tidak terjadi. Kandidat pengganggu
+        priority 2/3/4 dibatasi pada event aktif MERAH - Blocking dengan peserta sesuai
+        jenjang dan tidak dikecualikan dari hitungan JP. Biru, kuning, abu-abu, dan
+        status kosong tidak menambah demand maupun flag gangguan. Baseline supply
+        dan priority 1 tetap berlaku. Event merah tetap harus memiliki irisan jadwal
+        yang relevan; keberadaan merah saja tidak otomatis membuat minggu orange.
       security:
       - BearerAuth: []
       parameters:
@@ -2951,7 +3938,11 @@ components:
           type: string
         notification_type:
           type: string
-          enum: [approval, task, info, warning]
+          enum:
+          - approval
+          - task
+          - info
+          - warning
         version:
           type: integer
           nullable: true
@@ -3044,7 +4035,7 @@ components:
             tahun_pelajaran:
               type: string
               nullable: true
-              example: '2026/2027'
+              example: 2026/2027
             deadline_mode:
               type: string
               enum:
@@ -3170,7 +4161,8 @@ components:
         kepala_unit:
           type: object
           nullable: true
-          description: Null jika unit belum memiliki mapping Kepala Unit di tabel `kepala_unit`.
+          description: Null jika unit belum memiliki mapping Kepala Unit di tabel
+            `kepala_unit`.
           properties:
             id_employee:
               type: integer
@@ -3192,7 +4184,9 @@ components:
               example: budi@yakobus.sch.id
         rkt_utama:
           type: object
-          description: Agregasi kelengkapan RKT Utama (`status_input_project = Utama`). RKT yang sudah berstatus `DIAPPROVE_PLH` dianggap lengkap; status lainnya dievaluasi via `ProgramKerja::isComplete()`.
+          description: Agregasi kelengkapan RKT Utama (`status_input_project = Utama`).
+            RKT yang sudah berstatus `DIAPPROVE_PLH` dianggap lengkap; status lainnya
+            dievaluasi via `ProgramKerja::isComplete()`.
           properties:
             total_rkt:
               type: integer
@@ -3212,7 +4206,8 @@ components:
               example: false
         budget_plafon:
           type: object
-          description: Perbandingan `anggaran_organization` berjalan dan `total_budget_unit_approved_plh` (RKT Utama DIAPPROVE_PLH, excl. BOS & Investasi) terhadap `anggaran_awal`.
+          description: Perbandingan `anggaran_organization` berjalan dan `total_budget_unit_approved_plh`
+            (RKT Utama DIAPPROVE_PLH, excl. BOS & Investasi) terhadap `anggaran_awal`.
           properties:
             plafon_awal:
               type: number
@@ -3235,7 +4230,9 @@ components:
               type: number
               format: float
               nullable: true
-              description: Persentase perubahan `anggaran_organization_sekarang` terhadap `plafon_awal` (`((anggaran_organization_sekarang - plafon_awal) / plafon_awal) * 100`).
+              description: Persentase perubahan `anggaran_organization_sekarang` terhadap
+                `plafon_awal` (`((anggaran_organization_sekarang - plafon_awal) /
+                plafon_awal) * 100`).
               example: 10.0
             anggaran_organization_melebihi_plafon_awal:
               type: boolean
@@ -3257,14 +4254,17 @@ components:
               type: number
               format: float
               nullable: true
-              description: Persentase perubahan `total_budget_unit_approved_plh` terhadap `plafon_awal` (`((total_budget_unit_approved_plh - plafon_awal) / plafon_awal) * 100`).
+              description: Persentase perubahan `total_budget_unit_approved_plh` terhadap
+                `plafon_awal` (`((total_budget_unit_approved_plh - plafon_awal) /
+                plafon_awal) * 100`).
               example: -5.0
             budget_unit_melebihi_plafon_awal:
               type: boolean
               example: false
         pengajuan_ke_executive_director:
           type: object
-          description: Ringkasan ketepatan waktu pengajuan ke Executive Director (`stamps_diajukan_ke_plh`, fallback `activity_log`).
+          description: Ringkasan ketepatan waktu pengajuan ke Executive Director (`stamps_diajukan_ke_plh`,
+            fallback `activity_log`).
           properties:
             deadline_mode:
               type: string
