@@ -446,3 +446,81 @@ test('ApprovalHonorKeuangan approve action cascades to all teachers in same moni
             && $data['status_before'] === 'pending';
     });
 });
+
+test('BimbinganKhusus public API endpoints require valid API key and return correct payload', function () {
+    $org = Organization::create(['nama_organization' => 'SMA']);
+
+    MasterFeeBimbinganKhusus::create([
+        'binsus_id' => 'binsus-rates-1',
+        'unit_id' => 'unit-sma',
+        'id_organization' => $org->id,
+        'nama_kegiatan' => 'Bimbingan Astronomi',
+        'fee_pertemuan' => 190000,
+        'fee_alternate' => 95000,
+        'is_active' => true,
+    ]);
+
+    $honor = HonorBimbinganKhusus::create([
+        'binsus_id' => 'binsus-rates-1',
+        'binsus_kelas_id' => 'bk-astro-1',
+        'monitoring_id' => 'mon-api-binsus-001',
+        'pelatih_id' => 'GURU-ASTRO',
+        'nama_pelatih' => 'PROF AHMAD',
+        'nama_kegiatan' => 'Bimbingan Astronomi',
+        'fee' => 190000,
+        'bulan' => 9,
+        'tanggal_pertemuan' => '2026-09-12',
+        'id_organization' => $org->id,
+    ]);
+
+    $honor->pengajuanHonor->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_FINANCE,
+        'transport' => true,
+        'approved_at' => now(),
+    ]);
+
+    // 1. Unauthorized when missing API key
+    $this->getJson('/api/public/bimbingan-khusus/honor-pelatih?pelatih_id=GURU-ASTRO')->assertStatus(401);
+    $this->getJson('/api/public/bimbingan-khusus/gaji?pelatih_id=GURU-ASTRO')->assertStatus(401);
+    $this->getJson('/api/public/bimbingan-khusus/rates')->assertStatus(401);
+
+    // 2. Rates (existing endpoint, now cached)
+    $this->getJson('/api/public/bimbingan-khusus/rates', ['X-API-Key' => 'test-ws2-key'])
+        ->assertOk()
+        ->assertJson(['success' => true])
+        ->assertJsonFragment([
+            'binsus_id' => 'binsus-rates-1',
+            'nama_kegiatan' => 'Bimbingan Astronomi',
+            'fee' => 190000,
+            'fee_alternate' => 95000,
+        ]);
+
+    // Refresh bypasses the cached rates payload without changing the contract.
+    $this->getJson('/api/public/bimbingan-khusus/rates?refresh=1', ['X-API-Key' => 'test-ws2-key'])
+        ->assertOk()
+        ->assertJsonPath('data.0.binsus_id', 'binsus-rates-1');
+
+    // 3. Honor Pelatih
+    $this->getJson('/api/public/bimbingan-khusus/honor-pelatih?pelatih_id=GURU-ASTRO', ['X-API-Key' => 'test-ws2-key'])
+        ->assertOk()
+        ->assertJsonPath('summary.total_records', 1)
+        ->assertJsonPath('summary.total_honor', 190000)
+        ->assertJsonPath('summary.total_transport', 60000)
+        ->assertJsonPath('summary.total_diterima', 250000)
+        ->assertJsonPath('data.0.binsus_id', 'binsus-rates-1')
+        ->assertJsonPath('data.0.binsus_kelas_id', 'bk-astro-1')
+        ->assertJsonPath('data.0.guru_id', 'GURU-ASTRO');
+
+    // Alias honor-guru behaves identically.
+    $this->getJson('/api/public/bimbingan-khusus/honor-guru?guru_id=GURU-ASTRO', ['X-API-Key' => 'test-ws2-key'])
+        ->assertOk()
+        ->assertJsonPath('summary.total_records', 1);
+
+    // 4. Gaji
+    $this->getJson('/api/public/bimbingan-khusus/gaji?pelatih_id=GURU-ASTRO', ['X-API-Key' => 'test-ws2-key'])
+        ->assertOk()
+        ->assertJsonPath('data.0.id_guru', 'GURU-ASTRO')
+        ->assertJsonPath('data.0.binsus_id', 'binsus-rates-1')
+        ->assertJsonPath('data.0.binsus_name', 'Bimbingan Astronomi')
+        ->assertJsonPath('data.0.total_gaji', 250000);
+});

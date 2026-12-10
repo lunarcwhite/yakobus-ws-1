@@ -21,7 +21,7 @@ Seluruh endpoint di bawah ini diproteksi menggunakan **API Key**:
 | **Bina Prestasi Akademik** | `GET /api/public/bina-prestasi-akademik/honor-pelatih` | `GET /api/public/bina-prestasi-akademik/gaji` | `GET /api/public/bina-prestasi-akademik/rates` |
 | **Bina Prestasi Non-Akademik** | `GET /api/public/bina-prestasi-non-akademik/honor-pelatih` | `GET /api/public/bina-prestasi-non-akademik/gaji` | `GET /api/public/bina-prestasi-non-akademik/rates` |
 | **Pendalaman Materi** | `GET /api/public/pendalaman-materi/honor-pelatih` | `GET /api/public/pendalaman-materi/gaji` | `GET /api/public/pendalaman-materi/rates` |
-| **Bimbingan Khusus** | - | - | `GET /api/public/bimbingan-khusus/rates` |
+| **Bimbingan Khusus** | `GET /api/public/bimbingan-khusus/honor-pelatih` | `GET /api/public/bimbingan-khusus/gaji` | `GET /api/public/bimbingan-khusus/rates` |
 
 ---
 
@@ -102,7 +102,7 @@ Kelima endpoint rates mengembalikan `fee` dari fee per pertemuan dan `fee_altern
 }
 ```
 
-ID tersebut adalah ID lokal WS-1, bukan ID kegiatan atau unit WS-2. Endpoint membaca data terkini tanpa cache. Parameter yang tidak valid menghasilkan HTTP 422.
+ID tersebut adalah ID lokal WS-1, bukan ID kegiatan atau unit WS-2. Endpoint memakai cache berversi (parameter `refresh=1` menaikkan versi cache; perubahan master fee otomatis menaikkan versi yang sama). Parameter yang tidak valid menghasilkan HTTP 422.
 
 ---
 
@@ -310,6 +310,55 @@ Endpoint ini mengembalikan daftar rincian honor pertemuan pelatih yang **hanya b
 }
 ```
 
+#### 5. Honor Guru Bimbingan Khusus (`/api/public/bimbingan-khusus/honor-pelatih` / `/honor-guru`)
+- **URL**: `GET /api/public/bimbingan-khusus/honor-pelatih` (alias: `/api/public/bimbingan-khusus/honor-guru`)
+- **Query Parameters**:
+  - `bulan` (int, opsional): Bulan pelaksanaan (1 - 12)
+  - `tahun` (int, opsional): Tahun pelaksanaan (contoh: 2026)
+  - `binsus_id` (string, opsional): ID kegiatan Bimbingan Khusus
+  - `binsus_kelas_id` (string, opsional): ID kelas Bimbingan Khusus
+  - `guru_id` / `pelatih_id` (string, opsional): ID guru/pelatih
+  - `id_employee` (int, opsional): ID pegawai internal
+  - `monitoring_ids` (array/string, opsional): Kumpulan ID pertemuan
+  - `unit_id` / `unit_api_id` (string, opsional): ID unit pada WS-2
+  - `refresh` (boolean, opsional): Menaikkan versi cache honor Bimbingan Khusus
+- **Catatan**: Response hanya memuat record berstatus `DIAPPROVE_FINANCE`, memiliki field alias `guru_id` (sama dengan `pelatih_id`) dan `nama_guru` (sama dengan `nama_pelatih`). Endpoint gaji: `GET /api/public/bimbingan-khusus/gaji` dengan parameter yang sama, mengelompokkan per pelatih, bulan, tahun, `binsus_id`, dan unit.
+- **Contoh Response**:
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "monitoring_id": "mon-binsus-uuid-001",
+      "binsus_id": "binsus-uuid-1",
+      "binsus_kelas_id": "bk-uuid-1",
+      "unit_id": "unit-sma",
+      "unit": "SMA",
+      "pelatih_id": "GRU-001",
+      "guru_id": "GRU-001",
+      "id_employee": 320,
+      "nama_pelatih": "AHMAD FAUZI",
+      "nama_guru": "AHMAD FAUZI",
+      "nama_kegiatan": "Bimbingan Matematika",
+      "nama_kelas": "Kelas XII IPA 1",
+      "tanggal_pertemuan": "2026-08-11",
+      "bulan": 8,
+      "tahun": 2026,
+      "status_approval": "DIAPPROVE_FINANCE",
+      "nominal_honor": 125000,
+      "nominal_transport": 50000,
+      "total_diterima": 175000
+    }
+  ],
+  "summary": {
+    "total_records": 1,
+    "total_honor": 125000,
+    "total_transport": 50000,
+    "total_diterima": 175000
+  }
+}
+```
+
 ---
 
 ### D. Rekapitulasi Gaji Bulanan Pelatih (`/gaji`)
@@ -321,6 +370,7 @@ Endpoint rekapitulasi mengelompokkan akumulasi honor dan transport per individu 
   - `GET /api/public/bina-prestasi-akademik/gaji`
   - `GET /api/public/bina-prestasi-non-akademik/gaji`
   - `GET /api/public/pendalaman-materi/gaji`
+  - `GET /api/public/bimbingan-khusus/gaji`
 - **Query Parameters**:
   - `bulan` (int, wajib/default bulan aktif)
   - `tahun` (int, wajib/default tahun aktif)
