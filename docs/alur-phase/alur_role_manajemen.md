@@ -118,6 +118,7 @@ Sistem mengenali suatu proyek sebagai alur manajemen melalui method helper model
      `ApprovalLpj::updateOrCreate(['status_approved' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT])`
    - Ini menempatkan LPJ langsung pada tab **"Submitted to Finance"** di antrean Keuangan (`ApprovalLpj.php`), melewati tahap review Kepala Unit.
 4. **Submit Project Report Langsung ke PLH ([`ViewProjectReport.php`](../../app/Filament/Resources/ProgramKerjas/Pages/ViewProjectReport.php))**:
+   - Gate LPJ berlaku sama untuk proyek manajemen: submit hanya terbuka setelah semua kewajiban LPJ final approved ED (`DIAPPROVE_EXECUTIVE_DIRECTOR`) melalui [`LpjBudgetHelper::evaluateProgramKerjaLpjCompletion()`](../../app/Utils/Budget/LpjBudgetHelper.php).
    - Tombol submit Project Report pada proyek manajemen menuliskan status approval langsung ke:
      `ApprovalProjectReport::updateOrCreate(['status_approved' => StatusApproval::DIAJUKAN_KE_PLH])`
    - Ini menempatkan Project Report langsung pada antrean Direktur Pelaksana (PLH), melewati tahap review Kepala Unit.

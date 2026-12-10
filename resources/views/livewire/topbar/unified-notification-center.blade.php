@@ -114,6 +114,7 @@ class="unc-wrapper">
                 @endif
             </button>
 
+            @unless($this->approvalOnlyRole)
             <button type="button"
                     @click="activeTab = 'revision'"
                     :class="{ 'active': activeTab === 'revision' }"
@@ -133,6 +134,7 @@ class="unc-wrapper">
                     <span class="unc-tab-badge unc-badge-gray">{{ $counts['reminder'] }}</span>
                 @endif
             </button>
+            @endunless
         </div>
 
         {{-- Drawer Body Feed --}}

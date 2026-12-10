@@ -143,4 +143,31 @@ test('it displays database notifications and can mark them as read', function ()
     expect($user->fresh()->unreadNotifications()->count())->toBe(0);
 });
 
+test('keuangan active hides revision and reminder tabs in drawer', function () {
+    \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'KEUANGAN', 'guard_name' => 'web']);
+
+    $finance = User::factory()->create();
+    $finance->assignRole('KEUANGAN');
+
+    session(['active_role' => 'KEUANGAN']);
+    $this->actingAs($finance);
+    \Illuminate\Support\Facades\Cache::flush();
+
+    Livewire::test(UnifiedNotificationCenter::class)
+        ->assertSee('Persetujuan')
+        ->assertSee('Catatan')
+        ->assertDontSee('Perlu Perbaikan')
+        ->assertDontSee('Pengingat');
+
+    // Kontrol: tanpa konteks approval-only, kedua tab tetap tampil.
+    $plain = User::factory()->create();
+    session()->forget('active_role');
+    $this->actingAs($plain);
+    \Illuminate\Support\Facades\Cache::flush();
+
+    Livewire::test(UnifiedNotificationCenter::class)
+        ->assertSee('Perlu Perbaikan')
+        ->assertSee('Pengingat');
+});
+
 beforeEach(require __DIR__.'/../../Fixtures/EventTambahanNotificationSchema.php');

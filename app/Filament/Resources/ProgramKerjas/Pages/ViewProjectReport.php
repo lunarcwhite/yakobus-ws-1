@@ -18,6 +18,8 @@ use App\Filament\Resources\ProgramKerjas\RelationManagers\PelaksanaanEventRelati
 use App\Filament\Resources\ProgramKerjas\RelationManagers\AnggaranProgramKerjaRelationManager;
 use App\Filament\Resources\ProgramKerjas\RelationManagers\RealisasiAnggaranReportRelationManager;
 use App\Filament\Resources\ProgramKerjas\RelationManagers\FeedbackRefleksiProgramKerjaRelationManager;
+use App\Models\ProgramKerja;
+use App\Utils\Budget\LpjBudgetHelper;
 use Filament\Infolists\Components\TextEntry;
 
 class ViewProjectReport extends ViewRecord
@@ -115,31 +117,32 @@ class ViewProjectReport extends ViewRecord
                 ->label(fn(Model $record) => ($record->approvalProjectReport && in_array($record->approvalProjectReport->status_approved, [\App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT, \App\Enums\StatusApproval::DIREJECT_PLH])) ? 'Submit Ulang Project Report' : 'Submit Project Report')
                 ->color('success')
                 ->icon('heroicon-o-paper-airplane')
-                ->visible(function (Model $record) {
-                    $user = auth()->user();
-                    if (!$user) {
-                        return false;
-                    }
-                    $picActors = \App\Utils\Formater\ProgramKerjaPicPicker::getPicAktor($record);
-                    $isManajemen = $user->hasRole('MANAJEMEN') && in_array($record->id_organization, $user->organizationIds());
-                    $isPic = $user->hasAnyRole(['PIC', 'PIC_EVENT', 'UNIT', 'MANAJEMEN', 'SUPER_ADMIN'])
-                        || $picActors->contains(fn($aktor) => $aktor->employee?->user_id == $user->id)
-                        || $isManajemen;
-                    if (!$isPic) {
-                        return false;
-                    }
-                    $approval = $record->approvalProjectReport;
-                    if (!$approval || !$approval->status_report) {
-                        return true;
-                    }
-                    return in_array($approval->status_approved, [
-                        \App\Enums\StatusApproval::PENDING,
-                        \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT,
-                        \App\Enums\StatusApproval::DIREJECT_PLH,
-                    ]);
-                })
+                ->visible(fn(Model $record) => $this->canActorSubmitProjectReport($record) && $this->projectReportSubmitStatusAllows($record))
+                ->disabled(fn(Model $record) => ! $this->projectReportLpjGate($record)['complete'])
+                ->tooltip(fn(Model $record) => $this->projectReportGateMessage($this->projectReportLpjGate($record)))
                 ->requiresConfirmation()
                 ->action(function (Model $record) {
+                    if (! $this->canActorSubmitProjectReport($record) || ! $this->projectReportSubmitStatusAllows($record)) {
+                        \Filament\Notifications\Notification::make()
+                            ->title('Gagal Submit Project Report')
+                            ->body('Anda tidak berhak submit Project Report ini.')
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    $gate = $this->projectReportLpjGate($record);
+                    if (! $gate['complete']) {
+                        \Filament\Notifications\Notification::make()
+                            ->title('Gagal Submit Project Report')
+                            ->body($this->projectReportGateMessage($gate))
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
                     $isManajemen = $record->isManajemenProject() || auth()->user()?->hasRole('MANAJEMEN');
                     $targetStatus = $isManajemen
                         ? \App\Enums\StatusApproval::DIAJUKAN_KE_PLH
@@ -311,6 +314,55 @@ class ViewProjectReport extends ViewRecord
                     $this->record->refresh();
                 }),
         ];
+    }
+
+    private function canActorSubmitProjectReport(ProgramKerja $record): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        $picActors = \App\Utils\Formater\ProgramKerjaPicPicker::getPicAktor($record);
+        $isManajemen = $user->hasRole('MANAJEMEN') && in_array($record->id_organization, $user->organizationIds());
+
+        return $user->hasAnyRole(['PIC', 'PIC_EVENT', 'UNIT', 'MANAJEMEN', 'SUPER_ADMIN'])
+            || $picActors->contains(fn ($aktor) => $aktor->employee?->user_id == $user->id)
+            || $isManajemen;
+    }
+
+    private function projectReportSubmitStatusAllows(ProgramKerja $record): bool
+    {
+        $approval = $record->approvalProjectReport;
+        if (! $approval || ! $approval->status_report) {
+            return true;
+        }
+
+        return in_array($approval->status_approved, [
+            \App\Enums\StatusApproval::PENDING,
+            \App\Enums\StatusApproval::DIREJECT_KEPALA_UNIT,
+            \App\Enums\StatusApproval::DIREJECT_PLH,
+        ]);
+    }
+
+    private function projectReportLpjGate(ProgramKerja $record): array
+    {
+        return LpjBudgetHelper::evaluateProgramKerjaLpjCompletion($record);
+    }
+
+    private function projectReportGateMessage(array $gate): ?string
+    {
+        if ($gate['complete']) {
+            return null;
+        }
+
+        if ($gate['total'] === 0) {
+            return 'Belum dapat disubmit: Program Kerja belum mempunyai event dengan LPJ.';
+        }
+
+        $pending = $gate['total'] - $gate['approved'];
+
+        return "Belum dapat disubmit: {$pending} dari {$gate['total']} LPJ belum disetujui penuh (Executive Director).";
     }
 
     protected function getAllRelationManagers(): array

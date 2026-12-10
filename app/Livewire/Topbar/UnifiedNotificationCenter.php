@@ -96,6 +96,18 @@ class UnifiedNotificationCenter extends Component
     }
 
     /**
+     * Peran approval-only aktif (PLH/KEUANGAN), atau null bila tidak dibatasi.
+     */
+    public function getApprovalOnlyRoleProperty(): ?string
+    {
+        if (! Auth::check()) {
+            return null;
+        }
+
+        return app(NotificationHubService::class)->approvalOnlyRole(Auth::user());
+    }
+
+    /**
      * Computed Property: Daftar item notifikasi.
      * Lazy-loading: hanya di-query saat drawer dibuka oleh pengguna.
      */

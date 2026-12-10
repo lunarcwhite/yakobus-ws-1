@@ -9,8 +9,10 @@ use App\Models\RealisasiAnggaran;
 use App\Models\TanggalFrekuensiPelaksanaanProject;
 use App\Models\PengajuanPencairanAnggaran;
 use App\Models\PengajuanAnggaranDiambil;
+use App\Models\ProgramKerja;
 use App\Enums\JenisPengembalian;
 use App\Enums\StatusApprovalPencairanAnggaran;
+use App\Enums\StatusApprovalProposal;
 use App\Enums\StatusFrekuensi;
 
 class LpjBudgetHelper
@@ -46,6 +48,100 @@ class LpjBudgetHelper
     public static function calculateTotalAnggaran(TanggalFrekuensiPelaksanaanProject $owner): float
     {
         return array_sum(self::calculateAnggaranBreakdown($owner));
+    }
+
+    /**
+     * Total anggaran satu program kerja untuk Project Report.
+     * Event single-tanggal dihitung sekali per induk (filter budget-nya per induk),
+     * event multi-tanggal dihitung per frekuensi/periode. Kunci dedup memakai
+     * filter yang sama dengan getBudgetFilter().
+     */
+    public static function calculateTotalAnggaranProgramKerja(ProgramKerja $programKerja): float
+    {
+        $total = 0.0;
+        $seen = [];
+
+        $frequencies = $programKerja->tanggalFrekuensiPelaksanaanProject()
+            ->with('tanggalPelaksanaanKegiatan')
+            ->get();
+
+        foreach ($frequencies as $frekuensi) {
+            [$filterColumn, $filterId] = self::getBudgetFilter($frekuensi);
+            $key = $filterColumn . ':' . $filterId;
+
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $total += self::calculateTotalAnggaran($frekuensi);
+        }
+
+        return $total;
+    }
+
+    /**
+     * Evaluasi gate Project Report: seluruh kewajiban LPJ wajib approved penuh
+     * (DIAPPROVE_EXECUTIVE_DIRECTOR). Event single-tanggal (termasuk frekuensi
+     * null) = 1 kewajiban per event; multi-tanggal = 1 kewajiban per frekuensi.
+     * Event tanpa frekuensi dan Program Kerja tanpa event tidak memenuhi gate.
+     *
+     * @return array{complete: bool, total: int, approved: int, blockers: array<int, array{event_id: mixed, event_name: mixed, pending: int}>}
+     */
+    public static function evaluateProgramKerjaLpjCompletion(ProgramKerja $programKerja): array
+    {
+        if (! $programKerja->relationLoaded('tanggalPelaksanaanKegiatan')) {
+            $programKerja->load('tanggalPelaksanaanKegiatan.tanggalFrekuensiPelaksanaanProject.approvalLpj');
+        }
+
+        $total = 0;
+        $approved = 0;
+        $blockers = [];
+
+        foreach ($programKerja->tanggalPelaksanaanKegiatan as $event) {
+            $frequencies = $event->tanggalFrekuensiPelaksanaanProject;
+
+            if ($frequencies->isEmpty()) {
+                $total++;
+                $blockers[] = ['event_id' => $event->id, 'event_name' => $event->nama_kegiatan, 'pending' => 1];
+                continue;
+            }
+
+            if (StatusFrekuensi::isSingleTanggalValue($event->frekuensi)) {
+                $total++;
+                $isApproved = $frequencies->contains(
+                    fn ($frekuensi) => $frekuensi->approvalLpj?->status_approved === StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR
+                );
+
+                if ($isApproved) {
+                    $approved++;
+                } else {
+                    $blockers[] = ['event_id' => $event->id, 'event_name' => $event->nama_kegiatan, 'pending' => 1];
+                }
+                continue;
+            }
+
+            $pending = 0;
+            foreach ($frequencies as $frekuensi) {
+                $total++;
+                if ($frekuensi->approvalLpj?->status_approved === StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR) {
+                    $approved++;
+                } else {
+                    $pending++;
+                }
+            }
+
+            if ($pending > 0) {
+                $blockers[] = ['event_id' => $event->id, 'event_name' => $event->nama_kegiatan, 'pending' => $pending];
+            }
+        }
+
+        return [
+            'complete' => $blockers === [] && $total > 0,
+            'total' => $total,
+            'approved' => $approved,
+            'blockers' => $blockers,
+        ];
     }
 
     /** Cash diambil dan transfer disetujui sesuai kontrak total anggaran LPJ. */

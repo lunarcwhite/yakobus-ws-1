@@ -369,7 +369,7 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                     ->label('Lihat Invoice')
                     ->icon('heroicon-o-document-magnifying-glass')
                     ->color('info')
-                    ->visible(fn($record) => in_array($record->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC']) && $record->transferInfo?->invoice_pembayaran)
+                    ->visible(fn($record) => $record && in_array($record->jenis_pencairan_anggaran, ['Transfer Langsung', 'Transfer PIC']) && $record->transferInfo?->invoice_pembayaran)
                     ->modalHeading('Invoice Pembayaran')
                     ->modalContent(function ($record): View {
                         $invoice = $record->transferInfo?->invoice_pembayaran;
@@ -382,13 +382,13 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                     ->modalSubmitAction(false)
                     ->modalCancelAction(fn($action) => $action->label('Tutup')),
                 EditAction::make()
-                    ->visible(fn($record) => $record->status_approval->isCanEdit() && !$this->isReadOnly())
+                    ->visible(fn($record) => ($record?->status_approval?->isCanEdit() ?? false) && !$this->isReadOnly())
                     ->after(function ($livewire, $record) {
                         $record->recalculateTotal();
                         $livewire->dispatch('refreshPencairan');
                     }),
                 DeleteAction::make()
-                    ->visible(fn($record) => $record->status_approval->isCanEdit() && !$this->isReadOnly())
+                    ->visible(fn($record) => ($record?->status_approval?->isCanEdit() ?? false) && !$this->isReadOnly())
                     ->after(fn($livewire) => $livewire->dispatch('refreshPencairan')),
                 Action::make('submit')
                     ->label('Submit ke KU')
@@ -397,8 +397,12 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalHeading('Submit Pengajuan Anggaran Tambahan')
                     ->modalDescription('Pengajuan ini akan diteruskan ke Kepala Unit untuk ditinjau. Setelah disubmit, data tidak dapat diubah lagi.')
-                    ->visible(fn($record) => $record->status_approval->isCanEdit() && !$this->isReadOnly())
+                    ->visible(fn($record) => ($record?->status_approval?->isCanEdit() ?? false) && !$this->isReadOnly())
                     ->disabled(function ($record) {
+                        if (! $record) {
+                            return true;
+                        }
+
                         if (PencairanLpjLockService::isAnggaranTambahanLocked($record)) {
                             return true;
                         }
@@ -406,6 +410,10 @@ class PengajuanAnggaranTambahanRelationManager extends RelationManager
                         return !$check['satisfied'];
                     })
                     ->tooltip(function ($record) {
+                        if (! $record) {
+                            return null;
+                        }
+
                         if (PencairanLpjLockService::isAnggaranTambahanLocked($record)) {
                             return 'Pengajuan tidak dapat disubmit karena LPJ untuk periode pelaksanaan ini telah disubmit.';
                         }

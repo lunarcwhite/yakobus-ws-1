@@ -139,7 +139,7 @@ class EditSdmNonPanitiaEvent extends EditRecord
                                                         \App\Utils\Formater\EmployeeSelectWithUnitFilter::make(
                                                             employeeFieldName: 'id_employee',
                                                             employeeLabel: 'Pilih aktor',
-                                                            employeeRequired: false,
+                                                            employeeRequired: true,
                                                             defaultToCurrentUser: false
                                                         )
                                                     ])

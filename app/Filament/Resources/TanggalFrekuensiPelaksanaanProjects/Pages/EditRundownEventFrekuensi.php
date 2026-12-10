@@ -164,7 +164,7 @@ class EditRundownEventFrekuensi extends EditRecord
                                                 \App\Utils\Formater\EmployeeSelectWithUnitFilter::make(
                                                     employeeFieldName: 'id_employee',
                                                     employeeLabel: 'Pilih PIC',
-                                                    employeeRequired: false,
+                                                    employeeRequired: true,
                                                     defaultToCurrentUser: false
                                                 ),
                                             ])

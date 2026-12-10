@@ -16,7 +16,7 @@
 - Realisasi anggaran keseluruhan proyek
 - Feedback & refleksi program kerja
 
-Project Report hanya bisa di-submit setelah data event dan LPJ telah terisi. Approval menggunakan enum `StatusApproval` (berbeda dari LPJ yang menggunakan `StatusApprovalProposal`).
+Project Report hanya bisa di-submit setelah **seluruh kewajiban LPJ pada Program Kerja approved penuh** (`StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR`). Approval menggunakan enum `StatusApproval` (berbeda dari LPJ yang menggunakan `StatusApprovalProposal`).
 
 ### Perbedaan Kunci: Project Report vs LPJ
 
@@ -27,7 +27,7 @@ Project Report hanya bisa di-submit setelah data event dan LPJ telah terisi. App
 | **Tabel Approval** | `approval_lpj` | `approval_project_report` |
 | **Stage Approval** | 3 stage (Kepala Unit → Keuangan → PLH) | 2 stage (Kepala Unit → PLH) |
 | **CashIn** | Ada rekonsiliasi sisa dana | Tidak ada |
-| **Prasyarat** | `pelaksanaan_submitted_at` | LPJ events approved (soft — tidak di-enforce) |
+| **Prasyarat** | `pelaksanaan_submitted_at` | Semua kewajiban LPJ final approved ED (hard gate di tombol submit) |
 
 ---
 
@@ -48,7 +48,7 @@ flowchart TD
         PR_DONE["✅ Approved by ED"]
     end
 
-    LPJ -.->|"Indikator status<br/>(not enforced)"| PR_LIST
+    LPJ -.->|"Gate submit di ViewProjectReport<br/>(semua LPJ final approved ED)"| PR_VIEW
     PR_LIST -->|"Klik: Lihat Project Report"| PR_VIEW
     PR_VIEW --> PR_SUBMIT
     PR_SUBMIT --> PR_KU
@@ -161,6 +161,14 @@ flowchart LR
 ```
 
 ### C. Submit Project Report
+
+**Gate LPJ (hard gate):** Submit dan submit ulang hanya dapat dieksekusi bila seluruh kewajiban LPJ pada Program Kerja berstatus `StatusApprovalProposal::DIAPPROVE_EXECUTIVE_DIRECTOR`. Status antara (`DIAJUKAN`, `DIAPPROVE_KEPALA_UNIT`, `DIAJUKAN_KE_EXECUTIVE_DIRECTOR`), status rejected, dan belum adanya record LPJ semuanya memblokir. Event beranggaran maupun tidak beranggaran memakai definisi final yang sama; pada event tidak beranggaran Kepala Unit memang langsung menetapkan status final tersebut. Evaluasi memakai `LpjBudgetHelper::evaluateProgramKerjaLpjCompletion()`:
+
+- Event multi-tanggal (Bulanan, Bulan2, Kuartal): satu kewajiban per frekuensi.
+- Event single-tanggal, termasuk `frekuensi = null`: satu kewajiban per event; lolos bila ada satu frekuensi pada event itu yang LPJ-nya final approved.
+- Event tanpa frekuensi dan Program Kerja tanpa event tidak memenuhi gate.
+
+Di UI tombol tetap terlihat bila aktor dan status Project Report memenuhi syarat, tetapi menjadi disabled dengan tooltip jumlah LPJ yang belum disetujui penuh. Handler action memeriksa ulang aktor, status approval, dan gate di server sebelum menulis data, sehingga pemanggilan langsung melewati UI tetap ditolak tanpa mutasi.
 
 **Siapa:** PIC / PIC_EVENT / UNIT / SUPER_ADMIN / MANAJEMEN, atau aktor yang terdaftar sebagai PIC proyek via `ProgramKerjaPicPicker::getPicAktor()`.
 
@@ -327,7 +335,7 @@ Aplikasi menyediakan aksi modal **"Ganti PIC Project"** pada tabel `ProjectRepor
 
 ## 8. Caveats (Catatan Khusus)
 
-1. **Prasyarat LPJ Tidak Di-Enforce**: Berbeda dengan alur LPJ yang hard-block submit jika pelaksanaan belum di-submit, Project Report **tidak memblokir** submit meskipun belum semua LPJ event diapprove. Status event hanya ditampilkan sebagai indikator visual (`Event Status` column).
+1. **Prasyarat LPJ Final Approved (Hard Gate)**: Submit dan submit ulang Project Report diblokir sampai semua kewajiban LPJ final approved ED. Kolom `Event Status` pada halaman daftar tetap merupakan indikator visual terpisah dan tidak dipakai sebagai satu-satunya penentu pada tombol submit.
 2. **Tidak Ada Stage Keuangan**: Approval Project Report hanya 2 stage (Kepala Unit → PLH), tidak melalui Keuangan. Ini karena rekonsiliasi keuangan sudah dilakukan di level LPJ per-event.
 3. **Enum Berbeda**: Project Report menggunakan `StatusApproval` (ProgramKerja-level), bukan `StatusApprovalProposal` (LPJ-level). Perhatikan bahwa kedua enum memiliki case name yang sama tapi value berbeda.
 4. **Tanpa DB::transaction**: Aksi submit dan approve di `ViewProjectReport.php` **tidak** dibungkus `DB::transaction` (hanya single write `updateOrCreate` / `update`, jadi risiko inkonsistensi rendah).
@@ -336,7 +344,24 @@ Aplikasi menyediakan aksi modal **"Ganti PIC Project"** pada tabel `ProjectRepor
 
 ---
 
-## 9. File Terkait
+## 9. Rollback One-Off Submit Lama
+
+Submit Project Report yang terlanjur masuk sebelum gate berlaku dirollback menjadi belum submit melalui artisan command [`RollbackIncompleteProjectReportSubmitsCommand`](../../../app/Console/Commands/RollbackIncompleteProjectReportSubmitsCommand.php):
+
+```bash
+php artisan project-report:rollback-incomplete-lpj-submits                 # dry-run (default)
+php artisan project-report:rollback-incomplete-lpj-submits --execute       # eksekusi rollback
+php artisan project-report:rollback-incomplete-lpj-submits --execute --id={programKerjaId}
+php artisan project-report:rollback-incomplete-lpj-submits --csv=path.csv  # daftar kandidat dan hasil
+```
+
+- Kandidat: `status_report = 1` dengan status `PENDING`, `DIAJUKAN`, `DIAPPROVE_KEPALA_UNIT`, `DIAJUKAN_KE_PLH`, atau `DIAPPROVE_PLH`, dan gate LPJ belum lengkap pada saat execute.
+- Rollback menghapus baris `ApprovalProjectReport` (sama seperti Batalkan Submit), sehingga status kembali Draft/belum submit dan submit ulang tetap dikawal gate.
+- Record rejected **tidak** dihapus agar catatan penolakan tetap terlihat PIC; submit ulangnya diblokir oleh gate sampai LPJ lengkap.
+- Record dengan gate lengkap tidak disentuh. Eksekusi memeriksa ulang status dan gate per record di dalam transaksi, sehingga perubahan di antara dry-run dan execute dilewati dengan aman. Command idempotent.
+- Cetak PDF existing tidak diperiksa dari status approval; rollback tidak mengubah isi dokumen yang sudah terlanjur dicetak.
+
+## 10. File Terkait
 
 **Filament Pages**
 - `app/Filament/Pages/ProgramKerja/ProjectReport.php` — List utama ProgramKerja + status
@@ -350,6 +375,10 @@ Aplikasi menyediakan aksi modal **"Ganti PIC Project"** pada tabel `ProjectRepor
 - `app/Filament/Resources/ProgramKerjas/RelationManagers/AnggaranProgramKerjaRelationManager.php`
 - `app/Filament/Resources/ProgramKerjas/RelationManagers/RealisasiAnggaranReportRelationManager.php`
 - `app/Filament/Resources/ProgramKerjas/RelationManagers/FeedbackRefleksiProgramKerjaRelationManager.php`
+
+**Gate & Rollback**
+- `app/Utils/Budget/LpjBudgetHelper.php` — `evaluateProgramKerjaLpjCompletion()` (gate LPJ final approved)
+- `app/Console/Commands/RollbackIncompleteProjectReportSubmitsCommand.php` — rollback one-off submit lama (dry-run default)
 
 **Models & Enums**
 - `app/Models/ProgramKerja.php` — relasi `approvalProjectReport()` (hasOne)

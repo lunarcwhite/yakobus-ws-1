@@ -945,7 +945,7 @@ class BudgetScorecardDetailHelper
                 }
                 $freq = $c->tanggalFrekuensiPelaksanaanProject;
                 $ev = $freq?->tanggalPelaksanaanKegiatan;
-                $jenisEnum = $c->jenis_pengembalian instanceof JenisPengembalian ? $c->jenis_pengembalian : JenisPengembalian::tryFrom((string) $c->jenis_pengembalian);
+                $jenisEnum = JenisPengembalian::fromValue($c->jenis_pengembalian);
                 $itemUrl = self::safeUrl(fn () => \App\Filament\Resources\CashIns\CashInResource::getUrl('view', ['record' => $c->id]));
                 $freqUrl = $freq ? self::safeUrl(fn () => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $freq->id])) : null;
                 $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn () => \App\Filament\Resources\CashIns\CashInResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
@@ -955,8 +955,8 @@ class BudgetScorecardDetailHelper
                     'nama' => $ev?->nama_kegiatan ?? 'Kegiatan',
                     'proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
                     'unit' => $ev?->programKerja?->organization?->nama_organization ?? '-',
-                    'metode' => $jenisEnum ? $jenisEnum->getLabel() : (strtoupper((string) $c->jenis_pengembalian) ?: 'CASH'),
-                    'metode_color' => $jenisEnum ? $jenisEnum->getColor() : 'success',
+                    'metode' => $jenisEnum ? $jenisEnum->getLabel() : 'Belum Diatur',
+                    'metode_color' => $jenisEnum ? $jenisEnum->getColor() : 'gray',
                     'nominal' => FormatAngkaJadiMataUang::rupiah($c->jumlah_yang_dikembalikan),
                     'nominal_val' => (float) $c->jumlah_yang_dikembalikan,
                     'tanggal' => $c->created_at ? $c->created_at->translatedFormat('d M Y H:i') : '-',
@@ -1026,7 +1026,7 @@ class BudgetScorecardDetailHelper
                 }
                 $freq = $d->tanggalFrekuensiPelaksanaanProject;
                 $ev = $freq?->tanggalPelaksanaanKegiatan;
-                $jenisEnum = $d->jenis_pembayaran instanceof JenisPengembalian ? $d->jenis_pembayaran : JenisPengembalian::tryFrom((string) $d->jenis_pembayaran);
+                $jenisEnum = JenisPengembalian::fromValue($d->jenis_pembayaran);
                 $itemUrl = self::safeUrl(fn () => \App\Filament\Resources\Defisits\DefisitResource::getUrl('view', ['record' => $d->id]));
                 $freqUrl = $freq ? self::safeUrl(fn () => \App\Filament\Resources\TanggalFrekuensiPelaksanaanProjects\TanggalFrekuensiPelaksanaanProjectResource::getUrl('view', ['record' => $freq->id])) : null;
                 $unitUrl = $ev?->programKerja?->organization?->nama_organization ? self::safeUrl(fn () => \App\Filament\Resources\Defisits\DefisitResource::getUrl('index', ['tableSearch' => $ev->programKerja->organization->nama_organization])) : null;
@@ -1036,8 +1036,8 @@ class BudgetScorecardDetailHelper
                     'nama' => $ev?->nama_kegiatan ?? 'Kegiatan',
                     'proker' => $ev?->programKerja?->nama_program_kerja ?? '-',
                     'unit' => $ev?->programKerja?->organization?->nama_organization ?? '-',
-                    'metode' => $jenisEnum ? $jenisEnum->getLabel() : (strtoupper((string) $d->jenis_pembayaran) ?: 'CASH'),
-                    'metode_color' => $jenisEnum ? $jenisEnum->getColor() : 'danger',
+                    'metode' => $jenisEnum ? $jenisEnum->getLabel() : 'Belum Diatur',
+                    'metode_color' => $jenisEnum ? $jenisEnum->getColor() : 'gray',
                     'nominal' => FormatAngkaJadiMataUang::rupiah($d->jumlah_defisit),
                     'nominal_val' => (float) $d->jumlah_defisit,
                     'tanggal' => $d->created_at ? $d->created_at->translatedFormat('d M Y H:i') : '-',

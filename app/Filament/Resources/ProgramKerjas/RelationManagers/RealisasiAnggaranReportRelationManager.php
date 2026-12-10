@@ -122,10 +122,7 @@ class RealisasiAnggaranReportRelationManager extends RelationManager
                                     $q->where('id_program_kerja', $owner->id);
                                 })->sum('total');
 
-                                $totalAnggaran = 0.0;
-                                foreach ($owner->tanggalFrekuensiPelaksanaanProject as $frekuensi) {
-                                    $totalAnggaran += \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaran($frekuensi);
-                                }
+                                $totalAnggaran = \App\Utils\Budget\LpjBudgetHelper::calculateTotalAnggaranProgramKerja($owner);
                                 $diff = $totalAnggaran - $totalRealisasi;
 
                                 $formatAnggaran = 'Rp ' . number_format($totalAnggaran, 0, ',', '.');

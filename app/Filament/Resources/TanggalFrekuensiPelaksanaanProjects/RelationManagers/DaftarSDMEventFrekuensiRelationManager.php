@@ -111,7 +111,8 @@ class DaftarSDMEventFrekuensiRelationManager extends RelationManager
                                                             ->toArray()
                                                     )
                                                     ->preload()
-                                                    ->searchable(),
+                                                    ->searchable()
+                                                    ->required(),
                                             ])
                                             ->action(function (array $data, Set $set) {
                                                 $employee = Employee::find($data['id_employee']);
