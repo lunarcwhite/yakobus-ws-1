@@ -376,6 +376,32 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('honor_bimbingan_khusus')) {
+        Schema::create('honor_bimbingan_khusus', function (Blueprint $table) {
+            $table->id();
+            $table->string('monitoring_id')->nullable();
+            $table->string('binsus_id')->nullable();
+            $table->string('binsus_kelas_id')->nullable();
+            $table->string('unit_api_id')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->unsignedBigInteger('id_employee')->nullable();
+            $table->string('pelatih_id')->nullable();
+            $table->string('nama_pelatih')->nullable();
+            $table->string('jenis_pelatih')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->string('nama_kelas')->nullable();
+            $table->date('tanggal_pertemuan')->nullable();
+            $table->integer('bulan')->nullable();
+            $table->decimal('fee', 15, 2)->default(0);
+            $table->string('link_absensi')->nullable();
+            $table->string('api_approval_status')->nullable();
+            $table->text('catatan_reject_api')->nullable();
+            $table->time('jam_mulai')->nullable();
+            $table->time('jam_selesai')->nullable();
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('pengajuan_honors')) {
         Schema::create('pengajuan_honors', function (Blueprint $table) {
             $table->id();
@@ -398,6 +424,8 @@ beforeEach(function () {
             $table->dateTime('rejected_at')->nullable();
             $table->text('catatan')->nullable();
             $table->string('source')->nullable();
+            $table->boolean('is_alternate')->nullable();
+            $table->string('jenis_pelatih')->nullable();
             $table->date('tanggal')->nullable();
             $table->unsignedBigInteger('rekap_honor_per_orang_id')->nullable();
             $table->timestamps();
@@ -421,6 +449,8 @@ beforeEach(function () {
     HonorBinaPrestasiAkademik::query()->delete();
     HonorBinaPrestasiNonAkademik::query()->delete();
     HonorPendalamanMateri::query()->delete();
+    \App\Models\HonorBimbinganKhusus::query()->delete();
+    \App\Models\MasterFeeBimbinganKhusus::query()->delete();
     PengajuanHonor::query()->delete();
 
     TahunPelajaran::updateOrCreate(['tahun_pelajaran' => '2026/2027'], ['is_active' => true]);
@@ -1350,6 +1380,77 @@ test('WS-2 webhook triggers kehadiran-pm sync successfully', function () {
     ]);
 });
 
+test('WS-2 webhook triggers kehadiran-binsus sync successfully', function () {
+    $org = Organization::create([
+        'nama_organization' => 'SMA',
+        'is_active' => true,
+    ]);
+
+    \App\Models\MasterFeeBimbinganKhusus::create([
+        'binsus_id' => 'binsus-uuid-1',
+        'unit_id' => '1',
+        'id_organization' => $org->id,
+        'nama_kegiatan' => 'Bimbingan Khusus Fisika',
+        'fee_pertemuan' => 175000,
+        'is_active' => true,
+    ]);
+
+    Http::fake([
+        'https://ekskur-test.test/api/laporan-kehadiran-guru-binsus*' => Http::response([
+            'data' => [
+                [
+                    'binsus_id' => 'binsus-uuid-1',
+                    'binsus_kelas_id' => 'bk-kelas-1',
+                    'nama_binsus' => 'Bimbingan Khusus Fisika',
+                    'nama_kelas' => 'Kelas XII IPA',
+                    'unit' => 'SMA',
+                    'guru_id' => 'GURU-BINSUS-01',
+                    'guru' => [
+                        'nama_guru' => 'BU SITI',
+                        'jenis' => 'Internal',
+                        'transport' => true,
+                        'is_alternate' => false,
+                    ],
+                    'detail_pertemuan' => [
+                        [
+                            'monitoring_id' => 'mon-binsus-001',
+                            'tanggal' => '2026-08-15',
+                            'approval_status' => 'approved_kepala_unit',
+                            'approved_kepala_unit_at' => '2026-08-15 10:00:00',
+                        ],
+                    ],
+                ],
+            ],
+        ], 200),
+        'https://ekskur-test.test/api/ws1/units*' => Http::response([
+            'data' => [
+                ['id' => '1', 'name' => 'SMA'],
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->postJson('/api/webhooks/ws2/kehadiran-binsus', [], [
+        'X-API-Key' => 'test-ws2-api-key',
+    ]);
+
+    $response->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'source' => 'ws2',
+            'entity' => 'kehadiran-binsus',
+            'result' => [
+                'success' => true,
+                'synced' => 1,
+            ],
+        ]);
+
+    $this->assertDatabaseHas('honor_bimbingan_khusus', [
+        'monitoring_id' => 'mon-binsus-001',
+        'binsus_id' => 'binsus-uuid-1',
+        'nama_pelatih' => 'BU SITI',
+    ]);
+});
+
 test('WS-2 webhook triggers all sync successfully', function () {
     Http::fake([
         'https://ekskur-test.test/api/master-ekskur' => Http::response(['data' => []], 200),
@@ -1362,6 +1463,7 @@ test('WS-2 webhook triggers all sync successfully', function () {
         'https://ekskur-test.test/api/bina-prestasi/laporan-kehadiran-pelatih*' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/bina-prestasi-non-akademik/laporan-kehadiran-pelatih*' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/laporan-kehadiran-guru-pm*' => Http::response(['data' => []], 200),
+        'https://ekskur-test.test/api/laporan-kehadiran-guru-binsus*' => Http::response(['data' => []], 200),
     ]);
 
     $response = $this->postJson('/api/webhooks/ws2/all', [], [

@@ -168,7 +168,7 @@ class PengajuanHonor extends Model
 
             if ($model->source === 'Non-Ekskur') {
                 $model->total_amount = ($model->fee) + ($model->transport ? $feeTransportVal : 0);
-            } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true)) {
+            } elseif (in_array($model->source, ['Ekskur', 'Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi', 'Bimbingan Khusus'], true)) {
                 if (! $model->isDirty('fee') && $model->honorable) {
                     $model->fee = $model->honorable->fee ?? ($model->fee ?: 0);
                 }
@@ -206,7 +206,7 @@ class PengajuanHonor extends Model
                     $endYear = $currentTp ? $currentTp->getEndYear() : (now()->year + 1);
                     $model->tahun = ((int) $model->bulan >= 7) ? $startYear : $endYear;
                 }
-            } elseif (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'], true)) {
+            } elseif (in_array($model->source, ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi', 'Bimbingan Khusus'], true)) {
                 throw new \RuntimeException("Pengajuan honor {$model->source} untuk '" . ($model->nama_employee ?? 'Pelatih') . "' dibatalkan: Tanggal persetujuan Kepala Unit (approved_ku_at) tidak ditemukan atau belum disetujui.");
             } else {
                 if ($model->honorable && isset($model->honorable->bulan)) {
@@ -274,6 +274,8 @@ class PengajuanHonor extends Model
                 \App\Utils\Cache\CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
             } elseif ($model->source === 'Pendalaman Materi') {
                 \App\Utils\Cache\CacheStd::incrementPendalamanMateriHonorCacheVersion();
+            } elseif ($model->source === 'Bimbingan Khusus') {
+                \App\Utils\Cache\CacheStd::incrementBimbinganKhususHonorCacheVersion();
             }
         });
 
@@ -294,6 +296,8 @@ class PengajuanHonor extends Model
                 \App\Utils\Cache\CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion();
             } elseif ($model->source === 'Pendalaman Materi') {
                 \App\Utils\Cache\CacheStd::incrementPendalamanMateriHonorCacheVersion();
+            } elseif ($model->source === 'Bimbingan Khusus') {
+                \App\Utils\Cache\CacheStd::incrementBimbinganKhususHonorCacheVersion();
             }
         });
     }

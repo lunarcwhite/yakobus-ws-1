@@ -29,6 +29,8 @@ beforeEach(function () {
     Schema::dropIfExists('honor_bina_prestasi_akademik');
     Schema::dropIfExists('honor_bina_prestasi_non_akademik');
     Schema::dropIfExists('honor_pendalaman_materi');
+    Schema::dropIfExists('honor_bimbingan_khusus');
+    Schema::dropIfExists('master_fee_bimbingan_khusus');
     Schema::dropIfExists('master_fee_bina_prestasi_akademik');
     Schema::dropIfExists('master_fee_bina_prestasi_non_akademik');
     Schema::dropIfExists('master_fee_pendalaman_materi');
@@ -65,6 +67,18 @@ beforeEach(function () {
         $table->unsignedBigInteger('id_organization')->nullable();
         $table->string('nama_kegiatan')->nullable();
         $table->decimal('fee_pertemuan', 15, 2)->default(0);
+        $table->boolean('is_active')->default(true);
+        $table->timestamps();
+    });
+
+    Schema::create('master_fee_bimbingan_khusus', function (Blueprint $table) {
+        $table->id();
+        $table->string('binsus_id')->nullable();
+        $table->string('unit_id')->nullable();
+        $table->unsignedBigInteger('id_organization')->nullable();
+        $table->string('nama_kegiatan')->nullable();
+        $table->decimal('fee_pertemuan', 15, 2)->default(0);
+        $table->decimal('fee_alternate', 18, 5)->default(0);
         $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
@@ -194,6 +208,30 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::create('honor_bimbingan_khusus', function (Blueprint $table) {
+        $table->id();
+        $table->string('monitoring_id')->nullable();
+        $table->string('binsus_id')->nullable();
+        $table->string('binsus_kelas_id')->nullable();
+        $table->string('unit_api_id')->nullable();
+        $table->unsignedBigInteger('id_organization')->nullable();
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->string('pelatih_id')->nullable();
+        $table->string('nama_pelatih')->nullable();
+        $table->string('jenis_pelatih')->nullable();
+        $table->string('nama_kegiatan')->nullable();
+        $table->string('nama_kelas')->nullable();
+        $table->date('tanggal_pertemuan')->nullable();
+        $table->string('bulan')->nullable();
+        $table->decimal('fee', 15, 2)->default(0);
+        $table->string('link_absensi')->nullable();
+        $table->string('api_approval_status')->nullable();
+        $table->text('catatan_reject_api')->nullable();
+        $table->string('jam_mulai', 10)->nullable();
+        $table->string('jam_selesai', 10)->nullable();
+        $table->timestamps();
+    });
+
     Schema::create('pengajuan_honors', function (Blueprint $table) {
         $table->id();
         $table->morphs('honorable');
@@ -241,6 +279,7 @@ test('SyncHonorWs2Job executes successfully, records cache status, and sends dat
         'https://ws2-test.test/api/laporan-kehadiran-pelatih-bp' => Http::response(['status' => 'success', 'data' => []], 200),
         'https://ws2-test.test/api/laporan-kehadiran-pelatih-bpn' => Http::response(['status' => 'success', 'data' => []], 200),
         'https://ws2-test.test/api/laporan-kehadiran-guru-pm' => Http::response(['status' => 'success', 'data' => []], 200),
+        'https://ws2-test.test/api/laporan-kehadiran-guru-binsus' => Http::response(['status' => 'success', 'data' => []], 200),
     ]);
 
     $job = new SyncHonorWs2Job($user->id);
@@ -273,6 +312,7 @@ test('SyncHonorWs2Job handles connection errors, records failed status in cache,
         'https://ws2-test.test/api/laporan-kehadiran-pelatih-bp' => Http::response(['status' => 'success', 'data' => []], 200),
         'https://ws2-test.test/api/laporan-kehadiran-pelatih-bpn' => Http::response(['status' => 'success', 'data' => []], 200),
         'https://ws2-test.test/api/laporan-kehadiran-guru-pm' => Http::response(['status' => 'success', 'data' => []], 200),
+        'https://ws2-test.test/api/laporan-kehadiran-guru-binsus' => Http::response(['status' => 'success', 'data' => []], 200),
     ]);
 
     $job = new SyncHonorWs2Job($user->id);
@@ -358,6 +398,7 @@ test('SyncHonorWs2Job throws descriptive exception if ngrok endpoint is offline'
         'https://ws2-test.test/api/laporan-kehadiran-pelatih-bp' => Http::response(['status' => 'success', 'data' => []], 200),
         'https://ws2-test.test/api/laporan-kehadiran-pelatih-bpn' => Http::response(['status' => 'success', 'data' => []], 200),
         'https://ws2-test.test/api/laporan-kehadiran-guru-pm' => Http::response(['status' => 'success', 'data' => []], 200),
+        'https://ws2-test.test/api/laporan-kehadiran-guru-binsus' => Http::response(['status' => 'success', 'data' => []], 200),
     ]);
 
     $job = new SyncHonorWs2Job($user->id);

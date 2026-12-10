@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\BimbinganKhusus\BimbinganKhususHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiAkademikHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiNonAkademikHonorImporter;
 use App\Services\Ekskur\EkskurHonorImporter;
@@ -128,6 +129,10 @@ class SyncWebhookController extends Controller
                     'presensi-pm',
                     'kehadiran-pendalaman-materi',
                     'presensi-pendalaman-materi',
+                    'kehadiran-binsus',
+                    'presensi-binsus',
+                    'kehadiran-bimbingan-khusus',
+                    'presensi-bimbingan-khusus',
                     'all',
                 ],
             ], 422);
@@ -160,6 +165,10 @@ class SyncWebhookController extends Controller
                 'kehadiran-pm', 'presensi-pm', 'kehadiran-pendalaman-materi', 'presensi-pendalaman-materi' => [
                     'success' => true,
                     'synced' => PendalamanMateriHonorImporter::import(),
+                ],
+                'kehadiran-binsus', 'presensi-binsus', 'kehadiran-bimbingan-khusus', 'presensi-bimbingan-khusus' => [
+                    'success' => true,
+                    'synced' => BimbinganKhususHonorImporter::import(),
                 ],
                 'all' => $this->syncAllWs2($request->all()),
                 default => null,
@@ -229,6 +238,7 @@ class SyncWebhookController extends Controller
             'kehadiran_binpres' => BinaPrestasiAkademikHonorImporter::import($params),
             'kehadiran_bpn' => BinaPrestasiNonAkademikHonorImporter::import($params),
             'kehadiran_pm' => PendalamanMateriHonorImporter::import($params),
+            'kehadiran_binsus' => BimbinganKhususHonorImporter::import($params),
         ];
     }
 }

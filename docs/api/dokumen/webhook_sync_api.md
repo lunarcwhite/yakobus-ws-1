@@ -136,7 +136,7 @@ Seluruh request ke prefix `/api/webhooks/ws2/*` wajib menyertakan header:
   "entity": "master-ekskur"
 }
 ```
-*Pilihan nilai `entity`: `master-ekskur`, `master-binpres`, `master-bpn`, `master-pm`, `master-binsus`, `master-bimbingan-khusus`, `kehadiran-ekskur`, `kehadiran-binpres`, `kehadiran-bpn`, `kehadiran-pm`, `all`.*
+*Pilihan nilai `entity`: `master-ekskur`, `master-binpres`, `master-bpn`, `master-pm`, `master-binsus`, `master-bimbingan-khusus`, `kehadiran-ekskur`, `kehadiran-binpres`, `kehadiran-bpn`, `kehadiran-pm`, `kehadiran-binsus`, `all`.*
 
 #### 2. Sinkronisasi Master Ekstrakurikuler (`/master-ekskur`)
 - **URL**: `POST /api/webhooks/ws2/master-ekskur`
@@ -190,9 +190,14 @@ Seluruh request ke prefix `/api/webhooks/ws2/*` wajib menyertakan header:
 - **Alias**: `POST /api/webhooks/ws2/presensi-pm`, `POST /api/webhooks/ws2/kehadiran-pendalaman-materi`
 - **Deskripsi**: Mengambil laporan kehadiran guru/pengajar PM dari `/laporan-kehadiran-guru-pm` WS-2, mengevaluasi transport harian (1x/hari), dan menyimpan ke tabel `honor_pendalaman_materi` serta `pengajuan_honors` berstatus `DIAPPROVE_KEPALA_UNIT`.
 
-#### 11. Sinkronisasi Menyeluruh WS-2 (`/all`)
+#### 11. Sinkronisasi Kehadiran Guru Bimbingan Khusus (`/kehadiran-binsus`)
+- **URL**: `POST /api/webhooks/ws2/kehadiran-binsus`
+- **Alias**: `POST /api/webhooks/ws2/presensi-binsus`, `POST /api/webhooks/ws2/kehadiran-bimbingan-khusus`, `POST /api/webhooks/ws2/presensi-bimbingan-khusus`
+- **Deskripsi**: Mengambil laporan kehadiran guru/pengajar Bimbingan Khusus dari `/laporan-kehadiran-guru-binsus` WS-2 (tanpa param filter; `guru_id` pada response menjadi identitas pelatih), mengevaluasi transport harian (1x/hari), fee aktif per `binsus_id`+`unit_id` (alternate dari `guru.is_alternate`), dan menyimpan ke tabel `honor_bimbingan_khusus` serta `pengajuan_honors` berstatus `DIAPPROVE_KEPALA_UNIT`. Pertemuan tanpa `approved_kepala_unit_at` membatalkan seluruh penarikan dengan exception.
+
+#### 12. Sinkronisasi Menyeluruh WS-2 (`/all`)
 - **URL**: `POST /api/webhooks/ws2/all`
-- **Deskripsi**: Menjalankan seluruh proses sinkronisasi WS-2 (Master Ekskur, Master BP, Master BPN, Master PM, Master Bimbingan Khusus, Kehadiran Ekskur, Kehadiran BP, Kehadiran BPN, Kehadiran PM) secara berurutan.
+- **Deskripsi**: Menjalankan seluruh proses sinkronisasi WS-2 (Master Ekskur, Master BP, Master BPN, Master PM, Master Bimbingan Khusus, Kehadiran Ekskur, Kehadiran BP, Kehadiran BPN, Kehadiran PM, Kehadiran Bimbingan Khusus) secara berurutan.
 
 ---
 
