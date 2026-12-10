@@ -196,7 +196,20 @@ PLH approval massal per unit. Model `ApprovalProgramKerjaUnit` (alias tabel `org
 - **Reject + revisi**: `App\Services\BuatCatatanRevisi::execute` — `status_revisi = 1` (Kepala Unit) / `2` (PLH, `CatatanExecutiveDirector`). `storeManualRevisi` (dari `revisi[]`) + `storeAutoRevisi` (dari `revisi_issue_picker[]`, `bagian_yang_perlu_direvisi = 'Tanggal pelaksanaan event'`). PLH catatan-only (`CatatanExecutiveProgramKerja` action `save`) = revisi tanpa ubah status.
 - **SLA**: `batas_waktu_diapprove = now()->addWeekdays(5)` saat target `DIAJUKAN`; tabel approval sort default `batas_waktu_diapprove asc`.
 
-## 10. Access control
+## 10. Duplikasi Desain Project Lintas Tahun Ajaran (Bulk Duplication via Queue)
+
+Untuk memudahkan unit saat transisi ke tahun ajaran baru tanpa perlu menginput ulang desain dari nol:
+
+### Prinsip Utama
+1. **Hak Akses**: Dibatasi khusus untuk role `UNIT` dan `KEPALA_UNIT` pada unit organisasi masing-masing (`organizationIds()`).
+2. **Batasan Fase (Strict Zero Carry-Over)**: Replikasi hanya menyalin hingga **Fase Desain (Fase 1)**. Fase-fase lanjutan (Perencanaan, Persiapan, Pelaksanaan, LPJ/Pelaporan) **tidak disalin**; pengguna akan menarik data linimasa/proposal secara mandiri di halaman terkait.
+   - **Yang Disalin**: Header `ProgramKerja` (status bersih `PENDING`, phase `Design`, stamp di-reset `null`), pivot `programOrganization`, marker HR & Investasi, `Outcome` $\rightarrow$ `IndikatorOutcome` (membersihkan field `aktual` & `attachment` menjadi `null`) & `OutputOutcome`, 5 Fase `FaseProgramKerja` $\rightarrow$ `AktivitasKunci`, kegiatan aktif terkini `TanggalPelaksanaanKegiatan` $\rightarrow$ `SasaranPeserta` & `BiWeeklyDates`, pemetaan kalender via `OccuranceDatesProjectJob`, anggaran aktif terkini `AnggaranProgramKerja` (RAB Desain disalin dari baris budget aktif dan dipetakan ke event baru dengan kalkulasi otomatis `total_budget_line`), serta RACI (`Aktor`) dengan otomatis memperbarui pejabat *Accountable* ke `KepalaUnit` aktif unit saat ini.
+   - **Yang Tidak Disalin**: `LinimasaProgramKerja`, `PanitiaProgramKerja`, `KebutuhanEvent`, `RundownTanggal`, `DaftarMateri`, transaksi realisasi/pencairan dana (`RincianItemPencairanAnggaran`), nota realisasi, dan LPJ.
+3. **Idempotency Guard**: Jika nama project pada unit yang sama sudah terdaftar di tahun ajaran tujuan (berstatus aktif / belum dihapus), project tersebut otomatis disaring dari daftar pilihan modal dan dicegah dari duplikasi ganda. Jika project hasil duplikasi sebelumnya dihapus (soft-deleted), sistem mengizinkan project tersebut untuk diduplikasi ulang.
+4. **Background Queue (`DuplicateProjectsBatchJob`) & Realtime Livewire Auto-Refresh**: Proses bulk berjalan di latar belakang (queue) sehingga *non-blocking*. Selama antrean berjalan, komponen halaman `ListProgramKerjas` dan tabel memantau status secara otomatis (`poll('2s')`). Begitu antrean selesai, sistem langsung memunculkan notifikasi pop-up (toast) sukses/catatan di layar pengguna dan otomatis me-refresh tabel Livewire sehingga data project baru langsung muncul tanpa perlu refresh halaman secara manual (F5). Selain itu, riwayat tersimpan pada database notification pengguna.
+5. **Penyesuaian Tanggal Otomatis**: Opsi menggeser tanggal pelaksanaan dan rentang program secara otomatis sebesar selisih tahun ajaran (`+1 tahun`).
+
+## 11. Access control
 
 `app/Utils/Database/QueryUtils.php:15-84` — `applyAccessControl($query, $relationToProgram = null, $withColaboration = false)`:
 
@@ -207,7 +220,7 @@ PLH approval massal per unit. Model `ApprovalProgramKerjaUnit` (alias tabel `org
 
 Shield: permission string konvensional `Action:Model` (mis. `ViewAny:ApprovalProgramKerjaUnit`, lihat `app/Policies/ApprovalProgramKerjaUnitPolicy.php`); page `view_ClassName` via `HasPageShield` (mis. `view_AjukanKePlh`). Permission di-generate via `php artisan shield:generate`, bukan di-seeder (`database/seeders/ShieldSeeder.php` hanya seed `SUPER_ADMIN` kosong). Akses efektif = Shield permission **AND** role check (`shouldRegisterNavigation`/`checkIfKepalaUnit`). Action-level approve/reject tidak di-permission terpisah — digating `visible(fn() => $user->hasRole('KEPALA_UNIT'))` di dalam kelas action.
 
-## 11. Caveats
+## 12. Caveats
 
 - `ApprovalProgramKerjaResource` model nominal `RevisiProgramKerja` (`:24`) tapi tabel query pakai `ProgramKerja::query()` (`ApprovalProgramKerjasTable.php:37`); hanya page `index` terdaftar (`:83-91`).
 - `ApprovalProgramKerjaUnit` adalah alias tabel `organization` (`protected $table = 'organization'`), bukan tabel log approval terpisah.
@@ -215,13 +228,18 @@ Shield: permission string konvensional `Action:Model` (mis. `ViewAny:ApprovalPro
 - File `.bak.php` ada untuk `EditProgramKerja`, `CreateProgramKerja`, `ViewProgramKerja`; class aktif = non-`.bak`.
 - Domain approval lain yang **bukan** fase Desain project: `StatusApprovalProposal` (LPJ/proposal, lihat `lpj-approval-flow-analysis.md`, konvensi stamp `stamp_waktu_*` berbeda), `StatusApprovalPencairanAnggaran` (pencairan), `StatusPerencanaan` (`ApprovalPerencanaan`), `ApprovalProjectReport` (sub-flow laporan project di `ViewProjectReport.php:45-203`).
 
-## 12. File terkait
+## 13. File terkait
 
 **Enum & service**
 - `app/Enums/StatusApproval.php` — state machine enum
 - `app/Enums/StatusRevisi.php`, `app/Enums/StatusInputProject.php`, `app/Enums/StatusCatatan.php`
 - `app/Services/ProgramKerjaStatusUpdater.php` — transition map + `update`/`payload`
 - `app/Services/BuatCatatanRevisi.php` — pembuatan revisi
+- `app/Services/ProgramKerja/DuplicateProjectService.php` — duplikasi desain project lintas tahun
+- `app/Jobs/DuplicateProjectsBatchJob.php` — queued job bulk duplikasi project
+
+**Testing**
+- `tests/Unit/ProgramKerja/DuplicateProjectServiceTest.php` — verifikasi batas fase desain, idempotency guard & anti-IDOR batch job
 
 **Model**
 - `app/Models/ProgramKerja.php`, `app/Models/RevisiProgramKerja.php`, `app/Models/AnggaranProgramKerja.php`, `app/Models/CatatanProgramKerja.php`, `app/Models/ApprovalProgramKerjaUnit.php`, `app/Models/Organization.php`, `app/Models/User.php`
