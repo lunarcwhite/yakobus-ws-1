@@ -49,7 +49,7 @@ class AdminPanelProvider extends PanelProvider
             ->darkModeBrandLogo('/ico/yakobuslogodark.png')
             ->brandLogo('/ico/yakobuslogolight.png')
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::hex('#1f2b5b'),
             ])
             ->brandLogoHeight('5rem')
             ->brandName('Perencanaan & Pengelolaan Rencana Kerja Tahunan Yayasan Santo Yakobus')
@@ -109,6 +109,7 @@ class AdminPanelProvider extends PanelProvider
                 fn(): string => view('filament.components.table-actions-theme')->render()
                     . view('filament.components.table-readability-theme')->render()
                     . view('filament.components.page-header-actions-theme')->render()
+                    . view('filament.components.portal-theme')->render()
             )
             ->navigationItems([
                 NavigationItem::make('Kalender Akademik')
