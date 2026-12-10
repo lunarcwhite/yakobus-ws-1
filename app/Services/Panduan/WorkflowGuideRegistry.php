@@ -4,6 +4,7 @@ namespace App\Services\Panduan;
 
 use App\Filament\Pages\BinaPrestasi\LaporanHonorBinaPrestasiAkademik;
 use App\Filament\Pages\BinaPrestasi\LaporanHonorBinaPrestasiNonAkademik;
+use App\Filament\Pages\BimbinganKhusus\LaporanHonorBimbinganKhusus;
 use App\Filament\Pages\Ekskur\LaporanKehadiranPelatihEkskur;
 use App\Filament\Pages\Event\ApprovalLpj;
 use App\Filament\Pages\Event\ApprovalPerencanaan;
@@ -74,6 +75,7 @@ class WorkflowGuideRegistry
             LaporanHonorBinaPrestasiAkademik::class => 'honor-sumber-akademik',
             LaporanHonorBinaPrestasiNonAkademik::class => 'honor-sumber-nonakademik',
             LaporanHonorPendalamanMateri::class => 'honor-sumber-pendalaman',
+            LaporanHonorBimbinganKhusus::class => 'honor-sumber-bimbingan-khusus',
             ListHonorEkskurs::class => 'honor-sumber-ekskur',
             ListHonorNonEkskurs::class => 'honor-sumber-nonekskur',
             LaporanKehadiranPelatihEkskur::class => 'honor-kehadiran-ekskur',
@@ -439,6 +441,20 @@ class WorkflowGuideRegistry
             ],
             'honor-sumber-pendalaman' => [
                 'title' => 'Memeriksa Laporan Honor Pendalaman Materi',
+                'summary' => 'Tentukan periode, unit dan pengajar sebelum menampilkan laporan sumber.',
+                'module' => 'Honor',
+                'roles' => ['KEUANGAN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN', 'SUPER_ADMIN'],
+                'role_guidance' => [
+                    'KEUANGAN' => 'Cocokkan rincian nominal, sumber transaksi dan bukti sebelum keputusan atau pencatatan Keuangan. Fokus: Tentukan periode, unit dan pengajar sebelum menampilkan laporan sumber.',
+                    'PLH' => 'Periksa antrean/tahap Executive Director dan gunakan laporan sesuai cakupan akses. Fokus: Tentukan periode, unit dan pengajar sebelum menampilkan laporan sumber.',
+                    'YAYASAN' => 'Gunakan rincian untuk peninjauan atau keputusan pada tahap Yayasan yang memang tersedia. Fokus: Tentukan periode, unit dan pengajar sebelum menampilkan laporan sumber.',
+                    'PENGURUS_YAYASAN' => 'Tinjau rincian sumber dan periode sesuai akses; laporan sumber bukan bukti pembayaran. Fokus: Tentukan periode, unit dan pengajar sebelum menampilkan laporan sumber.',
+                    'SUPER_ADMIN' => 'Gunakan konteks peran dan unit yang benar; tindakan khusus tetap memerlukan wewenang dan alasan. Fokus: Tentukan periode, unit dan pengajar sebelum menampilkan laporan sumber.',
+                ],
+                'owner' => 'Pengelola Sistem · Honor',
+            ],
+            'honor-sumber-bimbingan-khusus' => [
+                'title' => 'Memeriksa Laporan Honor Bimbingan Khusus',
                 'summary' => 'Tentukan periode, unit dan pengajar sebelum menampilkan laporan sumber.',
                 'module' => 'Honor',
                 'roles' => ['KEUANGAN', 'PLH', 'YAYASAN', 'PENGURUS_YAYASAN', 'SUPER_ADMIN'],
