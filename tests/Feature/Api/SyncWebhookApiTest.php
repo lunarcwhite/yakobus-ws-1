@@ -337,6 +337,20 @@ beforeEach(function () {
         });
     }
 
+    if (!Schema::hasTable('master_fee_bimbingan_khusus')) {
+        Schema::create('master_fee_bimbingan_khusus', function (Blueprint $table) {
+            $table->id();
+            $table->string('binsus_id')->nullable();
+            $table->string('unit_id')->nullable();
+            $table->unsignedBigInteger('id_organization')->nullable();
+            $table->string('nama_kegiatan')->nullable();
+            $table->decimal('fee_pertemuan', 15, 2)->default(0);
+            $table->decimal('fee_alternate', 18, 5)->default(0);
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+    }
+
     if (!Schema::hasTable('honor_pendalaman_materi')) {
         Schema::create('honor_pendalaman_materi', function (Blueprint $table) {
             $table->id();
@@ -1227,6 +1241,47 @@ test('WS-2 webhook triggers master-pm sync successfully', function () {
     ]);
 });
 
+test('WS-2 webhook triggers master-binsus sync successfully', function () {
+    Http::fake([
+        'https://ekskur-test.test/api/master-binsus' => Http::response([
+            'data' => [
+                [
+                    'id' => 'binsus-uuid-1',
+                    'nama_binsus' => 'Bimbingan Khusus Fisika SMA',
+                    'is_active' => true,
+                    'unit' => ['id' => 'unit-sma', 'nama' => 'SMA'],
+                ],
+            ],
+        ], 200),
+        'https://ekskur-test.test/api/ws1/units' => Http::response([
+            'data' => [
+                ['id' => 'unit-sma', 'name' => 'SMA'],
+            ],
+        ], 200),
+    ]);
+
+    $response = $this->postJson('/api/webhooks/ws2/master-binsus', [], [
+        'X-API-Key' => 'test-ws2-api-key',
+    ]);
+
+    $response->assertStatus(200)
+        ->assertJson([
+            'success' => true,
+            'source' => 'ws2',
+            'entity' => 'master-binsus',
+            'result' => [
+                'success' => true,
+                'synced' => 1,
+            ],
+        ]);
+
+    $this->assertDatabaseHas('master_fee_bimbingan_khusus', [
+        'binsus_id' => 'binsus-uuid-1',
+        'unit_id' => 'unit-sma',
+        'nama_kegiatan' => 'Bimbingan Khusus Fisika SMA',
+    ]);
+});
+
 test('WS-2 webhook triggers kehadiran-pm sync successfully', function () {
     $org = Organization::create([
         'nama_organization' => 'SMA',
@@ -1301,6 +1356,7 @@ test('WS-2 webhook triggers all sync successfully', function () {
         'https://ekskur-test.test/api/master-binpres' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/master-bpn' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/master-pm' => Http::response(['data' => []], 200),
+        'https://ekskur-test.test/api/master-binsus' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/ws1/units' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/laporan-kehadiran-pelatih*' => Http::response(['data' => []], 200),
         'https://ekskur-test.test/api/bina-prestasi/laporan-kehadiran-pelatih*' => Http::response(['data' => []], 200),

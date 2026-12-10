@@ -18,6 +18,8 @@ class BimbinganKhususRatesApiController extends Controller
         $validated = $request->validate([
             'id' => ['sometimes', 'integer', 'min:1'],
             'id_organization' => ['sometimes', 'integer', 'min:1'],
+            'binsus_id' => ['sometimes', 'string'],
+            'unit_id' => ['sometimes', 'string'],
         ]);
 
         $query = MasterFeeBimbinganKhusus::query()->with('organization');
@@ -27,9 +29,17 @@ class BimbinganKhususRatesApiController extends Controller
         if (isset($validated['id_organization'])) {
             $query->where('id_organization', $validated['id_organization']);
         }
+        if (isset($validated['binsus_id'])) {
+            $query->where('binsus_id', $validated['binsus_id']);
+        }
+        if (isset($validated['unit_id'])) {
+            $query->where('unit_id', $validated['unit_id']);
+        }
 
         $data = $query->orderBy('nama_kegiatan')->orderBy('id')->get()->map(fn (MasterFeeBimbinganKhusus $rate) => [
             'id' => $rate->id,
+            'binsus_id' => $rate->binsus_id,
+            'unit_id' => $rate->unit_id,
             'id_organization' => $rate->id_organization,
             'unit' => $rate->organization?->nama_organization,
             'nama_kegiatan' => $rate->nama_kegiatan,

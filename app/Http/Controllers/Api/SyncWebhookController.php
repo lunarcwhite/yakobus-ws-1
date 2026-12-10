@@ -13,6 +13,7 @@ use App\Services\SyncEkstrakurikulerWs4FromApi;
 use App\Services\SyncEmployeeFromApi;
 use App\Services\SyncMasterFeeBinaPrestasiAkademikFromApi;
 use App\Services\SyncMasterFeeBinaPrestasiNonAkademikFromApi;
+use App\Services\SyncMasterFeeBimbinganKhususFromApi;
 use App\Services\SyncMasterFeePendalamanMateriFromApi;
 use App\Services\SyncMppTeacherAssignmentsFromApi;
 use App\Services\SyncOrganizationFromApi;
@@ -115,6 +116,8 @@ class SyncWebhookController extends Controller
                     'master-bpn',
                     'master-pm',
                     'master-pendalaman-materi',
+                    'master-binsus',
+                    'master-bimbingan-khusus',
                     'kehadiran-ekskur',
                     'presensi-ekskur',
                     'kehadiran-binpres',
@@ -141,6 +144,7 @@ class SyncWebhookController extends Controller
                 'master-binpres' => SyncMasterFeeBinaPrestasiAkademikFromApi::execute(),
                 'master-bpn' => SyncMasterFeeBinaPrestasiNonAkademikFromApi::execute(),
                 'master-pm', 'master-pendalaman-materi' => SyncMasterFeePendalamanMateriFromApi::execute(),
+                'master-binsus', 'master-bimbingan-khusus' => SyncMasterFeeBimbinganKhususFromApi::execute(),
                 'kehadiran-ekskur', 'presensi-ekskur' => [
                     'success' => true,
                     'synced' => EkskurHonorImporter::import($request->all()),
@@ -220,6 +224,7 @@ class SyncWebhookController extends Controller
             'master_binpres' => SyncMasterFeeBinaPrestasiAkademikFromApi::execute(),
             'master_bpn' => SyncMasterFeeBinaPrestasiNonAkademikFromApi::execute(),
             'master_pm' => SyncMasterFeePendalamanMateriFromApi::execute(),
+            'master_binsus' => SyncMasterFeeBimbinganKhususFromApi::execute(),
             'kehadiran_ekskur' => EkskurHonorImporter::import($params),
             'kehadiran_binpres' => BinaPrestasiAkademikHonorImporter::import($params),
             'kehadiran_bpn' => BinaPrestasiNonAkademikHonorImporter::import($params),

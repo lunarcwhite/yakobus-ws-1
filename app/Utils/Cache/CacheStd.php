@@ -412,6 +412,16 @@ class CacheStd
         static::updateVersionKey('cache_version_pendalaman_materi_rates');
     }
 
+    public static function getBimbinganKhususRatesCacheVersion(): string
+    {
+        return static::getVersionKey('cache_version_bimbingan_khusus_rates');
+    }
+
+    public static function incrementBimbinganKhususRatesCacheVersion(): void
+    {
+        static::updateVersionKey('cache_version_bimbingan_khusus_rates');
+    }
+
     public static function clearProgramKerjaCache(int $organizationId, ?int $tahun = null): void
     {
         try {

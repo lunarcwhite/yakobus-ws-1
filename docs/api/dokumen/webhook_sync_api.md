@@ -136,7 +136,7 @@ Seluruh request ke prefix `/api/webhooks/ws2/*` wajib menyertakan header:
   "entity": "master-ekskur"
 }
 ```
-*Pilihan nilai `entity`: `master-ekskur`, `master-binpres`, `master-bpn`, `master-pm`, `kehadiran-ekskur`, `kehadiran-binpres`, `kehadiran-bpn`, `kehadiran-pm`, `all`.*
+*Pilihan nilai `entity`: `master-ekskur`, `master-binpres`, `master-bpn`, `master-pm`, `master-binsus`, `master-bimbingan-khusus`, `kehadiran-ekskur`, `kehadiran-binpres`, `kehadiran-bpn`, `kehadiran-pm`, `all`.*
 
 #### 2. Sinkronisasi Master Ekstrakurikuler (`/master-ekskur`)
 - **URL**: `POST /api/webhooks/ws2/master-ekskur`
@@ -158,7 +158,12 @@ Seluruh request ke prefix `/api/webhooks/ws2/*` wajib menyertakan header:
 - **Alias**: `POST /api/webhooks/ws2/master-pendalaman-materi`
 - **Deskripsi**: Mengambil data program & master tarif Pendalaman Materi dari `/master-pm` WS-2 dan memperbarui tabel `master_fee_pendalaman_materi` di WS-1 tanpa menimpa fee lokal yang sudah diatur.
 
-#### 6. Sinkronisasi Kehadiran & Kalkulasi Honor Ekskul (`/kehadiran-ekskur`)
+#### 6. Sinkronisasi Master Fee Bimbingan Khusus (`/master-binsus`)
+- **URL**: `POST /api/webhooks/ws2/master-binsus`
+- **Alias**: `POST /api/webhooks/ws2/master-bimbingan-khusus`
+- **Deskripsi**: Mengambil data program & master tarif Bimbingan Khusus dari `/master-binsus` WS-2 dan memperbarui tabel `master_fee_bimbingan_khusus` di WS-1 tanpa menimpa fee lokal yang sudah diatur.
+
+#### 7. Sinkronisasi Kehadiran & Kalkulasi Honor Ekskul (`/kehadiran-ekskur`)
 - **URL**: `POST /api/webhooks/ws2/kehadiran-ekskur`
 - **Alias**: `POST /api/webhooks/ws2/laporan-kehadiran-ekskur`
 - **Deskripsi**: Mengambil laporan presensi pelatih ekskul dari WS-2 dan menghitung honor serta biaya transport ke tabel `honor` dan `pengajuan_honors`.
@@ -172,22 +177,22 @@ Seluruh request ke prefix `/api/webhooks/ws2/*` wajib menyertakan header:
 ```
 *Jika `bulan` dan `tahun` dikosongkan, sistem otomatis menggunakan bulan dan tahun berjalan.*
 
-#### 7. Sinkronisasi Kehadiran Bina Prestasi Akademik (`/kehadiran-binpres`)
+#### 8. Sinkronisasi Kehadiran Bina Prestasi Akademik (`/kehadiran-binpres`)
 - **URL**: `POST /api/webhooks/ws2/kehadiran-binpres`
 - **Deskripsi**: Mengambil data laporan kehadiran pelatih BP Akademik dari WS-2 ke tabel `honor_bina_prestasi_akademik`.
 
-#### 8. Sinkronisasi Kehadiran Bina Prestasi Non-Akademik (`/kehadiran-bpn`)
+#### 9. Sinkronisasi Kehadiran Bina Prestasi Non-Akademik (`/kehadiran-bpn`)
 - **URL**: `POST /api/webhooks/ws2/kehadiran-bpn`
 - **Deskripsi**: Mengambil data laporan kehadiran pelatih BP Non-Akademik dari WS-2 ke tabel `honor_bina_prestasi_non_akademik`.
 
-#### 9. Sinkronisasi Kehadiran Guru Pendalaman Materi (`/kehadiran-pm`)
+#### 10. Sinkronisasi Kehadiran Guru Pendalaman Materi (`/kehadiran-pm`)
 - **URL**: `POST /api/webhooks/ws2/kehadiran-pm`
 - **Alias**: `POST /api/webhooks/ws2/presensi-pm`, `POST /api/webhooks/ws2/kehadiran-pendalaman-materi`
 - **Deskripsi**: Mengambil laporan kehadiran guru/pengajar PM dari `/laporan-kehadiran-guru-pm` WS-2, mengevaluasi transport harian (1x/hari), dan menyimpan ke tabel `honor_pendalaman_materi` serta `pengajuan_honors` berstatus `DIAPPROVE_KEPALA_UNIT`.
 
-#### 10. Sinkronisasi Menyeluruh WS-2 (`/all`)
+#### 11. Sinkronisasi Menyeluruh WS-2 (`/all`)
 - **URL**: `POST /api/webhooks/ws2/all`
-- **Deskripsi**: Menjalankan seluruh proses sinkronisasi WS-2 (Master Ekskur, Master BP, Master BPN, Master PM, Kehadiran Ekskur, Kehadiran BP, Kehadiran BPN, Kehadiran PM) secara berurutan.
+- **Deskripsi**: Menjalankan seluruh proses sinkronisasi WS-2 (Master Ekskur, Master BP, Master BPN, Master PM, Master Bimbingan Khusus, Kehadiran Ekskur, Kehadiran BP, Kehadiran BPN, Kehadiran PM) secara berurutan.
 
 ---
 
