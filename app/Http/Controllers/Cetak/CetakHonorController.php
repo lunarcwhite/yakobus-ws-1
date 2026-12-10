@@ -22,6 +22,7 @@ class CetakHonorController extends Controller
         'Bina Prestasi Akademik' => 'Bina Prestasi Akademik',
         'Bina Prestasi Non-Akademik' => 'Bina Prestasi Non-Akademik',
         'Pendalaman Materi' => 'Pendalaman Materi',
+        'Bimbingan Khusus' => 'Bimbingan Khusus',
     ];
 
     public function cetakRekap(Request $request)

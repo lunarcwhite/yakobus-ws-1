@@ -255,7 +255,7 @@ final class PreparationBudgetReport
             || auth()->user()->hasActiveRole(['SUPER_ADMIN', 'PLH', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN', 'KEPALA_UNIT', 'UNIT', 'MANAJEMEN']);
         if ($extraAllowed) {
             $incomplete = DB::table('pengajuan_honors')
-                ->whereIn('source', ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'])
+                ->whereIn('source', ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi', 'Bimbingan Khusus'])
                 ->where(function ($q) {
                     $q->whereNull('tahun')->orWhereNull('bulan')->orWhereNotIn('bulan', array_map('strval', range(1, 12)));
                 });
@@ -281,7 +281,7 @@ final class PreparationBudgetReport
                     throw new DomainException('Tahun pelajaran honor harus memiliki tahun awal dan akhir yang jelas.');
                 }
                 $q->orWhere(function ($q) use ($filters, $allowed, $years) {
-                    $q->whereIn('source', ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi'])
+                    $q->whereIn('source', ['Bina Prestasi Akademik', 'Bina Prestasi Non-Akademik', 'Pendalaman Materi', 'Bimbingan Khusus'])
                         ->whereNotIn('honorable_type', [HonorNonEkskur::class, HonorEkskur::class])
                         ->where(function ($q) use ($years) {
                             $q->where(fn ($q) => $q->whereIn('bulan', ['7', '8', '9', '10', '11', '12'])->where('tahun', (int) $years[1]))

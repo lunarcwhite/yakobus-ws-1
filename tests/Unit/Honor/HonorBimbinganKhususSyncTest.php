@@ -375,3 +375,74 @@ test('BimbinganKhususHonorImporter throws when approved_kepala_unit_at is blank'
 
     expect(HonorBimbinganKhusus::count())->toBe(0);
 });
+
+test('ApprovalHonorKeuangan approve action cascades to all teachers in same monitoring_id session for Bimbingan Khusus', function () {
+    Http::fake([
+        '*/ws1/laporan-kehadiran/approve-binsus*' => Http::response([
+            'success' => true,
+            'monitoring_id' => 'mon-session-shared-binsus',
+            'message' => 'Laporan Bimbingan Khusus disetujui',
+        ], 200),
+    ]);
+
+    $org = Organization::create(['nama_organization' => 'SMA']);
+
+    $guru1 = HonorBimbinganKhusus::create([
+        'binsus_id' => 'binsus-cascade-1',
+        'monitoring_id' => 'mon-session-shared-binsus',
+        'pelatih_id' => 'GURU-BINSUS-01',
+        'nama_pelatih' => 'GURU PERTAMA',
+        'nama_kegiatan' => 'Bimbingan Matematika Bersama',
+        'fee' => 160000,
+        'bulan' => 9,
+        'tanggal_pertemuan' => '2026-09-18',
+        'id_organization' => $org->id,
+        'api_approval_status' => 'pending',
+    ]);
+    $guru1->pengajuanHonor->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+    ]);
+
+    $guru2 = HonorBimbinganKhusus::create([
+        'binsus_id' => 'binsus-cascade-1',
+        'monitoring_id' => 'mon-session-shared-binsus',
+        'pelatih_id' => 'GURU-BINSUS-02',
+        'nama_pelatih' => 'GURU KEDUA',
+        'nama_kegiatan' => 'Bimbingan Matematika Bersama',
+        'fee' => 160000,
+        'bulan' => 9,
+        'tanggal_pertemuan' => '2026-09-18',
+        'id_organization' => $org->id,
+        'api_approval_status' => 'pending',
+    ]);
+    $guru2->pengajuanHonor->update([
+        'status_approval' => StatusApprovalProposal::DIAPPROVE_KEPALA_UNIT,
+    ]);
+
+    $page = new \App\Filament\Pages\Honor\ApprovalHonorKeuangan();
+    $table = $page->table(new \Filament\Tables\Table($page));
+    $approveAction = $table->getAction('approve');
+
+    $approveAction->record($guru1->pengajuanHonor)->call();
+
+    $guru1->refresh();
+    $guru2->refresh();
+
+    expect($guru1->pengajuanHonor->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
+        ->and($guru1->pengajuanHonor->approved_at)->not->toBeNull()
+        ->and($guru1->pengajuanHonor->rekap_honor_per_orang_id)->not->toBeNull()
+        ->and($guru1->api_approval_status)->toBe('approve_finance');
+
+    expect($guru2->pengajuanHonor->status_approval)->toBe(StatusApprovalProposal::DIAPPROVE_FINANCE)
+        ->and($guru2->pengajuanHonor->approved_at)->not->toBeNull()
+        ->and($guru2->pengajuanHonor->rekap_honor_per_orang_id)->not->toBeNull()
+        ->and($guru2->api_approval_status)->toBe('approve_finance');
+
+    Http::assertSent(function ($request) {
+        $data = $request->data();
+        return str_contains($request->url(), '/ws1/laporan-kehadiran/approve-binsus')
+            && $data['monitoring_id'] === 'mon-session-shared-binsus'
+            && $data['status'] === 'approve_finance'
+            && $data['status_before'] === 'pending';
+    });
+});

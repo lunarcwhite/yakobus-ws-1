@@ -36,6 +36,7 @@ use App\Models\HonorEkskur;
 use App\Models\HonorBinaPrestasiAkademik;
 use App\Models\HonorBinaPrestasiNonAkademik;
 use App\Models\HonorPendalamanMateri;
+use App\Models\HonorBimbinganKhusus;
 use App\Services\Ekskur\EkskurHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiAkademikHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiNonAkademikHonorImporter;
@@ -99,7 +100,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         $honorable = $record->honorable;
         $monitoringId = $honorable?->monitoring_id ?? null;
 
-        if (! $monitoringId || ! ($honorable instanceof HonorEkskur || $honorable instanceof HonorBinaPrestasiAkademik || $honorable instanceof HonorBinaPrestasiNonAkademik || $honorable instanceof HonorPendalamanMateri)) {
+        if (! $monitoringId || ! ($honorable instanceof HonorEkskur || $honorable instanceof HonorBinaPrestasiAkademik || $honorable instanceof HonorBinaPrestasiNonAkademik || $honorable instanceof HonorPendalamanMateri || $honorable instanceof HonorBimbinganKhusus)) {
             return collect([$record->nama_employee]);
         }
 
@@ -248,6 +249,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         'Bina Prestasi Akademik' => 'Binpres Akademik',
                         'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik',
                         'Pendalaman Materi' => 'Pendalaman Materi',
+                        'Bimbingan Khusus' => 'Bimbingan Khusus',
                         'Non-Ekskur' => 'Non-Ekskur / Event',
                         default => $record->source ?? '-',
                     })
@@ -281,6 +283,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                             'Bina Prestasi Akademik' => 'Binpres Akademik',
                             'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik',
                             'Pendalaman Materi' => 'Pendalaman Materi',
+                        'Bimbingan Khusus' => 'Bimbingan Khusus',
                             'Non-Ekskur' => 'Non-Ekskur / Event',
                             default => $record->source,
                         };
@@ -420,6 +423,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                         'Bina Prestasi Akademik' => 'Binpres Akademik',
                         'Bina Prestasi Non-Akademik' => 'Binpres Non-Akademik',
                         'Pendalaman Materi' => 'Pendalaman Materi',
+                        'Bimbingan Khusus' => 'Bimbingan Khusus',
                     ]),
                 SelectFilter::make('transport')
                     ->label('Status Transport')
@@ -449,7 +453,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->modalContent(function (PengajuanHonor $record) {
                         $monitoringId = $record->honorable?->monitoring_id ?? null;
                         $siblings = collect([$record]);
-                        if ($monitoringId && ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik || $record->honorable instanceof HonorPendalamanMateri)) {
+                        if ($monitoringId && ($record->honorable instanceof HonorEkskur || $record->honorable instanceof HonorBinaPrestasiAkademik || $record->honorable instanceof HonorBinaPrestasiNonAkademik || $record->honorable instanceof HonorPendalamanMateri || $record->honorable instanceof HonorBimbinganKhusus)) {
                             $honorableClass = get_class($record->honorable);
                             $siblings = PengajuanHonor::query()
                                 ->where('honorable_type', $honorableClass)
@@ -836,7 +840,9 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
 
     private function syncToWs2(string $monitoringId, string $status, ?string $catatanReject = null, string $statusBefore = 'pending', ?object $honorable = null): void
     {
-        if ($honorable instanceof HonorPendalamanMateri) {
+        if ($honorable instanceof HonorBimbinganKhusus) {
+            $path = '/ws1/laporan-kehadiran/approve-binsus';
+        } elseif ($honorable instanceof HonorPendalamanMateri) {
             $path = '/ws1/laporan-kehadiran/approve-pm';
         } elseif ($honorable instanceof HonorBinaPrestasiNonAkademik) {
             $path = '/ws1/laporan-kehadiran/approve-bpn';
@@ -873,7 +879,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
         $isWs2 = (($record->source === 'Ekskur' && $record->honorable instanceof HonorEkskur)
             || $record->honorable instanceof HonorBinaPrestasiAkademik
             || $record->honorable instanceof HonorBinaPrestasiNonAkademik
-            || $record->honorable instanceof HonorPendalamanMateri);
+            || $record->honorable instanceof HonorPendalamanMateri || $record->honorable instanceof HonorBimbinganKhusus);
         $monitoringId = $isWs2 ? ($record->honorable?->monitoring_id ?? null) : null;
 
         if ($monitoringId) {
@@ -979,7 +985,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
             $isWs2 = ($record->honorable instanceof HonorEkskur
                 || $record->honorable instanceof HonorBinaPrestasiAkademik
                 || $record->honorable instanceof HonorBinaPrestasiNonAkademik
-                || $record->honorable instanceof HonorPendalamanMateri);
+                || $record->honorable instanceof HonorPendalamanMateri || $record->honorable instanceof HonorBimbinganKhusus);
             $monitoringId = $isWs2 ? ($record->honorable?->monitoring_id ?? null) : null;
 
             if ($monitoringId) {
@@ -1094,7 +1100,7 @@ class ApprovalHonorKeuangan extends Page implements HasActions, HasTable
                     ->icon('heroicon-o-arrow-path')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalHeading('Sync Honor Ekskur, Bina Prestasi, dan Pendalaman Materi')
+                    ->modalHeading('Sync Honor Ekskur, Bina Prestasi, Pendalaman Materi, dan Bimbingan Khusus')
                     ->modalDescription('Mengambil seluruh data pending dari WS-2 tanpa filter periode di latar belakang (background job).')
                     ->visible(auth()->user()->hasRole(['KEUANGAN', 'SUPER_ADMIN']))
                     ->action(fn() => $this->startSyncHonorWs2()),

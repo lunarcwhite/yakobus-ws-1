@@ -873,6 +873,7 @@ class BudgetStat
             'Bina Prestasi Akademik',
             'Bina Prestasi Non-Akademik',
             'Pendalaman Materi',
+            'Bimbingan Khusus',
         ];
 
         $query = \App\Models\PengajuanHonor::query()
@@ -1005,6 +1006,7 @@ class BudgetStat
                 'Bina Prestasi Akademik',
                 'Bina Prestasi Non-Akademik',
                 'Pendalaman Materi',
+                'Bimbingan Khusus',
             ];
 
             $extraQuery = \App\Models\PengajuanHonor::query()

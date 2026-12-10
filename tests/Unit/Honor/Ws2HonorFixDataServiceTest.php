@@ -4,10 +4,12 @@ use App\Models\Ekstrakurikuler;
 use App\Models\Employee;
 use App\Models\HonorBinaPrestasiAkademik;
 use App\Models\HonorBinaPrestasiNonAkademik;
+use App\Models\HonorBimbinganKhusus;
 use App\Models\HonorEkskur;
 use App\Models\HonorPendalamanMateri;
 use App\Models\MasterFeeBinaPrestasiAkademik;
 use App\Models\MasterFeeBinaPrestasiNonAkademik;
+use App\Models\MasterFeeBimbinganKhusus;
 use App\Models\MasterFeePendalamanMateri;
 use App\Models\Organization;
 use App\Models\PengajuanHonor;
@@ -34,10 +36,13 @@ beforeEach(function () {
     Schema::dropIfExists('users');
     Schema::dropIfExists('pengajuan_honors');
     Schema::dropIfExists('rekap_honor_per_orangs');
+    Schema::dropIfExists('rekap_honor_per_orangs');
     Schema::dropIfExists('honor');
     Schema::dropIfExists('honor_bina_prestasi_akademik');
     Schema::dropIfExists('honor_bina_prestasi_non_akademik');
     Schema::dropIfExists('honor_pendalaman_materi');
+    Schema::dropIfExists('honor_bimbingan_khusus');
+    Schema::dropIfExists('master_fee_bimbingan_khusus');
     Schema::dropIfExists('master_fee_bina_prestasi_akademik');
     Schema::dropIfExists('master_fee_bina_prestasi_non_akademik');
     Schema::dropIfExists('master_fee_pendalaman_materi');
@@ -173,6 +178,18 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::create('master_fee_bimbingan_khusus', function (Blueprint $table) {
+        $table->id();
+        $table->string('binsus_id')->nullable();
+        $table->string('unit_id')->nullable();
+        $table->unsignedBigInteger('id_organization')->nullable();
+        $table->string('nama_kegiatan')->nullable();
+        $table->decimal('fee_pertemuan', 15, 2)->default(0);
+        $table->decimal('fee_alternate', 18, 5)->default(0);
+        $table->boolean('is_active')->default(true);
+        $table->timestamps();
+    });
+
     Schema::create('honor', function (Blueprint $table) {
         $table->id();
         $table->unsignedInteger('bulan')->nullable();
@@ -191,6 +208,7 @@ beforeEach(function () {
         $table->text('catatan_reject_api')->nullable();
         $table->string('pelatih_id')->nullable();
         $table->string('jenis_pelatih')->nullable();
+        $table->boolean('is_alternate')->nullable();
         $table->time('jam_mulai')->nullable();
         $table->time('jam_selesai')->nullable();
         $table->timestamps();
@@ -206,6 +224,7 @@ beforeEach(function () {
         $table->unsignedBigInteger('id_employee')->nullable();
         $table->string('pelatih_id')->nullable();
         $table->string('jenis_pelatih')->nullable();
+        $table->boolean('is_alternate')->nullable();
         $table->string('nama_pelatih')->nullable();
         $table->string('nama_kegiatan')->nullable();
         $table->string('nama_kelas')->nullable();
@@ -230,6 +249,7 @@ beforeEach(function () {
         $table->unsignedBigInteger('id_employee')->nullable();
         $table->string('pelatih_id')->nullable();
         $table->string('jenis_pelatih')->nullable();
+        $table->boolean('is_alternate')->nullable();
         $table->string('nama_pelatih')->nullable();
         $table->string('nama_kegiatan')->nullable();
         $table->string('nama_kelas')->nullable();
@@ -254,6 +274,32 @@ beforeEach(function () {
         $table->unsignedBigInteger('id_employee')->nullable();
         $table->string('pelatih_id')->nullable();
         $table->string('jenis_pelatih')->nullable();
+        $table->boolean('is_alternate')->nullable();
+        $table->string('nama_pelatih')->nullable();
+        $table->string('nama_kegiatan')->nullable();
+        $table->string('nama_kelas')->nullable();
+        $table->date('tanggal_pertemuan')->nullable();
+        $table->unsignedInteger('bulan')->nullable();
+        $table->decimal('fee', 15, 2)->default(0);
+        $table->string('link_absensi')->nullable();
+        $table->string('api_approval_status')->nullable();
+        $table->text('catatan_reject_api')->nullable();
+        $table->time('jam_mulai')->nullable();
+        $table->time('jam_selesai')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('honor_bimbingan_khusus', function (Blueprint $table) {
+        $table->id();
+        $table->string('monitoring_id')->nullable();
+        $table->string('binsus_id')->nullable();
+        $table->string('binsus_kelas_id')->nullable();
+        $table->string('unit_api_id')->nullable();
+        $table->unsignedBigInteger('id_organization')->nullable();
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->string('pelatih_id')->nullable();
+        $table->string('jenis_pelatih')->nullable();
+        $table->boolean('is_alternate')->nullable();
         $table->string('nama_pelatih')->nullable();
         $table->string('nama_kegiatan')->nullable();
         $table->string('nama_kelas')->nullable();
@@ -284,12 +330,27 @@ beforeEach(function () {
         $table->string('source')->nullable();
         $table->string('tanggal')->nullable();
         $table->string('jenis_pelatih')->nullable();
+        $table->boolean('is_alternate')->nullable();
         $table->string('status_approval')->default('pending');
         $table->unsignedBigInteger('rekap_honor_per_orang_id')->nullable();
         $table->timestamp('submitted_at')->nullable();
         $table->timestamp('approved_ku_at')->nullable();
         $table->timestamp('approved_at')->nullable();
         $table->timestamp('rejected_at')->nullable();
+        $table->text('catatan')->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('rekap_honor_per_orangs', function (Blueprint $table) {
+        $table->id();
+        $table->integer('bulan');
+        $table->unsignedBigInteger('id_employee')->nullable();
+        $table->string('pelatih_id')->nullable();
+        $table->string('nama')->nullable();
+        $table->unsignedBigInteger('id_organization')->nullable();
+        $table->decimal('total_honor', 15, 2)->default(0);
+        $table->decimal('dibayarkan', 15, 2)->default(0);
+        $table->date('tanggal_dibayarkan')->nullable();
         $table->text('catatan')->nullable();
         $table->timestamps();
     });
@@ -444,6 +505,69 @@ test('Ws2HonorFixDataService imports Pendalaman Materi data and syncs PengajuanH
     expect($pengajuan)->not->toBeNull();
     expect($pengajuan->kegiatan)->toBe('PM Matematika');
     expect($pengajuan->source)->toBe('Pendalaman Materi');
+});
+
+test('Ws2HonorFixDataService imports Bimbingan Khusus data and syncs PengajuanHonor polymorphic relation', function () {
+    $org = Organization::create(['nama_organization' => 'SMP']);
+    MasterFeeBimbinganKhusus::create([
+        'binsus_id' => 'binsus-uuid-1',
+        'unit_id' => 'unit-smp-1',
+        'id_organization' => $org->id,
+        'nama_kegiatan' => 'Bimbingan Ekonomi',
+        'fee_pertemuan' => 125000,
+        'is_active' => true,
+    ]);
+
+    Http::fake([
+        'https://ws2-test.test/api/laporan-kehadiran-guru-binsus/fix-data*' => Http::response([
+            'data' => [
+                [
+                    'unit' => ['id' => 'unit-smp-1', 'nama' => 'SMP'],
+                    'binsus_id' => 'binsus-uuid-1',
+                    'binsus_kelas_id' => 'bk-1',
+                    'nama_binsus' => 'Bimbingan Ekonomi',
+                    'nama_kelas' => 'IX A',
+                    'guru_id' => 'guru-uuid-binsus',
+                    'guru' => [
+                        'nama_guru' => 'Budi Santoso',
+                        'jenis' => 'Internal',
+                        'transport' => true,
+                    ],
+                    'detail_pertemuan' => [
+                        [
+                            'monitoring_id' => 'mon-uuid-binsus-201',
+                            'tanggal' => '2026-08-15',
+                            'approved_kepala_unit_at' => '2026-08-16 11:00:00',
+                            'approval_status' => 'approve_finance',
+                            'status_pelatih' => 'approve_finance',
+                            'jam_mulai' => '08:00:00',
+                            'jam_selesai' => '10:00:00',
+                        ],
+                    ],
+                ],
+            ],
+            'summary' => ['total_pertemuan' => 1],
+        ], 200),
+    ]);
+
+    $service = new Ws2HonorFixDataService();
+    $importedCount = $service->importByMonitoringIds(Ws2HonorFixDataService::CATEGORY_BINSUS, ['mon-uuid-binsus-201']);
+
+    expect($importedCount)->toBe(1);
+    expect(Ws2HonorFixDataService::getCategoryOptions())->toHaveKey(Ws2HonorFixDataService::CATEGORY_BINSUS);
+
+    $honor = HonorBimbinganKhusus::where('monitoring_id', 'mon-uuid-binsus-201')->first();
+    expect($honor)->not->toBeNull();
+    expect($honor->nama_kegiatan)->toBe('Bimbingan Ekonomi');
+    expect((float) $honor->fee)->toBe(125000.0);
+
+    $pengajuan = PengajuanHonor::where('honorable_type', HonorBimbinganKhusus::class)
+        ->where('honorable_id', $honor->id)
+        ->first();
+    expect($pengajuan)->not->toBeNull();
+    expect($pengajuan->kegiatan)->toBe('Bimbingan Ekonomi');
+    expect($pengajuan->source)->toBe('Bimbingan Khusus');
+    expect($pengajuan->status_approval)->toBe(\App\Enums\StatusApprovalProposal::DIAPPROVE_FINANCE);
 });
 
 test('Ws2HonorFixDataService imports Bina Prestasi Akademik data and syncs PengajuanHonor polymorphic relation', function () {
@@ -601,12 +725,14 @@ test('Ws2HonorFixDataService resolves category from polymorphic models correctly
     $bpAkademik = new HonorBinaPrestasiAkademik();
     $bpNonAkademik = new HonorBinaPrestasiNonAkademik();
     $pm = new HonorPendalamanMateri();
+    $binsus = new HonorBimbinganKhusus();
     $dummy = new ProgramKerja();
 
     expect(Ws2HonorFixDataService::resolveCategoryFromModel($ekskur))->toBe(Ws2HonorFixDataService::CATEGORY_EKSKUR);
     expect(Ws2HonorFixDataService::resolveCategoryFromModel($bpAkademik))->toBe(Ws2HonorFixDataService::CATEGORY_BP_AKADEMIK);
     expect(Ws2HonorFixDataService::resolveCategoryFromModel($bpNonAkademik))->toBe(Ws2HonorFixDataService::CATEGORY_BP_NON_AKADEMIK);
     expect(Ws2HonorFixDataService::resolveCategoryFromModel($pm))->toBe(Ws2HonorFixDataService::CATEGORY_PM);
+    expect(Ws2HonorFixDataService::resolveCategoryFromModel($binsus))->toBe(Ws2HonorFixDataService::CATEGORY_BINSUS);
     expect(Ws2HonorFixDataService::resolveCategoryFromModel($dummy))->toBeNull();
     expect(Ws2HonorFixDataService::resolveCategoryFromModel(null))->toBeNull();
 });
