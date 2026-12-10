@@ -4,6 +4,7 @@ namespace App\Filament\Support\Concerns;
 
 use App\Utils\Database\QueryUtils;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 trait HasRecordAccessControl
 {
@@ -24,6 +25,29 @@ trait HasRecordAccessControl
     public static function accessControlRelation(): ?string
     {
         return static::$accessControlRelation ?? null;
+    }
+
+    /**
+     * Daftar organisasi yang boleh dipilih pada form resource.
+     * Null = tidak dibatasi; array kosong = tidak ada organisasi yang dapat diakses.
+     */
+    public static function allowedOrganizationIds(): ?array
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return [];
+        }
+
+        $simulated = session('simulated_org_id');
+        if ($simulated) {
+            return [(int) $simulated];
+        }
+
+        if ($user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
+            return null;
+        }
+
+        return $user->organizationIds();
     }
 
     /**

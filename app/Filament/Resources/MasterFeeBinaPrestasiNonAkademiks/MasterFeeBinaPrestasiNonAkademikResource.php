@@ -17,8 +17,13 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use App\Filament\Filters\OrganizationSelectFilter;
 use App\Filament\Support\Concerns\HasRecordAccessControl;
 use App\Utils\Database\QueryUtils;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 use UnitEnum;
 
 class MasterFeeBinaPrestasiNonAkademikResource extends Resource
@@ -35,14 +40,28 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
     {
         return $schema->components([
             \Filament\Forms\Components\Select::make('id_organization')
-                ->relationship('organization', 'nama_organization')
+                ->relationship('organization', 'nama_organization', modifyQueryUsing: function (Builder $query): void {
+                    $ids = self::allowedOrganizationIds();
+                    if ($ids !== null) {
+                        $query->whereIn('organization.id', $ids);
+                    }
+                })
+                ->rules(function (): array {
+                    $rule = Rule::exists('organization', 'id');
+                    $ids = self::allowedOrganizationIds();
+                    if ($ids !== null) {
+                        $rule->whereIn('id', $ids);
+                    }
+                    return [$rule];
+                })
                 ->label('Unit (Organization)')
+                ->required()
                 ->searchable()
                 ->preload(),
             // TextInput::make('bpn_id')->label('BPN ID (WS-2)')->required()->maxLength(255),
             // TextInput::make('unit_id')->label('Unit ID (WS-2)')->required()->maxLength(255),
             TextInput::make('nama_kegiatan')->required()->maxLength(255),
-            TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->moneyInput(),
+            TextInput::make('fee_pertemuan')->label('Fee per Pertemuan')->required()->numeric()->minValue(0)->moneyInput(),
             TextInput::make('fee_alternate')->label('Fee Alternate')->required()->default(0)->numeric()->minValue(0)->moneyInput(),
             Toggle::make('is_active')->label('Aktif')->default(true),
         ]);
@@ -65,6 +84,17 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
                 $table,
                 textColumns: ['nama_kegiatan'],
             ))
+            ->filters([
+                TernaryFilter::make('is_active')
+                    ->label('Status Aktif')
+                    ->trueLabel('Aktif')
+                    ->falseLabel('Tidak Aktif')
+                    ->queries(
+                        fn (Builder $query): Builder => $query->where($query->getModel()->getTable() . '.is_active', true),
+                        fn (Builder $query): Builder => $query->where($query->getModel()->getTable() . '.is_active', false),
+                    ),
+                OrganizationSelectFilter::make(),
+            ])
             ->recordActions([\Filament\Actions\EditAction::make()])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -90,7 +120,14 @@ class MasterFeeBinaPrestasiNonAkademikResource extends Resource
                         })
                         ->deselectRecordsAfterCompletion(),
                 ]),
-            ]);
+            ])
+            ->groups([
+                Group::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('organization.nama_organization')
+            ->defaultSort('nama_kegiatan');
     }
 
     public static function getPages(): array

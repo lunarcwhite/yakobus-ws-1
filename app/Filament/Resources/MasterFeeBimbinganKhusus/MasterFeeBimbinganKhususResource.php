@@ -5,11 +5,14 @@ namespace App\Filament\Resources\MasterFeeBimbinganKhusus;
 use App\Filament\Resources\MasterFeeBimbinganKhusus\Pages\CreateMasterFeeBimbinganKhusus;
 use App\Filament\Resources\MasterFeeBimbinganKhusus\Pages\EditMasterFeeBimbinganKhusus;
 use App\Filament\Resources\MasterFeeBimbinganKhusus\Pages\ListMasterFeeBimbinganKhususes;
+use App\Filament\Filters\OrganizationSelectFilter;
 use App\Filament\Support\Concerns\HasRecordAccessControl;
 use App\Filament\Tables\TableReadability;
 use App\Models\MasterFeeBimbinganKhusus;
 use App\Utils\Database\QueryUtils;
 use BackedEnum;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -19,9 +22,10 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use UnitEnum;
 
@@ -34,26 +38,6 @@ class MasterFeeBimbinganKhususResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Master Data';
     protected static ?string $navigationLabel = 'Bimbingan Khusus';
     protected static ?string $modelLabel = 'Bimbingan Khusus';
-
-    /** Null means unrestricted; an empty array means no accessible organizations. */
-    public static function allowedOrganizationIds(): ?array
-    {
-        $user = Auth::user();
-        if (! $user) {
-            return [];
-        }
-
-        $simulated = session('simulated_org_id');
-        if ($simulated) {
-            return [(int) $simulated];
-        }
-
-        if ($user->hasActiveRole(['PLH', 'SUPER_ADMIN', 'KEUANGAN', 'YAYASAN', 'PENGURUS_YAYASAN'])) {
-            return null;
-        }
-
-        return $user->organizationIds();
-    }
 
     public static function form(Schema $schema): Schema
     {
@@ -92,7 +76,50 @@ class MasterFeeBimbinganKhususResource extends Resource
                 IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
             ->tap(fn (Table $table) => TableReadability::apply($table, textColumns: ['nama_kegiatan']))
-            ->recordActions([EditAction::make()]);
+            ->filters([
+                TernaryFilter::make('is_active')
+                    ->label('Status Aktif')
+                    ->trueLabel('Aktif')
+                    ->falseLabel('Tidak Aktif')
+                    ->queries(
+                        fn (Builder $query): Builder => $query->where($query->getModel()->getTable() . '.is_active', true),
+                        fn (Builder $query): Builder => $query->where($query->getModel()->getTable() . '.is_active', false),
+                    ),
+                OrganizationSelectFilter::make(),
+            ])
+            ->recordActions([EditAction::make()])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('update_fee')
+                        ->label('Bulk Update Fee')
+                        ->icon('heroicon-o-currency-dollar')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Bulk Update Fee Bimbingan Khusus')
+                        ->modalDescription('Fee pertemuan untuk semua data terpilih akan diperbarui.')
+                        ->schema([
+                            TextInput::make('fee_pertemuan')
+                                ->label('Fee Per Pertemuan')
+                                ->moneyInput()
+                                ->required()
+                                ->numeric()
+                                ->minValue(1),
+                        ])
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records, array $data): void {
+                            $records->each(fn (MasterFeeBimbinganKhusus $record) => $record->update([
+                                'fee_pertemuan' => $data['fee_pertemuan'],
+                            ]));
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                ]),
+            ])
+            ->groups([
+                Group::make('organization.nama_organization')
+                    ->label('Unit')
+                    ->collapsible(),
+            ])
+            ->defaultGroup('organization.nama_organization')
+            ->defaultSort('nama_kegiatan');
     }
 
     public static function getPages(): array
