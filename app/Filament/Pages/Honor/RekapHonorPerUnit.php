@@ -112,6 +112,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                 'Bina Prestasi Akademik' => \App\Models\HonorBinaPrestasiAkademik::class,
                 'Bina Prestasi Non-Akademik' => \App\Models\HonorBinaPrestasiNonAkademik::class,
                 'Pendalaman Materi' => \App\Models\HonorPendalamanMateri::class,
+                'Bimbingan Khusus' => \App\Models\HonorBimbinganKhusus::class,
                 default => null,
             };
 
@@ -251,6 +252,7 @@ class RekapHonorPerUnit extends Page implements HasActions, HasTable
                         'Bina Prestasi Akademik' => 'Bina Prestasi Akademik',
                         'Bina Prestasi Non-Akademik' => 'Bina Prestasi Non-Akademik',
                         'Pendalaman Materi' => 'Pendalaman Materi',
+                        'Bimbingan Khusus' => 'Bimbingan Khusus',
                     ])
                     ->query(fn (Builder $query) => $query),
                 SelectFilter::make('status_approval')

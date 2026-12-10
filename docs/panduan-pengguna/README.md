@@ -57,6 +57,7 @@ Cakupan saat ini: **41 halaman, 38 artikel operasional**. Halaman di luar pemeta
 - [Memeriksa Laporan Honor Bina Prestasi Akademik](honor-sumber-akademik.md).
 - [Memeriksa Laporan Honor Bina Prestasi Non-Akademik](honor-sumber-nonakademik.md).
 - [Memeriksa Laporan Honor Pendalaman Materi](honor-sumber-pendalaman.md).
+- [Memeriksa Laporan Honor Bimbingan Khusus](honor-sumber-bimbingan-khusus.md).
 - [Memeriksa Antrean Honor Ekskur](honor-sumber-ekskur.md).
 - [Memeriksa Antrean Honor Non-Ekskur](honor-sumber-nonekskur.md).
 - [Memeriksa Kehadiran Pelatih Ekskur](honor-kehadiran-ekskur.md).

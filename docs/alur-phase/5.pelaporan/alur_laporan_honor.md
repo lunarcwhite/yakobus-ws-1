@@ -10,7 +10,7 @@
 
 ## 1. Konteks
 
-Fitur Laporan Honor digunakan oleh PIC event untuk mengajukan klaim honor berdasarkan absensi / kehadiran riil, yang dipotong langsung dari alokasi budget kategori **"Honorarium Kegiatan"**. Alur ini mencakup honor internal (*Non-Ekskur*) dan tarikan data eksternal (*Ekskur*, *Bina Prestasi Akademik*, *Bina Prestasi Non-Akademik*, dan *Pendalaman Materi* via WS-2).
+Fitur Laporan Honor digunakan oleh PIC event untuk mengajukan klaim honor berdasarkan absensi / kehadiran riil, yang dipotong langsung dari alokasi budget kategori **"Honorarium Kegiatan"**. Alur ini mencakup honor internal (*Non-Ekskur*) dan tarikan data eksternal (*Ekskur*, *Bina Prestasi Akademik*, *Bina Prestasi Non-Akademik*, *Pendalaman Materi*, dan *Bimbingan Khusus* via WS-2).
 
 ### Karakteristik Utama
 - **Cascading Approval / Rejection Berbasis Sesi (`monitoring_id`)**: Bukti presensi kehadiran (*link absensi* / foto) melekat pada tingkat sesi pertemuan (`monitoring_id`). Jika sesi pertemuan dihadiri oleh lebih dari satu pelatih (*multi-coach*), aksi *Approve* atau *Reject* dari Keuangan pada salah satu baris pelatih akan secara otomatis **menerapkan persetujuan / penolakan serentak (*cascading*)** ke seluruh pelatih pada sesi tersebut, memanggil endpoint API WS-2 sebanyak **1 kali per-sesi**, serta secara otomatis menautkan masing-masing pelatih ke buku kas `RekapHonorPerOrang` miliknya sendiri. Honor *Non-Ekskur* tetap berdiri mandiri per-individu tanpa `monitoring_id` dan tanpa pemanggilan API eksternal.
@@ -583,6 +583,8 @@ Status pelatih/guru `is_alternate` disimpan pada pengajuan honor ketika laporan 
 - **`HonorBinaPrestasiAkademik` & `HonorBinaPrestasiNonAkademik`**: Riwayat kegiatan bina prestasi hasil tarikan WS-2 (FK: `id_organization`, `monitoring_id`, `pelatih_id`).
 - **`HonorPendalamanMateri` (Tabel: `honor_pendalaman_materi`)**: Riwayat kegiatan pengajar/guru Pendalaman Materi hasil tarikan WS-2 (FK: `id_organization`, `monitoring_id`, `pelatih_id`, `pm_id`, `pm_kelas_id`).
 - **`MasterFeePendalamanMateri` (Tabel: `master_fee_pendalaman_materi`)**: Master tarif dan mata pelajaran/program Pendalaman Materi per unit organisasi hasil sinkronisasi dari WS-2 (`GET /master-pm`).
+- **`HonorBimbinganKhusus` (Tabel: `honor_bimbingan_khusus`)**: Riwayat kegiatan guru Bimbingan Khusus hasil tarikan WS-2 (`GET /laporan-kehadiran-guru-binsus`; FK: `id_organization`, `monitoring_id`, `pelatih_id`, `binsus_id`, `binsus_kelas_id`). Halaman laporan `LaporanHonorBimbinganKhusus` menarik dan menyinkronkan data sumber ini; halaman ini tidak memiliki filter tahun ajaran.
+- **`MasterFeeBimbinganKhusus` (Tabel: `master_fee_bimbingan_khusus`)**: Master tarif Bimbingan Khusus per `binsus_id` dan unit organisasi hasil sinkronisasi dari WS-2 (`GET /master-binsus`).
 - **Karakteristik `monitoring_id`**: Berfungsi sebagai *Presensi ID / Sesi Pertemuan* (non-unique) yang dapat diasosiasikan ke beberapa baris pelatih sekaligus, diidentifikasi secara presisi melalui kombinasi `monitoring_id` + `pelatih_id`.
 - **`ProkerIsEkskur`**: Jembatan penanda Program Kerja yang mengelola kegiatan ekstrakurikuler.
 - **`Ekstrakurikuler`**: Master data ekskul lokal dengan rate `fee_pertemuan`.

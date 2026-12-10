@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Models;
+
+use App\Utils\Cache\CacheStd;
+use Illuminate\Database\Eloquent\Model;
+
+class HonorBimbinganKhusus extends Model
+{
+    protected $table = 'honor_bimbingan_khusus';
+
+    protected $fillable = [
+        'monitoring_id',
+        'binsus_id',
+        'binsus_kelas_id',
+        'unit_api_id',
+        'id_organization',
+        'id_employee',
+        'pelatih_id',
+        'jenis_pelatih',
+        'nama_pelatih',
+        'nama_kegiatan',
+        'nama_kelas',
+        'tanggal_pertemuan',
+        'bulan',
+        'fee',
+        'link_absensi',
+        'api_approval_status',
+        'catatan_reject_api',
+        'jam_mulai',
+        'jam_selesai',
+    ];
+
+    protected $casts = [
+        'tanggal_pertemuan' => 'date',
+        'fee' => 'float',
+    ];
+
+    public function setNamaPelatihAttribute($value): void
+    {
+        $this->attributes['nama_pelatih'] = $value !== null ? mb_strtoupper(trim($value), 'UTF-8') : null;
+    }
+
+    public function getWaktuPertemuanAttribute(): ?string
+    {
+        if (!$this->jam_mulai && !$this->jam_selesai) {
+            return null;
+        }
+
+        $mulai = $this->jam_mulai ? substr((string) $this->jam_mulai, 0, 5) : '';
+        $selesai = $this->jam_selesai ? substr((string) $this->jam_selesai, 0, 5) : '';
+
+        if ($mulai && $selesai) {
+            return "{$mulai} - {$selesai}";
+        }
+
+        return $mulai ?: $selesai;
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $m) {
+            $resolvedName = $m->employee?->nama ?? \App\Utils\Honor\CoachNameParser::clean($m->nama_pelatih);
+            $namaEmployee = $resolvedName !== null ? mb_strtoupper(trim($resolvedName), 'UTF-8') : null;
+
+            $payload = [
+                'bulan' => $m->bulan,
+                'id_employee' => $m->id_employee,
+                'nama_employee' => $namaEmployee,
+                'id_organization' => $m->id_organization,
+                'unit' => $m->organization?->nama_organization,
+                'kegiatan' => $m->nama_kegiatan,
+                'fee' => $m->fee,
+                'source' => 'Bimbingan Khusus',
+                'tanggal' => $m->tanggal_pertemuan?->format('d M Y'),
+            ];
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('pengajuan_honors', 'jenis_pelatih')) {
+                $payload['jenis_pelatih'] = $m->jenis_pelatih;
+            }
+
+            $m->pengajuanHonor()->updateOrCreate([], $payload);
+            CacheStd::incrementBimbinganKhususHonorCacheVersion();
+        });
+
+        static::deleted(function (self $m) {
+            $m->pengajuanHonor()?->delete();
+            CacheStd::incrementBimbinganKhususHonorCacheVersion();
+        });
+    }
+
+    public function pengajuanHonor()
+    {
+        return $this->morphOne(PengajuanHonor::class, 'honorable');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'id_employee');
+    }
+
+    public function organization()
+    {
+        return $this->belongsTo(Organization::class, 'id_organization');
+    }
+
+    public function getStatusApprovalAttribute()
+    {
+        return $this->pengajuanHonor?->status_approval;
+    }
+
+    public function getSubmittedAtAttribute()
+    {
+        return $this->pengajuanHonor?->submitted_at;
+    }
+
+    public function getApprovedAtAttribute()
+    {
+        return $this->pengajuanHonor?->approved_at;
+    }
+
+    public function getRejectedAtAttribute()
+    {
+        return $this->pengajuanHonor?->rejected_at;
+    }
+
+    public function getApprovedKuAtAttribute()
+    {
+        return $this->pengajuanHonor?->approved_ku_at;
+    }
+
+    public function getTransportAttribute()
+    {
+        return (bool) ($this->pengajuanHonor?->transport ?? false);
+    }
+
+    public function getCatatanAttribute()
+    {
+        return $this->pengajuanHonor?->catatan;
+    }
+}

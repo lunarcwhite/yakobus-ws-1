@@ -5,6 +5,7 @@ namespace App\Services\Honor;
 use App\Services\BinaPrestasi\BinaPrestasiAkademikHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiNonAkademikHonorImporter;
 use App\Services\Ekskur\EkskurHonorImporter;
+use App\Services\BimbinganKhusus\BimbinganKhususHonorImporter;
 use App\Services\PendalamanMateri\PendalamanMateriHonorImporter;
 use App\Utils\Budget\SisaBudgetHelper;
 use App\Utils\Cache\CacheStd;
@@ -21,6 +22,7 @@ class Ws2HonorFixDataService
     public const CATEGORY_BP_AKADEMIK = 'bp_akademik';
     public const CATEGORY_BP_NON_AKADEMIK = 'bp_non_akademik';
     public const CATEGORY_PM = 'pm';
+    public const CATEGORY_BINSUS = 'binsus';
 
     /**
      * Pilihan kategori honor untuk antarmuka pengguna.
@@ -34,6 +36,7 @@ class Ws2HonorFixDataService
             self::CATEGORY_BP_AKADEMIK => 'Bina Prestasi Akademik',
             self::CATEGORY_BP_NON_AKADEMIK => 'Bina Prestasi Non-Akademik',
             self::CATEGORY_PM => 'Pendalaman Materi',
+            self::CATEGORY_BINSUS => 'Bimbingan Khusus',
         ];
     }
 
@@ -56,6 +59,9 @@ class Ws2HonorFixDataService
         }
         if ($model instanceof \App\Models\HonorPendalamanMateri) {
             return self::CATEGORY_PM;
+        }
+        if ($model instanceof \App\Models\HonorBimbinganKhusus) {
+            return self::CATEGORY_BINSUS;
         }
 
         return null;
@@ -83,6 +89,7 @@ class Ws2HonorFixDataService
             self::CATEGORY_BP_AKADEMIK => '/laporan-kehadiran-pelatih-bp/fix-data',
             self::CATEGORY_BP_NON_AKADEMIK => '/laporan-kehadiran-pelatih-bpn/fix-data',
             self::CATEGORY_PM => '/laporan-kehadiran-guru-pm/fix-data',
+            self::CATEGORY_BINSUS => '/laporan-kehadiran-guru-binsus/fix-data',
             default => throw new InvalidArgumentException("Kategori honor '{$category}' tidak dikenali."),
         };
 
@@ -142,6 +149,7 @@ class Ws2HonorFixDataService
                     self::CATEGORY_BP_AKADEMIK => BinaPrestasiAkademikHonorImporter::import(['is_fix_data' => true], $rows),
                     self::CATEGORY_BP_NON_AKADEMIK => BinaPrestasiNonAkademikHonorImporter::import(['is_fix_data' => true], $rows),
                     self::CATEGORY_PM => PendalamanMateriHonorImporter::import(['is_fix_data' => true], $rows),
+                    self::CATEGORY_BINSUS => BimbinganKhususHonorImporter::import(['is_fix_data' => true], $rows),
                 };
             });
 
@@ -199,6 +207,7 @@ class Ws2HonorFixDataService
             self::CATEGORY_BP_AKADEMIK => CacheStd::incrementBinaPrestasiAkademikHonorCacheVersion(),
             self::CATEGORY_BP_NON_AKADEMIK => CacheStd::incrementBinaPrestasiNonAkademikHonorCacheVersion(),
             self::CATEGORY_PM => CacheStd::incrementPendalamanMateriHonorCacheVersion(),
+            self::CATEGORY_BINSUS => CacheStd::incrementBimbinganKhususHonorCacheVersion(),
             default => null,
         };
 

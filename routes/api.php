@@ -37,6 +37,9 @@ Route::prefix('public')->middleware('throttle:api.public')->group(function () {
     Route::get('/pendalaman-materi/honor-guru', [\App\Http\Controllers\Api\PendalamanMateriHonorApiController::class, 'getHonorPelatih']);
     Route::get('/pendalaman-materi/rates', [\App\Http\Controllers\Api\PendalamanMateriHonorApiController::class, 'getRates']);
     Route::get('/bimbingan-khusus/rates', [\App\Http\Controllers\Api\BimbinganKhususRatesApiController::class, 'index']);
+    Route::get('/bimbingan-khusus/honor-pelatih', [\App\Http\Controllers\Api\BimbinganKhususHonorApiController::class, 'getHonorPelatih']);
+    Route::get('/bimbingan-khusus/honor-guru', [\App\Http\Controllers\Api\BimbinganKhususHonorApiController::class, 'getHonorPelatih']);
+    Route::get('/bimbingan-khusus/gaji', [\App\Http\Controllers\Api\BimbinganKhususHonorApiController::class, 'getGajiPelatih']);
     Route::get('/pendalaman-materi/gaji', [\App\Http\Controllers\Api\PendalamanMateriHonorApiController::class, 'getGajiPelatih']);
     Route::get('/categories', [PenjadwalanPublicApiController::class, 'getCategories']);
     Route::get('/activities/conflicted/count', [PenjadwalanPublicApiController::class, 'getConflictedCount']);

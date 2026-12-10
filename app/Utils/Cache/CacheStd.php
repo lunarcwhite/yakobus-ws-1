@@ -402,6 +402,16 @@ class CacheStd
         static::updateVersionKey('cache_version_pendalaman_materi_honor');
     }
 
+    public static function getBimbinganKhususHonorCacheVersion(): string
+    {
+        return static::getVersionKey('cache_version_bimbingan_khusus_honor');
+    }
+
+    public static function incrementBimbinganKhususHonorCacheVersion(): void
+    {
+        static::updateVersionKey('cache_version_bimbingan_khusus_honor');
+    }
+
     public static function getPendalamanMateriRatesCacheVersion(): string
     {
         return static::getVersionKey('cache_version_pendalaman_materi_rates');
@@ -410,6 +420,16 @@ class CacheStd
     public static function incrementPendalamanMateriRatesCacheVersion(): void
     {
         static::updateVersionKey('cache_version_pendalaman_materi_rates');
+    }
+
+    public static function getBimbinganKhususRatesCacheVersion(): string
+    {
+        return static::getVersionKey('cache_version_bimbingan_khusus_rates');
+    }
+
+    public static function incrementBimbinganKhususRatesCacheVersion(): void
+    {
+        static::updateVersionKey('cache_version_bimbingan_khusus_rates');
     }
 
     public static function clearProgramKerjaCache(int $organizationId, ?int $tahun = null): void

@@ -2,7 +2,7 @@
     "info": {
         "_postman_id": "2d8f99e4-c5d0-4d51-866d-5569429188fa",
         "name": "Honor Pelatih API (WS-1)",
-        "description": "Dokumentasi API untuk penarikan data honor pelatih, master rates fee, dan rekapitulasi gaji untuk modul Ekstrakurikuler, Bina Prestasi Akademik, Bina Prestasi Non-Akademik, serta Pendalaman Materi dari WS-1 yang dikonsumsi oleh WS-2. Standar nominal biaya transport dikelompokkan secara global.",
+        "description": "Dokumentasi API untuk penarikan data honor pelatih, master rates fee, dan rekapitulasi gaji untuk modul Ekstrakurikuler, Bina Prestasi Akademik, Bina Prestasi Non-Akademik, serta Pendalaman Materi dan Bimbingan Khusus dari WS-1 yang dikonsumsi oleh WS-2. Standar nominal biaya transport dikelompokkan secara global.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "item": [
@@ -944,6 +944,22 @@
                                     "key": "id_organization",
                                     "value": "1",
                                     "description": "ID organisasi lokal WS-1 (opsional)"
+                                },
+                                {
+                                    "key": "binsus_id",
+                                    "value": "binsus-uuid",
+                                    "description": "ID kegiatan Bimbingan Khusus di WS-2 (opsional)"
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-sma-uuid",
+                                    "description": "ID unit organisasi WS-2 (opsional)"
+                                },
+                                {
+                                    "key": "refresh",
+                                    "value": "1",
+                                    "description": "Menaikkan versi cache tarif Bimbingan Khusus (opsional)",
+                                    "disabled": true
                                 }
                             ]
                         },
@@ -981,6 +997,22 @@
                                             "key": "id_organization",
                                             "value": "1",
                                             "description": "ID organisasi lokal WS-1 (opsional)"
+                                        },
+                                        {
+                                            "key": "binsus_id",
+                                            "value": "binsus-uuid",
+                                            "description": "ID kegiatan Bimbingan Khusus di WS-2 (opsional)"
+                                        },
+                                        {
+                                            "key": "unit_id",
+                                            "value": "unit-sma-uuid",
+                                            "description": "ID unit organisasi WS-2 (opsional)"
+                                        },
+                                        {
+                                            "key": "refresh",
+                                            "value": "1",
+                                            "description": "Menaikkan versi cache tarif Bimbingan Khusus (opsional)",
+                                            "disabled": true
                                         }
                                     ]
                                 },
@@ -996,7 +1028,175 @@
                                 }
                             ],
                             "cookie": [],
-                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"id\": 1,\n            \"id_organization\": 1,\n            \"unit\": \"Unit A\",\n            \"nama_kegiatan\": \"Bimbingan Matematika\",\n            \"fee\": 150000,\n            \"fee_alternate\": 75000,\n            \"is_active\": true\n        }\n    ]\n}"
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"id\": 1,\n            \"binsus_id\": \"binsus-uuid-1\",\n            \"unit_id\": \"unit-sma-uuid\",\n            \"id_organization\": 1,\n            \"unit\": \"Unit A\",\n            \"nama_kegiatan\": \"Bimbingan Matematika\",\n            \"fee\": 150000,\n            \"fee_alternate\": 75000,\n            \"is_active\": true\n        }\n    ]\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Honor & Transport Guru",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text",
+                                "description": "Kunci API otentikasi WS-2"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/bimbingan-khusus/honor-pelatih?binsus_id=binsus-uuid&binsus_kelas_id=binsus-kelas-uuid&pelatih_id=guru-uuid&monitoring_ids=mon-binsus-uuid-001&unit_id=unit-sma-uuid&id_employee=1&bulan=8&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "bimbingan-khusus",
+                                "honor-pelatih"
+                            ],
+                            "query": [
+                                {
+                                    "key": "binsus_id",
+                                    "value": "binsus-uuid",
+                                    "description": "ID kegiatan Bimbingan Khusus"
+                                },
+                                {
+                                    "key": "binsus_kelas_id",
+                                    "value": "binsus-kelas-uuid",
+                                    "description": "ID kelas Bimbingan Khusus"
+                                },
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "guru-uuid",
+                                    "description": "ID guru/pelatih (alias: guru_id)"
+                                },
+                                {
+                                    "key": "monitoring_ids",
+                                    "value": "mon-binsus-uuid-001",
+                                    "description": "Satu atau lebih monitoring_id terpisah dengan koma (,)"
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-sma-uuid",
+                                    "description": "ID unit organisasi WS-2 (alias: unit_api_id)"
+                                },
+                                {
+                                    "key": "id_employee",
+                                    "value": "1",
+                                    "description": "ID employee WS-1"
+                                },
+                                {
+                                    "key": "bulan",
+                                    "value": "8",
+                                    "description": "Bulan laporan target (1-12)"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026",
+                                    "description": "Tahun laporan target"
+                                },
+                                {
+                                    "key": "refresh",
+                                    "value": "1",
+                                    "description": "Menaikkan versi cache honor Bimbingan Khusus (opsional)",
+                                    "disabled": true
+                                }
+                            ]
+                        },
+                        "description": "Mengambil rincian data honor dan transport guru Bimbingan Khusus yang statusnya sudah disetujui keuangan (DIAPPROVE_FINANCE). Endpoint ini juga memiliki alias: /api/public/bimbingan-khusus/honor-guru. Parameter guru_id juga diterima sebagai alias dari pelatih_id."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"monitoring_id\": \"mon-binsus-uuid-001\",\n            \"binsus_id\": \"binsus-uuid-1\",\n            \"binsus_kelas_id\": \"bk-uuid-1\",\n            \"unit_id\": \"unit-sma-uuid\",\n            \"unit\": \"SMA\",\n            \"pelatih_id\": \"GRU-001\",\n            \"guru_id\": \"GRU-001\",\n            \"id_employee\": 320,\n            \"nama_pelatih\": \"AHMAD FAUZI\",\n            \"nama_guru\": \"AHMAD FAUZI\",\n            \"nama_kegiatan\": \"Bimbingan Matematika\",\n            \"nama_kelas\": \"Kelas XII IPA 1\",\n            \"tanggal_pertemuan\": \"2026-08-11\",\n            \"bulan\": 8,\n            \"tahun\": 2026,\n            \"status_approval\": \"DIAPPROVE_FINANCE\",\n            \"approved_at\": \"2026-08-17 08:45:00\",\n            \"approved_kepala_unit_at\": \"2026-08-16 14:20:00\",\n            \"tanggal_dibayarkan\": \"2026-08-25\",\n            \"jam_mulai\": \"07:30:00\",\n            \"jam_selesai\": \"09:00:00\",\n            \"waktu_pertemuan\": \"07:30 - 09:00\",\n            \"nominal_honor\": 125000,\n            \"nominal_transport\": 50000,\n            \"total_diterima\": 175000\n        }\n    ],\n    \"summary\": {\n        \"total_records\": 1,\n        \"total_honor\": 125000,\n        \"total_transport\": 50000,\n        \"total_diterima\": 175000\n    }\n}"
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Gaji Guru",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-API-Key",
+                                "value": "{{api_key}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/public/bimbingan-khusus/gaji?binsus_id=binsus-uuid&binsus_kelas_id=binsus-kelas-uuid&pelatih_id=guru-uuid&id_employee=1&unit_id=unit-sma-uuid&bulan=8&tahun=2026",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "public",
+                                "bimbingan-khusus",
+                                "gaji"
+                            ],
+                            "query": [
+                                {
+                                    "key": "bulan",
+                                    "value": "8",
+                                    "description": "Bulan gaji (1-12)"
+                                },
+                                {
+                                    "key": "tahun",
+                                    "value": "2026",
+                                    "description": "Tahun gaji"
+                                },
+                                {
+                                    "key": "binsus_id",
+                                    "value": "binsus-uuid",
+                                    "description": "ID kegiatan Bimbingan Khusus (opsional)"
+                                },
+                                {
+                                    "key": "binsus_kelas_id",
+                                    "value": "binsus-kelas-uuid",
+                                    "description": "ID kelas Bimbingan Khusus (opsional)"
+                                },
+                                {
+                                    "key": "pelatih_id",
+                                    "value": "guru-uuid",
+                                    "description": "ID guru/pelatih (opsional, alias: guru_id)"
+                                },
+                                {
+                                    "key": "id_employee",
+                                    "value": "1",
+                                    "description": "ID employee WS-1 (opsional)"
+                                },
+                                {
+                                    "key": "unit_id",
+                                    "value": "unit-sma-uuid",
+                                    "description": "ID unit organisasi WS-2 (opsional, alias: unit_api_id)"
+                                }
+                            ]
+                        },
+                        "description": "Rekapitulasi gaji bulanan guru Bimbingan Khusus yang sudah disetujui Finance. Mengelompokkan akumulasi honor dan transport per guru, bulan, tahun, kegiatan, dan unit."
+                    },
+                    "response": [
+                        {
+                            "name": "Success Response",
+                            "status": "OK",
+                            "code": 200,
+                            "_postman_previewlanguage": "json",
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "cookie": [],
+                            "body": "{\n    \"success\": true,\n    \"data\": [\n        {\n            \"id_pelatih\": \"GRU-001\",\n            \"id_guru\": \"GRU-001\",\n            \"id_employee\": 320,\n            \"nama_pelatih\": \"AHMAD FAUZI\",\n            \"nama_guru\": \"AHMAD FAUZI\",\n            \"bulan\": 8,\n            \"tahun\": 2026,\n            \"unit_id\": \"unit-sma-uuid\",\n            \"unit\": \"SMA\",\n            \"binsus_id\": \"binsus-uuid-1\",\n            \"binsus_name\": \"Bimbingan Matematika\",\n            \"gaji_pokok\": 500000,\n            \"transport\": 200000,\n            \"total_gaji\": 700000,\n            \"detail_pertemuan\": [\n                {\n                    \"monitoring_id\": \"mon-binsus-uuid-001\",\n                    \"binsus_kelas_id\": \"bk-uuid-1\",\n                    \"nama_kelas\": \"Kelas XII IPA 1\",\n                    \"tanggal_pertemuan\": \"2026-08-11\",\n                    \"approved_at\": \"2026-08-17 08:45:00\",\n                    \"approved_kepala_unit_at\": \"2026-08-16 14:20:00\",\n                    \"tanggal_dibayarkan\": \"2026-08-25\",\n                    \"nominal_honor\": 125000,\n                    \"nominal_transport\": 50000,\n                    \"total_diterima\": 175000\n                }\n            ]\n        }\n    ]\n}"
                         }
                     ]
                 }

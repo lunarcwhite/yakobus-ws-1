@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\User;
+use App\Services\BimbinganKhusus\BimbinganKhususHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiAkademikHonorImporter;
 use App\Services\BinaPrestasi\BinaPrestasiNonAkademikHonorImporter;
 use App\Services\Ekskur\EkskurHonorImporter;
@@ -74,6 +75,8 @@ class SyncHonorWs2Job implements ShouldQueue
                         ->get($ws2Url . '/laporan-kehadiran-pelatih-bpn'),
                     $pool->as('pm')->timeout(30)->withHeaders(['Accept' => 'application/json', 'X-API-Key' => $apiKey])
                         ->get($ws2Url . '/laporan-kehadiran-guru-pm'),
+                    $pool->as('binsus')->timeout(30)->withHeaders(['Accept' => 'application/json', 'X-API-Key' => $apiKey])
+                        ->get($ws2Url . '/laporan-kehadiran-guru-binsus'),
                 ]);
 
                 foreach ($responses as $key => $res) {
@@ -94,13 +97,15 @@ class SyncHonorWs2Job implements ShouldQueue
                 $akademikRows = $responses['akademik']->json('data') ?? [];
                 $bpnRows = $responses['bpn']->json('data') ?? [];
                 $pmRows = $responses['pm']->json('data') ?? [];
+                $binsusRows = $responses['binsus']->json('data') ?? [];
 
-                [$ekskur, $akademik, $bpn, $pm] = DB::transaction(function () use ($ekskurRows, $akademikRows, $bpnRows, $pmRows) {
+                [$ekskur, $akademik, $bpn, $pm, $binsus] = DB::transaction(function () use ($ekskurRows, $akademikRows, $bpnRows, $pmRows, $binsusRows) {
                     return [
                         EkskurHonorImporter::import(['rows' => $ekskurRows]),
                         BinaPrestasiAkademikHonorImporter::import([], $akademikRows),
                         BinaPrestasiNonAkademikHonorImporter::import([], $bpnRows),
                         PendalamanMateriHonorImporter::import([], $pmRows),
+                        BimbinganKhususHonorImporter::import([], $binsusRows),
                     ];
                 });
 
@@ -113,6 +118,7 @@ class SyncHonorWs2Job implements ShouldQueue
                         'akademik' => $akademik,
                         'bpn' => $bpn,
                         'pm' => $pm,
+                        'binsus' => $binsus,
                     ],
                     'completed_at' => now()->toIso8601String(),
                 ], 600);
@@ -121,7 +127,7 @@ class SyncHonorWs2Job implements ShouldQueue
                 if ($user) {
                     Notification::make()
                         ->title('Sinkronisasi Honor WS-2 Selesai')
-                        ->body("Ekskur: {$ekskur} pertemuan. Bina Prestasi Akademik: {$akademik} pertemuan. BPN: {$bpn} pertemuan. PM: {$pm} pertemuan.")
+                        ->body("Ekskur: {$ekskur} pertemuan. Bina Prestasi Akademik: {$akademik} pertemuan. BPN: {$bpn} pertemuan. PM: {$pm} pertemuan. Bimbingan Khusus: {$binsus} pertemuan.")
                         ->success()
                         ->sendToDatabase($user);
                 }
